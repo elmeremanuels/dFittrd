@@ -19,6 +19,50 @@ import { FACE_PHOTO_MIN_AGE } from './look';
 
 export type FacePhotoNotice = 'turned' | 'small' | 'bright' | 'dark' | 'side' | 'cast';
 
+/** What the photo gave besides the skin tone (`features/capture/faceFeatures.ts`), as the prompt shows it. */
+export interface FaceFeaturesView {
+  hairHex: string | null;
+  hairLength: 'short' | 'chin' | 'shoulder' | 'long' | null;
+  hairType: '1' | '2A' | '3B' | '4B' | null;
+  eyeHex: string | null;
+  eyeName: 'dark-brown' | 'brown' | 'hazel' | 'green' | 'blue' | 'grey' | null;
+}
+
+/** Hair, eyes and hairstyle read from the photo, with a button that puts the hair on the avatar. */
+export function FeaturesBlock({ state }: { state: FacePhotoState }): ReactNode {
+  const { ui } = embedStrings().avatar.facePhoto;
+  const f = state.features;
+  if (!f) return null;
+  const row = (label: string, hex: string | null, text: string, testid: string): ReactNode => (
+    <div className="flex items-center gap-2" data-testid={testid}>
+      <span className="w-20 shrink-0 text-xs font-semibold tracking-wide text-ink-mute uppercase">{label}</span>
+      {hex ? <span aria-hidden className="inline-block h-5 w-5 shrink-0 rounded-full border border-ink/20" style={{ background: hex }} /> : null}
+      <span className="text-sm">{text}</span>
+    </div>
+  );
+  const style = f.hairType && f.hairLength ? ui.styleText(ui.hairTypeNames[f.hairType], ui.hairLengthNames[f.hairLength]) : ui.notFoundShort;
+  return (
+    <div className="space-y-2 rounded-xl bg-white/70 p-2" data-testid="face-photo-features">
+      <p className="text-sm font-semibold">{ui.featuresTitle}</p>
+      {row(ui.hairLabel, f.hairHex, f.hairHex ? f.hairHex.toUpperCase() : ui.notFoundShort, 'face-photo-hair')}
+      {row(ui.styleLabel, null, style, 'face-photo-style')}
+      {row(ui.eyesLabel, f.eyeHex, f.eyeName ? ui.eyeNames[f.eyeName] : ui.notFoundShort, 'face-photo-eyes')}
+      <p className="text-xs text-ink-mute">{ui.eyesNote}</p>
+      {state.onUseHair && f.hairHex && f.hairType && f.hairLength ? (
+        state.hairUsed ? (
+          <p role="status" className="text-sm text-ink" data-testid="face-photo-hair-used">
+            {ui.hairUsed}
+          </p>
+        ) : (
+          <button type="button" className="btn-ghost min-h-11 w-full text-sm" onClick={state.onUseHair} data-testid="face-photo-use-hair">
+            {ui.useHair}
+          </button>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 /** What the host tells the live rows. */
 export interface FacePhotoState {
   /** The face tile on the avatar now (`blob:` URL of this page), or null: the standard face. */
@@ -31,6 +75,12 @@ export interface FacePhotoState {
   notices: { for: 'face' | 'skin'; list: FacePhotoNotice[] } | null;
   /** The Monk class the last photo points to (a proposal: the shopper taps the swatch). */
   suggestion: number | null;
+  /** Hair colour, eye colour and the hairstyle indication of the last skin photo (values only), or null. */
+  features?: FaceFeaturesView | null;
+  /** Put the photo's hair on the avatar (only where the hair picker exists: the realistic body). */
+  onUseHair?: (() => void) | undefined;
+  /** The photo's hair is on the avatar now. */
+  hairUsed?: boolean;
   /** "Remember my photo on this device" (C19), off at first. */
   rememberPhoto: boolean;
   /** "Remember me on this shop" is on: without it nothing is stored, so C19 cannot be switched on. */
@@ -260,6 +310,9 @@ export function SkinPhotoOffer({ state, total }: { state: FacePhotoState; total:
       <p className="text-xs text-ink-mute" data-testid="skin-photo-c26">
         {c.c26}
       </p>
+      <p className="text-xs text-ink-mute" data-testid="skin-photo-features-line">
+        {ui.featuresLine}
+      </p>
       {state.suggestion ? (
         <p role="status" className="rounded-xl bg-white/70 p-2 text-sm text-ink" data-testid="skin-photo-suggestion">
           {ui.suggestion(state.suggestion, total)}
@@ -286,6 +339,7 @@ export function SkinPhotoOffer({ state, total }: { state: FacePhotoState; total:
           {ui.readFromPhoto}
         </button>
       )}
+      <FeaturesBlock state={state} />
       <Notices state={state} purpose="skin" />
     </div>
   );

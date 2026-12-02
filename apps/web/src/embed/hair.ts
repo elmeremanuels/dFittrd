@@ -1,7 +1,8 @@
 /**
  * The shopper's hair choice for the realistic body (D28, OI-170): one of ten types, one of four
- * lengths and a colour from the natural palette. The choice is picked by hand, kept on the device
- * like the skin tone, and never sent anywhere or inferred from a photo.
+ * lengths and a colour from the natural palette. The choice is picked by hand or, with the live face photo
+ * (`VITE_AVATAR_FACE_PHOTO=live`), taken from the photo with one tap (read on the device, `faceFeatures.ts`); it is kept
+ * on the device like the skin tone and never sent anywhere.
  *
  * The types, lengths and palette mirror `@curtain/garment-viewer/hairOptions` exactly so the
  * viewer's `hairOf` accepts what the picker produces.

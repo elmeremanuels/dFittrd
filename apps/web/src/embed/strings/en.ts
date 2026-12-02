@@ -147,6 +147,21 @@ export interface FacePhotoUi {
   /** The suggestion from the photo: a proposal, never the answer. */
   suggestion: (n: number, total: number) => string;
   suggested: string;
+  /** The same photo also gives hair, eyes and a hairstyle (said with the skin ask; all on the device). */
+  featuresLine: string;
+  featuresTitle: string;
+  hairLabel: string;
+  eyesLabel: string;
+  styleLabel: string;
+  notFoundShort: string;
+  eyeNames: Record<'dark-brown' | 'brown' | 'hazel' | 'green' | 'blue' | 'grey', string>;
+  hairTypeNames: Record<'1' | '2A' | '3B' | '4B', string>;
+  hairLengthNames: Record<'short' | 'chin' | 'shoulder' | 'long', string>;
+  /** The detected hairstyle in words, e.g. "Wavy, shoulder length". */
+  styleText: (type: string, length: string) => string;
+  useHair: string;
+  hairUsed: string;
+  eyesNote: string;
   orPick: string;
   matchHint: string;
   /** "Remember my photo" needs the footer's "Remember me" switch (its label) to be on. */
@@ -491,6 +506,19 @@ export const EN: EmbedCatalogue = {
         workingSkin: 'Looking at the colour…',
         suggestion: (n, total) => `Your photo points to colour ${n} of ${total}, or one next to it. Hold your hand next to the row and tap the colour that looks right to you.`,
         suggested: 'From your photo',
+        featuresLine: 'The same photo also gives your hair colour, a hairstyle to start from and your eye colour.',
+        featuresTitle: 'Also from your photo',
+        hairLabel: 'Hair',
+        eyesLabel: 'Eyes',
+        styleLabel: 'Hairstyle',
+        notFoundShort: 'Not found',
+        eyeNames: { 'dark-brown': 'Dark brown', brown: 'Brown', hazel: 'Hazel', green: 'Green', blue: 'Blue', grey: 'Grey' },
+        hairTypeNames: { '1': 'Straight', '2A': 'Wavy', '3B': 'Curly', '4B': 'Coily' },
+        hairLengthNames: { short: 'short', chin: 'chin length', shoulder: 'shoulder length', long: 'long' },
+        styleText: (type, length) => `${type}, ${length}`,
+        useHair: 'Use this hair on my avatar',
+        hairUsed: 'Done. You can change the type, length and colour under My hair.',
+        eyesNote: 'The 3D avatar does not show eye colour yet.',
         orPick: 'Try another photo, or pick the colour yourself.',
         matchHint: 'Pick your skin colour below, so your face and the avatar match.',
         needsRemember: (label) => `To switch this on, first switch on "${label}" at the bottom of this window.`,

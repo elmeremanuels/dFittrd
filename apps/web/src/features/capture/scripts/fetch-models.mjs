@@ -34,6 +34,8 @@ const MODELS = [
   { file: 'pose_landmarker_lite.task', url: `${STORAGE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task` },
   { file: 'selfie_multiclass_256x256.tflite', url: `${STORAGE}/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite` },
   { file: 'face_landmarker.task', url: `${STORAGE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task` },
+  // Face photo → hair colour and a hairstyle indication (0.8 MB; the face flow never loads the 16 MB multiclass model).
+  { file: 'hair_segmenter.tflite', url: `${STORAGE}/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite` },
 ];
 const WASM_FILES = ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'vision_wasm_module_internal.js', 'vision_wasm_module_internal.wasm'];
 

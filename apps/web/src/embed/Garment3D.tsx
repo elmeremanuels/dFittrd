@@ -149,6 +149,11 @@ export interface Garment3DProps {
    */
   hair?: GarmentViewer.HairOptions | null;
   /**
+   * The eye colour read from the shopper's face photo, on the device (a display value). Not drawn yet: the viewer has no
+   * eye colour option; carried here so the flow is complete once it has. Never sent anywhere.
+   */
+  eyeHex?: string | null;
+  /**
    * D22: the "AI-enhanced estimate" next to the 3D view, only when the server flag is on (`aiRealism`
    * from GET /v1/try) and the api client can send it. Absent or null: nothing changes.
    */

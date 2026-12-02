@@ -80,22 +80,22 @@ exports[`female 2D figure: unchanged by the male family (golden) > AvatarView ma
 
 exports[`female 2D figure: unchanged by the male family (golden) > AvatarView with fit and size rings, every size of a top, a dress and a skirt 1`] = `
 {
-  "aalter-studio-1/L": "3988176da8d946bc8816482c46acadec",
-  "aalter-studio-1/M": "31b445d1a465e96f1a9be917775c2233",
-  "aalter-studio-1/S": "d5fa60fa4979902e1d81f236dfe78113",
-  "aalter-studio-1/XS": "88bb40a6410a69467c6ece9790b74e72",
-  "aalter-studio-2/L": "d1d53168907994293acd48ef9b6aed37",
-  "aalter-studio-2/M": "c6fc23ece28850f0c6838ac151ba7ed3",
-  "aalter-studio-2/S": "867b5d88c0639aafc4f964cf4a366c46",
-  "aalter-studio-2/XL": "ba18360d351baa7212f17e1c7a76fb65",
-  "aalter-studio-2/XS": "a5709ec44eff7a3e752dac7f1f1bbd34",
-  "noord-dress-01/L": "0b66771e23a469049e04ac55841bb221",
-  "noord-dress-01/M": "2dfe43b34a2e81e8c838fcdb9025444f",
-  "noord-dress-01/S": "d18ab79a5e9b72f7c634346c2b9fc914",
-  "rue-marais-dress-01/L": "9128e983b2a13c5bbfb172c687f4a78f",
-  "rue-marais-dress-01/M": "8467a8145cd945616a18c3c65662d7d2",
-  "rue-marais-dress-01/S": "1d7ca82aa89b0e36fe6db47d60168384",
-  "rue-marais-dress-01/XS": "2ce2f68bfab36513c5b6f9fa9db6fc6b",
+  "aalter-studio-1/L": "486135fc760b3f8f83970eec9b804f7e",
+  "aalter-studio-1/M": "4751609eaf7fa0db1e302c2c8072d750",
+  "aalter-studio-1/S": "718fc7e96e838e32f4d211518890db39",
+  "aalter-studio-1/XS": "973187ce4407f885c4991c489bde8750",
+  "aalter-studio-2/L": "b5c244d7e2fd9b9c6abde029b22b196d",
+  "aalter-studio-2/M": "15c7a9ae9d9ba5d9213a50c1b3d7786a",
+  "aalter-studio-2/S": "6b211b61db1fe666cabd71e9ad959390",
+  "aalter-studio-2/XL": "fc7ac3b33802762028d60e715fcf0934",
+  "aalter-studio-2/XS": "2e80a3a7a898b3fd3d692711687293ec",
+  "noord-dress-01/L": "e77d4a09cc16501d8d779480339950f2",
+  "noord-dress-01/M": "3d667ce2a9cff15628adb97af8db2f70",
+  "noord-dress-01/S": "fd9719d0b94d37c0e94073e01d32788f",
+  "rue-marais-dress-01/L": "8d3bd6989f66782bd772a86d7551adf8",
+  "rue-marais-dress-01/M": "86705846ddbebc894a8b92f5dcd02316",
+  "rue-marais-dress-01/S": "054c28a87014aa6b93debb657e8cbb1b",
+  "rue-marais-dress-01/XS": "5a77f2f39e1a1cff640e0112d5347ab8",
 }
 `;
 

@@ -156,26 +156,26 @@ describe('the profile', () => {
 describe('the form', () => {
   it('a men’s bottom shows the thigh with how to measure it, between seat and inside leg', () => {
     show('bottom', CHINO);
-    const thigh = screen.getByLabelText(/^Thigh/);
+    const thigh = screen.getByLabelText(/^Upper leg/);
     expect(thigh).toHaveAttribute('placeholder', '35–110');
-    expect(screen.getByText('Round the fullest part of one thigh, just under the crotch')).toBeTruthy();
-    expect(embedStrings().about.labels.thigh).toBe('Thigh');
-    expect(embedStrings().about.hintsMen.thigh).toBe('Round the fullest part of one thigh, just under the crotch');
-    expect(document.querySelector(`label[for="${thigh.id}"]`)).toHaveTextContent('Thigh (optional)');
+    expect(screen.getByText('Round the fullest part of one upper leg, near the top')).toBeTruthy();
+    expect(embedStrings().about.labels.thigh).toBe('Upper leg');
+    expect(embedStrings().about.hintsMen.thigh).toBe('Round the fullest part of one upper leg, near the top');
+    expect(document.querySelector(`label[for="${thigh.id}"]`)).toHaveTextContent('Upper leg (optional)');
     const order = Array.from(document.querySelectorAll('#known-measurements label.eyebrow')).map((l) => l.textContent?.replace(/\s*\(optional\)\s*/, '').trim());
-    expect(order).toEqual(['Waist', 'Seat', 'Thigh', 'Inside leg']);
+    expect(order).toEqual(['Waist', 'Hips', 'Upper leg', 'Leg length']);
     // The "we never estimate them" line is about neck, arm length and shoulder width only.
     expect(screen.queryByTestId('mens-typed')).toBeNull();
     expect(screen.getByText(embedStrings().about.emptyEstimated)).toBeTruthy();
   });
   it('in inches', () => {
     show('bottom', CHINO, form({ knowsMeasurements: true, units: 'imperial' }));
-    expect(screen.getByLabelText(/^Thigh/)).toHaveAttribute('placeholder', '14–43');
+    expect(screen.getByLabelText(/^Upper leg/)).toHaveAttribute('placeholder', '14–43');
   });
   it('no thigh on a men’s top, a women’s or unisex bottom, or a dress', () => {
     for (const [category, garment] of [['top', SYNTHETIC_MENS_TEE], ['top', LONG_SLEEVE], ['bottom', WOMENS_BOTTOM], ['bottom', UNISEX_BOTTOM], ['dress', DRESS]] as const) {
       show(category, garment);
-      expect(screen.queryByLabelText(/^Thigh/), `${category} ${garment.audience}`).toBeNull();
+      expect(screen.queryByLabelText(/^Upper leg/), `${category} ${garment.audience}`).toBeNull();
       expect(screen.queryByText(embedStrings().about.hintsMen.thigh!)).toBeNull();
       cleanup();
     }
@@ -196,14 +196,14 @@ describe('the point of it: the male table’s M in the synthetic chino', () => {
     expect(without.profile.measurements.thigh).toEqual({ mean: 54.9, sigma: 3, source: 'prior' });
     expect(without.size).toBe('34/32');
     // The estimate is offered for replacement by name, never shown as measured.
-    expect(addNote(without)).toMatch(/thigh/i);
+    expect(addNote(without)).toMatch(/upper leg/i);
 
     const typed = sizeFor(tableM({ thigh: M.thigh }));
     expect(typed.profile.measurements.thigh).toEqual({ mean: 58.5, sigma: 1.5, source: 'manual' });
     expect(typed.size).toBe('34/32');
     expect(typed.fit.sizeAxes).toEqual({ waist: '34', leg: '32' });
     expect(typed.fit.confidence).toBeGreaterThan(without.fit.confidence);
-    expect(addNote(typed)).not.toMatch(/thigh/i);
+    expect(addNote(typed)).not.toMatch(/upper leg/i);
   });
   it('typed from memory ("Measured with a tape" off, σ 2.5): 36/32 without a thigh, and still 36/32 with it', () => {
     // What the embed recommends today for the table body when the tape switch is left off: the

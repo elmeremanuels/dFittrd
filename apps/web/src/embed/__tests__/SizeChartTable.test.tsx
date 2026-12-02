@@ -32,7 +32,7 @@ describe('SizeChartTable', () => {
   it('is a real table: caption, column headers with units, one row header per size', () => {
     render(<SizeChartTable garment={auDress} recommended="12" units="metric" />);
     const table = screen.getByRole('table', { name: 'Body measurements, in centimetres' });
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Size', 'Bust (cm)', 'Waist (cm)', 'Hip (cm)']);
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Size', 'Chest (cm)', 'Waist (cm)', 'Hips (cm)']);
     expect(within(table).getAllByRole('rowheader').map((h) => h.textContent?.replace('Recommended', ''))).toEqual(['8', '10', '12', '14', '16']);
     expect(rowTexts(table)[0]).toEqual(['8', '82', '64', '90']);
     // AU size labels are shown exactly as the shop prints them
@@ -55,7 +55,7 @@ describe('SizeChartTable', () => {
   it('shows inches with one decimal when the shopper uses imperial', () => {
     render(<SizeChartTable garment={auDress} recommended="12" units="imperial" />);
     const table = screen.getByRole('table', { name: 'Body measurements, in inches' });
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Size', 'Bust (in)', 'Waist (in)', 'Hip (in)']);
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Size', 'Chest (in)', 'Waist (in)', 'Hips (in)']);
     expect(rowTexts(table)[2]).toEqual(['12Recommended', '36.2', '29.1', '39.4']);
   });
 

@@ -61,7 +61,7 @@ const alts: Record<string, { alt: string; estimate?: boolean }> = {
   'partner/cardi-front': { alt: 'The Woodstock Wanderer Knit Cardi, a cream cardigan with brown and tan argyle panels, worn over jeans.' },
   'partner/cardi-back': { alt: 'The Woodstock Wanderer Knit Cardi from the back: a plain cream back with one tan and one brown sleeve.' },
   'product/desktop-02-product-form': { alt: 'Demo shop product form for a terracotta linen wrap dress: colour, size, Add to basket, and a black "Try it on" button under the size picker.' },
-  'product/desktop-05-size-result-dialog': { alt: 'The Curtain overlay recommending size L with a 69% fit score, the fit at bust, waist and hip, and a small figure labelled as an estimate.', estimate: true },
+  'product/desktop-05-size-result-dialog': { alt: 'The Curtain overlay recommending size L with a 69% fit score, the fit at chest, waist and hips, and a small figure labelled as an estimate.', estimate: true },
   'product/desktop-07-size-peek-crop': { alt: 'Under the Try it on button: "Your size: L. Size L fits you well. Only you can see this. The shop can\'t."', estimate: true },
   'product/desktop-09-3d-estimate-dialog': { alt: 'A 3D estimate of a white shirt dress in size XL on a grey mannequin, badge "Estimate · not measured".', estimate: true },
   'product/desktop-09-3d-estimate-viewer': { alt: 'A 3D estimate of a white shirt dress in size XL on a grey mannequin, with size buttons XS to XL and the badge "Estimate · not measured".', estimate: true },

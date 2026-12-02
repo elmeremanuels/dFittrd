@@ -93,7 +93,7 @@ export function layout(meta: PageMeta, assets: Assets, body: SafeHtml): string {
 <meta name="description" content="${meta.description}">
 <link rel="canonical" href="${canonical}">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#F5EFE7">
+<meta name="theme-color" content="#F6EDE4">
 ${meta.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Curtain">

@@ -171,7 +171,7 @@ describe('what the result shows after a preference change (F3, COPY-2)', () => {
     const notes = embedNotes(withShoulder, regular, 'dress', priorProfile);
     expect(notes).toContain('Loose at the waist — consider a size down');
     expect(notes.join(' ')).not.toMatch(/shoulder|remeasure|tie broken|sizingNotes/i);
-    expect(notes).toContain('Add your bust and waist measurements under Edit my measurements for a more confident result');
+    expect(notes).toContain('Add your chest and waist measurements under Edit my measurements for a more confident result');
   });
 });
 

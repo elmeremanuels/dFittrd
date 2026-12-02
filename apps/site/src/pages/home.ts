@@ -28,7 +28,7 @@ export const home: Page = {
       </div>
     </div>
     <div class="hero__copy">
-      <p class="standfirst">Curtain adds a <em>Try it on</em> button to your product pages. Shoppers answer three quick questions and get a size from your own size chart, with the fit at bust, waist and hips. Their measurements never leave their phone.</p>
+      <p class="standfirst">Curtain adds a <em>Try it on</em> button to your product pages. Shoppers answer three quick questions and get a size from your own size chart, with the fit at chest, waist and hips. Their measurements never leave their phone.</p>
       <div class="btn-row">${button('/waitlist/', 'Join the waitlist')}${button('/how-it-works/', 'See how it works', 'secondary')}</div>
       <p class="micro">For Shopify and WooCommerce · Now in pilot</p>
       <nav class="hero__index" aria-label="In this issue">

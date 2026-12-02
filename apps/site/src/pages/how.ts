@@ -1,4 +1,5 @@
 import { em, html, type SafeHtml } from '../lib/html.ts';
+import { assistantNote } from '../lib/assistant.ts';
 import { chapter, DEMO_NOTE, device, ESTIMATE_CAPTION_VIEWER, marginNote, nextFig, picture, textLink } from '../lib/components.ts';
 import { closingCta } from '../lib/blocks.ts';
 import { type Page } from './types.ts';
@@ -28,7 +29,7 @@ function sizeChartCard(): SafeHtml {
     <p class="chart-card__head"><span>Women · body chart</span><span>AU · cm</span></p>
     <table class="chart-card__table">
       <caption class="visually-hidden">Example AU women's body chart in centimetres</caption>
-      <thead><tr><th scope="col">Size</th><th scope="col">Bust</th><th scope="col">Waist</th><th scope="col">Hip</th></tr></thead>
+      <thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead>
       <tbody>${rows.map(([sz, b, w, h]) => html`<tr${sz === '12' ? html` class="is-hit"` : ''}><th scope="row">${sz}</th><td>${b}</td><td>${w}</td><td>${h}</td></tr>`)}</tbody>
     </table>
     <p class="chart-card__foot"><span>Describes</span> the body a size fits · ease set per garment</p>
@@ -61,14 +62,14 @@ export const how: Page = {
     ${row(
       '02',
       'About you, in a few taps.',
-      html`<p>Height, weight and fit preference: snug, regular or relaxed. Metric or imperial. Shoppers who know their bust, waist and hips can add them, and say whether they used a tape.</p><p>An optional camera scan can estimate measurements instead. It runs entirely in the browser; the camera frames are never stored or uploaded.</p>`,
+      html`<p>Height, weight and fit preference: snug, regular or relaxed. Metric or imperial. Shoppers who know their chest, waist and hip measurements can add them, and say whether they used a tape.</p><p>An optional camera scan can estimate measurements instead. It runs entirely in the browser; the camera frames are never stored or uploaded.</p>`,
       device('product/mobile-04-about-you-filled', { device: 'phone', caption: 'The “About you” step.' }),
       true,
     )}
     ${row(
       '03',
       'A size, and why.',
-      html`<p>Curtain recommends a size from your size chart. It shows how that size fits at bust, waist and hips, how confident it is, and your own size table with that size highlighted. Shoppers can flip to the size either side and see the difference.</p><p>When they only give height and weight, the confidence says so honestly.</p>${marginNote(html`The small figure on the result screen is an estimate too, and is labelled as one.`)}`,
+      html`<p>Curtain recommends a size from your size chart. It shows how that size fits at chest, waist and hips, how confident it is, and your own size table with that size highlighted. Shoppers can flip to the size either side and see the difference.</p><p>When they only give height and weight, the confidence says so honestly.</p>${marginNote(html`The small figure on the result screen is an estimate too, and is labelled as one.`)}`,
       device('product/desktop-05-size-result-dialog', { device: 'bare', caption: 'The result: a size, a fit score, the fit per point.' }),
     )}
     ${row(
@@ -126,6 +127,7 @@ export const how: Page = {
     <div><dt>Templates</dt><dd>Women's body charts for AU, UK, EU and US. Men's, kids' and other categories need your own chart for now.</dd></div>
     <div><dt>Shopper language</dt><dd>English, with Dutch available.</dd></div>
   </dl>
+  ${assistantNote()}
 </section>
 ${closingCta('Want it on your *product pages?*')}
 `,

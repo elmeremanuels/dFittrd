@@ -49,7 +49,7 @@ function snapshot(canvas: HTMLCanvasElement): string {
   out.width = 768;
   out.height = 1152;
   const ctx = out.getContext('2d')!;
-  ctx.fillStyle = '#f4efe8';
+  ctx.fillStyle = '#f6ede4';
   ctx.fillRect(0, 0, 768, 1152);
   const sh = (w * 3) / 2;
   ctx.drawImage(canvas, (W - w) / 2, H - Math.min(H, sh), w, Math.min(H, sh), 0, 0, 768, 1152);
@@ -85,6 +85,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   const back = (): void => {
     photo.hidden = true;
     root.classList.remove('is-photo');
+    if (tip) tip.hidden = true;
     items.forEach((b) => b.setAttribute('aria-pressed', 'false'));
     chosen = null;
     if (render) render.disabled = true;
@@ -98,9 +99,72 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     if (!keepStatus) say('');
   };
 
+  // The shopping assistant, as an example: plain sentences from the sliders and the shop's size range, and one
+  // "you may also like" from this rail with the reason. Text only; "Hide tips" is remembered on this device.
+  const tip = rail.querySelector<HTMLElement>('[data-wear-tip]');
+  const tipBody = tip?.querySelector<HTMLElement>('[data-tip-body]');
+  const tipHide = tip?.querySelector<HTMLButtonElement>('[data-tip-hide]');
+  const TIP_KEY = 'curtain.site.tips.hidden';
+  let tipsHidden = false;
+  try {
+    tipsHidden = localStorage.getItem(TIP_KEY) === '1';
+  } catch {
+    /* private mode */
+  }
+  const syncTipToggle = (): void => {
+    if (tipBody) tipBody.hidden = tipsHidden;
+    if (tipHide) {
+      tipHide.textContent = tipsHidden ? 'Show tips' : 'Hide tips';
+      tipHide.setAttribute('aria-expanded', String(!tipsHidden));
+    }
+  };
+  tipHide?.addEventListener('click', () => {
+    tipsHidden = !tipsHidden;
+    try {
+      if (tipsHidden) localStorage.setItem(TIP_KEY, '1');
+      else localStorage.removeItem(TIP_KEY);
+    } catch {
+      /* private mode */
+    }
+    syncTipToggle();
+  });
+  const showTip = (btn: HTMLButtonElement): void => {
+    if (!tip) return;
+    const [min, max] = (btn.dataset.sizes ?? '8-16').split('-').map(Number) as [number, number];
+    const b = host.read();
+    const steps = (((b.bust ?? 95) - 85) + ((b.waist ?? 77.5) - 67.5) + ((b.hip ?? 104) - 94)) / 3 / 5;
+    const au = Math.max(6, Math.min(26, 8 + 2 * Math.round(steps)));
+    const kind = (btn.querySelector('.st-wear__kind')?.textContent ?? 'item').toLowerCase();
+    const sizeLine = tip.querySelector<HTMLElement>('[data-tip-size]');
+    const alsoLine = tip.querySelector<HTMLElement>('[data-tip-also]');
+    const also = items.find((x) => x.dataset.wearItem === btn.dataset.also);
+    const alsoName = also?.querySelector('.st-wear__name')?.textContent ?? '';
+    if (sizeLine)
+      sizeLine.textContent =
+        au > max
+          ? `Your sliders are closest to AU ${au}. This ${kind} goes up to AU ${max}, so it would be tight on you; the shop’s other pieces go up to AU 16.`
+          : au < min
+            ? `Your sliders are closest to AU ${au}. This ${kind} starts at AU ${min}: pick ${min}, it will have some room.`
+            : `Your sliders are closest to AU ${au}. This ${kind} comes in AU ${min} to ${max}: pick ${au}.`;
+    if (alsoLine) {
+      alsoLine.textContent = '';
+      if (also && alsoName) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'st-tip__link';
+        go.textContent = alsoName;
+        go.addEventListener('click', () => also.click());
+        alsoLine.append('You may also like the ', go, `: ${btn.dataset.why ?? ''}.`);
+      }
+    }
+    tip.hidden = false;
+    syncTipToggle();
+  };
+
   items.forEach((btn) =>
     btn.addEventListener('click', () => {
       if (busy) return;
+      showTip(btn);
       chosen = btn.dataset.wearItem ?? null;
       items.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       if (render) render.disabled = !chosen;

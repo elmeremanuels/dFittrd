@@ -22,6 +22,9 @@ import { SizeChartTable } from './SizeChartTable';
 import { embedStrings, parts } from './strings';
 import type { Units } from './units';
 import { avatarSkinFlag, maleShapeFlag } from './look';
+import { assistantTips } from './assistant';
+import { AssistantTips } from './AssistantTips';
+import type { AssistantPair } from '@curtain/schema';
 
 const TABS = ['fit', 'chart'] as const;
 type TabKey = (typeof TABS)[number];
@@ -76,6 +79,8 @@ export interface ResultScreenProps {
    * `blob:` URL of this page; never sent.
    */
   face?: { url: string; label: string } | null;
+  /** The shopping assistant, when the shop has it on (`TryResolveResponse.assistant`); absent: no tips. */
+  assistant?: { pairsWith: readonly AssistantPair[] } | undefined;
 }
 
 export function ResultScreen({
@@ -102,6 +107,7 @@ export function ResultScreen({
   avatarLabel,
   figure = 'female',
   face = null,
+  assistant,
 }: ResultScreenProps): ReactNode {
   const { fit, userBody } = embedFit;
   const t = embedStrings().result;
@@ -119,6 +125,10 @@ export function ResultScreen({
   );
   // The size on screen cannot be worn on this body (the size advice): the figure shows the body alone and this says why.
   const figureBlock = useMemo(() => notDrawnNote(fit, selected), [fit, selected]);
+  const tips = useMemo(
+    () => (assistant ? assistantTips({ fit, advice, selected, audience: garment.audience, pairsWith: assistant.pairsWith }) : []),
+    [assistant, fit, advice, selected, garment.audience],
+  );
   // The sticky "Choose size" bar lies over the bottom of the window. Its height goes to the figure
   // as `--estimate-clear`, so the figure's estimate label stays above the bar (AGENTS.md rule 3).
   const [setBar, barHeight] = useElementHeight<HTMLDivElement>();
@@ -361,6 +371,7 @@ export function ResultScreen({
               ) : null}
             </section>
           ) : null}
+          <AssistantTips tips={tips} />
         </div>
         </div>
         <div role="tabpanel" id={`${tabsId}-panel-chart`} aria-labelledby={`${tabsId}-tab-chart`} hidden={tab !== 'chart'}>

@@ -597,6 +597,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         chooseFallback={chooseFallback}
         currentVariantSize={context.currentVariantSize}
         stretchAssumed={data.stretchAssumed === true}
+        assistant={data.assistant}
         avatarRef={avatarRef}
         units={units}
         onUnits={changeUnits}

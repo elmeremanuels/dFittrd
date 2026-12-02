@@ -2,6 +2,7 @@ import { em, html, type SafeHtml } from '../lib/html.ts';
 import { chapter, figure, lookbook } from '../lib/components.ts';
 import { site } from '../data/site.ts';
 import { wardrobe, wardrobeSizes } from '../data/wardrobe.ts';
+import { assistantNote } from '../lib/assistant.ts';
 import { type Page } from './types.ts';
 
 /**
@@ -44,7 +45,7 @@ const road: Checkpoint[] = [
     title: 'Size advice, built and tested',
     text: 'The “Try it on” button, a size from the shop’s own chart, on Shopify and WooCommerce.',
     items: [
-      { state: 'done', text: 'Fit engine on the shopper’s phone: a size and the fit at bust, waist and hip, with a check that a pull-on garment goes over the hips.' },
+      { state: 'done', text: 'Fit engine on the shopper’s phone: a size and the fit at chest, waist and hips, with a check that a pull-on garment goes over the hips.' },
       { state: 'done', text: 'The overlay: About you, an optional camera scan that stays on the phone, and “Choose size” that sets the size in the shop’s own form.' },
       { state: 'done', text: 'Shopify: theme block and an admin page with a setup checklist, chart builder, garment tape and the fabric form.' },
       { state: 'done', text: 'WooCommerce: the plugin, tested on a real WordPress with PHP 8.1 to 8.5.' },
@@ -205,12 +206,12 @@ interface Slider {
 /** Defaults: AU 12 of the AU body chart (docs/research/au-size-chart.md), 168 cm, 39 cm shoulders. */
 const sliders: Slider[] = [
   { name: 'heightCm', label: 'Height', min: 150, max: 190, value: 168 },
-  { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 46, value: 39 },
-  { name: 'bust', label: 'Bust', min: 76, max: 130, value: 95 },
+  { name: 'shoulderCm', label: 'Shoulder width', min: 34, max: 46, value: 39 },
+  { name: 'bust', label: 'Chest', min: 76, max: 130, value: 95 },
   { name: 'waist', label: 'Waist', min: 58, max: 120, value: 77.5 },
-  { name: 'hip', label: 'Hip / seat', min: 84, max: 136, value: 104 },
-  { name: 'thigh', label: 'Thigh', min: 44, max: 80, value: 59.5 },
-  { name: 'calf', label: 'Calf', min: 28, max: 48, value: 36 },
+  { name: 'hip', label: 'Hips', min: 84, max: 136, value: 104 },
+  { name: 'thigh', label: 'Upper legs', min: 44, max: 80, value: 59.5 },
+  { name: 'calf', label: 'Lower legs', min: 28, max: 48, value: 36 },
 ];
 
 /** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders, and the
@@ -296,11 +297,18 @@ function wardrobeRail(): SafeHtml {
     <p class="micro">Six garments from a real shop’s rail. Tap one to see it photo-real on the size figure closest to your sliders.</p>
     <div class="st-wear__grid" role="group" aria-label="Garments">
       ${wardrobe.map(
-        (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" aria-pressed="false">
+        (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" data-sizes="${g.sizes.join('-')}" data-also="${g.alsoLike.id}" data-why="${g.alsoLike.why}" aria-pressed="false">
         <img src="/img/tryon/${g.id}-thumb.webp" alt="" width="240" height="360" loading="lazy" decoding="async">
         <span class="st-wear__name">${g.name}</span><span class="st-wear__kind">${g.kind}</span>
       </button>`,
       )}
+    </div>
+    <div class="st-tip" data-wear-tip hidden>
+      <p class="st-tip__head"><span>Shopping assistant · example</span> <button type="button" class="st-tip__hide" data-tip-hide>Hide tips</button></p>
+      <div data-tip-body>
+        <p data-tip-size></p>
+        <p data-tip-also></p>
+      </div>
     </div>
     <div class="st-wear__live" data-wear-live hidden>
       <button type="button" class="st-face__btn" data-wear-render disabled>Render on my figure</button>
@@ -562,14 +570,14 @@ ${chapterBar()}
   ${lookbook('Shopper journey', [
     { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
     { id: 'product/mobile-04-about-you-filled', title: '2 · About you', text: 'Height and weight, or their own measurements. About 30 seconds.', device: 'phone' },
-    { id: 'product/mobile-05-size-result', title: '3 · Their size', text: 'A size from the shop’s chart, and how it fits at bust, waist and hip.', device: 'phone' },
+    { id: 'product/mobile-05-size-result', title: '3 · Their size', text: 'A size from the shop’s chart, and how it fits at chest, waist and hips.', device: 'phone' },
     { id: 'product/mobile-06-size-selected', title: '4 · Back in the shop', text: 'One tap selects the size. Add to cart is still the shop’s button.', device: 'phone' },
   ])}
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist, hips, thighs or calves and it is redrawn at once. Then put on a real garment and see it photo-real.</p>
+  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist, hips or legs and it is redrawn at once. Then put on a real garment and see it photo-real.</p>
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
@@ -580,6 +588,7 @@ ${chapterBar()}
       <li><strong>The photo-real finish:</strong> runs on our server, only after a yes. Nothing on this page is sent anywhere unless you press “Render on my figure”, and then only the picture of the 3D figure.</li>
     </ul>
   </aside>
+  ${assistantNote()}
 </section>
 
 <section class="section wrap st-section" id="engine" aria-labelledby="engine-h">

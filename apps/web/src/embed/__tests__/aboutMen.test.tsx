@@ -82,7 +82,7 @@ describe('men’s result', () => {
     expect(userBody.heightCm).toBe(176);
     expect(fit.recommendedSize).toBe('M');
     expect(pointLabelFor('bust', 'men')).toBe('Chest');
-    expect(pointLabelFor('bust', undefined)).toBe('Bust');
+    expect(pointLabelFor('bust', undefined)).toBe('Chest');
     const advice = adviseSize(fit, 'regular');
     expect(embedNoteList(fit, advice, 'top', profile, SYNTHETIC_MENS_TEE).map((n) => n.text).join(' ')).not.toMatch(/bust/i);
   });
@@ -106,7 +106,7 @@ describe('men’s result', () => {
     expect(fit.sizeAxes).toEqual({ waist: '34', leg: '32' });
     const leg = usablePoints(fit.perSize.find((s) => s.size === '34/30')).find((p) => p.point === 'inseam')!;
     expect(gapText(leg)).toBe('5.0 cm shorter than ideal');
-    expect(pointLabelFor('hip', 'men')).toBe('Seat');
+    expect(pointLabelFor('hip', 'men')).toBe('Hips');
   });
   it('W/L chinos: snug / relaxed and "Compare sizes" step one waist at the same leg, never the leg (review of men-m2)', () => {
     // Waists one inch apart (2.5 cm), so the neighbours are wearable [made-up chart, as the fixture].
@@ -181,7 +181,7 @@ describe('men’s result', () => {
   it('the size chart names a men’s chest and seat and shows rise and sleeve columns', () => {
     render(<SizeChartTable garment={SYNTHETIC_MENS_CHINO_WL} recommended="34/32" units="metric" />);
     const table = within(screen.getByTestId('size-chart'));
-    expect(table.getByText('Seat')).toBeTruthy();
+    expect(table.getByText('Hips')).toBeTruthy();
     expect(table.getByText('Rise')).toBeTruthy();
   });
 });

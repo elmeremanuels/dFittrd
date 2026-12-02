@@ -113,7 +113,7 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     fireEvent.click(screen.getByTestId('garment3d-open'));
     const note = await screen.findByTestId('garment3d-not-drawn');
     expect(note).toHaveAttribute('data-anchor', 'chest');
-    expect(note).toHaveTextContent('Size S is not drawn: the size advice says it does not close at the bust, where your body is 25.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
+    expect(note).toHaveTextContent('Size S is not drawn: the size advice says it does not close at the chest, where your body is 25.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
     // Straight under the view, before the size buttons (OI-137).
     expect(note.previousElementSibling).toBe(screen.getByTestId('garment3d-canvas').parentElement);
     expect(note.compareDocumentPosition(within(screen.getByTestId('garment3d')).getByRole('radiogroup')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -210,7 +210,7 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     expect(label).toHaveTextContent('You are looking at size L.');
     // the same size-ring numbers as the 2D figure, as text (route R5)
     expect(screen.getByTestId('garment3d-rings')).toHaveAccessibleName('Size rings of size L (estimate)');
-    expect(screen.getByTestId('garment3d-rings')).toHaveTextContent(/Bust/);
+    expect(screen.getByTestId('garment3d-rings')).toHaveTextContent(/Chest/);
     expect(screen.getByTestId('garment3d-rings')).toHaveTextContent(/\d cm (room|short)/);
     expect(screen.getByText(/Estimate · not measured/)).toBeInTheDocument();
   });

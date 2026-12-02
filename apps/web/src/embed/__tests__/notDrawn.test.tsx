@@ -55,7 +55,7 @@ describe('the sentence, per garment', () => {
     expect(fit.recommendedSize).toBe('16');
     const note = notDrawnNote(fit, '12')!;
     expect(note).toEqual({ reason: 'tight', point: 'bust', anchor: 'chest', shortCm: 3 });
-    expect(notDrawnSentence(note, '12', DRESS.audience, 'metric')).toBe('Size 12 is not drawn: the size advice says it does not close at the bust, where your body is 3.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
+    expect(notDrawnSentence(note, '12', DRESS.audience, 'metric')).toBe('Size 12 is not drawn: the size advice says it does not close at the chest, where your body is 3.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
     expect(notDrawnSentence(note, '12', DRESS.audience, 'imperial')).toContain('where your body is 1.2 in larger than the garment');
     // One size down is tight with 2 cm left, the own size fits: both are drawn, nothing is said.
     expect(notDrawnNote(fit, '14')).toBeNull();
@@ -117,7 +117,7 @@ describe('the 2D figure follows the same rule', () => {
     const r = render(<ResultScreen {...base} selected="12" />);
     const note = screen.getByTestId('figure-not-drawn');
     expect(note).toHaveAttribute('data-anchor', 'chest');
-    expect(note).toHaveTextContent('Size 12 is not drawn: the size advice says it does not close at the bust, where your body is 3.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
+    expect(note).toHaveTextContent('Size 12 is not drawn: the size advice says it does not close at the chest, where your body is 3.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
     expect(screen.queryByTestId('garment-layer')).toBeNull();
     // The rings of the size are still there, with the engine's own word at the bust.
     expect(screen.getByTestId('size-rings-legend')).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('the 3D view says it from the embed’s own fit result, whatever the vi
     const note = await screen.findByTestId('garment3d-not-drawn');
     expect(note).toHaveAttribute('data-anchor', 'chest');
     expect(note).toHaveAttribute('data-reason', 'tight');
-    expect(note).toHaveTextContent('Size 12 is not drawn: the size advice says it does not close at the bust, where your body is 3.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
+    expect(note).toHaveTextContent('Size 12 is not drawn: the size advice says it does not close at the chest, where your body is 3.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
     // The viewer got the embed's own fit result: it hides the size by the same reading.
     expect((mountGarmentView.mock.calls[0]![1] as unknown as { fit: unknown }).fit).toBe(fit);
     // OI-105: it rides above the "Choose size" bar while its place under the view is out of sight

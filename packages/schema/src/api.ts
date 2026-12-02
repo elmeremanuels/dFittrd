@@ -253,8 +253,21 @@ export const TryResolveResponseSchema = z.object({
    * stretch was not taken into account. Absent: the stretch comes from the shop.
    */
   stretchAssumed: z.literal(true).optional(),
+  /**
+   * The shopping assistant: short, text-only tips on the result screen (the size, what the product goes with). Present
+   * only when the shop has the assistant switched on; absent: off, nothing is shown. `pairsWith` are products the shop
+   * itself links to this one (e.g. Shopify's complementary products); the assistant never invents a product.
+   */
+  assistant: z
+    .object({
+      pairsWith: z
+        .array(z.object({ name: z.string().min(1).max(200), url: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only'), kind: z.string().min(1).max(64).optional() }))
+        .max(6),
+    })
+    .optional(),
 });
 export type TryResolveResponse = z.infer<typeof TryResolveResponseSchema>;
+export type AssistantPair = NonNullable<TryResolveResponse['assistant']>['pairsWith'][number];
 
 /**
  * GET /v1/peek?shop&product&page (device JWT) — the size peek next to the button (apps/web

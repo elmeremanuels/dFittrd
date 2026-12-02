@@ -360,6 +360,18 @@ export interface EmbedCatalogue {
     waistOnly: (waist: string) => string;
     waistOnlyNote: string;
   };
+  /** The shopping assistant (shown only when the shop switched it on): short, text-only tips; the shopper can hide them. */
+  assistant: {
+    title: string;
+    hide: string;
+    show: string;
+    yourSize: (size: string) => string;
+    looking: (selected: string, size: string) => string;
+    closeAt: (point: string, bigger: string) => string;
+    roomAt: (point: string, smaller: string) => string;
+    pairs: string;
+    note: string;
+  };
   hero: {
     title: string;
     alt: (garment: string, size: string) => string;
@@ -433,7 +445,7 @@ const lower = (s: string): string => s.toLowerCase();
 const list = (words: string[]): string => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 
 /** A men's garment's point names that differ (slice M2). One list for the fit list, the not-drawn sentence and the 3D ring chips. */
-const POINTS_MEN: Record<string, string> = { bust: 'Chest', hip: 'Seat', length: 'Body length', shoulder: 'Shoulder width' };
+const POINTS_MEN: Record<string, string> = { bust: 'Chest', hip: 'Hips', length: 'Body length', shoulder: 'Shoulder width' };
 
 const title = 'Make the avatar look like you';
 
@@ -619,26 +631,26 @@ export const EN: EmbedCatalogue = {
     labels: {
       height: 'Height',
       weight: 'Weight',
-      bust: 'Bust / chest',
+      bust: 'Chest',
       waist: 'Waist',
-      hip: 'Hip',
-      inseam: 'Inseam',
+      hip: 'Hips',
+      inseam: 'Leg length',
       footEu: 'Shoe size (EU)',
       neck: 'Neck',
       sleeve: 'Arm length',
       shoulder: 'Shoulder width',
-      thigh: 'Thigh',
+      thigh: 'Upper leg',
     },
-    labelsMen: { bust: 'Chest', hip: 'Seat', inseam: 'Inside leg' },
+    labelsMen: { bust: 'Chest', hip: 'Hips', inseam: 'Leg length' },
     hintsMen: {
       bust: 'Round the fullest part, under the arms',
       waist: 'Round your natural waist, between the lowest rib and the hip bone',
       hip: 'Round the fullest part of the seat',
-      inseam: 'Crotch to floor, without shoes',
+      inseam: 'From the top of the inside leg to the floor, without shoes',
       neck: 'Round the base of the neck, where a collar sits',
       sleeve: 'Shoulder bone to wrist, over a bent elbow',
       shoulder: 'Across the back, shoulder bone to shoulder bone',
-      thigh: 'Round the fullest part of one thigh, just under the crotch',
+      thigh: 'Round the fullest part of one upper leg, near the top',
     },
     mensTyped: 'Neck, arm length and shoulder width are only used when you type them in. We never estimate them.',
     optional: '(optional)',
@@ -712,12 +724,12 @@ export const EN: EmbedCatalogue = {
     title: 'Size chart',
     size: 'Size',
     columns: {
-      bust: 'Bust',
+      bust: 'Chest',
       waist: 'Waist',
-      hip: 'Hip',
+      hip: 'Hips',
       shoulder: 'Shoulders',
-      thigh: 'Thigh',
-      inseam: 'Inseam',
+      thigh: 'Upper leg',
+      inseam: 'Leg length',
       footLengthCm: 'Foot length',
       footEu: 'EU size',
       neck: 'Neck',
@@ -725,7 +737,7 @@ export const EN: EmbedCatalogue = {
       length: 'Length',
       rise: 'Rise',
     },
-    columnsMen: { bust: 'Chest', hip: 'Seat' },
+    columnsMen: { bust: 'Chest', hip: 'Hips' },
     caption: (type, units) => `${type === 'body' ? 'Body measurements' : 'Garment measurements'}, in ${units === 'imperial' ? 'inches' : 'centimetres'}`,
     note: {
       body: 'The body each size is made for. Compare with your own measurements.',
@@ -735,7 +747,7 @@ export const EN: EmbedCatalogue = {
     notGiven: 'not given',
   },
   fit: {
-    points: { bust: 'Bust', waist: 'Waist', hip: 'Hip', shoulder: 'Shoulders', thigh: 'Thigh', inseam: 'Leg length', foot: 'Foot', neck: 'Neck', sleeve: 'Sleeve', length: 'Length' },
+    points: { bust: 'Chest', waist: 'Waist', hip: 'Hips', shoulder: 'Shoulders', thigh: 'Upper leg', inseam: 'Leg length', foot: 'Foot', neck: 'Neck', sleeve: 'Sleeve', length: 'Length' },
     pointsMen: POINTS_MEN,
     bands: { tight: 'Tight', snug: 'Snug', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
     asDesigned: 'as designed',
@@ -777,6 +789,17 @@ export const EN: EmbedCatalogue = {
     noneNote: 'None of the sizes fits you well. Open the fitting room to compare.',
     waistOnly: (waist) => `Waist ${waist} fits you best`,
     waistOnlyNote: 'The leg length is not checked yet. Open the fitting room to add your inside leg.',
+  },
+  assistant: {
+    title: 'Tips for this item',
+    hide: 'Hide tips',
+    show: 'Show tips',
+    yourSize: (size) => `Size ${size} is the one for you here.`,
+    looking: (selected, size) => `You are looking at size ${selected}; for you we advise ${size}.`,
+    closeAt: (point, bigger) => `It sits close at the ${point}. Prefer more room? Size ${bigger} is the alternative.`,
+    roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
+    pairs: 'Goes well with',
+    note: 'Suggestions from the shop. Your measurements are not shared.',
   },
   hero: {
     title: 'See it on me',
@@ -828,7 +851,7 @@ export const EN: EmbedCatalogue = {
     waistOnly: (waist) => `The size advice picked waist ${waist}; the leg length was not checked.`,
     looking: (size) => `You are looking at size ${size}.`,
     rings: (size) => `Size rings of size ${size} (estimate)`,
-    ringName: (key, men = false) => (men && Object.prototype.hasOwnProperty.call(POINTS_MEN, key) ? POINTS_MEN[key]! : key === 'hip' ? 'Hips' : key.charAt(0).toUpperCase() + key.slice(1)),
+    ringName: (key, men = false) => (men && Object.prototype.hasOwnProperty.call(POINTS_MEN, key) ? POINTS_MEN[key]! : key === 'hip' ? 'Hips' : key === 'bust' ? 'Chest' : key === 'thigh' ? 'Upper leg' : key.charAt(0).toUpperCase() + key.slice(1)),
     hemNote: 'The 3D drape does not show the hem width yet; see the hem ring on the figure above.',
     plainColour: 'Shown in one plain colour; the print is not drawn.',
     provenance: (size, p) => (p === 'measured' ? `Size ${size} is built from the shop’s tape.` : `Size ${size} is not on the shop’s tape; it is ${p} from the sizes that are.`),

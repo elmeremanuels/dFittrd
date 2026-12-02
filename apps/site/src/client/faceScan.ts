@@ -361,11 +361,12 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     seg.close();
     const eyeWord = iris ? eyeName(iris) : null;
     const description = [skinWords(skin), eyeWord ? `${eyeWord} eyes` : '', hairText].filter(Boolean).join(', ');
-    // Head and neck only (D19): from above the hair (a bun) to just under the chin, about two face widths wide.
-    const hx0 = Math.max(0, P(234)[0] - 0.45 * faceW);
-    const hx1 = Math.min(w, P(454)[0] + 0.45 * faceW);
+    // Head only (D19), tight: from above the hair (a bun) to just under the chin, 1.6 face widths wide, so no hand,
+    // shirt or background goes along (a wide crop was once pasted into the render whole).
+    const hx0 = Math.max(0, P(234)[0] - 0.3 * faceW);
+    const hx1 = Math.min(w, P(454)[0] + 0.3 * faceW);
     const hy0 = Math.max(0, P(10)[1] - 0.8 * faceH);
-    const hy1 = Math.min(h, P(152)[1] + 0.35 * faceH);
+    const hy1 = Math.min(h, P(152)[1] + 0.12 * faceH);
     const hs = Math.min(1, 640 / Math.max(hx1 - hx0, hy1 - hy0));
     const [hc, hctx] = canvasOf(Math.round((hx1 - hx0) * hs), Math.round((hy1 - hy0) * hs));
     hctx.drawImage(canvas, hx0, hy0, hx1 - hx0, hy1 - hy0, 0, 0, hc.width, hc.height);

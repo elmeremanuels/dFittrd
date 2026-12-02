@@ -98,24 +98,32 @@ async function normalisedMask(src: string): Promise<Uint8Array | null> {
 }
 
 /** Outline overlap of two renders, and the torso band (35–60 % of the height, the middle of the width) ratio. */
-export async function shapeKept(maskA: string, maskB: string): Promise<{ iou: number; torso: number }> {
+export async function shapeKept(maskA: string, maskB: string): Promise<{ iou: number; torso: number; neck: number }> {
   const [a, b] = await Promise.all([normalisedMask(maskA), normalisedMask(maskB)]);
-  if (!a || !b) return { iou: 0, torso: 0 };
+  if (!a || !b) return { iou: 0, torso: 0, neck: 9 };
   let inter = 0;
   let uni = 0;
   let ta = 0;
   let tb = 0;
+  // The neck band (10–17.5 % of the height): a face photo pasted in whole, shirt and shoulders and all, widens it
+  // (1.9× in the failure of 3 Dec 2026; a good render with real hair 1.4×).
+  let na = 0;
+  let nb = 0;
   for (let i = 0; i < a.length; i++) {
     if (a[i] && b[i]) inter++;
     if (a[i] || b[i]) uni++;
     const y = Math.floor(i / 320);
     const x = i % 320;
+    if (y >= 40 && y < 70) {
+      na += a[i]!;
+      nb += b[i]!;
+    }
     if (y > 140 && y < 240 && x > 96 && x < 224) {
       ta += a[i]!;
       tb += b[i]!;
     }
   }
-  return { iou: uni ? inter / uni : 0, torso: ta ? tb / ta : 0 };
+  return { iou: uni ? inter / uni : 0, torso: ta ? tb / ta : 0, neck: na ? nb / na : 9 };
 }
 
 export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
@@ -275,11 +283,11 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       for (let attempt = 0; attempt < 2 && !final; attempt++) {
         say(face ? 'Making it a photo of you…' : 'Making it photo-real…');
         const person = await step({ op: 'person', image: dressed, description: look?.description ?? '', ...(face ? { face } : {}) });
-        const real = await step({ op: 'skin', image: person });
+        const real = await step({ op: 'skin', image: person, description: look?.description ?? '', ...(face ? { face } : {}) });
         say('Checking that your shape was kept…');
         const [ma, mb] = await Promise.all([step({ op: 'segment', image: dressed }), step({ op: 'segment', image: real })]);
         const kept = await shapeKept(ma, mb);
-        if (kept.iou >= 0.88 && kept.torso >= 0.94) final = real;
+        if (kept.iou >= 0.88 && kept.torso >= 0.94 && kept.neck <= 1.7) final = real;
       }
       if (final) {
         show(final, face ? 'you, rendered just now' : 'your figure, rendered just now', 'Your figure in the garment, photo-real estimate');

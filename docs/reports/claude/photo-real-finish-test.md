@@ -72,3 +72,10 @@ Findings:
   dressed 3D figure, never a slimmed picture.
 - Cost: about 0.15 USD and 40–50 s per render (5 calls). Caps in `render.php`: 60 calls a day, 20 per visitor per hour.
 - Still open: the last pass makes arms a little more tan than the face; the hair colour reads a bit darker than in the photo.
+
+### Head and body together (3 Dec 2026)
+The founder: the face looked pasted on (other skin tone and shadows, a real head on a generated body). The last pass now
+re-photographs neck, chest, arms, hands, legs and feet in the same light and skin as the face, with the head in
+proportion, using the face crop as the skin reference (outline kept: IoU 0.96). One run pasted the whole face photo in,
+hand and shirt included: the crop is now head only (1.6 face widths, to just under the chin), and the browser also rejects
+a result whose neck band is much wider than the figure's (1.9× in that failure, 1.4× in a good render).

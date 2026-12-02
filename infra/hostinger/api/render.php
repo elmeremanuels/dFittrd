@@ -39,9 +39,14 @@ const PERSON_FACE = 'A real full-length studio photograph of the woman in image 
 const PERSON_TEXT = 'A real full-length studio photograph of a woman with %s. She wears exactly the garment from image 1 with its exact print, colours and cut, '
     . 'and stands exactly like the figure in image 1: same pose with arms slightly away from the body, same body shape and width, same proportions, '
     . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Natural skin texture, soft even light.';
-const SKIN = 'Turn this into a real photograph. Keep everything exactly as it is: the woman\'s face, identity and expression, her hair, the garment with its exact print, '
-    . 'colours, cut and length, her body shape and width, the pose, the framing with both feet visible, and the backdrop. Only make her skin real: natural skin texture '
-    . 'and natural light on her arms, hands, neck, chest, legs and feet, all exactly the same colour as her face. Do not slim or reshape anything.';
+// Bring head and body together (3 Dec 2026): one light, one skin, the head in proportion; with the face crop as the skin
+// reference it kept the outline (IoU 0.96). %s is the scan's skin words, or "her" skin when there is no scan.
+const SKIN = 'Make this one coherent real photograph of one real woman, taken with one camera in one soft studio light. Keep her face, identity, '
+    . 'expression and hair exactly. Her head is in natural proportion to her full figure. Re-photograph her neck, shoulders, chest, arms, hands, legs '
+    . 'and feet as real human skin with exactly the same %s, texture and lighting as her face: natural shadows under the chin, at the collarbones, '
+    . 'under the bust and at the elbows, real hands with knuckles and nails. Keep the garment with its exact print, colours, cut and length, her body '
+    . 'outline and width, the pose with arms slightly away from the body, both feet on the floor, and the cream backdrop exactly. Do not slim or reshape her.';
+const SKIN_FACE = ' Image 2 shows her real face and skin, for the skin tone and texture only.';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
@@ -99,7 +104,7 @@ function picture(mixed $v, int $maxBytes, int $maxSide): ?string
 $image = picture($in['image'] ?? null, 2_600_000, 2048);
 if ($image === null) reply(400, ['error' => 'image']);
 $face = null;
-if ($op === 'person' && isset($in['face'])) {
+if (($op === 'person' || $op === 'skin') && isset($in['face'])) {
     // Head and neck only: a small crop, never a full photo.
     $face = picture($in['face'], 300_000, 700);
     if ($face === null) reply(400, ['error' => 'face']);
@@ -191,7 +196,14 @@ if ($op === 'tryon') {
         'sync_mode' => true,
     ]);
 } elseif ($op === 'skin') {
-    $out = fal($key, 'fal-ai/nano-banana/edit', ['prompt' => SKIN, 'image_urls' => [$image], 'num_images' => 1, 'output_format' => 'jpeg', 'sync_mode' => true]);
+    $skinWords = preg_match('/^([a-z ,\-]*skin with [a-z ,\-]*undertone)/', $description, $mm) ? preg_replace('/ skin with /', ' skin tone with ', $mm[1]) : 'skin tone';
+    $out = fal($key, 'fal-ai/nano-banana/edit', [
+        'prompt' => sprintf(SKIN, $skinWords) . ($face !== null ? SKIN_FACE : ''),
+        'image_urls' => $face !== null ? [$image, $face] : [$image],
+        'num_images' => 1,
+        'output_format' => 'jpeg',
+        'sync_mode' => true,
+    ]);
 } else {
     $out = fal($key, 'fal-ai/birefnet/v2', ['image_url' => $image, 'model' => 'General Use (Light)', 'operating_resolution' => '1024x1024', 'output_format' => 'png', 'output_mask' => true, 'sync_mode' => true], 'mask_image');
 }

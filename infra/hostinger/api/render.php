@@ -40,7 +40,7 @@ $keyFile = $private . '/fal.key';
 // The first line that is not empty, not a comment (#) and not the template's placeholder (infra/hostinger/fal.key.example).
 $key = '';
 foreach (is_readable($keyFile) ? (file($keyFile, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
-    $line = trim($line);
+    $line = trim(str_replace("\u{FEFF}", '', $line));
     if ($line === '' || str_starts_with($line, '#') || str_contains($line, 'PLAK-HIER')) continue;
     $key = $line;
     break;
@@ -54,7 +54,13 @@ function reply(int $code, array $body): never
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    reply(200, ['ready' => $key !== '' && function_exists('curl_init')]);
+    // Why it is not ready, in words only: no path, no part of the key.
+    $why = !is_dir($private) ? 'folder curtain-private not found next to public_html'
+        : (!file_exists($keyFile) ? 'file curtain-private/fal.key not found'
+        : (!is_readable($keyFile) ? 'fal.key cannot be read (permissions)'
+        : ($key === '' ? 'fal.key has no key line (still the placeholder?)'
+        : (!function_exists('curl_init') ? 'PHP curl is off' : null))));
+    reply(200, $why === null ? ['ready' => true] : ['ready' => false, 'reason' => $why]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, ['error' => 'method']);
 if ($key === '') reply(503, ['error' => 'not configured']);

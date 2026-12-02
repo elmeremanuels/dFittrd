@@ -1664,3 +1664,23 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-wear__face { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
 .st-wear__face[hidden] { display: none; }
 .st-wear__face input { accent-color: var(--coral-text); width: 18px; height: 18px; }
+
+/* Compact studio panel (founder, 3 Dec 2026): sliders in two columns, smaller values, tighter gaps. */
+.st-studio__panel { gap: 14px; padding: 18px; }
+.st-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+.st-sliders .st-range { gap: 0; }
+.st-sliders .st-range__value { font-size: 16px; }
+.st-sliders .st-range input[type='range'] { height: 24px; }
+.st-studio__panel .st-range__label { font-size: 10px; }
+.st-studio__panel > .micro { font-size: 12px; }
+.st-hair { gap: 6px; }
+.st-studio__panel .st-chip { padding: 6px 12px; font-size: 12px; }
+
+/* Your snapshot: the face photo sits right by the button that uses it. */
+.st-snap { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--stone); }
+.st-snap[hidden] { display: none; }
+.st-snap .st-face { padding-bottom: 0; border-bottom: 0; gap: 6px; }
+.st-snap .st-face__actions { align-items: center; }
+.st-snap .st-face__preview { width: 44px; height: 44px; }
+.st-snap .st-face__preview[hidden] { display: none; }
+.st-snap .st-face__btn { padding: 10px 16px; }

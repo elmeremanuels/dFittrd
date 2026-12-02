@@ -243,33 +243,17 @@ function figureStudio(): SafeHtml {
     <noscript><p class="st-studio__fallback">The 3D figure needs JavaScript.</p></noscript>
   </div>
   <div class="st-studio__panel" role="group" aria-label="Body measurements">
-    <div class="st-face" data-face-block hidden>
-      <p class="st-range__label">Start from a face photo</p>
-      <div class="st-face__actions">
-        <button type="button" class="st-face__btn" data-face-camera hidden>Take a photo</button>
-        <label class="st-face__btn st-face__btn--ghost"><input type="file" accept="image/*" data-face-input><span>Upload a photo</span></label>
-      </div>
-      <p class="micro">The camera shows an oval and tells you when your face is well placed and lit. Read in your browser for skin tone, hair colour, eye colour and hairstyle. The photo is not uploaded.</p>
-      <p class="st-face__status" aria-live="polite" data-face-status></p>
-      <div class="st-face__result" data-face-result hidden>
-        <img class="st-face__preview" alt="Your photo, shown only on this device" data-face-preview>
-        <dl>
-          <div><dt>Skin</dt><dd><i data-swatch="skin"></i><span data-face-text="skin"></span></dd></div>
-          <div><dt>Hair</dt><dd><i data-swatch="hair"></i><span data-face-text="hair"></span></dd></div>
-          <div><dt>Eyes</dt><dd><i data-swatch="eyes"></i><span data-face-text="eyes"></span></dd></div>
-          <div><dt>Hairstyle</dt><dd><span data-face-text="style"></span></dd></div>
-        </dl>
-      </div>
-    </div>
     <div class="st-presets" role="group" aria-label="Start from a size">
       ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}" aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
     </div>
+    <div class="st-sliders">
     ${sliders.map(
       (s) => html`<label class="st-range">
       <span class="st-range__head"><span class="st-range__label">${s.label}</span><output class="st-range__value" data-value="${s.name}">${s.value} cm</output></span>
       <input type="range" name="${s.name}" min="${s.min}" max="${s.max}" step="0.5" value="${s.value}">
     </label>`,
     )}
+    </div>
     <div class="st-hair">
       <span class="st-range__label" id="hair-label">Hair</span>
       <div class="st-presets" role="group" aria-labelledby="hair-label">
@@ -285,16 +269,44 @@ function figureStudio(): SafeHtml {
       <input type="range" name="turn" min="-180" max="180" step="1" value="0">
     </label>
     <p class="micro">Drawn in your browser from these numbers alone. The figure is an estimate built from measurements, not a photo or a scan of anyone.</p>
+    ${snapshotBlock()}
     ${wardrobeRail()}
   </div>
 </div>`;
+}
+
+/**
+ * "Your snapshot": one real photo of the shopper, made from the 3D figure's proportions with their face photo as the
+ * reference (head only, sent once, after they add it here and press the button: D19). Kept on the device, and can be
+ * sent on. Shown only where the render endpoint answers.
+ */
+function snapshotBlock(): SafeHtml {
+  return html`<div class="st-snap" data-wear-live hidden>
+    <p class="st-range__label">Your snapshot</p>
+    <p class="micro">A real photo of you, with the proportions of this figure. Add a face photo as the reference, then make the snapshot; tap a garment below to put it on.</p>
+    <div class="st-face" data-face-block hidden>
+      <div class="st-face__actions">
+        <button type="button" class="st-face__btn st-face__btn--ghost" data-face-camera hidden>Take a photo</button>
+        <label class="st-face__btn st-face__btn--ghost"><input type="file" accept="image/*" data-face-input><span>Upload a photo</span></label>
+        <img class="st-face__preview" alt="Your face photo, on this device only" data-face-preview hidden>
+      </div>
+      <p class="st-face__status" aria-live="polite" data-face-status></p>
+    </div>
+    <div class="st-face__actions">
+      <button type="button" class="st-face__btn" data-wear-render disabled>Make snapshot</button>
+      <button type="button" class="st-face__btn st-face__btn--ghost" data-snap-share hidden>Send or save</button>
+      <button type="button" class="st-tip__hide" data-wear-forget hidden>Delete snapshot</button>
+    </div>
+    <p class="st-face__status" aria-live="polite" data-wear-status></p>
+    <p class="micro">Sent once to our render service to make the photo: a picture of the 3D figure and, if you added a face photo, only your head from it. Nothing is stored there; the snapshot is kept on this device. About 40 seconds, then a few seconds per garment.</p>
+  </div>`;
 }
 
 /** "Put it on": a pilot shop's garments, photo-real on the nearest size figure (pre-made), or on this figure (live). */
 function wardrobeRail(): SafeHtml {
   return html`<div class="st-wear" data-wear data-sizes="${wardrobeSizes.join(',')}">
     <p class="st-range__label">Put it on</p>
-    <p class="micro">Six garments from a real shop’s rail. Tap one to see it photo-real on the size figure closest to your sliders.</p>
+    <p class="micro">Six garments from a real shop’s rail. Tap one to see it on your snapshot, or without one on the size figure closest to your sliders.</p>
     <div class="st-wear__grid" role="group" aria-label="Garments">
       ${wardrobe.map(
         (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" data-sizes="${g.sizes.join('-')}" data-also="${g.alsoLike.id}" data-why="${g.alsoLike.why}" aria-pressed="false">
@@ -310,15 +322,6 @@ function wardrobeRail(): SafeHtml {
         <p data-tip-also></p>
       </div>
     </div>
-    <div class="st-wear__live" data-wear-live hidden>
-      <label class="st-wear__face" data-wear-face-row hidden><input type="checkbox" data-wear-face> Use my face in the photo</label>
-      <div class="st-face__actions">
-        <button type="button" class="st-face__btn" data-wear-render disabled>Make snapshot</button>
-        <button type="button" class="st-face__btn st-face__btn--ghost" data-wear-forget hidden>Delete snapshot</button>
-      </div>
-      <p class="micro">Makes one real photo of you from this 3D figure, in a plain grey dress, kept on this device; then tap a garment to put it on. It sends a picture of the 3D figure to our render service and, with “Use my face”, your head from the face photo, once; nothing is stored there. Never the rest of your photo. About 40 seconds, then a few seconds per garment.</p>
-    </div>
-    <p class="st-face__status" aria-live="polite" data-wear-status></p>
   </div>`;
 }
 
@@ -581,12 +584,12 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist, hips or legs and it is redrawn at once. Then put on a real garment and see it photo-real.</p>
+  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Change the waist, hips or legs and it is redrawn at once. Then make a snapshot, a real photo of you with these proportions, and put a real garment on it.</p>
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
     <ul>
-      <li><strong>Face photo:</strong> read on your device for colours and an indication of hairstyle; the hairstyle is a best guess from the hair’s outline and you can change it with the buttons.</li>
+      <li><strong>Face photo:</strong> only the reference for your snapshot (your face and hair); the 3D figure is for proportions and does not change with it.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
       <li><strong>Put it on:</strong> the pictures are photo-real estimates made from our 3D figure in three sizes and the shop’s product photo. They show look and print; the size advice comes from the measurements, never from a picture.</li>
       <li><strong>The photo-real finish:</strong> runs on our server, only after a yes. Nothing on this page is sent anywhere unless you press “Make snapshot” or put a garment on your snapshot: then the picture of the 3D figure, plus the head and neck from your face photo only if you ticked “Use my face”.</li>

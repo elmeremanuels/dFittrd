@@ -163,49 +163,35 @@ export function initFigure3d(root: HTMLElement): void {
       view.setHair(type && length && colour ? ({ type, length, colour } as HairOptions) : null);
     }),
   );
+  // The face photo is only the snapshot's reference (founder, 3 Dec 2026): the figure stays a figure, for proportions.
   initFaceScan(root, (look) => {
     lastLook = look;
-    // The figure takes the scanned colour itself (a rosy fair skin is not on the Monk scale); the slider shows the nearest step.
-    if (skin) {
-      skin.value = String(Math.round(skinTFor(look.skinHex) * 100));
-      if (swatch) swatch.style.background = look.skinHex;
-    }
-    view.setLook({ skinHex: look.skinHex });
-    // Her own face on the 3D figure (still a figure, now recognisably hers): drawn from the head crop, on this device.
-    if (look.headJpeg && look.headPoints) {
-      const img = new Image();
-      const pts = look.headPoints;
-      img.onload = () => view.setPhotoFace({ image: img, ...pts });
-      img.src = look.headJpeg;
-    }
     root.dispatchEvent(new Event('curtain:face'));
-    if (look.eyeHex) view.setEyes(look.eyeHex);
-    if (look.hairHex && look.hairLength && look.hairType) {
-      view.setHair({ type: look.hairType, length: look.hairLength, colour: look.hairHex } as HairOptions);
-      root.querySelectorAll('[data-hair-choice]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    }
   });
   const turn = root.querySelector<HTMLInputElement>('input[name="turn"]');
   turn?.addEventListener('input', () => view.setYaw(Number(turn.value)));
   initWardrobe(root, {
     read,
-    // Without the drawn hair: the photo-real step draws it from the face photo or the scan's description.
-    snapshot: () => view.snapshot(1024, 1536, { hair: false }),
+    // The render's input: without the drawn hair (the photo-real step draws it from the face photo or the description)
+    // and, when there is a face photo, in its skin colour for this one still; the figure on screen does not change.
+    snapshot: () => {
+      if (lastLook) view.setLook({ skinHex: lastLook.skinHex });
+      const still = view.snapshot(1024, 1536, { hair: false });
+      if (lastLook) view.setLook({ skinHex: skinHex() });
+      return still;
+    },
     look: () => (lastLook ? { description: lastLook.description, headJpeg: lastLook.headJpeg } : null),
   });
 }
 
-const LENGTH_LABEL: Record<string, string> = { short: 'short', chin: 'chin length', shoulder: 'shoulder length', long: 'long' };
-const TYPE_LABEL: Record<string, string> = { '1': 'straight', '2A': 'wavy', '3B': 'curly', '4B': 'coily' };
 
 /** The face photo: read here, analysed by `faceScan.ts` (its own lazy chunk), never uploaded. */
 function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void {
   const input = root.querySelector<HTMLInputElement>('[data-face-input]');
   const camera = root.querySelector<HTMLButtonElement>('[data-face-camera]');
   const status = root.querySelector<HTMLElement>('[data-face-status]');
-  const result = root.querySelector<HTMLElement>('[data-face-result]');
   const preview = root.querySelector<HTMLImageElement>('[data-face-preview]');
-  if (!input || !status || !result) return;
+  if (!input || !status) return;
   root.querySelector<HTMLElement>('[data-face-block]')?.removeAttribute('hidden');
   const say = (t: string): void => {
     status.textContent = t;
@@ -216,19 +202,9 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     try {
       const { analyseFace } = await import('./faceScan.ts');
       const look = await analyseFace(source);
-      const set = (key: string, colour: string | null, text: string): void => {
-        const sw = result.querySelector<HTMLElement>(`[data-swatch="${key}"]`);
-        const tx = result.querySelector<HTMLElement>(`[data-face-text="${key}"]`);
-        if (sw) sw.style.background = colour ?? 'transparent';
-        if (tx) tx.textContent = text;
-      };
-      set('skin', look.skinHex, look.skinHex.toUpperCase());
-      set('hair', look.hairHex, look.hairHex ? look.hairHex.toUpperCase() : 'not found');
-      set('eyes', look.eyeHex, look.eyeName ?? 'not found');
-      set('style', null, look.hairLength && look.hairType ? `${TYPE_LABEL[look.hairType]}, ${LENGTH_LABEL[look.hairLength]}` : 'not found');
-      result.hidden = false;
+      if (preview) preview.hidden = false;
       apply(look);
-      say(`Done. The figure now has your skin tone, eye colour, hair colour and hairstyle. Nothing was uploaded.${look.warnings.length ? ' ' + look.warnings.join(' ') + ' The camera gives a better reading.' : ''}`);
+      say(`Photo added as the reference for your snapshot. Nothing is sent until you press “Make snapshot”.${look.warnings.length ? ' ' + look.warnings.join(' ') + ' The camera gives a better result.' : ''}`);
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
       say(

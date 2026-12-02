@@ -265,6 +265,8 @@ export interface BodyInput {
   thigh?: number;
   /** Calf girth at its fullest (cm). Absent: from the family's table at this hip girth. */
   calf?: number;
+  /** Upper-arm girth, relaxed (cm). Absent: from the family's table at this chest girth. */
+  upperArm?: number;
 }
 
 const positive = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
@@ -319,7 +321,8 @@ export function armClearanceCm(m: Mannequin): number {
 
 /**
  * The shape of a family for typed measurements. The control girths (chest, waist, hip) are the
- * typed ones. The upper rings (neck, upper arm, wrist) follow the family's table by chest girth and
+ * typed ones. The upper rings (neck, upper arm, wrist) follow the family's table by chest girth (a typed
+ * upper-arm girth replaces the table's) and
  * the leg rings by hip girth; the underbust keeps its place between chest and waist; the shoulder
  * ring moves by the difference between the typed shoulder width and the table's at that chest
  * girth; the levels scale with the height. With no measurement given it is exactly the family's
@@ -363,6 +366,13 @@ export function shapeForBody(input: BodyInput): BodyShape {
   if (typedThigh !== undefined) rings.thigh = { ...rings.thigh, circumferenceCm: typedThigh };
   if (typedCalf !== undefined) rings.calf = { ...rings.calf, circumferenceCm: typedCalf };
   if (thighK !== 1 || calfK !== 1) rings.knee = { ...rings.knee, circumferenceCm: floor('knee', rings.knee.circumferenceCm * Math.sqrt(thighK * calfK)) };
+  // A typed upper-arm girth replaces the table's; the wrist follows a little (a third of the change, as a power).
+  const typedArm = bounded('upper_arm', positive(input.upperArm));
+  if (typedArm !== undefined) {
+    const armK = typedArm / rings.upper_arm.circumferenceCm;
+    rings.upper_arm = { ...rings.upper_arm, circumferenceCm: typedArm };
+    rings.wrist = { ...rings.wrist, circumferenceCm: floor('wrist', rings.wrist.circumferenceCm * armK ** (1 / 3)) };
+  }
   // Underbust: the table's value at this chest girth, moved with the waist by the table's own share.
   const share = byChest(rows.map((s) => (s.rings.chest.circumferenceCm - s.rings.underbust.circumferenceCm) / (s.rings.chest.circumferenceCm - s.rings.waist.circumferenceCm)));
   rings.underbust = { circumferenceCm: floor('underbust', byChest(girths('underbust')) + share * (waist - byChest(girths('waist')))), aspect: aspect('underbust') };

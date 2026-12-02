@@ -1701,3 +1701,4 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .st-example__row { grid-template-columns: repeat(5, 46vw); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
   .st-example__row li { scroll-snap-align: start; }
 }
+.st-finish__next { margin-top: 56px; }

@@ -141,7 +141,8 @@ const road: Checkpoint[] = [
     text: 'A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.',
     items: [
       { state: 'open', text: 'A personal figure from the shopper’s own short video, made on the phone wherever the phone can.' },
-      { state: 'open', text: 'An optional photo-real finish of the 3D view that keeps the size difference visible.' },
+      { state: 'now', text: 'A real photo of the shopper in the shop’s garment (snapshot, then try-on), checked for shape; in test on this page.' },
+      { state: 'open', text: 'The size difference visible in that photo, from the 3D drape.' },
       { state: 'open', text: 'The aim: fewer returns for size, and less shipping back and forth.' },
     ],
   },
@@ -213,14 +214,15 @@ const sliders: Slider[] = [
   { name: 'hip', label: 'Hips', min: 84, max: 136, value: 104 },
   { name: 'thigh', label: 'Upper legs', min: 44, max: 80, value: 59.5 },
   { name: 'calf', label: 'Lower legs', min: 28, max: 48, value: 36 },
+  { name: 'upperArm', label: 'Upper arms', min: 22, max: 44, value: 29 },
 ];
 
 /** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders, and the
- * mannequin table's thigh and calf at that hip (`shapeForBody` of @curtain/mannequin). */
+ * mannequin table's thigh and calf at that hip and upper arm at that chest (`shapeForBody` of @curtain/mannequin). */
 const presets: { label: string; values: number[] }[] = [
-  { label: 'AU 8', values: [168, 39, 85, 67.5, 94, 53.5, 33.5] },
-  { label: 'AU 12', values: [168, 39, 95, 77.5, 104, 59.5, 36] },
-  { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38] },
+  { label: 'AU 8', values: [168, 39, 85, 67.5, 94, 53.5, 33.5, 26.5] },
+  { label: 'AU 12', values: [168, 39, 95, 77.5, 104, 59.5, 36, 29] },
+  { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38, 32.5] },
 ];
 
 
@@ -314,7 +316,7 @@ function snapshotBlock(): SafeHtml {
   </div>`;
 }
 
-/** "Put it on": a pilot shop's garments, photo-real on the nearest size figure (pre-made), or on this figure (live). */
+/** "Put it on": a pilot shop's garments on the shopper's snapshot (live), or pre-made on the nearest size figure where there is no render endpoint. */
 function wardrobeRail(): SafeHtml {
   return html`<div class="st-wear" data-wear data-sizes="${wardrobeSizes.join(',')}">
     <p class="st-stepname"><b>3</b> Put it on</p>
@@ -485,6 +487,30 @@ function returnsChart(): SafeHtml {
 </figure>`;
 }
 
+/** What the snapshot flow's checks measured on the worked example of section 05 (run of 3 Dec 2026; docs/reports/claude/photo-real-finish-test.md). */
+const checkRows: { what: string; waist: string; hip: string; head: string; verdict: string }[] = [
+  { what: 'Snapshot, first photo', waist: '119%', hip: '106%', head: '1.07×', verdict: 'Kept' },
+  { what: 'Snapshot, second photo', waist: '132%', hip: '113%', head: '1.33×', verdict: 'Not kept: head too large' },
+  { what: 'Coral bloom maxi on the snapshot', waist: '115%', hip: '137%', head: 'as the snapshot', verdict: 'Kept' },
+  { what: 'Mirror-work maxi on the snapshot', waist: '104%', hip: '100%', head: 'as the snapshot', verdict: 'Kept' },
+  { what: 'Palm print babydoll on the snapshot', waist: '104%', hip: '110%', head: 'as the snapshot', verdict: 'Kept' },
+];
+
+function checksTable(): SafeHtml {
+  return html`<div class="st-finish">
+  <table class="st-finish__table">
+    <caption>What the checks measured on the example in section 05 (widths against the 3D figure; head size against the body)</caption>
+    <thead><tr><th scope="col">Photo</th><th scope="col">Waist</th><th scope="col">Hips</th><th scope="col">Head</th><th scope="col">Result</th></tr></thead>
+    <tbody>${checkRows.map((r) => html`<tr><th scope="row">${r.what}</th><td>${r.waist}</td><td>${r.hip}</td><td>${r.head}</td><td>${r.verdict}</td></tr>`)}</tbody>
+  </table>
+  <ul class="st-sources">
+    <li>Shape: the photo’s width at the waist and at the hips, measured from the neck down so hair cannot shift it. A snapshot must stay between 92% and 140% of the figure at the waist and 92% and 130% at the hips (it wears a loose dress); a garment may be wider than the body but not under 86% of it.</li>
+    <li>Head: pupils are about 6.3 cm apart in every adult, so their distance against the chin-to-floor length gives the head’s size. Two photos are made at once and the one closest to 1.0 is kept; if its head is still more than a tenth off, it is scaled to size on the device.</li>
+    <li>In an earlier comparison of image models, the ones that slimmed the body measured 64% to 76% at the hips; they were dropped.</li>
+  </ul>
+</div>`;
+}
+
 /**
  * The photo-real finish (D22, pulled forward on 2 Dec 2026): our 3D view of a synthetic dress, then the same view
  * finished by an image model (fal.ai Z-Image-Turbo, image to image, Apache-2.0 weights). Each finished image passed
@@ -526,7 +552,7 @@ const chapters = [
   { id: 'shopper', num: '04', label: 'The shopper' },
   { id: 'figure', num: '05', label: 'Try it yourself' },
   { id: 'engine', num: '06', label: 'The 3D engine' },
-  { id: 'finish', num: '07', label: 'Photo-real finish' },
+  { id: 'finish', num: '07', label: 'Checked photos' },
   { id: 'workshop', num: '08', label: 'New' },
   { id: 'onboarding', num: '09', label: 'Shop setup' },
 ];
@@ -605,8 +631,8 @@ ${chapterBar()}
     <ul>
       <li><strong>Face photo:</strong> only the reference for your snapshot (your face and hair); the 3D figure is for proportions and does not change with it.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
-      <li><strong>Put it on:</strong> the pictures are photo-real estimates made from our 3D figure in three sizes and the shop’s product photo. They show look and print; the size advice comes from the measurements, never from a picture.</li>
-      <li><strong>The photo-real finish:</strong> runs on our server, only after a yes. Nothing on this page is sent anywhere unless you press “Make snapshot” or put a garment on your snapshot: then the picture of the 3D figure, plus the head and neck from your face photo only if you ticked “Use my face”.</li>
+      <li><strong>Snapshot and garments:</strong> AI-made estimates. They show look and print; the size advice comes from the measurements, never from a picture. The photo does not yet show the difference between two sizes.</li>
+      <li><strong>What is sent:</strong> nothing, unless you press “Make snapshot” or put a garment on your snapshot: then the picture of the 3D figure and only your head from the face photo, once, to our render service. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
     </ul>
   </aside>
   ${assistantNote()}
@@ -619,8 +645,11 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="finish" aria-labelledby="finish-h">
-  <div class="section-head"><div><p class="kicker">07 · Photo-real finish · in development</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('From 3D to photo, *same size.*')}</h2></div></div>
-  <p class="lead section-lead">The 3D view is exact but looks like a render. An image model can make it look like a photo, but left alone it invents: a shorter hem, a slimmer waist. So we let it finish our own 3D view, then measure the result against that view and refuse any image that moved the garment. What passes looks real and still shows the size.</p>
+  <div class="section-head"><div><p class="kicker">07 · Checked photos · in development</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('A real photo, *measured before you see it.*')}</h2></div></div>
+  <p class="lead section-lead">An image model left alone flatters and invents: a slimmer waist, a bigger head, a shorter hem. So every photo in the snapshot flow is measured against the figure it was made from, and one that changed the shape is thrown away before anyone sees it.</p>
+  ${checksTable()}
+  <h3 class="h3 st-finish__next">Next: the size itself in the photo</h3>
+  <p class="lead section-lead">The try-on shows look and print, not yet the difference between a size 12 and a size 16; that comes from our 3D drape. In this test the same kind of checks keep that difference visible when the 3D view of a test dress is finished into a photo.</p>
   ${finishSection()}
 </section>
 

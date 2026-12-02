@@ -29,6 +29,8 @@ export interface FigureBody {
   /** Thigh and calf girth (cm); absent: from the family's table at this hip. */
   thigh?: number;
   calf?: number;
+  /** Upper-arm girth, relaxed (cm); absent: from the family's table at this chest. */
+  upperArm?: number;
 }
 
 export interface FigureViewOptions {

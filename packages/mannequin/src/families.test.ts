@@ -461,6 +461,25 @@ function shoulderAt(family: 'female' | 'male', chest: number): number {
   return rows[i - 1]!.shoulderCm + (rows[i]!.shoulderCm - rows[i - 1]!.shoulderCm) * t;
 }
 
+describe('typed upper-arm girth', () => {
+  it('replaces the table\'s upper arm, moves the wrist a little, and keeps the arms clear of the torso', () => {
+    const base = shapeForBody({ family: 'female', bust: 95, waist: 77.5, hip: 104 });
+    const arm = base.rings.upper_arm.circumferenceCm;
+    const big = shapeForBody({ family: 'female', bust: 95, waist: 77.5, hip: 104, upperArm: arm + 6 });
+    expect(big.rings.upper_arm.circumferenceCm).toBeCloseTo(arm + 6, 6);
+    expect(big.rings.wrist.circumferenceCm).toBeCloseTo(base.rings.wrist.circumferenceCm * ((arm + 6) / arm) ** (1 / 3), 6);
+    for (const k of ['chest', 'waist', 'hip', 'thigh', 'calf'] as const) expect(big.rings[k].circumferenceCm).toBe(base.rings[k].circumferenceCm);
+    expect(armClearanceCm(buildMannequin(big))).toBeGreaterThanOrEqual(0.5 - 1e-6);
+    // no upper arm typed: exactly as before
+    expect(shapeForBody({ family: 'female', bust: 95, waist: 77.5, hip: 104 })).toEqual(base);
+  });
+
+  it('is held inside the plausible range', () => {
+    const s = shapeForBody({ family: 'female', bust: 95, waist: 77.5, hip: 104, upperArm: 400 });
+    expect(s.rings.upper_arm.circumferenceCm).toBeLessThan(80);
+  });
+});
+
 describe('typed thigh and calf girths', () => {
   it('replace the table ring, move the knee between them, and leave the rest of the body alone', async () => {
     const { shapeForBody } = await import('./families');

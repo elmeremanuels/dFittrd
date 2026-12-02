@@ -6,6 +6,9 @@
  * then put on that photo by the shop's try-on and kept too, so nothing is made twice. The full face photo is never sent.
  * Without the endpoint the buttons stay hidden.
  */
+import type { FaceInPhoto } from './faceScan.ts';
+import { bandsOfMask, garmentKept, headScale, headWarpWeight, snapshotKept, type Bands } from './shape.ts';
+
 interface Body {
   heightCm?: number;
   bust?: number;
@@ -43,6 +46,15 @@ export interface WardrobeHost {
 
 const RENDER_URL = '/api/render.php';
 
+/** What to tell the visitor when a step failed, from the endpoint's short error word. */
+function whyNot(e: unknown, fallback: string): string {
+  const m = String((e as Error)?.message);
+  if (m === 'busy') return 'Many people are trying this right now. Try again in a little while.';
+  if (m === 'balance') return 'The demo has used up its render budget for now. The example above shows what it makes.';
+  if (m === 'refused') return 'The photo service declined this picture. Try another face photo.';
+  return fallback;
+}
+
 async function step(body: Record<string, unknown>): Promise<string> {
   const r = await fetch(RENDER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = (await r.json().catch(() => ({}))) as { image?: string; error?: string };
@@ -59,81 +71,50 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export interface Bands {
-  waist: number;
-  hip: number;
-  /** The soles' row, as a share of the picture's height. */
-  feet: number;
-}
-
 /**
- * How large the head is against the body, 1 = in proportion. The distance between the pupils is about 6.3 cm in every
- * adult, and the chin is at about 87.5 % of the stature: the photo's chin-to-floor length gives its scale, the pupils
- * the head's. The first snapshots measured 1.25 to 1.35 (the founder: "the head is a bit too big"); a good one 1.1.
+ * A photo with its head scaled by `k` about the chin (k < 1: smaller), as a JPEG data URL. The image models make heads
+ * 15 to 35 % too large more often than not, whatever the prompt says, so the size is set here: every pixel of the head
+ * region is read from further out (`headWarpWeight`); the backdrop is plain, so nothing shows where the head was.
  */
-export function headScale(ipdPx: number, chinYPx: number, feetYPx: number, statureCm: number): number {
-  const pxPerCm = (feetYPx - chinYPx) / (0.875 * statureCm);
-  return pxPerCm > 0 ? ipdPx / (6.3 * pxPerCm) : 9;
-}
-
-/**
- * The shape check's measure: the width of the body at the waist and at the hips, as a share of the height from the neck
- * to the feet, read from a person mask. Anchored on the neck (the narrowest row just above the shoulders), not on the
- * top of the head: real hair, a bun or a fringe then cannot shift it (the first check compared whole outlines and the
- * neck zone, and refused nearly every real photo: with hair the neck zone is over twice the bald figure's; 3 Dec 2026).
- * The same code as `spikes/realism-v2/bands.py`, which calibrated it.
- */
-export function bandsOfMask(on: (x: number, y: number) => boolean, W: number, Himg: number): Bands | null {
-  let top = -1;
-  let bot = -1;
-  for (let y = 0; y < Himg; y++)
-    for (let x = 0; x < W; x++)
-      if (on(x, y)) {
-        if (top < 0) top = y;
-        bot = y;
-        break;
+function shrinkHead(im: HTMLImageElement, f: FaceInPhoto, k: number): string {
+  const W = im.naturalWidth;
+  const H = im.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(im, 0, 0);
+  const d = f.chinY - f.eyeY;
+  const x0 = Math.max(0, Math.floor(f.chinX - 2.3 * f.faceW));
+  const x1 = Math.min(W, Math.ceil(f.chinX + 2.3 * f.faceW));
+  const y1 = Math.min(H, Math.ceil(f.chinY + 0.45 * d));
+  const src = ctx.getImageData(0, 0, W, H).data;
+  const out = ctx.getImageData(x0, 0, x1 - x0, y1);
+  for (let y = 0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const dx = x - f.chinX;
+      const dy = y - f.chinY;
+      const w = headWarpWeight(dx, dy, f.faceW, d);
+      if (w <= 0) continue;
+      const sx = Math.min(W - 1.001, Math.max(0, x + w * (dx / k - dx)));
+      const sy = Math.min(H - 1.001, Math.max(0, y + w * (dy / k - dy)));
+      const ix = Math.floor(sx);
+      const iy = Math.floor(sy);
+      const fx = sx - ix;
+      const fy = sy - iy;
+      const o = 4 * (y * (x1 - x0) + (x - x0));
+      for (let ch = 0; ch < 3; ch++) {
+        const a = src[4 * (iy * W + ix) + ch]!;
+        const b = src[4 * (iy * W + ix + 1) + ch]!;
+        const e = src[4 * ((iy + 1) * W + ix) + ch]!;
+        const g = src[4 * ((iy + 1) * W + ix + 1) + ch]!;
+        out.data[o + ch] = a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + e * (1 - fx) * fy + g * fx * fy;
       }
-  const H = bot - top;
-  if (top < 0 || H < 80) return null;
-  const mid = Math.round(top + 0.5 * H);
-  const xs: number[] = [];
-  for (let x = 0; x < W; x++) if (on(x, mid)) xs.push(x);
-  if (!xs.length) return null;
-  const cx0 = xs[Math.floor(xs.length / 2)]!;
-  /** The run of mask pixels through the body's centre column on row y (arms that stand free of the torso are left out). */
-  const run = (y: number): number => {
-    let cx = cx0;
-    if (!on(cx, y)) {
-      let best = -1;
-      for (let x = 0; x < W; x++) if (on(x, y) && (best < 0 || Math.abs(x - cx0) < Math.abs(best - cx0))) best = x;
-      if (best < 0) return 0;
-      cx = best;
     }
-    let l = cx;
-    while (l > 0 && on(l - 1, y)) l--;
-    let r = cx;
-    while (r < W - 1 && on(r + 1, y)) r++;
-    return r - l + 1;
-  };
-  const w: number[] = [];
-  for (let y = top; y <= bot; y++) w.push(run(y));
-  let sh = -1;
-  for (let i = Math.round(0.05 * H); i < Math.round(0.45 * H); i++)
-    if (w[i]! > 0.2 * H) {
-      sh = i;
-      break;
-    }
-  if (sh < 0) return null;
-  let neck = Math.max(0, sh - Math.round(0.09 * H));
-  for (let i = neck; i <= sh; i++) if (w[i]! < w[neck]!) neck = i;
-  const B = w.length - 1 - neck;
-  const med = (f0: number, f1: number): number => {
-    const v = w.slice(neck + Math.round(f0 * B), neck + Math.round(f1 * B)).sort((a, b) => a - b);
-    return v.length ? v[Math.floor(v.length / 2)]! / B : 0;
-  };
-  const waist = med(0.24, 0.3);
-  const hip = med(0.36, 0.42);
-  return waist > 0 && hip > 0 ? { waist, hip, feet: bot / Himg } : null;
+  ctx.putImageData(out, x0, 0);
+  const url = c.toDataURL('image/jpeg', 0.93);
+  c.width = 0;
+  return url;
 }
 
 async function bandsOf(maskSrc: string): Promise<Bands | null> {
@@ -150,20 +131,6 @@ async function bandsOf(maskSrc: string): Promise<Bands | null> {
   const out = bandsOfMask((x, y) => d[4 * (y * W + x)]! > 128, W, c.height);
   c.width = 0;
   return out;
-}
-
-/** The snapshot (a loose t-shirt dress on the figure): never narrower than the figure, and not bulked up. */
-export function snapshotKept(figure: Bands, photo: Bands | null): boolean {
-  if (!photo) return false;
-  const waist = photo.waist / figure.waist;
-  const hip = photo.hip / figure.hip;
-  return waist >= 0.92 && waist <= 1.4 && hip >= 0.92 && hip <= 1.3;
-}
-
-/** A garment on the snapshot: any cut may be wider than the body, none may make the body narrower than the figure. */
-export function garmentKept(figure: Bands, worn: Bands | null): boolean {
-  // 0.86: the try-on's own renders of a kept body measure 0.89 to 1.1 at the hips; the slimmed ones of the bake-off 0.64 to 0.76.
-  return !!worn && worn.waist / figure.waist >= 0.86 && worn.hip / figure.hip >= 0.86;
 }
 
 export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
@@ -396,7 +363,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       if (chosen === garment) show(worn, caption, `You in the ${nameOf(garment)}, photo-real estimate`);
       sayRail('Done, and kept on this device: next time it shows at once.');
     } catch (e) {
-      sayRail(String((e as Error)?.message) === 'busy' ? 'The render service is busy for now. Try again later.' : 'That did not work this time. Tap the garment again to retry.');
+      sayRail(whyNot(e, 'That did not work this time. Tap the garment again to retry.'));
     } finally {
       busy = false;
       syncSnap();
@@ -472,6 +439,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       interface Scored {
         image: string;
         head: number;
+        im: HTMLImageElement;
+        face: FaceInPhoto | null;
       }
       /** The photos that kept the figure's shape, each with its head's size against the body (1 = in proportion). */
       const judge = async (photos: (string | Error)[]): Promise<Scored[]> => {
@@ -484,19 +453,20 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
             if (!b || !snapshotKept(ref, b)) return null;
             const im = await loadImage(image);
             const f = await faceMetrics(im).catch(() => null);
-            return { image, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1.5 };
+            return { image, im, face: f, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1.5 };
           }),
         );
         return scored.filter((x): x is Scored => !!x);
       };
-      // Kept: the photo whose head is closest to in proportion. A head more than a fifth too large earns one more try.
-      const HEAD_OK = 1.2;
+      // Kept: the photo whose head is closest to in proportion; if none kept the shape, one more try.
       let kept = await judge(first);
-      if (!kept.some((x) => x.head <= HEAD_OK)) {
+      if (!kept.length) {
         say('One more try…');
-        kept = kept.concat(await judge([await attempt()]).catch(() => []));
+        kept = await judge([await attempt()]).catch(() => []);
       }
       const best = kept.sort((a, b) => Math.abs(a.head - 1) - Math.abs(b.head - 1))[0];
+      // Then the head is set to size: scaled about the chin when it is more than a tenth off (it usually is too large).
+      if (best?.face && (best.head > 1.1 || best.head < 0.9)) best.image = shrinkHead(best.im, best.face, Math.min(1.15, Math.max(0.7, 1.03 / best.head)));
       if (!best) {
         say('The photos did not keep your shape, so none is shown. Press the button to try again.');
         return;
@@ -511,8 +481,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         await wearOnSnapshot(chosen);
       }
     } catch (e) {
-      const m = String((e as Error)?.message);
-      say(m === 'busy' ? 'The render service is busy for now. Try again later.' : m === 'refused' ? 'The photo service declined this picture. Try another face photo.' : 'The snapshot did not work this time. Try again later.');
+      say(whyNot(e, 'The snapshot did not work this time. Try again later.'));
     } finally {
       busy = false;
       syncSnap();

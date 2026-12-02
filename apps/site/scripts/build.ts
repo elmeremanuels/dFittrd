@@ -121,6 +121,8 @@ for (const f of htmlFiles) {
     const [pathPart = '', hash] = url.split('#');
     let target = join(dist, decodeURIComponent(pathPart));
     if (pathPart.endsWith('/')) target = join(target, 'index.html');
+    // The shop's try-on pictures are not in git (.tryon/): a checkout without them builds, with the warning above.
+    if (!existsSync(target) && pathPart.startsWith('/img/tryon/') && !existsSync(tryonDir)) continue;
     if (!existsSync(target)) problems.push(`${rel}: broken link ${url}`);
     else if (hash && target.endsWith('.html')) {
       const tText = target === f ? text : readFileSync(target, 'utf8');

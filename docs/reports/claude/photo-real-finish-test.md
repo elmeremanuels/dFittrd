@@ -104,3 +104,15 @@ What made it work:
 Open: the try-on step shows a fitted waist where the grey dress hung loose, so she reads a little slimmer in the garments
 (within the 0.86 limit against the figure); the head still tilts when the reference photo tilts (the camera's guide
 prevents that, an upload does not). Cost: a snapshot about 0.10 USD, a garment about 0.08 USD, each once per device.
+
+### Later on 3 Dec 2026: head size set on the device, level face crop, upper arms
+- **Head size is corrected, not only chosen.** Choosing the best of two or three photos was not enough: one run gave
+  1.25, 1.26 and worse on all three. The kept photo's head is now scaled about the chin on the device when it is more than
+  a tenth off (`shrinkHead` in `apps/site/src/client/wardrobe.ts`, field `headWarpWeight` in `shape.ts`; prototype
+  `spikes/realism-v2/shrinkhead.py`). The backdrop is plain, so no seam shows. Replayed on that run: 1.25 became about 1.03.
+- **The face crop is levelled** along the eye line before it is sent. It helps (11° to 1° in one run) but the model can
+  still tilt the head (15° in another).
+- **Upper-arm girth** is a typed measurement now (`BodyInput.upperArm` in `@curtain/mannequin`; the wrist follows by a
+  third of the change), with a slider on the page. The realistic body fits it within 0.01 cm.
+- The checks are unit-tested (`apps/site/src/client/shape.test.ts`); the site has a `test` script.
+- A checkout without `apps/site/.tryon/` builds (the link check skips those pictures and the example strip is left out).

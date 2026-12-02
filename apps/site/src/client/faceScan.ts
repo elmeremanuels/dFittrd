@@ -362,8 +362,7 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     }
     const eyeWord = iris ? eyeName(iris) : null;
     const description = [skinWords(skin), eyeWord ? `${eyeWord} eyes` : '', hairText].filter(Boolean).join(', ');
-    // Head only (D19), tight: from above the hair (a bun) to just under the chin, 1.6 face widths wide, so no hand,
-    // shirt or background goes along (a wide crop was once pasted into the render whole).
+    // Head only (D19), tight: from above the hair (a bun) to just under the chin, 1.6 face widths wide.
     const hx0 = Math.max(0, P(234)[0] - 0.3 * faceW);
     const hx1 = Math.min(w, P(454)[0] + 0.3 * faceW);
     const hy0 = Math.max(0, P(10)[1] - 0.8 * faceH);
@@ -389,7 +388,23 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
       hctx.putImageData(hd, 0, 0);
     }
     seg.close();
-    const headJpeg = hc.toDataURL('image/jpeg', 0.9);
+    // Upright: turned about the point between the eyes until the eye line is level, so a head held at an angle in the
+    // photo does not come out tilted (and pasted-looking) on a straight body. The corners that turn in are the same cream.
+    const [eA, eB] = [P(468), P(473)].sort((p, q) => p[0] - q[0]) as [[number, number], [number, number]];
+    const tilt = Math.atan2(eB[1] - eA[1], eB[0] - eA[0]);
+    let headJpeg: string;
+    if (Math.abs(tilt) > 0.035 && Math.abs(tilt) < 0.6) {
+      const [rc, rctx] = canvasOf(hc.width, hc.height);
+      rctx.fillStyle = 'rgb(246, 237, 228)';
+      rctx.fillRect(0, 0, rc.width, rc.height);
+      const px = ((eA[0] + eB[0]) / 2 - hx0) * hs;
+      const py = ((eA[1] + eB[1]) / 2 - hy0) * hs;
+      rctx.translate(px, py);
+      rctx.rotate(-tilt);
+      rctx.drawImage(hc, -px, -py);
+      headJpeg = rc.toDataURL('image/jpeg', 0.9);
+      rc.width = 0;
+    } else headJpeg = hc.toDataURL('image/jpeg', 0.9);
     hc.width = 0;
     return { skinHex: hex(skin), hairHex, eyeHex: iris ? hex(perceivedIris(iris)) : null, eyeName: eyeWord, hairLength, hairType, warnings, description, headJpeg };
   } finally {
@@ -399,21 +414,39 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
   }
 }
 
+export interface FaceInPhoto {
+  /** Distance between the pupils, px. */
+  ipd: number;
+  /** The chin, px. */
+  chinX: number;
+  chinY: number;
+  /** The eye line's height and the face's width (cheek to cheek), px. */
+  eyeY: number;
+  faceW: number;
+}
+
 /**
- * Where the face is in a full-length photo: the distance between the pupils and the chin's height, in the image's own
- * pixels. Used to check that a generated photo's head is in proportion to its body (`headScale` in wardrobe.ts).
+ * Where the face is in a full-length photo, in the image's own pixels. Used to check that a generated photo's head is in
+ * proportion to its body, and to correct it (`headScale` in shape.ts, `shrinkHead` in wardrobe.ts).
  */
-export async function faceMetrics(image: HTMLImageElement): Promise<{ ipd: number; chinY: number } | null> {
+export async function faceMetrics(image: HTMLImageElement): Promise<FaceInPhoto | null> {
   const { face } = await load();
-  const W = image.naturalWidth;
+  // The head is small in a full-length photo: read the top 40 %, the middle 60 % of the width, enlarged.
+  const x0 = Math.round(image.naturalWidth * 0.2);
+  const W = Math.round(image.naturalWidth * 0.6);
   const H = Math.round(image.naturalHeight * 0.4);
-  // The head is small in a full-length photo: read the top 40 %, enlarged.
-  const k = Math.min(3, 1600 / W);
+  const k = Math.min(4, 1500 / W);
   const [c, ctx] = canvasOf(Math.round(W * k), Math.round(H * k));
-  ctx.drawImage(image, 0, 0, W, H, 0, 0, c.width, c.height);
+  ctx.drawImage(image, x0, 0, W, H, 0, 0, c.width, c.height);
   const lm = largest(face.detect(c).faceLandmarks);
   c.width = 0;
   if (!lm) return null;
-  const P = (i: number): [number, number] => [lm[i]!.x * W, lm[i]!.y * H];
-  return { ipd: Math.hypot(P(473)[0] - P(468)[0], P(473)[1] - P(468)[1]), chinY: P(152)[1] };
+  const P = (i: number): [number, number] => [x0 + lm[i]!.x * W, lm[i]!.y * H];
+  return {
+    ipd: Math.hypot(P(473)[0] - P(468)[0], P(473)[1] - P(468)[1]),
+    chinX: P(152)[0],
+    chinY: P(152)[1],
+    eyeY: (P(468)[1] + P(473)[1]) / 2,
+    faceW: Math.hypot(P(454)[0] - P(234)[0], P(454)[1] - P(234)[1]),
+  };
 }

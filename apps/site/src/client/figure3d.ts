@@ -59,7 +59,7 @@ export function skinTFor(hex: string): number {
   return best;
 }
 
-const KEYS = ['heightCm', 'shoulderCm', 'bust', 'waist', 'hip'] as const;
+const KEYS = ['heightCm', 'shoulderCm', 'bust', 'waist', 'hip', 'thigh', 'calf'] as const;
 type Key = (typeof KEYS)[number];
 
 /** The hair from `data-hair="type,length,colour"` on the figure's root (see `HAIR_TYPES`, `HAIR_LENGTHS`, `HAIR_COLOURS`). */

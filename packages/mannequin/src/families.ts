@@ -261,6 +261,10 @@ export interface BodyInput {
   chest?: number;
   waist?: number;
   hip?: number;
+  /** Thigh girth at its fullest (cm). Absent: from the family's table at this hip girth. */
+  thigh?: number;
+  /** Calf girth at its fullest (cm). Absent: from the family's table at this hip girth. */
+  calf?: number;
 }
 
 const positive = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
@@ -351,6 +355,14 @@ export function shapeForBody(input: BodyInput): BodyShape {
   rings.hip = { circumferenceCm: hip, aspect: aspect('hip') };
   for (const id of UPPER_RINGS) rings[id] = { circumferenceCm: floor(id, byChest(girths(id))), aspect: aspect(id) };
   for (const id of LEG_RINGS) rings[id] = { circumferenceCm: floor(id, interpolate(hips, girths(id), hip)), aspect: aspect(id) };
+  // A typed thigh or calf girth replaces the table's; the knee between them moves by the geometric mean of both ratios.
+  const typedThigh = bounded('thigh', positive(input.thigh));
+  const typedCalf = bounded('calf', positive(input.calf));
+  const thighK = typedThigh === undefined ? 1 : typedThigh / rings.thigh.circumferenceCm;
+  const calfK = typedCalf === undefined ? 1 : typedCalf / rings.calf.circumferenceCm;
+  if (typedThigh !== undefined) rings.thigh = { ...rings.thigh, circumferenceCm: typedThigh };
+  if (typedCalf !== undefined) rings.calf = { ...rings.calf, circumferenceCm: typedCalf };
+  if (thighK !== 1 || calfK !== 1) rings.knee = { ...rings.knee, circumferenceCm: floor('knee', rings.knee.circumferenceCm * Math.sqrt(thighK * calfK)) };
   // Underbust: the table's value at this chest girth, moved with the waist by the table's own share.
   const share = byChest(rows.map((s) => (s.rings.chest.circumferenceCm - s.rings.underbust.circumferenceCm) / (s.rings.chest.circumferenceCm - s.rings.waist.circumferenceCm)));
   rings.underbust = { circumferenceCm: floor('underbust', byChest(girths('underbust')) + share * (waist - byChest(girths('waist')))), aspect: aspect('underbust') };

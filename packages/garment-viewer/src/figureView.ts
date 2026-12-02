@@ -26,6 +26,9 @@ export interface FigureBody {
   bust?: number;
   waist?: number;
   hip?: number;
+  /** Thigh and calf girth (cm); absent: from the family's table at this hip. */
+  thigh?: number;
+  calf?: number;
 }
 
 export interface FigureViewOptions {

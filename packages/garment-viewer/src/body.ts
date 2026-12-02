@@ -238,6 +238,9 @@ export interface BodyOptions extends Partial<BodyMeasurements> {
   shoulderCm?: number;
   /** The same measurement as `bust`; wins over it when both are given. */
   chest?: number;
+  /** Thigh and calf girth, cm (a typed body only; absent: the family's table at this hip). */
+  thigh?: number;
+  calf?: number;
 }
 
 const positive = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
@@ -259,9 +262,9 @@ export function bundleFamilyOf(anchors: { mannequin?: { family?: unknown } } | n
   return anchors?.mannequin?.family === 'male' ? 'male' : 'female';
 }
 
-/** True when the body needs `buildBody` (a typed height or shoulder width); false keeps the morphed base mesh, as before. */
+/** True when the body needs `buildBody` (a typed height, shoulder width, thigh or calf); false keeps the morphed base mesh, as before. */
 export function isTypedBody(body: BodyOptions): boolean {
-  return positive(body.heightCm) !== undefined || positive(body.shoulderCm) !== undefined;
+  return positive(body.heightCm) !== undefined || positive(body.shoulderCm) !== undefined || positive(body.thigh) !== undefined || positive(body.calf) !== undefined;
 }
 
 /** The girths of `body` with `chest` read as `bust`. */
@@ -313,7 +316,9 @@ export function buildTypedAvatar(base: Mannequin, body: BodyOptions, category: s
   const meas = sanitiseMeasurements(girthInput(body), mannequinMeasurements(base));
   const shoulderCm = positive(body.shoulderCm);
   // Without a typed height the body keeps the stature of the bundle's body, as the morphed avatar does.
-  const shown = buildBody({ family, bust: meas.bust, waist: meas.waist, hip: meas.hip, heightCm: positive(body.heightCm) ?? base.statureCm, ...(shoulderCm === undefined ? {} : { shoulderCm }) }, build);
+  const thigh = positive(body.thigh);
+  const calf = positive(body.calf);
+  const shown = buildBody({ family, bust: meas.bust, waist: meas.waist, hip: meas.hip, heightCm: positive(body.heightCm) ?? base.statureCm, ...(shoulderCm === undefined ? {} : { shoulderCm }), ...(thigh === undefined ? {} : { thigh }), ...(calf === undefined ? {} : { calf }) }, build);
   const rings = {} as Record<AnchorRing, number>;
   for (const r of shown.rings) rings[r.id] = r.circumferenceCm;
   const support: AnchorRing = category === 'bottom' ? 'waist' : 'shoulder';

@@ -207,14 +207,17 @@ const sliders: Slider[] = [
   { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 46, value: 39 },
   { name: 'bust', label: 'Bust', min: 76, max: 130, value: 95 },
   { name: 'waist', label: 'Waist', min: 58, max: 120, value: 77.5 },
-  { name: 'hip', label: 'Hip', min: 84, max: 136, value: 104 },
+  { name: 'hip', label: 'Hip / seat', min: 84, max: 136, value: 104 },
+  { name: 'thigh', label: 'Thigh', min: 44, max: 80, value: 59.5 },
+  { name: 'calf', label: 'Calf', min: 28, max: 48, value: 36 },
 ];
 
-/** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders. */
+/** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders, and the
+ * mannequin table's thigh and calf at that hip (`shapeForBody` of @curtain/mannequin). */
 const presets: { label: string; values: number[] }[] = [
-  { label: 'AU 8', values: [168, 39, 85, 67.5, 94] },
-  { label: 'AU 12', values: [168, 39, 95, 77.5, 104] },
-  { label: 'AU 16', values: [168, 39, 105, 87.5, 114] },
+  { label: 'AU 8', values: [168, 39, 85, 67.5, 94, 53.5, 33.5] },
+  { label: 'AU 12', values: [168, 39, 95, 77.5, 104, 59.5, 36] },
+  { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38] },
 ];
 
 /** Hair on the figure (`type,length,colour` of `@curtain/garment-viewer` hairOptions); the first is the default. */
@@ -535,7 +538,7 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist or the shoulders and it is redrawn at once.</p>
+  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist, hips, thighs or calves and it is redrawn at once.</p>
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>

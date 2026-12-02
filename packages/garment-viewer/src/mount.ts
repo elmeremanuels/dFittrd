@@ -677,6 +677,7 @@ function mountBaked(canvas: HTMLCanvasElement, opts: MountOptions, bake: DrapeBa
  * wherever the real shape is outside the ellipse. `canvas.dataset.body` is then `realistic-conformed`.
  */
 function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan: AvatarPlan, stage: Stage, figure: Figure, fetchFn: FetchLike, redraw: () => void, garment?: { rest: ArrayLike<number>; lift: number }): { stop(): void; garmentShown(shown: boolean): void } {
+  const category = opts.garment.category;
   canvas.dataset.body = 'procedural';
   const none = { stop() {}, garmentShown() {} };
   if (bodyShapeOf(opts.bodyShape) !== 'realistic-spike' || plan.drawn.shape.family !== 'female') return none;
@@ -710,6 +711,8 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
   let bodies: { plain: THREE.BufferGeometry; conformed: THREE.BufferGeometry | null } | null = null;
   // `realisticSkin`: the procedural skin and the studio light, put on when the body is swapped in.
   let look: { dispose(): void } | null = null;
+  // D30: the realistic body always wears the base layer (vest and briefs); the garment shown replaces what it covers.
+  let baseLayer: { setCoverage(c?: { category?: string; garmentShown?: boolean }): unknown; dispose(): void } | null = null;
   const show = (): void => {
     if (!bodies) return;
     if (hair && !hairStarted) startHair(bodies.plain, hair);
@@ -731,8 +734,10 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
       // Spike diagnostics for the comparison pictures' tag only: nothing reads these back (no fit, size or report).
       canvas.dataset.bodyGirths = mod.drawnGirthsTag(r.mesh, plan.drawn, plan.avatar.rings, plan.drawnScaleAt);
       canvas.dataset.bodyGirthsConformed = conformed ? mod.drawnGirthsTag(conformed, plan.drawn, plan.avatar.rings, plan.drawnScaleAt) : '';
-      const skin = opts.realisticSkin === true ? mod.realisticSkinOf(await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl)) : null;
-      return { plain: r.mesh, conformed, skin };
+      const asset = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
+      const skin = opts.realisticSkin === true ? mod.realisticSkinOf(asset) : null;
+      const attach = () => mod.attachBaseLayer(figure, r.mesh, asset, plan.drawn, { conformedMesh: conformed, coverage: { category, garmentShown: shown } });
+      return { plain: r.mesh, conformed, skin, attach };
     })
     .then((r) => {
       if (!live) return;
@@ -743,6 +748,7 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
         look = r.skin.apply(stage, figure);
         canvas.dataset.bodySkin = 'procedural-skin';
       }
+      if (live) baseLayer = r.attach();
       show();
       old.dispose();
     })
@@ -754,6 +760,8 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
       live = false;
       look?.dispose();
       look = null;
+      baseLayer?.dispose();
+      baseLayer = null;
       // The geometry on screen goes with the figure; the other one here.
       for (const g of bodies ? [bodies.plain, bodies.conformed] : []) if (g && g !== figure.body.geometry) g.dispose();
       hairView?.dispose();
@@ -761,6 +769,7 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
     },
     garmentShown(v) {
       shown = v;
+      baseLayer?.setCoverage({ category, garmentShown: v });
       show();
     },
   };

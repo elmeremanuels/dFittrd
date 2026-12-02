@@ -460,3 +460,23 @@ function shoulderAt(family: 'female' | 'male', chest: number): number {
   const t = (chest - rows[i - 1]!.chestCm) / (rows[i]!.chestCm - rows[i - 1]!.chestCm);
   return rows[i - 1]!.shoulderCm + (rows[i]!.shoulderCm - rows[i - 1]!.shoulderCm) * t;
 }
+
+describe('typed thigh and calf girths', () => {
+  it('replace the table ring, move the knee between them, and leave the rest of the body alone', async () => {
+    const { shapeForBody } = await import('./families');
+    const base = shapeForBody({ family: 'female', bust: 95, waist: 77.5, hip: 104 });
+    const legs = shapeForBody({ family: 'female', bust: 95, waist: 77.5, hip: 104, thigh: base.rings.thigh.circumferenceCm + 6, calf: base.rings.calf.circumferenceCm - 3 });
+    expect(legs.rings.thigh.circumferenceCm).toBeCloseTo(base.rings.thigh.circumferenceCm + 6, 6);
+    expect(legs.rings.calf.circumferenceCm).toBeCloseTo(base.rings.calf.circumferenceCm - 3, 6);
+    const k = Math.sqrt((legs.rings.thigh.circumferenceCm / base.rings.thigh.circumferenceCm) * (legs.rings.calf.circumferenceCm / base.rings.calf.circumferenceCm));
+    expect(legs.rings.knee.circumferenceCm).toBeCloseTo(base.rings.knee.circumferenceCm * k, 6);
+    for (const id of ['chest', 'waist', 'hip', 'ankle', 'neck'] as const) expect(legs.rings[id].circumferenceCm).toBeCloseTo(base.rings[id].circumferenceCm, 9);
+  });
+  it('holds a typed thigh inside the input limits', async () => {
+    const { shapeForBody } = await import('./families');
+    const huge = shapeForBody({ family: 'female', hip: 104, thigh: 400 });
+    const tiny = shapeForBody({ family: 'female', hip: 104, thigh: 1 });
+    expect(huge.rings.thigh.circumferenceCm).toBeLessThan(150);
+    expect(tiny.rings.thigh.circumferenceCm).toBeGreaterThan(20);
+  });
+});

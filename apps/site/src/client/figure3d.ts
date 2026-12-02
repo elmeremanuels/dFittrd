@@ -165,6 +165,7 @@ export function initFigure3d(root: HTMLElement): void {
       showSkin();
       view.setLook({ skinHex: skinHex() });
     }
+    if (look.eyeHex) view.setEyes(look.eyeHex);
     if (look.hairHex && look.hairLength && look.hairType) {
       view.setHair({ type: look.hairType, length: look.hairLength, colour: look.hairHex } as HairOptions);
       root.querySelectorAll('[data-hair-choice]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
@@ -212,7 +213,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
         set('style', null, look.hairLength && look.hairType ? `${TYPE_LABEL[look.hairType]}, ${LENGTH_LABEL[look.hairLength]}` : 'not found');
         result.hidden = false;
         apply(look);
-        say('Done. The figure now has your skin tone, hair colour and hairstyle. Nothing was uploaded.');
+        say('Done. The figure now has your skin tone, eye colour, hair colour and hairstyle. Nothing was uploaded.');
       } catch (e) {
         say(String((e as Error)?.message ?? e) === 'no face found' ? 'No face found. Try a well-lit photo, looking at the camera.' : 'The scan is not available in this browser right now.');
       }

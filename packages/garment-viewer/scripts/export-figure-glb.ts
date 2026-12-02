@@ -55,16 +55,16 @@ function vertexNormals(positions: ArrayLike<number>, indices: ArrayLike<number>)
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     for (const v of [a, b, c]) {
-      n[v] += nx;
-      n[v + 1] += ny;
-      n[v + 2] += nz;
+      n[v] = n[v]! + nx;
+      n[v + 1] = n[v + 1]! + ny;
+      n[v + 2] = n[v + 2]! + nz;
     }
   }
   for (let v = 0; v < n.length; v += 3) {
     const l = Math.hypot(n[v]!, n[v + 1]!, n[v + 2]!) || 1;
-    n[v] /= l;
-    n[v + 1] /= l;
-    n[v + 2] /= l;
+    n[v] = n[v]! / l;
+    n[v + 1] = n[v + 1]! / l;
+    n[v + 2] = n[v + 2]! / l;
   }
   return n;
 }

@@ -535,13 +535,12 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, hair and eyes, then change the waist or the shoulders and it is redrawn at once.</p>
+  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist or the shoulders and it is redrawn at once.</p>
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
     <ul>
       <li><strong>Face photo:</strong> read on your device for colours and an indication of hairstyle; the hairstyle is a best guess from the hair’s outline and you can change it with the buttons.</li>
-      <li><strong>Eye colour:</strong> recognised and used by the photo-real finish below; the 3D figure does not draw it yet.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
       <li><strong>The photo-real finish:</strong> runs on our server in the full product, only after the shopper says yes; the pictures in section 07 are made that way. This page sends nothing.</li>
     </ul>

@@ -13,6 +13,8 @@ import type { AvatarLook, HeadKind } from './mount';
 import type { AnchorRing } from '@curtain/anchors';
 import { hairOf, type HairOptions } from './hairOptions';
 import type { FetchBytes } from './realisticBodyLoad';
+import { createEyes, splitEyes, type EyesView } from './eyes';
+import type * as THREE from 'three';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
 
 export type FigureFrame = 'face' | 'head' | 'body';
@@ -56,6 +58,8 @@ export interface FigureViewOptions {
   realisticBodyUrl?: string;
   /** For tests: the fetch used for the asset. */
   fetch?: FetchBytes;
+  /** With the realistic body: the iris colour (`#rrggbb`; default a mid brown). A display value only. */
+  eyeHex?: string;
 }
 
 export interface FigureView {
@@ -67,6 +71,8 @@ export interface FigureView {
   setBody(body: FigureBody): void;
   /** With the realistic body: change the hair (null: bald); the figure is rebuilt with it. */
   setHair(hair: HairOptions | null): void;
+  /** With the realistic body: the iris colour (`#rrggbb`), redrawn at once. */
+  setEyes(hex: string | null): void;
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
   /** Whether a face is on the head now. */
@@ -90,6 +96,8 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   const realistic = opts.bodyShape === 'realistic' && family === 'female';
   let hair = realistic ? hairOf(opts.hair) : null;
   let lastBody: FigureBody | undefined = opts.body;
+  let eyeHex: string | null = opts.eyeHex ?? null;
+  let eyes: EyesView | null = null;
   const fetchFn: FetchBytes = opts.fetch ?? ((url) => fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }));
   canvas.dataset.body = realistic ? 'realistic-loading' : 'procedural';
   // The realistic figure is shown only when complete (body, skin, base layer, hair): until the first one is ready the
@@ -125,6 +133,14 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         skin?.addMask(g);
         next.figure.setBody(g);
         old.dispose();
+        // The eye spheres get their own white, iris and pupil (they were drawn in the skin material).
+        const split = splitEyes(r.mesh.positions, r.mesh.indices, asset.meta.bodyVertexCount);
+        const eyeView = split.eyeIndices.length ? createEyes(g.getAttribute('position') as THREE.BufferAttribute, split, eyeHex) : null;
+        if (eyeView) {
+          g.setIndex(Array.from(split.bodyIndices));
+          next.figure.group.add(eyeView.mesh);
+          made.push(eyeView);
+        }
         const base = mod.attachBaseLayer(next.figure, r.mesh, asset, next.m);
         made.push(base);
         if (hair && hairMod) {
@@ -144,6 +160,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         stage.scene.add(figure.group);
         if (skin) made.push(skin.apply(stage, figure));
         extras = made;
+        eyes = eyeView;
         apply(lastLook);
         if (!(frameNow === 'body' && opts.frameStatureCm)) frameTo(frameNow);
         canvas.dataset.body = 'realistic';
@@ -222,6 +239,11 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     },
     setFrame: (frame) => {
       frameTo(frame);
+      draw();
+    },
+    setEyes: (hex) => {
+      eyeHex = hex;
+      eyes?.setColour(hex);
       draw();
     },
     setHair: (h) => {

@@ -51,8 +51,11 @@ describe('infra/Caddyfile: the site on <domain>', () => {
   it('has a same-origin CSP: no third parties, the waitlist form may open mailto:', () => {
     const p = csp(site);
     expect(p.get('default-src')).toEqual(["'self'"]);
-    for (const d of ['script-src', 'style-src', 'font-src', 'connect-src']) expect(p.get(d)).toEqual(["'self'"]);
-    expect(p.get('img-src')).toEqual(["'self'", 'data:']);
+    for (const d of ['style-src', 'font-src', 'connect-src']) expect(p.get(d)).toEqual(["'self'"]);
+    // WebAssembly only for the status page's on-device face scan (MediaPipe from /mp/); still no third-party or inline script.
+    expect(p.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    // blob: for the shopper's own photo preview on the status page; the photo stays in the browser.
+    expect(p.get('img-src')).toEqual(["'self'", 'data:', 'blob:']);
     // Only the image crops (object-position) use a style attribute; no inline <style> or <script>.
     expect(p.get('style-src-attr')).toEqual(["'unsafe-inline'"]);
     expect(p.get('frame-ancestors')).toEqual(["'none'"]);
@@ -86,7 +89,7 @@ describe('infra/Caddyfile: the site on <domain>', () => {
   });
 
   it('every page the site build writes uses no inline script or style element the CSP would block', () => {
-    const pages = ['index.html', 'pilot/index.html', '404.html'];
+    const pages = ['index.html', 'status/index.html', '404.html'];
     const dist = join(root, 'apps/site/dist');
     // The site is built by `pnpm build:apps`, after the tests in `pnpm check`; on a fresh checkout there is nothing to read.
     if (!existsSync(join(dist, '404.html'))) return;

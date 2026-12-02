@@ -8,6 +8,7 @@
  */
 import { mountFigureView, type FigureBody, type FigureView } from '@curtain/garment-viewer/figureView';
 import type { HairOptions } from '@curtain/garment-viewer/hairOptions';
+import type { FaceLook } from './faceScan.ts';
 
 /** The 10 Monk swatches, light to deep (as `MONK_SWATCHES` of apps/web `features/capture/faceSkin.ts`). */
 const MONK = ['#F6EDE4', '#F3E7DB', '#F7EAD0', '#EADABA', '#D7BD96', '#A07E56', '#825C43', '#604134', '#3A312A', '#292420'];
@@ -40,6 +41,22 @@ export function skinHexAt(t: number): string {
   const a = MONK_LAB[lo]!;
   const b = MONK_LAB[hi]!;
   return oklabToHex([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]);
+}
+
+/** The slider position (0…1) whose colour is closest to `hex`, in OKLab. */
+export function skinTFor(hex: string): number {
+  const target = hexToOklab(hex);
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i <= 100; i++) {
+    const c = hexToOklab(skinHexAt(i / 100));
+    const d = Math.hypot(c[0] - target[0], c[1] - target[1], c[2] - target[2]);
+    if (d < bestD) {
+      bestD = d;
+      best = i / 100;
+    }
+  }
+  return best;
 }
 
 const KEYS = ['heightCm', 'shoulderCm', 'bust', 'waist', 'hip'] as const;
@@ -142,6 +159,66 @@ export function initFigure3d(root: HTMLElement): void {
       view.setHair(type && length && colour ? ({ type, length, colour } as HairOptions) : null);
     }),
   );
+  initFaceScan(root, (look) => {
+    if (skin) {
+      skin.value = String(Math.round(skinTFor(look.skinHex) * 100));
+      showSkin();
+      view.setLook({ skinHex: skinHex() });
+    }
+    if (look.hairHex && look.hairLength && look.hairType) {
+      view.setHair({ type: look.hairType, length: look.hairLength, colour: look.hairHex } as HairOptions);
+      root.querySelectorAll('[data-hair-choice]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    }
+  });
   const turn = root.querySelector<HTMLInputElement>('input[name="turn"]');
   turn?.addEventListener('input', () => view.setYaw(Number(turn.value)));
 }
+
+const LENGTH_LABEL: Record<string, string> = { short: 'short', chin: 'chin length', shoulder: 'shoulder length', long: 'long' };
+const TYPE_LABEL: Record<string, string> = { '1': 'straight', '2A': 'wavy', '3B': 'curly', '4B': 'coily' };
+
+/** The face photo: read here, analysed by `faceScan.ts` (its own lazy chunk), never uploaded. */
+function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void {
+  const input = root.querySelector<HTMLInputElement>('[data-face-input]');
+  const status = root.querySelector<HTMLElement>('[data-face-status]');
+  const result = root.querySelector<HTMLElement>('[data-face-result]');
+  const preview = root.querySelector<HTMLImageElement>('[data-face-preview]');
+  if (!input || !status || !result) return;
+  root.querySelector<HTMLElement>('[data-face-block]')?.removeAttribute('hidden');
+  const say = (t: string): void => {
+    status.textContent = t;
+  };
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = async () => {
+      if (preview) preview.src = url;
+      say('Reading your photo on this device…');
+      try {
+        const { analyseFace } = await import('./faceScan.ts');
+        const look = await analyseFace(img);
+        const set = (key: string, colour: string | null, text: string): void => {
+          const sw = result.querySelector<HTMLElement>(`[data-swatch="${key}"]`);
+          const tx = result.querySelector<HTMLElement>(`[data-face-text="${key}"]`);
+          if (sw) sw.style.background = colour ?? 'transparent';
+          if (tx) tx.textContent = text;
+        };
+        set('skin', look.skinHex, look.skinHex.toUpperCase());
+        set('hair', look.hairHex, look.hairHex ? look.hairHex.toUpperCase() : 'not found');
+        set('eyes', look.eyeHex, look.eyeName ?? 'not found');
+        set('style', null, look.hairLength && look.hairType ? `${TYPE_LABEL[look.hairType]}, ${LENGTH_LABEL[look.hairLength]}` : 'not found');
+        result.hidden = false;
+        apply(look);
+        say('Done. The figure now has your skin tone, hair colour and hairstyle. Nothing was uploaded.');
+      } catch (e) {
+        say(String((e as Error)?.message ?? e) === 'no face found' ? 'No face found. Try a well-lit photo, looking at the camera.' : 'The scan is not available in this browser right now.');
+      }
+    };
+    img.onerror = () => say('That file is not a photo this browser can read.');
+    img.src = url;
+  });
+}
+

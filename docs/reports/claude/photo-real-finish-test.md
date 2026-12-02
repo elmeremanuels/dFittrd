@@ -30,3 +30,15 @@ and the waistline estimated; on those the checks are indicative only.
 3. Garment key fix (above), with the terracotta case as a regression test.
 4. Hair in the passes (the finished heads come out bald or with hair the model invents).
 5. Still open from the D22 plan: per-shop monthly cap, counsel on the consent copy, data region (fal publishes none).
+
+## Addendum (same day): print 1:1 by try-on, hair, and the face scan
+
+- **Print fidelity.** Image to image repaints a print (the palm print and the wildflowers came out as look-alikes). A
+  garment try-on model that takes the garment photo itself, `fal-ai/fashn/tryon/v1.6` (FASHN's hosted API through fal),
+  copied the pilot shop's prints 1:1 from their product photos onto a photo-real figure made from our 3D figure (base
+  layer and hair). It also copies what is in the photo, e.g. a hem the model lifts with her hand: pick flat-lay or
+  back photos for that. The try-on sets the look and print, not the size: joining it to the 3D drape and re-running the
+  size checks on its output is the next build step. Those images are with the founder only (not in the repository).
+- **Hair.** The finished figures now start from the realistic figure with its procedural hair, so the heads have hair.
+- **Face scan on /status/.** The site reads a face photo on the device for skin, hair and eye colour and a hairstyle
+  indication, and dresses the 3D figure with them (see docs/SITE.md). Eye colour is not drawn on the 3D figure yet.

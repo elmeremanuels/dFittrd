@@ -1582,3 +1582,22 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 @media (max-width: 639px) { .st-finish__table { font-size: 12px; } .st-finish__table th, .st-finish__table td { padding-right: 6px; } }
 .st-finish__fig .fig__frame { width: 100%; }
 .st-finish__fig .fig__frame img { object-fit: contain; }
+
+/* status page: face photo and the info box */
+.st-face { display: grid; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid var(--stone); }
+.st-face__btn { position: relative; display: inline-flex; justify-self: start; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; background: var(--ink); color: var(--cream); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.st-face__btn:hover { background: var(--ink-2); }
+.st-face__btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.st-face__btn:focus-within { outline: 2px solid var(--coral); outline-offset: 3px; }
+.st-face__status { font-size: 14px; color: var(--ink); min-height: 1.2em; }
+.st-face__result { display: grid; grid-template-columns: 72px 1fr; gap: 14px; align-items: start; }
+.st-face__result[hidden] { display: none; }
+.st-face__preview { width: 72px; height: 72px; object-fit: cover; border-radius: 50%; border: 1px solid var(--stone); }
+.st-face__result dl { display: grid; gap: 6px; }
+.st-face__result dl > div { display: grid; grid-template-columns: 80px 1fr; align-items: center; }
+.st-face__result dt { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.st-face__result dd { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.st-face__result i { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--stone); }
+.st-info { margin-top: 32px; padding: 24px 28px; border-left: 3px solid var(--coral); background: var(--paper); }
+.st-info__title { font-family: var(--serif); font-size: 22px; margin-bottom: 12px; }
+.st-info ul { display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--ink); }

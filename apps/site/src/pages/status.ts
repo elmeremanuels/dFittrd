@@ -233,6 +233,21 @@ function figureStudio(): SafeHtml {
     <noscript><p class="st-studio__fallback">The 3D figure needs JavaScript.</p></noscript>
   </div>
   <div class="st-studio__panel" role="group" aria-label="Body measurements">
+    <div class="st-face" data-face-block hidden>
+      <p class="st-range__label">Start from a face photo</p>
+      <label class="st-face__btn"><input type="file" accept="image/*" capture="user" data-face-input><span>Use a face photo</span></label>
+      <p class="micro">Read in your browser for skin tone, hair colour, eye colour and hairstyle. The photo is not uploaded.</p>
+      <p class="st-face__status" aria-live="polite" data-face-status></p>
+      <div class="st-face__result" data-face-result hidden>
+        <img class="st-face__preview" alt="Your photo, shown only on this device" data-face-preview>
+        <dl>
+          <div><dt>Skin</dt><dd><i data-swatch="skin"></i><span data-face-text="skin"></span></dd></div>
+          <div><dt>Hair</dt><dd><i data-swatch="hair"></i><span data-face-text="hair"></span></dd></div>
+          <div><dt>Eyes</dt><dd><i data-swatch="eyes"></i><span data-face-text="eyes"></span></dd></div>
+          <div><dt>Hairstyle</dt><dd><span data-face-text="style"></span></dd></div>
+        </dl>
+      </div>
+    </div>
     <div class="st-presets" role="group" aria-label="Start from a size">
       ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}" aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
     </div>
@@ -520,8 +535,17 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Change the waist or the shoulders and it is redrawn at once; pick a skin tone from light to deep.</p>
+  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, hair and eyes, then change the waist or the shoulders and it is redrawn at once.</p>
   ${figureStudio()}
+  <aside class="st-info" aria-label="What this demo does and does not do yet">
+    <p class="st-info__title">Where this demo stops, for now</p>
+    <ul>
+      <li><strong>Face photo:</strong> read on your device for colours and an indication of hairstyle; the hairstyle is a best guess from the hair’s outline and you can change it with the buttons.</li>
+      <li><strong>Eye colour:</strong> recognised and used by the photo-real finish below; the 3D figure does not draw it yet.</li>
+      <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
+      <li><strong>The photo-real finish:</strong> runs on our server in the full product, only after the shopper says yes; the pictures in section 07 are made that way. This page sends nothing.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="section wrap st-section" id="engine" aria-labelledby="engine-h">

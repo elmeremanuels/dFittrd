@@ -36,6 +36,16 @@ mkdirSync(join(dist, 'models'), { recursive: true });
 cpSync(join(bodyAsset, 'female-v1.crb'), join(dist, 'models', 'female-v1.crb'));
 cpSync(join(bodyAsset, 'PROVENANCE.md'), join(dist, 'models', 'PROVENANCE.md'));
 
+/* the face scan of /status/ (on-device MediaPipe): the wasm runtime (classic variant: it runs on the page, not in a worker) and, when fetched, the two models */
+const mpWasm = join(root, 'node_modules', '@mediapipe', 'tasks-vision', 'wasm');
+mkdirSync(join(dist, 'mp', 'wasm'), { recursive: true });
+for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) cpSync(join(mpWasm, f), join(dist, 'mp', 'wasm', f));
+const faceModels = ['face_landmarker.task', 'hair_segmenter.tflite'];
+const modelsDir = join(root, '.models');
+const haveModels = faceModels.every((f) => existsSync(join(modelsDir, f)));
+if (haveModels) for (const f of faceModels) cpSync(join(modelsDir, f), join(dist, 'mp', f));
+else console.warn('  Face scan models missing: run `pnpm --filter @curtain/site models` (the scan on /status/ then says it is not available).');
+
 /* css + js, content-hashed */
 const result = await build({
   entryPoints: { site: join(root, 'src/client/main.ts'), styles: join(root, 'src/styles/site.css') },

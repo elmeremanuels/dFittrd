@@ -13,39 +13,158 @@ import { type Page } from './types.ts';
  */
 const STATUS_DATE = '2 December 2026';
 
-type StepState = 'done' | 'now' | 'next' | 'later';
-interface Step {
+type StepState = 'done' | 'now' | 'next' | 'later' | 'horizon';
+type ItemState = 'done' | 'now' | 'open';
+interface Checkpoint {
   state: StepState;
+  /** Where it sits in the plan (the engine phases of docs/ENGINE-HANDOFF.md, the go-live steps of docs/LAUNCH-RUNBOOK.md). */
+  phase: string;
+  /** When it went live, or our estimate of when it will (see ESTIMATE_NOTE). */
+  when: string;
   title: string;
   text: string;
+  /** The steps between this checkpoint and the next one. */
+  items: { state: ItemState; text: string }[];
 }
 
-const milestones: Step[] = [
-  { state: 'done', title: 'Size advice built', text: 'The “Try it on” button, the questions and a size from the shop’s own chart, tested end to end on Shopify and WooCommerce demo shops.' },
-  { state: 'done', title: '3D engine on real garments', text: 'Five garments from a real shop processed from ordinary product photos. Two estimates passed review.' },
-  { state: 'now', title: 'Server and Shopify app', text: 'The production server and the private Shopify app are being set up.' },
-  { state: 'next', title: 'Test on a test store', text: 'A full run on a Shopify development store: install, chart, button, size, “Choose size”.' },
-  { state: 'next', title: 'First shop live', text: 'Size advice on the first live store, watched daily in its first week.' },
-  { state: 'later', title: '3D at shops', text: 'Only after the approval screen is built and a shop has approved each garment in it.' },
+/**
+ * The road from today to the dot on the horizon. Facts: docs/STATUS.md (what is built and verified),
+ * docs/LAUNCH-RUNBOOK.md (the go-live steps), docs/ENGINE-HANDOFF.md (engine phases 0 to 5 and their acceptance).
+ * Dates: the month a done checkpoint was reached; for open ones an estimate from the plan's own durations (engine
+ * phases 1 to 3 about 4 to 6 months, phase 4 about 4 to 6 weeks, phase 5 about 8 to 12 weeks; ENGINE-HANDOFF.md),
+ * counted from a first live shop in January 2027. Founder: correct them here when the plan moves. No financial figures
+ * on this page: those go on the tailored investor pages.
+ */
+const road: Checkpoint[] = [
+  {
+    state: 'done',
+    phase: 'Release 1',
+    when: 'November 2026',
+    title: 'Size advice, built and tested',
+    text: 'The “Try it on” button, a size from the shop’s own chart, on Shopify and WooCommerce.',
+    items: [
+      { state: 'done', text: 'Fit engine on the shopper’s phone: a size and the fit at bust, waist and hip, with a check that a pull-on garment goes over the hips.' },
+      { state: 'done', text: 'The overlay: About you, an optional camera scan that stays on the phone, and “Choose size” that sets the size in the shop’s own form.' },
+      { state: 'done', text: 'Shopify: theme block and an admin page with a setup checklist, chart builder, garment tape and the fabric form.' },
+      { state: 'done', text: 'WooCommerce: the plugin, tested on a real WordPress with PHP 8.1 to 8.5.' },
+      { state: 'done', text: 'Merchant console: products, monthly totals (never a person), settings.' },
+      { state: 'done', text: 'Security and privacy review of every route, and a strict content policy on every page.' },
+    ],
+  },
+  {
+    state: 'done',
+    phase: 'Engine phase 0',
+    when: 'November 2026',
+    title: '3D engine proven on real garments',
+    text: 'From ordinary product photos to a 3D estimate of the garment.',
+    items: [
+      { state: 'done', text: 'Our own mannequin in three shapes, with the measuring rings the size advice uses.' },
+      { state: 'done', text: 'Photos to a turntable video on our mannequin, then the video to a 3D garment, on rented GPUs.' },
+      { state: 'done', text: 'Five garments from a real shop processed; two passed our review, three did not and are named as such.' },
+      { state: 'done', text: 'An automatic check of nine points on every garment before a shop may approve it.' },
+      { state: 'open', text: 'Still open for this phase: the blind test with five people (can they tell size S from L, and linen from silk?).' },
+    ],
+  },
+  {
+    state: 'now',
+    phase: 'Go-live, steps 1 to 9',
+    when: 'December 2026',
+    title: 'Server and Shopify app',
+    text: 'Where we are now.',
+    items: [
+      { state: 'done', text: 'Server stack rehearsed on a test server: first deploy, upgrade, automatic rollback, backup and restore, power cut.' },
+      { state: 'done', text: 'Website ready to publish: every launch check closed.' },
+      { state: 'now', text: 'Buy the server, close to the first shop’s shoppers, and point the domain at it.' },
+      { state: 'open', text: 'GitHub settings and the first deploy, approved by hand.' },
+      { state: 'open', text: 'A check after every deploy: health, security headers, the button script, backups.' },
+    ],
+  },
+  {
+    state: 'next',
+    phase: 'Go-live, steps 10 to 12',
+    when: 'December 2026',
+    title: 'Private Shopify app on a test store',
+    text: 'A full run before any real shopper sees it.',
+    items: [
+      { state: 'open', text: 'Create the app in Shopify’s developer dashboard; deploy its settings and the theme block.' },
+      { state: 'open', text: 'About an hour on a development store: install, size chart, the button, a size, “Choose size”.' },
+      { state: 'open', text: 'First test on real phones, Android and iPhone.' },
+    ],
+  },
+  {
+    state: 'next',
+    phase: 'Go-live, steps 13 to 15',
+    when: 'January 2027',
+    title: 'First shop live',
+    text: 'Size advice on a real store.',
+    items: [
+      { state: 'open', text: 'A private install link and a 10-minute setup call: the block on the product page, the chart on its collections.' },
+      { state: 'open', text: 'The first week watched every day: every size given, every error.' },
+      { state: 'open', text: 'Measured against products without Curtain: sessions, sizes chosen, returns.' },
+    ],
+  },
+  {
+    state: 'later',
+    phase: 'Engine phases 1 to 3',
+    when: 'Q2 2027',
+    title: '3D at shops',
+    text: 'The garment in 3D on the shopper’s own figure, in the size the advice chose.',
+    items: [
+      { state: 'open', text: 'The pipeline runs by itself for dresses and tops: 20 garments end to end, at least 80% passing the automatic check.' },
+      { state: 'open', text: 'The approval screen: a shop approves or rejects each garment, and can move a waist or hem line.' },
+      { state: 'open', text: 'The realistic figure with base layer, skin and hair in the live view (in development, see the figure above).' },
+      { state: 'open', text: 'Budgets on a mid-range phone: at most 3 MB per garment, first frame within 2.5 s, 30 frames a second while turning.' },
+      { state: 'open', text: 'Each garment approved by its shop before a shopper sees it, always labelled an estimate.' },
+    ],
+  },
+  {
+    state: 'later',
+    phase: 'Engine phase 4 · listings',
+    when: 'Q3 2027',
+    title: 'More garments, more shops',
+    text: 'From the pilot to any Shopify or WooCommerce fashion shop.',
+    items: [
+      { state: 'open', text: 'Trousers, skirts, outerwear and knitwear in 3D; shoes and accessories keep size advice only.' },
+      { state: 'open', text: 'Men’s sizing and the men’s figure switched on (built, waiting for real charts).' },
+      { state: 'open', text: 'A public Shopify App Store app and the WordPress.org plugin listing.' },
+      { state: 'open', text: 'A per-shop fabric library, calibrated against real fabric and the shop’s own video.' },
+    ],
+  },
+  {
+    state: 'horizon',
+    phase: 'Engine phase 5',
+    when: 'Late 2027 onward',
+    title: 'The dot on the horizon',
+    text: 'A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.',
+    items: [
+      { state: 'open', text: 'A personal figure from the shopper’s own short video, made on the phone wherever the phone can.' },
+      { state: 'open', text: 'An optional photo-real finish of the 3D view that keeps the size difference visible.' },
+      { state: 'open', text: 'The aim: fewer returns for size, and less shipping back and forth.' },
+    ],
+  },
 ];
 
-const STATE_LABEL: Record<StepState, string> = { done: 'Done', now: 'In progress', next: 'Next', later: 'Later' };
+const STATE_LABEL: Record<StepState, string> = { done: 'Done', now: 'In progress', next: 'Next', later: 'Later', horizon: 'Horizon' };
+const checkpoints = road.filter((c) => c.state !== 'horizon');
+const doneCount = road.filter((c) => c.state === 'done').length;
 
-function milestoneTrack(): SafeHtml {
-  const done = milestones.filter((s) => s.state === 'done').length;
-  return html`<div class="st-journey" data-reveal="fade">
-  <p class="st-journey__meter"><span class="st-journey__count">${done} of ${milestones.length}</span> milestones done · one in progress</p>
-  <ol class="st-journey__track">
-    ${milestones.map(
-      (s, i) => html`<li class="st-step st-step--${s.state}">
-      <span class="st-step__dot" aria-hidden="true">${s.state === 'done' ? '✓' : String(i + 1)}</span>
-      <p class="st-step__state">${STATE_LABEL[s.state]}<span class="visually-hidden">:</span></p>
-      <h3 class="st-step__title">${s.title}</h3>
-      <p class="st-step__text">${s.text}</p>
-    </li>`,
-    )}
-  </ol>
-</div>`;
+function roadmap(): SafeHtml {
+  return html`<ol class="st-road">
+  ${road.map(
+    (c, i) => html`<li class="st-cp st-cp--${c.state}" data-reveal="fade">
+    <div class="st-cp__rail" aria-hidden="true"><span class="st-cp__dot">${c.state === 'done' ? '✓' : c.state === 'horizon' ? '' : String(i + 1)}</span></div>
+    <div class="st-cp__head">
+      <p class="st-cp__state">${c.phase}</p>
+      <p class="st-cp__when st-cp__when--${c.state === 'done' ? 'done' : 'est'}">${c.state === 'done' ? html`Done · ${c.when}` : c.state === 'now' ? html`Now · ${c.when}` : html`<span class="st-cp__est">${STATE_LABEL[c.state]} · estimate</span> ${c.when}`}</p>
+      <h3 class="st-cp__title">${c.title}</h3>
+      <p class="st-cp__text">${c.text}</p>
+    </div>
+    <ul class="st-cp__items">
+      ${c.items.map((it) => html`<li class="st-item st-item--${it.state}"><span class="visually-hidden">${it.state === 'done' ? 'Done: ' : it.state === 'now' ? 'In progress: ' : 'To do: '}</span>${it.text}</li>`)}
+    </ul>
+  </li>`,
+  )}
+</ol>`;
 }
 
 interface Stat {
@@ -221,42 +340,13 @@ function checklist(): SafeHtml {
 </div>`;
 }
 
-interface NextStep {
-  when: string;
-  title: string;
-  text: string;
-}
-
-const nextSteps: NextStep[] = [
-  { when: 'Now', title: 'Production server', text: 'Encrypted nightly backups, a rehearsed restore and one-click rollback, as rehearsed on a test server.' },
-  { when: 'Then', title: 'Private Shopify app', text: 'A custom app for the first shop, before any public App Store listing.' },
-  { when: 'Then', title: 'Full test on a development store', text: 'About an hour: install, size chart, the button, a size, “Choose size”.' },
-  { when: 'Then', title: 'First shop live', text: 'An install link and a short setup call: the block on the product page and the chart on its collections.' },
-  { when: 'First week', title: 'Watched every day', text: 'Every size given and every error, checked daily. Shops see totals in their console, never a person.' },
-  { when: 'Later', title: '3D at shops', text: 'Once the approval screen is built: a shop approves each garment, and only then does it show.' },
-];
-
-function timeline(): SafeHtml {
-  return html`<ol class="st-timeline">
-  ${nextSteps.map(
-    (s) => html`<li class="st-tl" data-reveal="fade">
-    <p class="st-tl__when">${s.when}</p>
-    <div class="st-tl__body">
-      <h3 class="h3 st-tl__title">${s.title}</h3>
-      <p>${s.text}</p>
-    </div>
-  </li>`,
-  )}
-</ol>`;
-}
-
 const chapters = [
   { id: 'glance', num: '01', label: 'At a glance' },
-  { id: 'shopper', num: '02', label: 'The shopper' },
-  { id: 'figure', num: '03', label: 'Try the 3D figure' },
-  { id: 'engine', num: '04', label: 'The 3D engine' },
-  { id: 'workshop', num: '05', label: 'New' },
-  { id: 'next', num: '06', label: 'What’s next' },
+  { id: 'road', num: '02', label: 'The road' },
+  { id: 'shopper', num: '03', label: 'The shopper' },
+  { id: 'figure', num: '04', label: 'Try the 3D figure' },
+  { id: 'engine', num: '05', label: 'The 3D engine' },
+  { id: 'workshop', num: '06', label: 'New' },
   { id: 'onboarding', num: '07', label: 'Shop setup' },
 ];
 
@@ -288,8 +378,8 @@ export const status: Page = {
     ${figure('photos/fitting-rooms', { ratio: '23', caption: 'Size advice, as if there were a fitting room.', pos: '80% 50%', eager: true, sizes: '(min-width: 1024px) 30vw, 60vw', reveal: false, figCls: 'st-hero__fig' })}
     <div class="st-hero__card" aria-hidden="true">
       <p class="kicker">Overall</p>
-      <p class="st-hero__big">${milestones.filter((s) => s.state === 'done').length}<span>/${milestones.length}</span></p>
-      <p>milestones done</p>
+      <p class="st-hero__big">${doneCount}<span>/${checkpoints.length}</span></p>
+      <p>checkpoints done</p>
     </div>
   </div>
 </section>
@@ -298,12 +388,17 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="glance" aria-labelledby="glance-h">
   <div class="section-head"><div><p class="kicker">01 · At a glance</p><h2 class="h2" id="glance-h" data-reveal="lines">${em('Built, tested, *nearly live.*')}</h2></div></div>
-  ${milestoneTrack()}
   ${statGrid()}
 </section>
 
+<section class="section wrap st-section" id="road" aria-labelledby="road-h">
+  <div class="section-head"><div><p class="kicker">02 · The road</p><h2 class="h2" id="road-h" data-reveal="lines">${em('From here to *the horizon.*')}</h2></div></div>
+  <p class="lead section-lead">${doneCount} of ${checkpoints.length} checkpoints done, one in progress. Between each checkpoint, the steps it takes; at the end, where it all leads. Dates ahead are estimates from the plan, not promises.</p>
+  ${roadmap()}
+</section>
+
 <section class="band-sand st-section" id="shopper" aria-labelledby="shopper-h">
-  <div class="wrap section-head st-journey-head"><div><p class="kicker">02 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Three taps, *one size.*')}</h2></div></div>
+  <div class="wrap section-head st-journey-head"><div><p class="kicker">03 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Three taps, *one size.*')}</h2></div></div>
   <p class="wrap lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
   ${lookbook('Shopper journey', [
     { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
@@ -314,20 +409,20 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
-  <div class="section-head"><div><p class="kicker">03 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
+  <div class="section-head"><div><p class="kicker">04 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
   <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Change the waist or the shoulders and it is redrawn at once; pick a skin tone from light to deep.</p>
   ${figureStudio()}
 </section>
 
 <section class="section wrap st-section" id="engine" aria-labelledby="engine-h">
-  <div class="section-head"><div><p class="kicker">04 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
+  <div class="section-head"><div><p class="kicker">05 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
   <p class="lead section-lead">The engine turns ordinary product photos into a 3D estimate of the garment. We ran it on five garments from a real shop’s rail and reviewed each result ourselves. 3D stays off at shops until the approval screen exists; the size advice never comes from the picture.</p>
   ${engineTable()}
 </section>
 
 <section class="night section-night st-section" id="workshop" aria-labelledby="workshop-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">05 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
+    <div class="section-head"><div><p class="kicker">06 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
     <ol class="st-work">
       ${workshop.map(
         (w, i) => html`<li class="st-work__card" data-reveal="fade">
@@ -339,11 +434,6 @@ ${chapterBar()}
       )}
     </ol>
   </div>
-</section>
-
-<section class="section wrap st-section" id="next" aria-labelledby="next-h">
-  <div class="section-head"><div><p class="kicker">06 · What’s next</p><h2 class="h2" id="next-h" data-reveal="lines">${em('The road *to launch.*')}</h2></div></div>
-  ${timeline()}
 </section>
 
 <section class="section wrap st-section st-asks-wrap" id="onboarding" aria-labelledby="onboarding-h">

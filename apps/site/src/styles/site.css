@@ -1494,3 +1494,44 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .st-engine__verdict { font-size: 15px; line-height: 1.5; }
 .st-engine__gaps { font-size: 14px; color: var(--muted); line-height: 1.5; }
 .st-hair { display: grid; gap: 10px; }
+
+/* status page: the vertical road (checkpoints, the steps between them, the horizon) */
+.st-road { position: relative; margin-top: 16px; --rail: 56px; }
+@media (min-width: 900px) { .st-road { --rail: 72px; } }
+.st-cp { position: relative; display: grid; grid-template-columns: var(--rail) 1fr; column-gap: 8px; padding-bottom: 56px; }
+@media (min-width: 900px) { .st-cp { grid-template-columns: var(--rail) minmax(0, 5fr) minmax(0, 7fr); column-gap: 32px; } }
+/* the line: solid ink where done, coral into the current checkpoint, dashed beyond */
+.st-cp::before { content: ''; position: absolute; left: calc(var(--rail) / 2 - 1px); top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.st-cp:first-child::before { top: 22px; }
+.st-cp--now::before { background: linear-gradient(var(--coral) 0 40%, transparent 40%), repeating-linear-gradient(var(--stone) 0 6px, transparent 6px 12px); }
+.st-cp--next::before, .st-cp--later::before { background: repeating-linear-gradient(var(--stone) 0 6px, transparent 6px 12px); }
+.st-cp--horizon::before { display: none; }
+.st-cp__rail { position: relative; grid-row: span 2; display: flex; justify-content: center; }
+@media (min-width: 900px) { .st-cp__rail { grid-row: auto; } }
+.st-cp__dot { position: relative; z-index: 1; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-size: 18px; background: var(--cream); border: 1px solid var(--stone); color: var(--muted); }
+.st-cp--done .st-cp__dot { background: var(--ink); border-color: var(--ink); color: var(--cream); font-family: var(--sans); font-size: 16px; }
+.st-cp--now .st-cp__dot { background: var(--coral); border-color: var(--coral); color: var(--ink); }
+.st-cp--now .st-cp__dot::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 1px solid var(--coral); animation: st-pulse 2.2s var(--ease) infinite; }
+@media (prefers-reduced-motion: reduce) { .st-cp--now .st-cp__dot::after { animation: none; } }
+.st-cp--later .st-cp__dot { border-style: dashed; }
+/* the horizon: a low sun on a horizon line */
+.st-cp--horizon .st-cp__rail { align-items: flex-start; }
+.st-cp--horizon .st-cp__dot { width: 56px; height: 28px; border-radius: 56px 56px 0 0; border: 0; border-bottom: 2px solid var(--ink); background: radial-gradient(circle at 50% 100%, var(--coral) 0 26px, transparent 27px); margin-top: 8px; }
+.st-cp__head { padding-top: 6px; }
+.st-cp__state { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.st-cp--now .st-cp__state { color: var(--coral-text); font-weight: 600; }
+.st-cp__title { font-family: var(--serif); font-size: clamp(24px, 2.4vw, 34px); font-weight: 400; line-height: 1.1; letter-spacing: -0.01em; margin: 8px 0 8px; }
+.st-cp--horizon .st-cp__title { font-style: italic; color: var(--coral-text); }
+.st-cp__text { color: var(--muted); max-width: 40ch; }
+.st-cp__items { grid-column: 2; display: grid; gap: 0; margin-top: 18px; border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+@media (min-width: 900px) { .st-cp__items { grid-column: 3; margin-top: 8px; } }
+.st-item { position: relative; padding: 12px 0 12px 30px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); font-size: 15px; line-height: 1.5; }
+.st-item::before { content: ''; position: absolute; left: 4px; top: 18px; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--stone); background: var(--cream); }
+.st-item--done::before { background: var(--ink); border-color: var(--ink); }
+.st-item--now::before { background: var(--coral); border-color: var(--coral); box-shadow: 0 0 0 4px color-mix(in srgb, var(--coral) 25%, transparent); }
+.st-item--open { color: var(--muted); }
+.st-cp--horizon .st-cp__items { border-top-color: var(--coral); }
+.st-cp__when { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-family: var(--serif); font-size: 18px; font-style: italic; color: var(--ink); }
+.st-cp--now .st-cp__when { color: var(--coral-text); }
+.st-cp__est { font-family: var(--sans); font-style: normal; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; padding: 3px 8px; border: 1px dashed var(--stone); border-radius: 999px; color: var(--muted); }
+.st-cp__when + .st-cp__title { margin-top: 4px; }

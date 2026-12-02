@@ -4,11 +4,13 @@
  * typed body), and a skin slider sets its colour. Loaded by `import()` only on a page that has
  * `[data-figure3d]`, so no other page fetches three.js.
  *
- * Nothing leaves the browser: the values live in the sliders and in memory, and no request is made.
+ * Nothing leaves the browser: the values live in the sliders and in memory. The one exception is "Render on my figure"
+ * (`wardrobe.ts`), which sends a picture of the 3D figure only, and only when pressed.
  */
 import { mountFigureView, type FigureBody, type FigureView } from '@curtain/garment-viewer/figureView';
 import type { HairOptions } from '@curtain/garment-viewer/hairOptions';
 import type { FaceLook } from './faceScan.ts';
+import { initWardrobe } from './wardrobe.ts';
 
 /** The 10 Monk swatches, light to deep (as `MONK_SWATCHES` of apps/web `features/capture/faceSkin.ts`). */
 const MONK = ['#F6EDE4', '#F3E7DB', '#F7EAD0', '#EADABA', '#D7BD96', '#A07E56', '#825C43', '#604134', '#3A312A', '#292420'];
@@ -173,6 +175,18 @@ export function initFigure3d(root: HTMLElement): void {
   });
   const turn = root.querySelector<HTMLInputElement>('input[name="turn"]');
   turn?.addEventListener('input', () => view.setYaw(Number(turn.value)));
+  const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  initWardrobe(root, {
+    canvas,
+    read,
+    async faceFront() {
+      view.setYaw(0);
+      await frame();
+      await new Promise((r) => setTimeout(r, 120));
+      await frame();
+      return () => view.setYaw(Number(turn?.value ?? 0));
+    },
+  });
 }
 
 const LENGTH_LABEL: Record<string, string> = { short: 'short', chin: 'chin length', shoulder: 'shoulder length', long: 'long' };
@@ -181,6 +195,7 @@ const TYPE_LABEL: Record<string, string> = { '1': 'straight', '2A': 'wavy', '3B'
 /** The face photo: read here, analysed by `faceScan.ts` (its own lazy chunk), never uploaded. */
 function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void {
   const input = root.querySelector<HTMLInputElement>('[data-face-input]');
+  const camera = root.querySelector<HTMLButtonElement>('[data-face-camera]');
   const status = root.querySelector<HTMLElement>('[data-face-status]');
   const result = root.querySelector<HTMLElement>('[data-face-result]');
   const preview = root.querySelector<HTMLImageElement>('[data-face-preview]');
@@ -189,37 +204,60 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
   const say = (t: string): void => {
     status.textContent = t;
   };
+  const run = async (source: HTMLImageElement | HTMLCanvasElement, previewSrc: string): Promise<void> => {
+    if (preview) preview.src = previewSrc;
+    say('Reading your photo on this device…');
+    try {
+      const { analyseFace } = await import('./faceScan.ts');
+      const look = await analyseFace(source);
+      const set = (key: string, colour: string | null, text: string): void => {
+        const sw = result.querySelector<HTMLElement>(`[data-swatch="${key}"]`);
+        const tx = result.querySelector<HTMLElement>(`[data-face-text="${key}"]`);
+        if (sw) sw.style.background = colour ?? 'transparent';
+        if (tx) tx.textContent = text;
+      };
+      set('skin', look.skinHex, look.skinHex.toUpperCase());
+      set('hair', look.hairHex, look.hairHex ? look.hairHex.toUpperCase() : 'not found');
+      set('eyes', look.eyeHex, look.eyeName ?? 'not found');
+      set('style', null, look.hairLength && look.hairType ? `${TYPE_LABEL[look.hairType]}, ${LENGTH_LABEL[look.hairLength]}` : 'not found');
+      result.hidden = false;
+      apply(look);
+      say(`Done. The figure now has your skin tone, eye colour, hair colour and hairstyle. Nothing was uploaded.${look.warnings.length ? ' ' + look.warnings.join(' ') + ' The camera gives a better reading.' : ''}`);
+    } catch (e) {
+      const m = String((e as Error)?.message ?? e);
+      say(
+        m === 'no face found'
+          ? 'No face found. Try a well-lit photo, looking at the camera.'
+          : m === 'face too small'
+            ? 'The face is too small in this photo. Take a closer one, or use the camera.'
+            : 'The scan is not available in this browser right now.',
+      );
+    }
+  };
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = async () => {
-      if (preview) preview.src = url;
-      say('Reading your photo on this device…');
-      try {
-        const { analyseFace } = await import('./faceScan.ts');
-        const look = await analyseFace(img);
-        const set = (key: string, colour: string | null, text: string): void => {
-          const sw = result.querySelector<HTMLElement>(`[data-swatch="${key}"]`);
-          const tx = result.querySelector<HTMLElement>(`[data-face-text="${key}"]`);
-          if (sw) sw.style.background = colour ?? 'transparent';
-          if (tx) tx.textContent = text;
-        };
-        set('skin', look.skinHex, look.skinHex.toUpperCase());
-        set('hair', look.hairHex, look.hairHex ? look.hairHex.toUpperCase() : 'not found');
-        set('eyes', look.eyeHex, look.eyeName ?? 'not found');
-        set('style', null, look.hairLength && look.hairType ? `${TYPE_LABEL[look.hairType]}, ${LENGTH_LABEL[look.hairLength]}` : 'not found');
-        result.hidden = false;
-        apply(look);
-        say('Done. The figure now has your skin tone, eye colour, hair colour and hairstyle. Nothing was uploaded.');
-      } catch (e) {
-        say(String((e as Error)?.message ?? e) === 'no face found' ? 'No face found. Try a well-lit photo, looking at the camera.' : 'The scan is not available in this browser right now.');
-      }
-    };
+    img.onload = () => void run(img, url);
     img.onerror = () => say('That file is not a photo this browser can read.');
     img.src = url;
   });
+  // The camera module (and MediaPipe) loads only when the button is pressed.
+  if (camera && 'mediaDevices' in navigator && typeof navigator.mediaDevices.getUserMedia === 'function') {
+    camera.hidden = false;
+    camera.addEventListener('click', async () => {
+      try {
+        say('Opening the camera…');
+        const { takeFacePhoto } = await import('./faceCamera.ts');
+        const shot = await takeFacePhoto();
+        say('');
+        if (shot) await run(shot, shot.toDataURL('image/jpeg', 0.8));
+      } catch {
+        say('The camera could not be opened. Allow camera access, or upload a photo instead.');
+      }
+    });
+  }
 }
 

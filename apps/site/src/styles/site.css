@@ -1601,3 +1601,50 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .st-info { margin-top: 32px; padding: 24px 28px; border-left: 3px solid var(--coral); background: var(--paper); }
 .st-info__title { font-family: var(--serif); font-size: 22px; margin-bottom: 12px; }
 .st-info ul { display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+
+/* Status figure: the stage stays in view while the panel scrolls (desktop: beside it; phone: a band at the top). */
+.st-studio__stage { position: sticky; top: 60px; z-index: 5; align-self: start; aspect-ratio: auto; min-height: 0; max-height: none; height: clamp(300px, 48svh, 460px); }
+@media (min-width: 1024px) { .st-studio__stage { top: 72px; height: calc(100svh - 92px); min-height: 520px; max-height: 900px; } }
+.st-studio__panel { position: relative; z-index: 1; }
+.st-studio__photo { position: absolute; inset: 0; z-index: 3; margin: 0; background: #f4efe8; display: grid; place-items: center; }
+.st-studio__photo[hidden] { display: none; }
+.st-studio__photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.st-studio__photo figcaption { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--ink); }
+.st-studio__photo figcaption span:last-child { background: color-mix(in srgb, var(--cream) 85%, transparent); padding: 2px 8px; border-radius: 999px; }
+.st-studio__back { position: absolute; top: 12px; right: 12px; background: var(--cream); }
+.st-studio.is-rendering .st-studio__stage::after { content: ''; position: absolute; inset: 0; z-index: 4; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--cream) 55%, transparent) 50%, transparent 70%) 0 0 / 250% 100%; animation: st-shimmer 1.4s linear infinite; pointer-events: none; }
+@keyframes st-shimmer { to { background-position: -250% 0; } }
+@media (prefers-reduced-motion: reduce) { .st-studio.is-rendering .st-studio__stage::after { animation: none; } }
+
+.st-face__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.st-face__btn[hidden] { display: none; }
+button.st-face__btn { border: 0; font: inherit; font-size: 13px; }
+button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.st-face__btn--ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.st-face__btn--ghost:hover { background: var(--sand); }
+
+.st-wear { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--stone); }
+.st-wear__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.st-wear__item { display: grid; gap: 4px; padding: 0 0 8px; text-align: left; background: var(--cream); border: 1px solid var(--stone); cursor: pointer; font: inherit; color: var(--ink); transition: border-color 0.2s var(--ease), transform 0.2s var(--ease); }
+.st-wear__item img { width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; display: block; }
+.st-wear__item:hover { border-color: var(--ink); }
+.st-wear__item[aria-pressed="true"] { border-color: var(--coral); box-shadow: 0 0 0 2px var(--coral); }
+.st-wear__item:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.st-wear__name { padding-inline: 8px; font-size: 13px; line-height: 1.25; }
+.st-wear__kind { padding-inline: 8px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.st-wear__live { display: grid; gap: 8px; }
+.st-wear__live[hidden] { display: none; }
+
+/* Selfie camera with the face guide. */
+.has-cam { overflow: hidden; }
+.st-cam { position: fixed; inset: 0; z-index: 200; display: grid; grid-template-rows: 1fr auto; background: var(--ink); color: var(--cream); }
+.st-cam__box { position: relative; place-self: center; width: min(100vw, calc((100svh - 96px) * 0.75)); aspect-ratio: 3 / 4; }
+.st-cam__view, .st-cam__guide { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.st-cam__oval { fill: none; stroke: var(--coral); stroke-width: 3; stroke-dasharray: 10 8; transition: stroke 0.2s; }
+.st-cam__oval.is-ok { stroke: #3fb27f; stroke-dasharray: none; stroke-width: 4; }
+.st-cam__hint { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 80%, transparent); font-size: 15px; white-space: nowrap; }
+.st-cam__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 16px max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom)); }
+.st-cam__bar .st-chip { justify-self: start; background: transparent; color: var(--cream); border-color: var(--cream); }
+.st-cam__shoot { width: 64px; height: 64px; border-radius: 50%; border: 4px solid var(--cream); background: var(--coral); cursor: pointer; }
+.st-cam__shoot:disabled { background: transparent; opacity: 0.5; cursor: default; }
+.st-cam__note { justify-self: end; font-size: 12px; opacity: 0.7; }

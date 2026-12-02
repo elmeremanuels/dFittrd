@@ -46,6 +46,13 @@ const haveModels = faceModels.every((f) => existsSync(join(modelsDir, f)));
 if (haveModels) for (const f of faceModels) cpSync(join(modelsDir, f), join(dist, 'mp', f));
 else console.warn('  Face scan models missing: run `pnpm --filter @curtain/site models` (the scan on /status/ then says it is not available).');
 
+/* "Put it on" of /status/: a pilot shop's product photos and the try-on estimates made from them. Shown on the site with
+ * the shop's permission but kept out of the repository (founder, 2 Dec 2026): copied from the git-ignored .tryon/ when
+ * present. Without them the rail's pictures are missing; see src/data/wardrobe.ts. */
+const tryonDir = join(root, '.tryon');
+if (existsSync(tryonDir)) cpSync(tryonDir, join(dist, 'img', 'tryon'), { recursive: true });
+else console.warn('  Try-on pictures missing (apps/site/.tryon/, not in git): the "Put it on" rail on /status/ shows no pictures.');
+
 /* css + js, content-hashed */
 const result = await build({
   entryPoints: { site: join(root, 'src/client/main.ts'), styles: join(root, 'src/styles/site.css') },

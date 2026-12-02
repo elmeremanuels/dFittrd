@@ -30,3 +30,4 @@ spikes/garment-engine/data/*/raw
 
 # curtain.fit: MediaPipe face models for the status page scan (apps/site/scripts/fetch-face-models.mjs)
 apps/site/.models/
+apps/site/.tryon/

@@ -1,12 +1,13 @@
 import { em, html, type SafeHtml } from '../lib/html.ts';
 import { chapter, figure, lookbook } from '../lib/components.ts';
 import { site } from '../data/site.ts';
+import { wardrobe, wardrobeSizes } from '../data/wardrobe.ts';
 import { type Page } from './types.ts';
 
 /**
  * Product status of Curtain (the plugin and the 3D engine). Unlisted: noindex, not in the sitemap, the nav or the
- * contents, and no page links to it. Plain status, no pitch: it names no shop and shows no shop's photos (founder,
- * 2 Dec 2026). Facts come from docs/STATUS.md, docs/LAUNCH-RUNBOOK.md and docs/research/phase0-bohohippychic.md;
+ * contents, and no page links to it. Plain status, no pitch: it names no shop (founder, 2 Dec 2026); the "Put it on"
+ * rail shows a pilot shop's garments with its permission, unnamed (src/data/wardrobe.ts). Facts come from docs/STATUS.md, docs/LAUNCH-RUNBOOK.md and docs/research/phase0-bohohippychic.md;
  * update `STATUS_DATE` and the data below together.
  * Interactive parts (chapter bar, counters, the 3D figure, checklist) are progressive enhancement: without
  * JavaScript or WebGL2 every number is final and the figure section says why it is empty.
@@ -232,14 +233,22 @@ function figureStudio(): SafeHtml {
   <div class="st-studio__stage">
     <canvas class="st-studio__canvas" aria-label="3D figure built from the measurements on the sliders. Drag to turn it." role="img"></canvas>
     <span class="tag tag--estimate st-studio__tag">Estimate</span>
+    <figure class="st-studio__photo" data-wear-photo hidden>
+      <img alt="" data-wear-img>
+      <figcaption><span class="tag tag--estimate">Photo-real estimate · AI</span> <span data-wear-caption></span></figcaption>
+      <button type="button" class="st-chip st-studio__back" data-wear-back>Back to 3D</button>
+    </figure>
     <p class="st-studio__fallback" data-figure-fallback hidden>This browser cannot draw the 3D figure (WebGL2 is off or missing). On a recent phone or computer it appears here.</p>
     <noscript><p class="st-studio__fallback">The 3D figure needs JavaScript.</p></noscript>
   </div>
   <div class="st-studio__panel" role="group" aria-label="Body measurements">
     <div class="st-face" data-face-block hidden>
       <p class="st-range__label">Start from a face photo</p>
-      <label class="st-face__btn"><input type="file" accept="image/*" capture="user" data-face-input><span>Use a face photo</span></label>
-      <p class="micro">Read in your browser for skin tone, hair colour, eye colour and hairstyle. The photo is not uploaded.</p>
+      <div class="st-face__actions">
+        <button type="button" class="st-face__btn" data-face-camera hidden>Take a photo</button>
+        <label class="st-face__btn st-face__btn--ghost"><input type="file" accept="image/*" data-face-input><span>Upload a photo</span></label>
+      </div>
+      <p class="micro">The camera shows an oval and tells you when your face is well placed and lit. Read in your browser for skin tone, hair colour, eye colour and hairstyle. The photo is not uploaded.</p>
       <p class="st-face__status" aria-live="polite" data-face-status></p>
       <div class="st-face__result" data-face-result hidden>
         <img class="st-face__preview" alt="Your photo, shown only on this device" data-face-preview>
@@ -274,9 +283,31 @@ function figureStudio(): SafeHtml {
       <span class="st-range__head"><span class="st-range__label">Turn</span></span>
       <input type="range" name="turn" min="-180" max="180" step="1" value="0">
     </label>
-    <p class="micro">Drawn in your browser from these numbers alone; nothing is sent anywhere. The figure is an estimate built from measurements, not a photo or a scan of anyone.</p>
+    <p class="micro">Drawn in your browser from these numbers alone. The figure is an estimate built from measurements, not a photo or a scan of anyone.</p>
+    ${wardrobeRail()}
   </div>
 </div>`;
+}
+
+/** "Put it on": a pilot shop's garments, photo-real on the nearest size figure (pre-made), or on this figure (live). */
+function wardrobeRail(): SafeHtml {
+  return html`<div class="st-wear" data-wear data-sizes="${wardrobeSizes.join(',')}">
+    <p class="st-range__label">Put it on</p>
+    <p class="micro">Six garments from a real shop’s rail. Tap one to see it photo-real on the size figure closest to your sliders.</p>
+    <div class="st-wear__grid" role="group" aria-label="Garments">
+      ${wardrobe.map(
+        (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" aria-pressed="false">
+        <img src="/img/tryon/${g.id}-thumb.webp" alt="" width="240" height="360" loading="lazy" decoding="async">
+        <span class="st-wear__name">${g.name}</span><span class="st-wear__kind">${g.kind}</span>
+      </button>`,
+      )}
+    </div>
+    <div class="st-wear__live" data-wear-live hidden>
+      <button type="button" class="st-face__btn" data-wear-render disabled>Render on my figure</button>
+      <p class="micro">Sends a picture of this 3D figure (not your face photo) to our render service, which makes it photo-real in the chosen garment. About 30 seconds.</p>
+    </div>
+    <p class="st-face__status" aria-live="polite" data-wear-status></p>
+  </div>`;
 }
 
 interface Garment {
@@ -538,14 +569,15 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist, hips, thighs or calves and it is redrawn at once.</p>
+  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Start from a face photo for skin tone, eye colour and hair, then change the waist, hips, thighs or calves and it is redrawn at once. Then put on a real garment and see it photo-real.</p>
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
     <ul>
       <li><strong>Face photo:</strong> read on your device for colours and an indication of hairstyle; the hairstyle is a best guess from the hair’s outline and you can change it with the buttons.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
-      <li><strong>The photo-real finish:</strong> runs on our server in the full product, only after the shopper says yes; the pictures in section 07 are made that way. This page sends nothing.</li>
+      <li><strong>Put it on:</strong> the pictures are photo-real estimates made from our 3D figure in three sizes and the shop’s product photo. They show look and print; the size advice comes from the measurements, never from a picture.</li>
+      <li><strong>The photo-real finish:</strong> runs on our server, only after a yes. Nothing on this page is sent anywhere unless you press “Render on my figure”, and then only the picture of the 3D figure.</li>
     </ul>
   </aside>
 </section>

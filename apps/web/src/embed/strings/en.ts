@@ -518,7 +518,7 @@ export const EN: EmbedCatalogue = {
         styleText: (type, length) => `${type}, ${length}`,
         useHair: 'Use this hair on my avatar',
         hairUsed: 'Done. You can change the type, length and colour under My hair.',
-        eyesNote: 'The 3D avatar does not show eye colour yet.',
+        eyesNote: 'The 3D avatar shows your eye colour when it uses the realistic figure.',
         orPick: 'Try another photo, or pick the colour yourself.',
         matchHint: 'Pick your skin colour below, so your face and the avatar match.',
         needsRemember: (label) => `To switch this on, first switch on "${label}" at the bottom of this window.`,

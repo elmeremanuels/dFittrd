@@ -5,6 +5,7 @@
  * files under `baseUrl`. The size shown is the size the embed's own fit-engine result recommends
  * (AGENTS.md rule 4, D15): this module takes that FitResult and never computes a fit itself.
  */
+import { createEyes, splitEyes, type EyesView } from './eyes';
 import { BASE_SHAPE_ID, bodyShape, buildMannequin, buildMannequinMesh, familyShape, type Mannequin } from '@curtain/mannequin';
 import type { FitResult } from '@curtain/fit-engine';
 import type { GarmentPayload } from '@curtain/schema';
@@ -149,6 +150,8 @@ export interface MountOptions {
    * chosen by the shopper: this package never stores or sends it, and the AI-layer passes are drawn without it.
    */
   hair?: HairOptions;
+  /** With the realistic body only: the iris colour (`#rrggbb`, default a mid brown; `eyes.ts`). A display value only. */
+  eyeHex?: string | null;
   /** Starting camera angle (D30); default `initialViewFor(garment.category)`. A merchant setting can override this later. */
   initialView?: { azimuthDeg: number; elevationDeg: number };
 }
@@ -713,6 +716,7 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
   let look: { dispose(): void } | null = null;
   // D30: the realistic body always wears the base layer (vest and briefs); the garment shown replaces what it covers.
   let baseLayer: { setCoverage(c?: { category?: string; garmentShown?: boolean }): unknown; dispose(): void } | null = null;
+  let eyesView: EyesView | null = null;
   const show = (): void => {
     if (!bodies) return;
     if (hair && !hairStarted) startHair(bodies.plain, hair);
@@ -737,7 +741,7 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
       const asset = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
       const skin = opts.realisticSkin === true ? mod.realisticSkinOf(asset) : null;
       const attach = () => mod.attachBaseLayer(figure, r.mesh, asset, plan.drawn, { conformedMesh: conformed, coverage: { category, garmentShown: shown } });
-      return { plain: r.mesh, conformed, skin, attach };
+      return { plain: r.mesh, conformed, skin, attach, bodyVertexCount: asset.meta.bodyVertexCount };
     })
     .then((r) => {
       if (!live) return;
@@ -749,6 +753,13 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
         canvas.dataset.bodySkin = 'procedural-skin';
       }
       if (live) baseLayer = r.attach();
+      // The eye spheres get their own white, iris and pupil (`eyes.ts`), on both the plain and the conformed body.
+      const split = splitEyes(r.plain.positions, r.plain.indices, r.bodyVertexCount);
+      if (live && split.eyeIndices.length) {
+        for (const g of [bodies.plain, bodies.conformed]) if (g) g.setIndex(Array.from(split.bodyIndices));
+        eyesView = createEyes(bodies.plain.getAttribute('position') as THREE.BufferAttribute, split, opts.eyeHex);
+        figure.group.add(eyesView.mesh);
+      }
       show();
       old.dispose();
     })
@@ -762,6 +773,11 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
       look = null;
       baseLayer?.dispose();
       baseLayer = null;
+      if (eyesView) {
+        figure.group.remove(eyesView.mesh);
+        eyesView.dispose();
+        eyesView = null;
+      }
       // The geometry on screen goes with the figure; the other one here.
       for (const g of bodies ? [bodies.plain, bodies.conformed] : []) if (g && g !== figure.body.geometry) g.dispose();
       hairView?.dispose();

@@ -149,8 +149,8 @@ export interface Garment3DProps {
    */
   hair?: GarmentViewer.HairOptions | null;
   /**
-   * The eye colour read from the shopper's face photo, on the device (a display value). Not drawn yet: the viewer has no
-   * eye colour option; carried here so the flow is complete once it has. Never sent anywhere.
+   * The eye colour read from the shopper's face photo, on the device (a display value). Drawn on the realistic body
+   * (`MountOptions.eyeHex`); the procedural body has no eyes to colour. Never sent anywhere.
    */
   eyeHex?: string | null;
   /**
@@ -168,7 +168,7 @@ export const REQUIRED_3D_TIMEOUT_MS = 30_000;
 
 type Phase = 'idle' | 'loading' | 'draping' | 'settled' | 'failed';
 
-export function Garment3D({ asset, paused, garment, fit, size, recommended, waistOnly = null, measurements, units = 'metric', heightCm, estimated = [], skinHex = null, onSelect, required = false, onRequiredState, requiredTimeoutMs = REQUIRED_3D_TIMEOUT_MS, lighting = viewerLightingFlag(), head = viewerHeadFlag(), skinShading = avatarSkinFlag(), maleShape = maleShapeFlag(), womenHeight = womenHeightFlag(), realisticBody = realisticBodyFlag(), hair = null, aiRealism = null, loadViewer = () => import('@curtain/garment-viewer'), webgl2 = hasWebGL2 }: Garment3DProps): ReactNode {
+export function Garment3D({ asset, paused, garment, fit, size, recommended, waistOnly = null, measurements, units = 'metric', heightCm, estimated = [], skinHex = null, onSelect, required = false, onRequiredState, requiredTimeoutMs = REQUIRED_3D_TIMEOUT_MS, lighting = viewerLightingFlag(), head = viewerHeadFlag(), skinShading = avatarSkinFlag(), maleShape = maleShapeFlag(), womenHeight = womenHeightFlag(), realisticBody = realisticBodyFlag(), hair = null, eyeHex = null, aiRealism = null, loadViewer = () => import('@curtain/garment-viewer'), webgl2 = hasWebGL2 }: Garment3DProps): ReactNode {
   const [supported] = useState(() => !!asset && webgl2());
   const usable = !!asset && !paused && supported;
   const [open, setOpen] = useState(required && usable);
@@ -238,7 +238,7 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
           ...(skinRef.current || head || skinShading === 'skin-v2' ? { look: { ...(skinRef.current ? { skinHex: skinRef.current } : {}), ...(head ? { head } : {}), ...(skinShading === 'skin-v2' ? { shading: 'skin-v2' as const } : {}) } } : {}),
           ...(lighting !== 'classic' ? { lighting } : {}),
           ...(family === 'male' && maleShape === 'v2' ? { maleShape: 'v2' as const } : {}),
-          ...(family !== 'male' && realisticBody ? { bodyShape: 'realistic-spike' as const, ...(hair ? { hair } : {}) } : {}),
+          ...(family !== 'male' && realisticBody ? { bodyShape: 'realistic-spike' as const, ...(hair ? { hair } : {}), ...(eyeHex ? { eyeHex } : {}) } : {}),
           onState: (s) => {
             if (!cancelled) setPhase((prev) => (required && prev === 'failed' ? prev : s === 'error' ? 'failed' : s));
           },

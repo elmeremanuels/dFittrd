@@ -1,8 +1,10 @@
 /**
  * "Put it on" on the status page: a tap on a garment shows its photo-real estimate on the size figure nearest to the
  * sliders (pre-made pictures, /img/tryon/). Where the site runs its small render endpoint (Hostinger: /api/render.php,
- * infra/hostinger/), "Render on my figure" sends a picture of the 3D figure as it is now, never the face photo, and shows
- * the photo-real result. Without the endpoint that button stays hidden.
+ * infra/hostinger/), "Render on my figure" runs pipeline v2 step by step: the shop's garment on the 3D figure (try-on),
+ * a real photograph of the person in it (from the scan's description, or from the head-and-neck crop when the shopper
+ * ticked "Use my face"; D19), real skin, then a shape check (outlines of the dressed figure and the result must agree)
+ * before anything is shown. The full face photo is never sent. Without the endpoint the button stays hidden.
  */
 interface Body {
   bust?: number;
@@ -31,31 +33,89 @@ export function nearestSize(body: Body): number {
 }
 
 export interface WardrobeHost {
-  canvas: HTMLCanvasElement;
   read(): Body;
-  /** Face the figure to the front and wait until it is drawn so; returns a function that restores the turn. */
-  faceFront(): Promise<() => void>;
+  /** The 3D figure as it is now, front view, at a fixed size (JPEG data URL): the render's input. */
+  snapshot(): string;
+  /** From the face scan, when there was one: plain words for the render, and the head-and-neck crop (D19). */
+  look(): { description: string; headJpeg: string | null } | null;
 }
 
 const RENDER_URL = '/api/render.php';
 
-/** A 2:3 JPEG of the figure, cropped from the canvas like the pre-made pictures' source. */
-function snapshot(canvas: HTMLCanvasElement): string {
-  const H = canvas.height;
-  const W = canvas.width;
-  const h = Math.round(H * 0.86);
-  const w = Math.min(W, Math.round((h * 2) / 3));
-  const out = document.createElement('canvas');
-  out.width = 768;
-  out.height = 1152;
-  const ctx = out.getContext('2d')!;
-  ctx.fillStyle = '#f6ede4';
-  ctx.fillRect(0, 0, 768, 1152);
-  const sh = (w * 3) / 2;
-  ctx.drawImage(canvas, (W - w) / 2, H - Math.min(H, sh), w, Math.min(H, sh), 0, 0, 768, 1152);
-  const data = out.toDataURL('image/jpeg', 0.9);
-  out.width = 0;
-  return data;
+async function step(body: Record<string, unknown>): Promise<string> {
+  const r = await fetch(RENDER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = (await r.json().catch(() => ({}))) as { image?: string; error?: string };
+  if (!r.ok || !j.image?.startsWith('data:image/')) throw new Error(j.error ?? `HTTP ${r.status}`);
+  return j.image;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('image'));
+    im.src = src;
+  });
+}
+
+/** A person mask, cropped to the figure's height, scaled to 400 rows and centred on the body: comparable across renders. */
+async function normalisedMask(src: string): Promise<Uint8Array | null> {
+  const im = await loadImage(src);
+  const c = document.createElement('canvas');
+  c.width = im.naturalWidth;
+  c.height = im.naturalHeight;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(im, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const W = c.width;
+  const on = (x: number, y: number): boolean => d[4 * (y * W + x)]! > 128;
+  let top = -1;
+  let bot = -1;
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < W; x += 2)
+      if (on(x, y)) {
+        if (top < 0) top = y;
+        bot = y;
+        break;
+      }
+  if (top < 0 || bot - top < 50) return null;
+  const H = 400;
+  const S = 320;
+  const scale = (bot - top) / H;
+  const midRow = Math.round(top + 0.45 * (bot - top));
+  const xs: number[] = [];
+  for (let x = 0; x < W; x++) if (on(x, midRow)) xs.push(x);
+  const cx = xs.length ? xs[Math.floor(xs.length / 2)]! : W / 2;
+  const out = new Uint8Array(H * S);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < S; x++) {
+      const sx = Math.round(cx + (x - S / 2) * scale);
+      const sy = Math.round(top + y * scale);
+      if (sx >= 0 && sx < W && sy < c.height && on(sx, sy)) out[y * S + x] = 1;
+    }
+  c.width = 0;
+  return out;
+}
+
+/** Outline overlap of two renders, and the torso band (35–60 % of the height, the middle of the width) ratio. */
+export async function shapeKept(maskA: string, maskB: string): Promise<{ iou: number; torso: number }> {
+  const [a, b] = await Promise.all([normalisedMask(maskA), normalisedMask(maskB)]);
+  if (!a || !b) return { iou: 0, torso: 0 };
+  let inter = 0;
+  let uni = 0;
+  let ta = 0;
+  let tb = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] && b[i]) inter++;
+    if (a[i] || b[i]) uni++;
+    const y = Math.floor(i / 320);
+    const x = i % 320;
+    if (y > 140 && y < 240 && x > 96 && x < 224) {
+      ta += a[i]!;
+      tb += b[i]!;
+    }
+  }
+  return { iou: uni ? inter / uni : 0, torso: ta ? tb / ta : 0 };
 }
 
 export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
@@ -188,26 +248,51 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     })
     .catch(() => undefined);
 
+  const useFace = rail.querySelector<HTMLInputElement>('[data-wear-face]');
+  const faceRow = rail.querySelector<HTMLElement>('[data-wear-face-row]');
+  // The "Use my face" choice is offered only after a face scan, and is off by default (D19).
+  const syncFace = (): void => {
+    const has = !!host.look()?.headJpeg;
+    if (faceRow) faceRow.hidden = !has;
+    if (useFace && !has) useFace.checked = false;
+  };
+  root.addEventListener('curtain:face', syncFace);
+  syncFace();
+
   render.addEventListener('click', async () => {
     if (!chosen || busy) return;
     busy = true;
     render.disabled = true;
     root.classList.add('is-rendering');
-    say('Making your figure photo-real in this garment… about 30 seconds.');
-    const restore = await host.faceFront();
-    const image = snapshot(host.canvas);
-    restore();
+    const garment = chosen;
+    const look = host.look();
+    const face = useFace?.checked && look?.headJpeg ? look.headJpeg : undefined;
     try {
-      const r = await fetch(RENDER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ garment: chosen, image }) });
-      const j = (await r.json().catch(() => ({}))) as { image?: string; error?: string };
-      if (!r.ok || !j.image?.startsWith('data:image/')) throw new Error(j.error ?? `HTTP ${r.status}`);
-      show(j.image, 'your figure, rendered just now', 'Your figure in the garment, photo-real estimate');
+      say('Dressing your figure in this garment…');
+      const figure = host.snapshot();
+      const dressed = await step({ op: 'tryon', garment, image: figure });
+      let final: string | null = null;
+      for (let attempt = 0; attempt < 2 && !final; attempt++) {
+        say(face ? 'Making it a photo of you…' : 'Making it photo-real…');
+        const person = await step({ op: 'person', image: dressed, description: look?.description ?? '', ...(face ? { face } : {}) });
+        const real = await step({ op: 'skin', image: person });
+        say('Checking that your shape was kept…');
+        const [ma, mb] = await Promise.all([step({ op: 'segment', image: dressed }), step({ op: 'segment', image: real })]);
+        const kept = await shapeKept(ma, mb);
+        if (kept.iou >= 0.88 && kept.torso >= 0.94) final = real;
+      }
+      if (final) {
+        show(final, face ? 'you, rendered just now' : 'your figure, rendered just now', 'Your figure in the garment, photo-real estimate');
+        say('Done. A photo-real estimate; the size advice still comes from the measurements.');
+      } else {
+        show(dressed, 'your figure in the garment (the photo-real step changed your shape, so it is not shown)', 'Your 3D figure in the garment');
+        say('The photo-real step did not keep your shape, so you see your figure in the garment instead.');
+      }
       photo.dataset.mode = 'live';
-      say('Done. A photo-real estimate of your figure; the size advice still comes from the measurements.');
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
       say(m === 'busy' ? 'The render service is busy for now; showing the nearest size figure instead.' : 'The live render did not work this time; showing the nearest size figure instead.');
-      showPreset(chosen, true);
+      showPreset(garment, true);
     } finally {
       busy = false;
       render.disabled = !chosen;

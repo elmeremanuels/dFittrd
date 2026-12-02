@@ -1,21 +1,28 @@
 <?php
 /**
- * Live "Render on my figure" for the status page (/status/), while the site is on Hostinger hosting
- * (temporary, docs/DEPLOY.md). Takes a picture of the visitor's 3D figure (a render built from slider values, never a
- * photo of a person: AGENTS.md rule 1) and the id of one of the page's garments, and returns a photo-real estimate:
- *   1. fal.ai Z-Image-Turbo image to image: the 3D figure made photo-real, same pose and body (D22).
- *   2. fal.ai FASHN try-on: the garment from the shop's product photo, print 1:1, onto that figure.
- * Nothing is stored or logged: the figure picture lives in memory for the two calls only.
+ * Live "Render on my figure" for the status page (/status/), while the site is on Hostinger hosting (temporary,
+ * docs/DEPLOY.md). A whitelisted proxy to fal.ai: the browser runs the steps and checks the result; this file only
+ * holds the key, fixes the models and prompts, and counts calls. Pipeline v2 (docs/reports/claude/photo-real-finish-test.md):
+ *   op "tryon"   FASHN try-on: the shop's garment (print 1:1) onto the visitor's 3D figure (a render from slider values).
+ *   op "person"  Nano Banana edit: a real photograph of the person in that garment, same body and pose. With the
+ *                visitor's head-and-neck crop when they ticked "Use my face" (D19: head and neck only, explicit yes,
+ *                processed in memory, never stored or logged); otherwise from a plain description (skin, eyes, hair).
+ *   op "skin"    Nano Banana edit: real skin on arms, neck and legs, the same colour as the face; nothing else changes.
+ *   op "segment" BiRefNet: the person's outline, so the browser can check the body was not slimmed.
+ * Never a photo of a body (AGENTS.md rule 1): "image" is the 3D figure or a result of these steps; "face" is checked to
+ * be a small head crop. Requests go to fal with storage of inputs and outputs off (X-Fal-Store-IO: 0).
  *
  * The key is NOT in this file or the repository. Put it on the server, outside public_html:
- *   <domain folder>/curtain-private/fal.key     (one line: the fal.ai key)
- * Without that file the endpoint answers {"ready": false} and the page keeps the button hidden.
- * Caps (cost): RENDER_DAY_CAP renders per day for the whole site, RENDER_HOUR_CAP per visitor per hour.
+ *   <domain folder>/curtain-private/fal.key   (see infra/hostinger/fal.key.example)
+ * Without it the endpoint answers {"ready": false, "reason": …} and the page keeps the button hidden.
+ * Caps (cost), per call: CALL_DAY_CAP for the whole site per day, CALL_HOUR_CAP per visitor per hour.
+ * A render is 5 calls (about 0.15 USD), at most 9 with one retry.
  */
 declare(strict_types=1);
 
-const RENDER_DAY_CAP = 120;
-const RENDER_HOUR_CAP = 6;
+// A small prepaid fal balance (Dec 2026): about 12 renders a day for the whole site.
+const CALL_DAY_CAP = 60;
+const CALL_HOUR_CAP = 20;
 const GARMENTS = [
     'palm-babydoll' => 'one-pieces',
     'coral-maxi' => 'one-pieces',
@@ -24,12 +31,17 @@ const GARMENTS = [
     'wildflower-skirt' => 'bottoms',
     'rose-palazzo' => 'bottoms',
 ];
-// Tested on a full figure (2 Dec 2026): above 0.4 the model slims the waist and arms; the prompt also says not to.
-const STRENGTH = 0.4;
-const PROMPT = 'Photorealistic full-length studio photograph of a real woman, exactly the body drawn here: same width of waist, hips, thighs and arms, same weight, '
-    . 'standing in exactly this pose with arms slightly away from her body, wearing a plain stone-grey fitted tank top and plain stone-grey briefs, barefoot, '
-    . 'plain cream backdrop with a soft floor, soft even studio light, natural skin texture, the same skin tone, hair colour and hairstyle as drawn. '
-    . 'Do not slim the body. No logos, no text.';
+// The wording of the bake-off run that kept both her likeness and her shape (2 Dec 2026); %s is the scan's description.
+const PERSON_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face and identity, her face shape and full cheeks, her smile, '
+    . 'her hair as in image 1 (%s); do not beautify or slim her face. She wears exactly the garment from image 2 with its exact print, colours and cut, '
+    . 'and stands exactly like the figure in image 2: same pose with arms slightly away from the body, same body shape and width, same proportions, '
+    . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Natural skin texture, soft even light.';
+const PERSON_TEXT = 'A real full-length studio photograph of a woman with %s. She wears exactly the garment from image 1 with its exact print, colours and cut, '
+    . 'and stands exactly like the figure in image 1: same pose with arms slightly away from the body, same body shape and width, same proportions, '
+    . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Natural skin texture, soft even light.';
+const SKIN = 'Turn this into a real photograph. Keep everything exactly as it is: the woman\'s face, identity and expression, her hair, the garment with its exact print, '
+    . 'colours, cut and length, her body shape and width, the pose, the framing with both feet visible, and the backdrop. Only make her skin real: natural skin texture '
+    . 'and natural light on her arms, hands, neck, chest, legs and feet, all exactly the same colour as her face. Do not slim or reshape anything.';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
@@ -60,28 +72,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         : (!is_readable($keyFile) ? 'fal.key cannot be read (permissions)'
         : ($key === '' ? 'fal.key has no key line (still the placeholder?)'
         : (!function_exists('curl_init') ? 'PHP curl is off' : null))));
-    reply(200, $why === null ? ['ready' => true] : ['ready' => false, 'reason' => $why]);
+    reply(200, $why === null ? ['ready' => true, 'v' => 2] : ['ready' => false, 'reason' => $why]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, ['error' => 'method']);
 if ($key === '') reply(503, ['error' => 'not configured']);
-if (($_SERVER['CONTENT_LENGTH'] ?? 0) > 2_500_000) reply(413, ['error' => 'too large']);
+if (($_SERVER['CONTENT_LENGTH'] ?? 0) > 4_000_000) reply(413, ['error' => 'too large']);
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $o = $origin === '' ? null : parse_url($origin);
 if (is_array($o) && (($o['host'] ?? '') . (isset($o['port']) ? ':' . $o['port'] : '')) !== ($_SERVER['HTTP_HOST'] ?? '')) reply(403, ['error' => 'origin']);
 
 $in = json_decode((string) file_get_contents('php://input'), true);
-$garment = is_array($in) ? ($in['garment'] ?? '') : '';
-$image = is_array($in) ? ($in['image'] ?? '') : '';
-if (!is_string($garment) || !isset(GARMENTS[$garment])) reply(400, ['error' => 'garment']);
-if (!is_string($image) || !preg_match('#^data:image/jpeg;base64,[A-Za-z0-9+/=]+$#', $image) || strlen($image) > 2_000_000) reply(400, ['error' => 'image']);
-$raw = base64_decode(substr($image, strlen('data:image/jpeg;base64,')), true);
-$size = $raw === false ? false : @getimagesizefromstring($raw);
-if (!$size || $size[2] !== IMAGETYPE_JPEG || $size[0] > 1600 || $size[1] > 2400) reply(400, ['error' => 'image']);
-unset($raw);
+if (!is_array($in)) reply(400, ['error' => 'body']);
+$op = $in['op'] ?? 'tryon';
+if (!in_array($op, ['tryon', 'person', 'skin', 'segment'], true)) reply(400, ['error' => 'op']);
+
+/** A JPEG or PNG data URL within limits, or null. */
+function picture(mixed $v, int $maxBytes, int $maxSide): ?string
+{
+    if (!is_string($v) || strlen($v) > $maxBytes * 1.4 || !preg_match('#^data:image/(jpeg|png);base64,([A-Za-z0-9+/=]+)$#', $v, $m)) return null;
+    $raw = base64_decode($m[2], true);
+    $size = $raw === false ? false : @getimagesizefromstring($raw);
+    if (!$size || !in_array($size[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) || $size[0] > $maxSide || $size[1] > $maxSide) return null;
+    return $v;
+}
+
+$image = picture($in['image'] ?? null, 2_600_000, 2048);
+if ($image === null) reply(400, ['error' => 'image']);
+$face = null;
+if ($op === 'person' && isset($in['face'])) {
+    // Head and neck only: a small crop, never a full photo.
+    $face = picture($in['face'], 300_000, 700);
+    if ($face === null) reply(400, ['error' => 'face']);
+}
+$garment = $in['garment'] ?? '';
+if ($op === 'tryon' && (!is_string($garment) || !isset(GARMENTS[$garment]))) reply(400, ['error' => 'garment']);
+$description = is_string($in['description'] ?? null) ? (string) preg_replace('/[^A-Za-z ,\-]/', '', substr($in['description'], 0, 300)) : '';
+if ($description === '') $description = 'a natural look';
 
 // Caps: a small JSON counter next to the key, under a lock. Visitors are kept as a salted hash of the address, per hour only.
-$capFile = $private . '/render-caps.json';
-$fh = fopen($capFile, 'c+');
+$fh = fopen($private . '/render-caps.json', 'c+');
 if (!$fh) reply(503, ['error' => 'busy']);
 flock($fh, LOCK_EX);
 $caps = json_decode((string) stream_get_contents($fh), true) ?: [];
@@ -93,7 +122,7 @@ if (($caps['hour'] ?? '') !== $hour) {
     $caps['who'] = [];
 }
 $who = substr(hash('sha256', $day . ($_SERVER['REMOTE_ADDR'] ?? '') . $key), 0, 16);
-if ($caps['n'] >= RENDER_DAY_CAP || ($caps['who'][$who] ?? 0) >= RENDER_HOUR_CAP) {
+if ($caps['n'] >= CALL_DAY_CAP || ($caps['who'][$who] ?? 0) >= CALL_HOUR_CAP) {
     flock($fh, LOCK_UN);
     reply(429, ['error' => 'busy']);
 }
@@ -105,9 +134,10 @@ fwrite($fh, json_encode($caps));
 flock($fh, LOCK_UN);
 fclose($fh);
 
-@set_time_limit(150);
+@set_time_limit(120);
 
-function fal(string $key, string $model, array $body): ?string
+/** One fal call; the first image (or mask) of the answer as a data URL, or null. */
+function fal(string $key, string $model, array $body, string $field = 'images'): ?string
 {
     $ch = curl_init('https://fal.run/' . $model);
     curl_setopt_array($ch, [
@@ -115,45 +145,56 @@ function fal(string $key, string $model, array $body): ?string
         CURLOPT_POSTFIELDS => json_encode($body),
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Key ' . $key, 'X-Fal-Store-IO: 0'],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 70,
+        CURLOPT_TIMEOUT => 100,
         CURLOPT_CONNECTTIMEOUT => 10,
     ]);
     $res = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
-    if (!is_string($res) || $code !== 200) return null;
-    $url = json_decode($res, true)['images'][0]['url'] ?? null;
+    if (!is_string($res) || $code !== 200) {
+        // The provider's status and its short error type only (no prompt, no image), for the page and the operator.
+        $GLOBALS['falStatus'] = $code;
+        $GLOBALS['falType'] = is_string($res) ? substr((string) (json_decode($res, true)['detail'][0]['type'] ?? json_decode($res, true)['type'] ?? ''), 0, 60) : '';
+        return null;
+    }
+    $j = json_decode($res, true);
+    $url = $field === 'images' ? ($j['images'][0]['url'] ?? null) : ($j[$field]['url'] ?? null);
     if (!is_string($url)) return null;
     if (str_starts_with($url, 'data:image/')) return $url;
     if (!str_starts_with($url, 'https://')) return null;
     $img = @file_get_contents($url);
-    return $img === false ? null : 'data:image/png;base64,' . base64_encode($img);
+    if ($img === false) return null;
+    $type = (new finfo(FILEINFO_MIME_TYPE))->buffer($img) ?: 'image/png';
+    return 'data:' . $type . ';base64,' . base64_encode($img);
 }
 
-$real = fal($key, 'fal-ai/z-image/turbo/image-to-image', [
-    'prompt' => PROMPT,
-    'image_url' => $image,
-    'strength' => STRENGTH,
-    'num_inference_steps' => 8,
-    'image_size' => ['width' => 768, 'height' => 1152],
-    'enable_safety_checker' => true,
-    'sync_mode' => true,
-    'seed' => 7,
-]);
-if ($real === null) reply(502, ['error' => 'render']);
-
-$garmentFile = dirname(__DIR__) . '/img/tryon/' . $garment . '-garment.jpg';
-if (!is_readable($garmentFile)) reply(500, ['error' => 'garment file']);
-$out = fal($key, 'fal-ai/fashn/tryon/v1.6', [
-    'model_image' => $real,
-    'garment_image' => 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($garmentFile)),
-    'category' => GARMENTS[$garment],
-    'mode' => 'quality',
-    'garment_photo_type' => 'model',
-    'num_samples' => 1,
-    'seed' => 42,
-    'output_format' => 'jpeg',
-    'sync_mode' => true,
-]);
-if ($out === null) reply(502, ['error' => 'render']);
+if ($op === 'tryon') {
+    $garmentFile = dirname(__DIR__) . '/img/tryon/' . $garment . '-garment.jpg';
+    if (!is_readable($garmentFile)) reply(500, ['error' => 'garment file']);
+    $out = fal($key, 'fal-ai/fashn/tryon/v1.6', [
+        'model_image' => $image,
+        'garment_image' => 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($garmentFile)),
+        'category' => GARMENTS[$garment],
+        'mode' => 'quality',
+        'garment_photo_type' => 'model',
+        'num_samples' => 1,
+        'seed' => 42,
+        'output_format' => 'jpeg',
+        'sync_mode' => true,
+    ]);
+} elseif ($op === 'person') {
+    $out = fal($key, 'fal-ai/nano-banana/edit', [
+        'prompt' => sprintf($face !== null ? PERSON_FACE : PERSON_TEXT, $description),
+        'image_urls' => $face !== null ? [$face, $image] : [$image],
+        'num_images' => 1,
+        'output_format' => 'jpeg',
+        'sync_mode' => true,
+    ]);
+} elseif ($op === 'skin') {
+    $out = fal($key, 'fal-ai/nano-banana/edit', ['prompt' => SKIN, 'image_urls' => [$image], 'num_images' => 1, 'output_format' => 'jpeg', 'sync_mode' => true]);
+} else {
+    $out = fal($key, 'fal-ai/birefnet/v2', ['image_url' => $image, 'model' => 'General Use (Light)', 'operating_resolution' => '1024x1024', 'output_format' => 'png', 'output_mask' => true, 'sync_mode' => true], 'mask_image');
+}
+unset($image, $face);
+if ($out === null) reply(502, ['error' => ($GLOBALS['falStatus'] ?? 0) === 403 ? 'balance' : 'render', 'status' => $GLOBALS['falStatus'] ?? 0, 'type' => $GLOBALS['falType'] ?? '']);
 reply(200, ['image' => $out]);

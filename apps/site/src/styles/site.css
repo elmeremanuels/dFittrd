@@ -1661,3 +1661,6 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-tip [data-tip-body][hidden] { display: none; }
 .assistant-note { margin-top: 32px; }
 .assistant-note .faq__a p + p { margin-top: 10px; }
+.st-wear__face { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.st-wear__face[hidden] { display: none; }
+.st-wear__face input { accent-color: var(--coral-text); width: 18px; height: 18px; }

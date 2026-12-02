@@ -100,6 +100,8 @@ export function initFigure3d(root: HTMLElement): void {
   };
 
   let view: FigureView;
+  /** The last face scan (kept in this page's memory only). */
+  let lastLook: FaceLook | null = null;
   try {
     // The realistic body (CC0 MakeHuman, fitted on the device) with its own skin and studio light, shoulder-length
     // hair, and the `neutral` rig: no outline. The asset is copied to /models/ by scripts/build.ts.
@@ -162,11 +164,14 @@ export function initFigure3d(root: HTMLElement): void {
     }),
   );
   initFaceScan(root, (look) => {
+    lastLook = look;
+    // The figure takes the scanned colour itself (a rosy fair skin is not on the Monk scale); the slider shows the nearest step.
     if (skin) {
       skin.value = String(Math.round(skinTFor(look.skinHex) * 100));
-      showSkin();
-      view.setLook({ skinHex: skinHex() });
+      if (swatch) swatch.style.background = look.skinHex;
     }
+    view.setLook({ skinHex: look.skinHex });
+    root.dispatchEvent(new Event('curtain:face'));
     if (look.eyeHex) view.setEyes(look.eyeHex);
     if (look.hairHex && look.hairLength && look.hairType) {
       view.setHair({ type: look.hairType, length: look.hairLength, colour: look.hairHex } as HairOptions);
@@ -175,17 +180,11 @@ export function initFigure3d(root: HTMLElement): void {
   });
   const turn = root.querySelector<HTMLInputElement>('input[name="turn"]');
   turn?.addEventListener('input', () => view.setYaw(Number(turn.value)));
-  const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   initWardrobe(root, {
-    canvas,
     read,
-    async faceFront() {
-      view.setYaw(0);
-      await frame();
-      await new Promise((r) => setTimeout(r, 120));
-      await frame();
-      return () => view.setYaw(Number(turn?.value ?? 0));
-    },
+    // Without the drawn hair: the photo-real step draws it from the face photo or the scan's description.
+    snapshot: () => view.snapshot(1024, 1536, { hair: false }),
+    look: () => (lastLook ? { description: lastLook.description, headJpeg: lastLook.headJpeg } : null),
   });
 }
 

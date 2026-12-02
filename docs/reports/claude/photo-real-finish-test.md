@@ -43,3 +43,32 @@ and the waistline estimated; on those the checks are indicative only.
 - **Face scan on /status/.** The site reads a face photo on the device for skin, hair and eye colour and a hairstyle
   indication, and dresses the 3D figure with them (see docs/SITE.md). Eye colour is drawn on the realistic figure's
   eyes (`packages/garment-viewer/src/eyes.ts`), on the site and in the app's 3D view.
+
+## Pipeline v2 for "Render on my figure" (night of 3 Dec 2026)
+
+Goal: a render that looks like a photo of the visitor, in the shop's garment with its print 1:1, never slimmed. Test
+set: the founder's wife's face photo (with consent, kept outside the repository), her figure at AU 16, the coral maxi.
+Harness: `spikes/realism-v2/`. Outlines compared with BiRefNet masks scaled to the same height (IoU, torso band).
+
+| Step tried | Likeness | Outline vs the dressed 3D figure | Verdict |
+| --- | --- | --- | --- |
+| v1: realism 0.4, then FASHN | none (3D face, bob) | kept | looks like a doll |
+| FASHN on 3D, then Seedream 4 edit with the face | strong | IoU 0.52, torso 0.89 (slimmer, shorter skirt) | refused: slims |
+| FASHN on 3D, then Kontext [pro] | ignores the face | IoU 0.51 | refused |
+| FASHN on 3D, then Nano Banana edit, face crop as image 1 | good | IoU 0.96–0.98, torso 1.00 | **chosen** |
+| + Nano Banana "real skin only" pass | keeps likeness | IoU 0.96 | **chosen** |
+
+Findings:
+- Order matters: try-on first (it fixes the garment and the size), then the person. Try-on last re-renders the person in
+  its own CG style.
+- The drawn 3D hair steers the model to a bob. The snapshot is now taken **without** the hair; the hair comes from the
+  face photo or from the scan's description (fringe, bun or updo, lighter ends).
+- The figure now takes the scanned skin colour itself; snapping it to the Monk slider turned a rosy fair skin yellow-tan,
+  which the model then copied to the neck and chest.
+- One wording ("replace the drawn head") made the model drop the head: prompts are fixed in `render.php`, tested ones only.
+- Nano Banana sometimes returns its input unchanged; whole-image difference cannot tell that from a real change (the model
+  also shifts the frame), so it is not checked. The tested wording did not do it in 3 of 3 runs.
+- The browser shows a result only when the outlines agree (IoU ≥ 0.88, torso band ≥ 0.94); else one retry, then the
+  dressed 3D figure, never a slimmed picture.
+- Cost: about 0.15 USD and 40–50 s per render (5 calls). Caps in `render.php`: 60 calls a day, 20 per visitor per hour.
+- Still open: the last pass makes arms a little more tan than the face; the hair colour reads a bit darker than in the photo.

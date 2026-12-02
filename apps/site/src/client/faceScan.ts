@@ -21,6 +21,36 @@ export interface FaceLook {
   hairType: '1' | '2A' | '3B' | '4B' | null;
   /** Things that make the reading less sure (shown to the visitor), e.g. a dark photo. */
   warnings: string[];
+  /** Plain words for a photo-real render without the face (skin, eyes, hair colour, fringe, updo, length). */
+  description: string;
+  /**
+   * Head and neck only, cut from the photo, as a JPEG data URL: sent to the render service only after the shopper ticks
+   * "Use my face" (D19); otherwise it stays in this page's memory and is dropped with it.
+   */
+  headJpeg: string | null;
+}
+
+/** Depth and undertone of a skin colour, in words. */
+export function skinWords([r, g, b]: Rgb): string {
+  const l = lum([r, g, b]);
+  const depth = l > 200 ? 'very fair' : l > 172 ? 'fair' : l > 145 ? 'light' : l > 115 ? 'medium' : l > 85 ? 'tan' : l > 55 ? 'brown' : 'deep brown';
+  const ratio = (r - g) / Math.max(1, g - b);
+  const tone = ratio > 1.3 ? 'a rosy, pink undertone' : ratio < 0.8 ? 'an olive undertone' : 'a warm undertone';
+  return `${depth} skin with ${tone}`;
+}
+
+/** A hair colour in words. */
+export function hairWords([r, g, b]: Rgb): string {
+  const [h, sat] = hueSat([r, g, b]);
+  const l = lum([r, g, b]);
+  if (sat < 0.12 && l > 120) return 'grey';
+  if (l < 40) return 'black';
+  if ((h < 22 || h > 340) && sat > 0.45 && l > 60) return 'red';
+  if (l < 70) return 'dark brown';
+  if (l < 95) return 'medium brown';
+  if (l < 120) return 'light brown';
+  if (l < 150) return 'dark blonde';
+  return 'blonde';
 }
 
 type Rgb = [number, number, number];
@@ -265,15 +295,33 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     let hairHex: string | null = null;
     let hairLength: FaceLook['hairLength'] = null;
     let hairType: FaceLook['hairType'] = null;
+    let hairRgb: Rgb | null = null;
+    let hairText = '';
     if (mask) {
       const px: Rgb[] = [];
       let hb = 0;
       let hl = w;
       let hr = 0;
       const browY = P(9)[1];
+      const topY = P(10)[1];
+      // Fringe: hair over the forehead band between the brows and the hairline point (10).
+      let fringeN = 0;
+      let fringeT = 0;
+      const fx0 = P(105)[0];
+      const fx1 = P(334)[0];
+      const fy0 = topY + 0.05 * faceH;
+      const fy1 = (P(66)[1] + P(296)[1]) / 2 - 0.02 * faceH;
+      // A bun on top: hair above the head that is narrower than the face.
+      let bunRows = 0;
+      // Roots and ends: brightness of the top and bottom fifth of the hair.
+      const rows: { y: number; l: number }[] = [];
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
+          const inBand = y > fy0 && y < fy1 && x > Math.min(fx0, fx1) && x < Math.max(fx0, fx1);
+          if (inBand) fringeT++;
           if (!mask[y * w + x]) continue;
+          if (inBand) fringeN++;
+          if ((x + y) % 5 === 0) rows.push({ y, l: lum([data[4 * (y * w + x)]!, data[4 * (y * w + x) + 1]!, data[4 * (y * w + x) + 2]!]) });
           if ((x + y) % 3 === 0) px.push([data[4 * (y * w + x)]!, data[4 * (y * w + x) + 1]!, data[4 * (y * w + x) + 2]!]);
           if (y > hb) hb = y;
           if (Math.abs(y - browY) < faceH * 0.15) {
@@ -284,16 +332,46 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
       if (px.length > 200) {
         px.sort((a, b) => lum(a) - lum(b));
         // Shading only darkens hair: read its lit part (the 40th to 95th percentile of brightness).
-        hairHex = hex(fix(median(px.slice(Math.floor(px.length * 0.4), Math.floor(px.length * 0.95))))!);
+        hairRgb = fix(median(px.slice(Math.floor(px.length * 0.4), Math.floor(px.length * 0.95))))!;
+        hairHex = hex(hairRgb);
         const chinY = P(152)[1];
         const below = (hb - chinY) / faceH;
         hairLength = hb >= h - 2 ? 'long' : below < -0.25 ? 'short' : below < 0.3 ? 'chin' : below < 1.2 ? 'shoulder' : 'long';
         const volume = hr > hl ? (hr - hl) / faceW : 1;
         hairType = volume > 1.9 ? '4B' : volume > 1.6 ? '3B' : volume > 1.35 ? '2A' : '1';
+        for (let y = Math.max(0, Math.floor(topY - 0.5 * faceH)); y < topY - 0.2 * faceH; y++) {
+          let n = 0;
+          for (let x = 0; x < w; x++) if (mask[y * w + x]) n++;
+          if (n > 0.08 * faceW && n < 0.6 * faceW) bunRows++;
+        }
+        rows.sort((a, b) => a.y - b.y);
+        const fifth = Math.max(1, Math.floor(rows.length / 5));
+        const avg = (r: { l: number }[]): number => r.reduce((t, v) => t + v.l, 0) / Math.max(1, r.length);
+        const roots = avg(rows.slice(0, fifth));
+        const ends = avg(rows.slice(-fifth));
+        const parts = [`${hairWords(hairRgb!)} hair`];
+        if (ends > roots * 1.15) parts[0] += ' with lighter ends';
+        else if (roots > ends * 1.15) parts[0] += ' with lighter roots';
+        if (fringeT && fringeN / fringeT > 0.4) parts.push('a full fringe');
+        if (bunRows > 0.12 * faceH) parts.push('hair tied up in a bun on top of the head, with loose strands at the sides');
+        else parts.push(`${{ short: 'short', chin: 'chin-length', shoulder: 'shoulder-length', long: 'long' }[hairLength]} ${{ '1': 'straight', '2A': 'wavy', '3B': 'curly', '4B': 'coily' }[hairType]} hair`);
+        hairText = parts.join(', ');
       }
     }
     seg.close();
-    return { skinHex: hex(skin), hairHex, eyeHex: iris ? hex(perceivedIris(iris)) : null, eyeName: iris ? eyeName(iris) : null, hairLength, hairType, warnings };
+    const eyeWord = iris ? eyeName(iris) : null;
+    const description = [skinWords(skin), eyeWord ? `${eyeWord} eyes` : '', hairText].filter(Boolean).join(', ');
+    // Head and neck only (D19): from above the hair (a bun) to just under the chin, about two face widths wide.
+    const hx0 = Math.max(0, P(234)[0] - 0.45 * faceW);
+    const hx1 = Math.min(w, P(454)[0] + 0.45 * faceW);
+    const hy0 = Math.max(0, P(10)[1] - 0.8 * faceH);
+    const hy1 = Math.min(h, P(152)[1] + 0.35 * faceH);
+    const hs = Math.min(1, 640 / Math.max(hx1 - hx0, hy1 - hy0));
+    const [hc, hctx] = canvasOf(Math.round((hx1 - hx0) * hs), Math.round((hy1 - hy0) * hs));
+    hctx.drawImage(canvas, hx0, hy0, hx1 - hx0, hy1 - hy0, 0, 0, hc.width, hc.height);
+    const headJpeg = hc.toDataURL('image/jpeg', 0.9);
+    hc.width = 0;
+    return { skinHex: hex(skin), hairHex, eyeHex: iris ? hex(perceivedIris(iris)) : null, eyeName: eyeWord, hairLength, hairType, warnings, description, headJpeg };
   } finally {
     ctx.clearRect(0, 0, w, h);
     canvas.width = 0;

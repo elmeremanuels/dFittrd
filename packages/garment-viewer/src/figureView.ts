@@ -14,7 +14,7 @@ import type { AnchorRing } from '@curtain/anchors';
 import { hairOf, type HairOptions } from './hairOptions';
 import type { FetchBytes } from './realisticBodyLoad';
 import { createEyes, splitEyes, type EyesView } from './eyes';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
 
 export type FigureFrame = 'face' | 'head' | 'body';
@@ -78,6 +78,11 @@ export interface FigureView {
   setEyes(hex: string | null): void;
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
+  /**
+   * A still of the whole figure at a fixed size, front view (yaw 0), framed head to feet, as a JPEG data URL: the input
+   * of the photo-real finish, independent of the canvas size on screen. The view on screen is restored afterwards.
+   */
+  snapshot(width: number, height: number, options?: { quality?: number; hair?: boolean }): string;
   /** Whether a face is on the head now. */
   hasFace(): boolean;
   dispose(): void;
@@ -235,6 +240,39 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       if (disposed) return;
       apply(look);
       draw();
+    },
+    snapshot: (width, height, options = {}) => {
+      const { renderer, camera, controls } = stage;
+      const quality = options.quality ?? 0.92;
+      // Without hair (`hair: false`) for an AI finish that draws the hair from a photo or a description: a drawn bob
+      // would steer it to a bob.
+      const hairObj = options.hair === false ? figure.group.getObjectByName('curtain-hair') /* HAIR_OBJECT_NAME of realisticHairDraw (a lazy chunk) */ : undefined;
+      if (hairObj) hairObj.visible = false;
+      const saved = { pos: camera.position.clone(), target: controls.target.clone(), aspect: camera.aspect, ratio: renderer.getPixelRatio(), size: renderer.getSize(new THREE.Vector2()), yaw: figure.group.rotation.y };
+      try {
+        renderer.setPixelRatio(1);
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        figure.group.rotation.y = 0;
+        stage.frame(60, m.statureCm);
+        // A little more room all round, so the feet never touch the bottom edge.
+        camera.position.sub(controls.target).multiplyScalar(1.1).add(controls.target);
+        controls.update();
+        renderer.render(stage.scene, camera);
+        return canvas.toDataURL('image/jpeg', quality);
+      } finally {
+        renderer.setPixelRatio(saved.ratio);
+        renderer.setSize(saved.size.x, saved.size.y, false);
+        camera.aspect = saved.aspect;
+        camera.updateProjectionMatrix();
+        camera.position.copy(saved.pos);
+        controls.target.copy(saved.target);
+        controls.update();
+        figure.group.rotation.y = saved.yaw;
+        if (hairObj) hairObj.visible = true;
+        stage.render(true);
+      }
     },
     setYaw: (deg) => {
       figure.group.rotation.y = (deg * Math.PI) / 180;

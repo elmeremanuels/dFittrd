@@ -14,7 +14,7 @@ export const ogCard: Page = {
     <p class="og__title">The right size, <em>behind the curtain.</em></p>
     <p class="og__sub">Size advice for fashion shops, computed on the shopper's device.</p>
   </div>
-  <div class="og__img">${picture('partner/azure-front', { eager: true, sizes: '420px' })}</div>
+  <div class="og__img">${picture('photos/dress-rack', { eager: true, sizes: '420px', pos: '50% 40%' })}</div>
 </div>
 `,
 };

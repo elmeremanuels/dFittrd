@@ -38,7 +38,7 @@ export const about: Page = {
     <div class="split__text">
       <p class="kicker">The studio</p>
       <h2 class="h2" data-reveal="lines">${em('Small *on purpose.*')}</h2>
-      <p>Curtain is founder-led and early. We work from a demo shop with made-up products, and with our first pilot shop in Australia. We'll grow when the pilot tells us what to build next, not before.</p>
+      <p>Curtain is founder-led and early. We work from a demo shop with made-up products, and with our first pilot shop. We'll grow when the pilot tells us what to build next, not before.</p>
       <p>Want to talk shop, sizes or partnerships? ${textLink('/waitlist/', 'Get in touch')}</p>
     </div>
   </div>

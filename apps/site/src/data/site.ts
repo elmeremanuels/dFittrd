@@ -31,7 +31,7 @@ export const site = {
     permissionSource: 'founder statement 8 Nov 2026, written confirmation held by founder',
     /** Their logo, product photos and our 3D estimates of their garments may be shown (see permissionSource).
      * The build fails if any page shows a partner image while this is false. */
-    assetsApproved: true,
+    assetsApproved: false,
     /** LAUNCH GATE: Bohohippychic has agreed to be named as our pilot shop (see permissionSource). */
     nameApproved: true,
     /**
@@ -43,7 +43,7 @@ export const site = {
      */
     estimatesReviewed: true,
     /** FOUNDER: set to false to describe them neutrally ("an Australian boho label") instead of by name. */
-    showName: true,
+    showName: false,
   },
   /**
    * LAUNCH GATE: the identity behind the waitlist (GDPR Art. 13). The release build refuses while any is empty.
@@ -101,19 +101,18 @@ export const contents: NavItem[] = [
   { href: '/how-it-works/', label: 'How it works', num: '01' },
   { href: '/3d/', label: 'The 3D estimate', num: '02' },
   { href: '/why/', label: 'Why we do this', num: '03' },
-  { href: '/pilot/', label: 'Our pilot partner', num: '04' },
-  { href: '/pricing/', label: 'Pricing', num: '05' },
-  { href: '/privacy-promise/', label: 'Privacy & trust', num: '06' },
-  { href: '/faq/', label: 'FAQ', num: '07' },
-  { href: '/about/', label: 'Who we are', num: '08' },
-  { href: '/journal/', label: 'Journal', num: '09' },
-  { href: '/waitlist/', label: 'Join the waitlist', num: '10' },
+  { href: '/pricing/', label: 'Pricing', num: '04' },
+  { href: '/privacy-promise/', label: 'Privacy & trust', num: '05' },
+  { href: '/faq/', label: 'FAQ', num: '06' },
+  { href: '/about/', label: 'Who we are', num: '07' },
+  { href: '/journal/', label: 'Journal', num: '08' },
+  { href: '/waitlist/', label: 'Join the waitlist', num: '09' },
 ];
 
 export const primaryNav: { href: string; label: string }[] = [
   { href: '/how-it-works/', label: 'How it works' },
   { href: '/3d/', label: '3D estimate' },
-  { href: '/pilot/', label: 'Pilot' },
+  { href: '/pricing/', label: 'Pricing' },
   { href: '/journal/', label: 'Journal' },
   { href: '/about/', label: 'About' },
 ];

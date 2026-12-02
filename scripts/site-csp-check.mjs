@@ -101,7 +101,7 @@ function pagePaths() {
   if (paths.length === 0) throw new Error('apps/site/dist/sitemap.xml lists no page');
   if (existsSync(join(dist, 'og-card.html'))) paths.push('/og-card.html');
   // Unlisted pages (noindex, not in the sitemap) still ship and must work under the policy.
-  if (existsSync(join(dist, 'pilot', 'status', 'index.html'))) paths.push('/pilot/status/');
+  if (existsSync(join(dist, 'status', 'index.html'))) paths.push('/status/');
   paths.push('/no-such-page-for-the-policy-check');
   return [...new Set(paths)];
 }

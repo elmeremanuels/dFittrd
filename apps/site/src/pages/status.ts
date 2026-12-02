@@ -98,8 +98,15 @@ const presets: { label: string; values: number[] }[] = [
   { label: 'AU 16', values: [168, 39, 105, 87.5, 114] },
 ];
 
+/** Hair on the figure (`type,length,colour` of `@curtain/garment-viewer` hairOptions); the first is the default. */
+const hairStyles: { label: string; value: string }[] = [
+  { label: 'Bob', value: '1,chin,dark-brown' },
+  { label: 'Wavy bob', value: '2A,chin,light-brown' },
+  { label: 'Curls', value: '4C,chin,black' },
+];
+
 function figureStudio(): SafeHtml {
-  return html`<div class="st-studio" data-figure3d>
+  return html`<div class="st-studio" data-figure3d data-hair="${hairStyles[0]?.value ?? ''}">
   <div class="st-studio__stage">
     <canvas class="st-studio__canvas" aria-label="3D figure built from the measurements on the sliders. Drag to turn it." role="img"></canvas>
     <span class="tag tag--estimate st-studio__tag">Estimate</span>
@@ -116,6 +123,12 @@ function figureStudio(): SafeHtml {
       <input type="range" name="${s.name}" min="${s.min}" max="${s.max}" step="0.5" value="${s.value}">
     </label>`,
     )}
+    <div class="st-hair">
+      <span class="st-range__label" id="hair-label">Hair</span>
+      <div class="st-presets" role="group" aria-labelledby="hair-label">
+        ${hairStyles.map((h, i) => html`<button type="button" class="st-chip" data-hair-choice="${h.value}" aria-pressed="${i === 0 ? 'true' : 'false'}">${h.label}</button>`)}
+      </div>
+    </div>
     <label class="st-range st-range--skin">
       <span class="st-range__head"><span class="st-range__label">Skin tone</span><span class="st-skin-swatch" data-skin-swatch aria-hidden="true"></span></span>
       <input type="range" name="skin" min="0" max="100" step="1" value="45" aria-valuetext="From light to deep">
@@ -258,7 +271,7 @@ function chapterBar(): SafeHtml {
 
 export const status: Page = {
   meta: {
-    path: '/pilot/status/',
+    path: '/status/',
     title: 'Status — Curtain',
     description: `Where Curtain stands on ${STATUS_DATE}: the size advice plugin, the 3D engine, what is new and what comes next.`,
     noindex: true,
@@ -272,7 +285,7 @@ export const status: Page = {
     <p class="st-hero__scroll"><a href="#glance">Scroll to start<span aria-hidden="true"> ↓</span></a></p>
   </div>
   <div class="st-hero__media">
-    ${figure('photos/minimal-rail', { ratio: '23', caption: 'Size advice from the shop’s own chart.', eager: true, sizes: '(min-width: 1024px) 30vw, 60vw', reveal: false, figCls: 'st-hero__fig' })}
+    ${figure('photos/fitting-rooms', { ratio: '23', caption: 'Size advice, as if there were a fitting room.', pos: '80% 50%', eager: true, sizes: '(min-width: 1024px) 30vw, 60vw', reveal: false, figCls: 'st-hero__fig' })}
     <div class="st-hero__card" aria-hidden="true">
       <p class="kicker">Overall</p>
       <p class="st-hero__big">${milestones.filter((s) => s.state === 'done').length}<span>/${milestones.length}</span></p>

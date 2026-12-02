@@ -43,6 +43,11 @@ const alts: Record<string, { alt: string; estimate?: boolean }> = {
   'photos/draped-fabric': { alt: 'Soft folds of draped fabric in coral and lilac, gathered with a beaded trim.' },
   'photos/pattern-scissors': { alt: "Tailor's scissors on brown paper sewing patterns, with a wooden ruler." },
   'photos/fabric-rolls': { alt: 'Rolls of patterned fabric standing side by side in many colours.' },
+  'photos/dress-rack': { alt: 'A clothing rack full of colourful patterned shirts, dresses and skirts on wooden hangers.' },
+  'photos/fitting-rooms': { alt: 'A row of fitting rooms in a shop, with dressed mannequins on hooks between the doors.' },
+  'photos/striped-dress': { alt: 'Looking down at a yellow-and-white striped dress and black strappy sandals on a tiled floor.' },
+  'photos/scarves': { alt: 'Hands browsing soft woollen scarves in checks and colour blocks on a rail.' },
+  'photos/crochet-dress': { alt: 'From above: a white crochet dress, white sandals on a mosaic pavement and a coconut drink in one hand.' },
   'partner/logo': { alt: 'Boho Hippy Chic logo.' },
   'partner/azure-front': { alt: 'A model in the Azure Palm Baby Doll Dress, a short tiered dress with a pastel palm print, in a cream studio with arched niches.' },
   'partner/azure-arms': { alt: 'The Azure Palm Baby Doll Dress from the front, arms raised, showing the button placket and the tiered skirt.' },
@@ -114,7 +119,7 @@ for (const [id, s] of Object.entries(sizeMap)) {
 }
 
 /** /og.jpg (public/, the social card) was made from a Bohohippychic photo: regenerate it from another image if their permission is withdrawn. */
-export const ogFromPartner = true;
+export const ogFromPartner = false;
 
 /** URL prefixes of every image made by or from Bohohippychic: their photos and logo, and our estimates built from them. */
 export function partnerImagePrefixes(): string[] {

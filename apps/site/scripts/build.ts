@@ -30,6 +30,12 @@ const fontFiles: [string, string][] = [
 mkdirSync(join(dist, 'fonts'), { recursive: true });
 for (const [src, name] of fontFiles) cpSync(join(root, 'node_modules', src), join(dist, 'fonts', name));
 
+/* the realistic body of the 3D figure on /status/ (CC0, MakeHuman; PROVENANCE.md goes with it) */
+const bodyAsset = join(root, 'node_modules', '@curtain', 'garment-viewer', 'assets', 'realistic-body');
+mkdirSync(join(dist, 'models'), { recursive: true });
+cpSync(join(bodyAsset, 'female-v1.crb'), join(dist, 'models', 'female-v1.crb'));
+cpSync(join(bodyAsset, 'PROVENANCE.md'), join(dist, 'models', 'PROVENANCE.md'));
+
 /* css + js, content-hashed */
 const result = await build({
   entryPoints: { site: join(root, 'src/client/main.ts'), styles: join(root, 'src/styles/site.css') },
@@ -39,7 +45,7 @@ const result = await build({
   target: ['es2020', 'safari15'],
   outdir: join(dist, 'assets'),
   entryNames: '[name]-[hash]',
-  // The 3D figure of /pilot/status/ (three.js) is a lazy chunk: no other page fetches it.
+  // The 3D figure of /status/ (three.js) is a lazy chunk: no other page fetches it.
   splitting: true,
   chunkNames: 'chunks/[name]-[hash]',
   external: ['/fonts/*', '/img/*'],

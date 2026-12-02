@@ -1,7 +1,6 @@
 import { em, html, type SafeHtml } from '../lib/html.ts';
 import { chapter, device, ESTIMATE_CAPTION, ESTIMATE_CAPTION_VIEWER, estimateTag, figure, marginNote, nextFig, picture, textLink } from '../lib/components.ts';
 import { closingCta } from '../lib/blocks.ts';
-import { partnerName } from '../data/site.ts';
 import { type Page } from './types.ts';
 
 /** S, M and L as three separate crops, with the garment measurements as a real table instead of baked-in labels. */
@@ -38,7 +37,7 @@ export const threed: Page = {
   body: () => html`
 <section class="page-hero wrap split split--7-5">
   ${chapter({ level: 1, kicker: 'In development · demo only · not part of the plan', title: 'Your product photos, *in three dimensions.*', standfirst: 'An honest preview of how a garment hangs, at the size Curtain recommended. We call it an estimate, every time.' })}
-  <div class="page-hero__aside">${figure('renders/azure-estimate-3q', { ratio: '23', caption: `The Azure Palm Baby Doll Dress, size 12, estimated from ${partnerName}'s product photos. ${ESTIMATE_CAPTION}`, eager: true, sizes: '(min-width: 1024px) 30vw, 90vw', reveal: false })}</div>
+  <div class="page-hero__aside">${figure('renders/engine-dress-M-col', { ratio: '23', caption: `A synthetic test dress in size M, made by our garment engine. ${ESTIMATE_CAPTION}`, eager: true, sizes: '(min-width: 1024px) 30vw, 90vw', reveal: false, figCls: 'threed__figure' })}</div>
 </section>
 
 <section class="section wrap" aria-labelledby="engine-h">
@@ -70,7 +69,7 @@ export const threed: Page = {
   <div class="wrap">
     <div class="section-head"><div><p class="kicker">Graded, not guessed</p><h2 class="h2" id="sizes-h" data-reveal="lines">${em('One garment, *every size.*')}</h2></div></div>
     ${sizeLineup()}
-    <p class="micro">The line-up shows a synthetic test garment made by us. The dress at the top of the page is our estimate of a garment from ${partnerName}, our pilot shop, made from their product photos and shown with their permission.</p>
+    <p class="micro">Every garment on this page is a synthetic test garment made by us, not a shop's product.</p>
   </div>
 </section>
 

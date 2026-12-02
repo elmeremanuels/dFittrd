@@ -10,6 +10,9 @@ import { skinShadingOf } from './skin';
 import { buildBody, buildMannequinMesh, faceUvOf } from '@curtain/mannequin';
 import { fitNeckToHead } from './body';
 import type { AvatarLook, HeadKind } from './mount';
+import type { AnchorRing } from '@curtain/anchors';
+import { hairOf, type HairOptions } from './hairOptions';
+import type { FetchBytes } from './realisticBodyLoad';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
 
 export type FigureFrame = 'face' | 'head' | 'body';
@@ -39,6 +42,20 @@ export interface FigureViewOptions {
    * framing when `setBody` changes the height, so a taller body is seen to grow (the marketing site's sliders).
    */
   frameStatureCm?: number;
+  /**
+   * `realistic` (female family only): the CC0 MakeHuman body of the realistic body spike, fitted to the drawn body's
+   * ring girths on the device and swapped in for the lofted one once fitted (`realisticBodyLoad.ts`, a lazy chunk and
+   * one GET of the package's asset; no shopper data in it). The lofted body stays when it cannot load.
+   */
+  bodyShape?: 'procedural' | 'realistic';
+  /** With the realistic body: its procedural skin and studio light (`realisticSkin.ts`). */
+  realisticSkin?: boolean;
+  /** With the realistic body: hair (D28), built on the device. Absent or invalid: bald. */
+  hair?: HairOptions;
+  /** Where the realistic body asset is fetched from (default: the package's own file). */
+  realisticBodyUrl?: string;
+  /** For tests: the fetch used for the asset. */
+  fetch?: FetchBytes;
 }
 
 export interface FigureView {
@@ -48,6 +65,8 @@ export interface FigureView {
   setFrame(frame: FigureFrame): void;
   /** Redraw the figure for new measurements; the look, turn and camera stay. */
   setBody(body: FigureBody): void;
+  /** With the realistic body: change the hair (null: bald); the figure is rebuilt with it. */
+  setHair(hair: HairOptions | null): void;
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
   /** Whether a face is on the head now. */
@@ -68,6 +87,83 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   let { m, figure, faceUv } = build(opts.body);
   const stage = new Stage(canvas, { controls: true, lighting: opts.lighting ?? 'neutral-v2' });
   stage.scene.add(figure.group);
+  const realistic = opts.bodyShape === 'realistic' && family === 'female';
+  let hair = realistic ? hairOf(opts.hair) : null;
+  let lastBody: FigureBody | undefined = opts.body;
+  const fetchFn: FetchBytes = opts.fetch ?? ((url) => fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }));
+  canvas.dataset.body = realistic ? 'realistic-loading' : 'procedural';
+  // The realistic figure is shown only when complete (body, skin, base layer, hair): until the first one is ready the
+  // lofted figure stays hidden, so it never flashes, and the realistic body is never drawn bare (D30.1).
+  if (realistic) figure.group.visible = false;
+  let token = 0;
+  /** What hangs on the figure on screen besides its body, disposed with it. */
+  let extras: { dispose(): void }[] = [];
+  const dropExtras = (): void => {
+    for (const x of extras) x.dispose();
+    extras = [];
+  };
+  /** Build the complete realistic figure for `body` off screen, then swap it in (the latest request wins). */
+  const showRealistic = (body: FigureBody | undefined): void => {
+    lastBody = body;
+    const mine = ++token;
+    const next = build(body);
+    const rings = {} as Record<AnchorRing, number>;
+    for (const r of next.m.rings) rings[r.id] = r.circumferenceCm;
+    void import('./realisticBodyLoad')
+      .then(async (mod) => {
+        const asset = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
+        const r = await mod.realisticBodyFor(fetchFn, next.m, rings, () => 1, opts.realisticBodyUrl);
+        const hairMod = hair ? await import('./realisticHairDraw') : null;
+        if (mine !== token || disposed) {
+          next.figure.dispose();
+          return;
+        }
+        const g = meshGeometry(r.mesh);
+        const made: { dispose(): void }[] = [];
+        const old = next.figure.body.geometry;
+        const skin = opts.realisticSkin ? mod.realisticSkinOf(asset) : null;
+        skin?.addMask(g);
+        next.figure.setBody(g);
+        old.dispose();
+        const base = mod.attachBaseLayer(next.figure, r.mesh, asset, next.m);
+        made.push(base);
+        if (hair && hairMod) {
+          const ringY = (id: string): number => next.m.rings.find((x) => x.id === id)?.centre[1] ?? 0;
+          const v = hairMod.createHair({ positions: r.mesh.positions, indices: r.mesh.indices, headWeight: asset.headWeight, armWeight: asset.armWeight, bodyVertexCount: asset.meta.bodyVertexCount, ringY: { shoulder: ringY('shoulder'), chest: ringY('chest'), underbust: ringY('underbust') } }, hair);
+          next.figure.group.add(v.group);
+          made.push(v);
+        }
+        // Swap: the old figure (and its skin override, base layer and hair) goes, the new one comes.
+        const yaw = figure.group.rotation.y;
+        dropExtras();
+        stage.scene.remove(figure.group);
+        figure.dispose();
+        ({ m, figure, faceUv } = next);
+        figure.group.rotation.y = yaw;
+        figure.group.visible = true;
+        stage.scene.add(figure.group);
+        if (skin) made.push(skin.apply(stage, figure));
+        extras = made;
+        apply(lastLook);
+        if (!(frameNow === 'body' && opts.frameStatureCm)) frameTo(frameNow);
+        canvas.dataset.body = 'realistic';
+        draw();
+      })
+      .catch(() => {
+        next.figure.dispose();
+        if (mine !== token || disposed) return;
+        // Fall back to the lofted figure for this body.
+        const fb = build(body);
+        dropExtras();
+        stage.scene.remove(figure.group);
+        figure.dispose();
+        ({ m, figure, faceUv } = fb);
+        stage.scene.add(figure.group);
+        apply(lastLook);
+        canvas.dataset.body = 'procedural-fallback';
+        draw();
+      });
+  };
   let shading = skinShadingOf(undefined);
   let lastLook: Omit<AvatarLook, 'head'> | null | undefined = opts.look;
   let frameNow: FigureFrame = opts.frame ?? 'head';
@@ -113,6 +209,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   apply(opts.look);
   frameTo(opts.frame ?? 'head');
   draw();
+  if (realistic) showRealistic(opts.body);
   return {
     setLook: (look) => {
       if (disposed) return;
@@ -127,8 +224,18 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       frameTo(frame);
       draw();
     },
+    setHair: (h) => {
+      if (disposed || !realistic) return;
+      hair = hairOf(h);
+      showRealistic(lastBody);
+    },
     setBody: (body) => {
       if (disposed) return;
+      lastBody = body;
+      if (realistic) {
+        showRealistic(body);
+        return;
+      }
       const yaw = figure.group.rotation.y;
       const next = build(body);
       stage.scene.remove(figure.group);
@@ -148,6 +255,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     hasFace: () => figure.face !== null,
     dispose: () => {
       disposed = true;
+      dropExtras();
       cancelAnimationFrame(raf);
       clearTimeout(still);
       stage.controls.removeEventListener('change', draw);

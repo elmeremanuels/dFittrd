@@ -19,6 +19,14 @@ consumer PWA (`app.<domain>`) and the API (`api.<domain>`), and has nothing to d
   our 3D estimates of its garments are shown with its permission (below). No quote of theirs: a quote
   appears only when they write one.
 
+
+> **2 Dec 2026, founder:** the site no longer names or shows the pilot shop anywhere: no name, logo, product
+> photos or 3D estimates made from their photos, and no `/pilot/` page. `partner.showName` and
+> `partner.assetsApproved` are `false`, so the build refuses any of their images should one come back; `/og.jpg`
+> was regenerated from a CC0 photo (`ogFromPartner = false`). Five CC0 photos were added (dress rack, fitting
+> rooms, striped dress, scarves, crochet dress; WordPress Photo Directory, house grade). Where the text below still
+> describes the pilot shop on the site, it is history.
+
 ## Commands
 
 ```bash
@@ -43,14 +51,13 @@ still open (see below). The site is part of `pnpm check` through the normal `bui
 | `/how-it-works/` | Shopper walkthrough (5 steps, demo-shop screens) and the merchant side (install, charts, approve 3D, totals) |
 | `/3d/` | The garment engine and the 3D estimate, with synthetic renders only |
 | `/why/` | Sizes are a guess; returns; less shipping; privacy |
-| `/pilot/` | Bohohippychic, the pilot shop: their logo and product photos, their photo next to our 3D estimate (demo only), what the pilot covers |
 | `/pricing/` | One plan, USD 8.99 / month per shop |
 | `/privacy-promise/` | The privacy ledger: device / our server / what the shop sees |
 | `/faq/` | Twelve questions |
 | `/about/` | Who we are |
 | `/journal/` | Three story teasers, each marked "Coming soon" |
 | `/waitlist/` | Waitlist and contact form (opens the visitor's e-mail app; no backend) |
-| `/pilot/status/` | Unlisted (noindex, not in the sitemap, nav or contents; no page links to it): plain product status of the plugin and the 3D engine. Names no shop and shows no shop's photos (founder, 2 Dec 2026). Milestones, the shopper flow, an interactive 3D figure (sliders for height, shoulders, bust, waist and hip redraw the figure of `@curtain/garment-viewer` `mountFigureView`; a skin slider from light to deep), the engine's five real-garment results, what is new, what comes next and the shop setup steps. The figure is a lazy same-origin chunk (`assets/chunks/figure3d-*.js`, three.js, about 170 KB gzip) loaded only on this page; nothing is sent anywhere. Facts come from `docs/STATUS.md`, `docs/LAUNCH-RUNBOOK.md` and `docs/research/phase0-bohohippychic.md`: update `STATUS_DATE` and the data in `src/pages/status.ts` together |
+| `/status/` | Unlisted (noindex, not in the sitemap, nav or contents; no page links to it): plain product status of the plugin and the 3D engine. Names no shop and shows no shop's photos (founder, 2 Dec 2026). Milestones, the shopper flow, an interactive 3D figure (sliders for height, shoulders, bust, waist and hip redraw the realistic body of `@curtain/garment-viewer` `mountFigureView`, with the D30 base layer, a hair picker and a skin slider from light to deep; the body asset is served from `/models/`), the engine's five real-garment results, what is new, what comes next and the shop setup steps. The figure is a lazy same-origin chunk (`assets/chunks/figure3d-*.js`, three.js, about 170 KB gzip) loaded only on this page; nothing is sent anywhere. Facts come from `docs/STATUS.md`, `docs/LAUNCH-RUNBOOK.md` and `docs/research/phase0-bohohippychic.md`: update `STATUS_DATE` and the data in `src/pages/status.ts` together |
 | `/credits/` | Bohohippychic images ("courtesy of Bohohippychic, used with permission"), every CC0 photo with photographer, source and licence, our own screens and renders |
 | `/legal/` | Privacy policy, terms, imprint, cookies — "Coming soon" where legal review is pending |
 | `/404.html` | "Wrong size." |

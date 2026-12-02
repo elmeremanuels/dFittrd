@@ -7,6 +7,7 @@
  * Nothing leaves the browser: the values live in the sliders and in memory, and no request is made.
  */
 import { mountFigureView, type FigureBody, type FigureView } from '@curtain/garment-viewer/figureView';
+import type { HairOptions } from '@curtain/garment-viewer/hairOptions';
 
 /** The 10 Monk swatches, light to deep (as `MONK_SWATCHES` of apps/web `features/capture/faceSkin.ts`). */
 const MONK = ['#F6EDE4', '#F3E7DB', '#F7EAD0', '#EADABA', '#D7BD96', '#A07E56', '#825C43', '#604134', '#3A312A', '#292420'];
@@ -44,6 +45,12 @@ export function skinHexAt(t: number): string {
 const KEYS = ['heightCm', 'shoulderCm', 'bust', 'waist', 'hip'] as const;
 type Key = (typeof KEYS)[number];
 
+/** The hair from `data-hair="type,length,colour"` on the figure's root (see `HAIR_TYPES`, `HAIR_LENGTHS`, `HAIR_COLOURS`). */
+function hairChoice(root: HTMLElement): HairOptions | undefined {
+  const [type, length, colour] = (root.dataset.hair ?? '').split(',');
+  return type && length && colour ? ({ type, length, colour } as HairOptions) : undefined;
+}
+
 export function initFigure3d(root: HTMLElement): void {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas');
   const fallback = root.querySelector<HTMLElement>('[data-figure-fallback]');
@@ -75,7 +82,20 @@ export function initFigure3d(root: HTMLElement): void {
 
   let view: FigureView;
   try {
-    view = mountFigureView(canvas, { body: read(), head: 'neutral-v3', frame: 'body', frameStatureCm: 196, look: { skinHex: skinHex() }, lighting: 'neutral-v2' });
+    // The realistic body (CC0 MakeHuman, fitted on the device) with its own skin and studio light, shoulder-length
+    // hair, and the `neutral` rig: no outline. The asset is copied to /models/ by scripts/build.ts.
+    view = mountFigureView(canvas, {
+      body: read(),
+      head: 'neutral-v3',
+      frame: 'body',
+      frameStatureCm: 196,
+      look: { skinHex: skinHex() },
+      lighting: 'neutral',
+      bodyShape: 'realistic',
+      realisticSkin: true,
+      realisticBodyUrl: '/models/female-v1.crb',
+      hair: hairChoice(root),
+    });
   } catch {
     if (fallback) fallback.hidden = false;
     return;
@@ -84,16 +104,18 @@ export function initFigure3d(root: HTMLElement): void {
   showValues();
   showSkin();
 
-  // Rebuilding the body is a few ms of maths: coalesce slider input to one rebuild per frame.
-  let pending = false;
+  // A new figure (fitted body, base layer, hair) takes a few hundred ms on a phone: while a slider moves, rebuild at
+  // most every 250 ms, and once more when it stops.
+  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const rebuild = (): void => {
     showValues();
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(() => {
-      pending = false;
+    clearTimeout(timer);
+    const wait = Math.max(0, 250 - (performance.now() - last));
+    timer = setTimeout(() => {
+      last = performance.now();
       view.setBody(read());
-    });
+    }, wait);
   };
   inputs.forEach((el) => el.addEventListener('input', rebuild));
   skin?.addEventListener('input', () => {
@@ -113,6 +135,13 @@ export function initFigure3d(root: HTMLElement): void {
     }),
   );
   inputs.forEach((el) => el.addEventListener('input', () => root.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false'))));
+  root.querySelectorAll<HTMLButtonElement>('[data-hair-choice]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const [type, length, colour] = (btn.dataset.hairChoice ?? '').split(',');
+      root.querySelectorAll('[data-hair-choice]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      view.setHair(type && length && colour ? ({ type, length, colour } as HairOptions) : null);
+    }),
+  );
   const turn = root.querySelector<HTMLInputElement>('input[name="turn"]');
   turn?.addEventListener('input', () => view.setYaw(Number(turn.value)));
 }

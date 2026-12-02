@@ -1255,7 +1255,7 @@ h1.chapter__title {
   body { background: #fff; }
 }
 
-/* ---------- pilot status page (/pilot/status/, unlisted) ---------- */
+/* ---------- status page (/status/, unlisted) ---------- */
 .st-hero { display: grid; gap: 48px var(--gutter); padding-top: clamp(40px, 6vw, 96px); align-items: center; }
 @media (min-width: 1024px) {
   .st-hero { grid-template-columns: repeat(12, 1fr); }
@@ -1493,3 +1493,4 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .st-engine__kind { font-family: var(--serif); font-size: 22px; font-weight: 420; line-height: 1.15; }
 .st-engine__verdict { font-size: 15px; line-height: 1.5; }
 .st-engine__gaps { font-size: 14px; color: var(--muted); line-height: 1.5; }
+.st-hair { display: grid; gap: 10px; }

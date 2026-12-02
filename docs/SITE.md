@@ -73,7 +73,7 @@ decisions are all in `src/data/site.ts`.
    page that still shows one of their images or one of our 3D estimates built from their photos (every image
    `images.ts` marks `partnerDerived`), and on `/og.jpg` (made from their photo, `ogFromPartner`), which lists
    what to replace.
-2. **`partner.estimatesReviewed`** (REFINEMENT B2) — the founder has looked at our 3D estimates of their garments
+2. **`partner.estimatesReviewed`** (REFINEMENT B2) — **cleared** (2 Dec 2026, founder: "3D schattingen zijn goed"). The founder has looked at our 3D estimates of their garments
    (`renders/azure-estimate*`, run 17b; `renders/skirt-estimate*`, run 17d) next to their photos on `/`, `/3d/` and
    `/pilot/` and signs them off for a public page under Bohohippychic's name. Known gaps: the azure estimate has a
    square neck and short puffed sleeves where the dress has a V-neck and 3/4 sleeves; the skirt estimate is a

@@ -39,8 +39,9 @@ export const site = {
      * (renders/azure-estimate*, run 17b; renders/skirt-estimate*, run 17d) next to their photos and signed them off
      * for a public page that carries Bohohippychic's name. Set to true then, or take the estimates off the pages
      * (/, /3d/, /pilot/): the release build refuses while a page shows one and this is false.
+     * Cleared 2 Dec 2026: the founder approved both estimates, known gaps included, for the site and the status page.
      */
-    estimatesReviewed: false,
+    estimatesReviewed: true,
     /** FOUNDER: set to false to describe them neutrally ("an Australian boho label") instead of by name. */
     showName: true,
   },

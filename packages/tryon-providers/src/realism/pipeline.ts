@@ -31,6 +31,7 @@ export interface RunRealismOptions {
   passes: RenderPasses;
   provider: RealismProvider;
   prompt: string;
+  /** Image-to-image strength 0–1 (default 0.5: 0.5 to 0.6 passed the checks on a real export; 0.65 did not). */
   strength?: number;
   seed?: number;
   thresholds?: Partial<FidelityThresholds>;
@@ -53,7 +54,7 @@ export async function runRealism(opts: RunRealismOptions): Promise<RealismOutcom
     garmentMask: await encodeMask(passes.garmentMask),
   };
   const out: RealismOutput = await provider.enhance(
-    { kind: 'renderPasses', passes, png, prompt: opts.prompt, strength: opts.strength ?? 0.35, ...(opts.seed !== undefined ? { seed: opts.seed } : {}) },
+    { kind: 'renderPasses', passes, png, prompt: opts.prompt, strength: opts.strength ?? 0.5, ...(opts.seed !== undefined ? { seed: opts.seed } : {}) },
     opts.signal,
   );
   const image = await fitToPasses(out.image, passes.width, passes.height);

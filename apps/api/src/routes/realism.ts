@@ -80,7 +80,7 @@ export const realismRoutes: FastifyPluginAsyncZod = async (app) => {
       const base = { label: AI_ENHANCED_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
       let outcome;
       try {
-        outcome = await runRealism({ passes, provider, prompt: realismPrompt({ category: garment.category, fabric: garment.fabric?.primary }), maxCostUsd: env.AI_REALISM_MAX_COST_USD });
+        outcome = await runRealism({ passes, provider, prompt: realismPrompt({ category: garment.category, fabric: garment.fabric?.primary }), strength: env.AI_REALISM_STRENGTH, maxCostUsd: env.AI_REALISM_MAX_COST_USD });
       } catch (err) {
         if (isTryOnError(err) && err.code === 'budget') throw new HttpError(402, 'over_budget', 'the AI-enhanced estimate is over its cost cap');
         req.log.warn({ code: isTryOnError(err) ? err.code : 'internal', provider: provider.name }, 'realism provider failed');

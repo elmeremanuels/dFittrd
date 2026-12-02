@@ -125,9 +125,15 @@ export const EnvSchema = z.object({
   AI_REALISM: bool.default(false),
   /**
    * Which realism adapter: `fake` (tests and development only; refused in production) or
-   * `fal-z-image` (fal.ai Z-Image-Turbo ControlNet, Apache-2.0 weights; needs FAL_API_KEY).
+   * `fal-z-image` (fal.ai Z-Image-Turbo, image to image on the 3D view's colour pass, Apache-2.0 weights; needs
+   * FAL_API_KEY).
    */
   AI_REALISM_PROVIDER: z.enum(['fake', 'fal-z-image']).default('fake'),
+  /**
+   * Image-to-image strength of the realism layer, 0–1. 0.5 to 0.6 passed every fidelity check on a real export
+   * (docs/reports/claude/photo-real-finish-test.md); higher values move the hem and widths and are refused.
+   */
+  AI_REALISM_STRENGTH: z.coerce.number().min(0).max(1).default(0.5),
   /** fal.ai key, server-only (hard rule 2). */
   FAL_API_KEY: optionalSecret,
   /** Largest estimated cost of one realism image, USD; above it the request is refused. */

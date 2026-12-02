@@ -17,7 +17,15 @@ export const pilot: Page = {
   },
   body: () => html`
 <section class="page-hero wrap split split--7-5">
-  ${chapter({ level: 1, kicker: 'Our pilot partner', title: `Our first shop: *${partnerName}.*`, standfirst: 'A boho label from Australia, and the first shop to take Curtain from our demo store to a real one.' })}
+  <div>
+    ${chapter({ level: 1, kicker: 'Our pilot partner', title: `Our first shop: *${partnerName}.*`, standfirst: 'A boho label from Australia, and the first shop to take Curtain from our demo store to a real one.' })}
+    <dl class="pilot-facts" data-reveal="fade">
+      <div><dt>Platform</dt><dd>Shopify</dd></div>
+      <div><dt>Sizes</dt><dd>AU 8 to 16</dd></div>
+      <div><dt>Currency</dt><dd>AUD</dd></div>
+      <div><dt>Status</dt><dd>${site.partner.status.split(' — ')[0]}</dd></div>
+    </dl>
+  </div>
   <div class="page-hero__aside">${figure('partner/azure-arms', { ratio: '23', caption: 'The Azure Palm Baby Doll Dress, one of the first garments in the pilot.', eager: true, sizes: '(min-width: 1024px) 34vw, 100vw', reveal: false })}</div>
 </section>
 

@@ -94,12 +94,14 @@ export function createSiteServer(headers, dir = dist) {
   });
 }
 
-/** Every page to open: the sitemap's, plus two that are not in it (the 404 page and the share-card page, when built). */
+/** Every page to open: the sitemap's, plus the ones that are not in it (the 404 page, the share-card page and the unlisted pilot status page, when built). */
 function pagePaths() {
   const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8');
   const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
   if (paths.length === 0) throw new Error('apps/site/dist/sitemap.xml lists no page');
   if (existsSync(join(dist, 'og-card.html'))) paths.push('/og-card.html');
+  // Unlisted pages (noindex, not in the sitemap) still ship and must work under the policy.
+  if (existsSync(join(dist, 'pilot', 'status', 'index.html'))) paths.push('/pilot/status/');
   paths.push('/no-such-page-for-the-policy-check');
   return [...new Set(paths)];
 }

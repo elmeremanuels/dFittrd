@@ -108,7 +108,7 @@ ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an e
 </section>
 
 <section class="section wrap asym asym--mirror" aria-labelledby="merchants-h">
-  <div class="asym__big">${figure('photos/pattern-scissors', { ratio: '45', caption: 'Your size chart is the source of truth. We read it; we never invent one.', sizes: '(min-width: 1024px) 55vw, 100vw' })}</div>
+  <div class="asym__big">${figure('photos/pattern-scissors', { ratio: '32', caption: 'Your size chart is the source of truth. We read it; we never invent one.', sizes: '(min-width: 1024px) 55vw, 100vw' })}</div>
   <div class="asym__text">
     ${chapter({ num: '03', kicker: 'For your team', title: 'Install, add your *charts*, done.', id: 'merchants-h' })}
     <ol class="mini-steps">

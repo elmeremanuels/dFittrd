@@ -50,6 +50,7 @@ still open (see below). The site is part of `pnpm check` through the normal `bui
 | `/about/` | Who we are |
 | `/journal/` | Three story teasers, each marked "Coming soon" |
 | `/waitlist/` | Waitlist and contact form (opens the visitor's e-mail app; no backend) |
+| `/pilot/status/` | Unlisted (noindex, not in the sitemap, nav or contents; no page links to it): the pilot status for Bohohippychic, made for the meeting of 5 Dec 2026. Milestones, the shopper journey, their five garments in 3D with a verdict and known gaps each, what is new, what comes next and a checklist of what we need from them. Chapter bar with scroll progress, garment tabs, front/turned view of each estimate and the checklist are progressive enhancement. Facts come from `docs/STATUS.md`, `docs/LAUNCH-RUNBOOK.md` and `docs/research/phase0-bohohippychic.md`: update `STATUS_DATE` and the data in `src/pages/status.ts` together |
 | `/credits/` | Bohohippychic images ("courtesy of Bohohippychic, used with permission"), every CC0 photo with photographer, source and licence, our own screens and renders |
 | `/legal/` | Privacy policy, terms, imprint, cookies — "Coming soon" where legal review is pending |
 | `/404.html` | "Wrong size." |

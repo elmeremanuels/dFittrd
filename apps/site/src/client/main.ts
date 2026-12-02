@@ -223,6 +223,153 @@ function initWaitlist(): void {
   });
 }
 
+/* ---------- pilot status page: chapter bar, counters, garment tabs, estimate views, checklist ---------- */
+function initChapterBar(): void {
+  const bar = document.querySelector<HTMLElement>('[data-chapter-bar]');
+  if (!bar) return;
+  const links = Array.from(bar.querySelectorAll<HTMLAnchorElement>('[data-chapter-link]'));
+  const sections = links.map((a) => document.getElementById(a.hash.slice(1))).filter((s): s is HTMLElement => s !== null);
+  const fill = bar.querySelector<HTMLElement>('[data-progress]');
+  let active = '';
+  const update = (): void => {
+    const first = sections[0];
+    const last = sections[sections.length - 1];
+    if (fill && first && last) {
+      const start = first.offsetTop - window.innerHeight * 0.5;
+      const end = last.offsetTop + last.offsetHeight - window.innerHeight;
+      const p = Math.max(0, Math.min(1, (window.scrollY - start) / Math.max(1, end - start)));
+      fill.style.width = `${(p * 100).toFixed(2)}%`;
+    }
+    const probe = window.scrollY + window.innerHeight * 0.35;
+    let current = '';
+    for (const s of sections) if (s.offsetTop <= probe) current = s.id;
+    if (current === active) return;
+    active = current;
+    links.forEach((a) => {
+      const on = a.hash === `#${current}`;
+      a.classList.toggle('is-active', on);
+      if (on) {
+        a.setAttribute('aria-current', 'location');
+        const inner = a.closest('.st-bar__inner');
+        if (inner) inner.scrollTo({ left: a.offsetLeft - 16, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      } else a.removeAttribute('aria-current');
+    });
+  };
+  let ticking = false;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        update();
+        ticking = false;
+      });
+    },
+    { passive: true },
+  );
+  window.addEventListener('resize', update, { passive: true });
+  update();
+}
+
+function initCounters(): void {
+  const els = document.querySelectorAll<HTMLElement>('[data-count]');
+  if (!els.length || reduceMotion.matches || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        io.unobserve(entry.target);
+        const el = entry.target as HTMLElement;
+        const to = Number(el.dataset.count ?? '0');
+        if (to === 0) continue;
+        const t0 = performance.now();
+        const dur = 1100;
+        const step = (t: number): void => {
+          const k = Math.min(1, (t - t0) / dur);
+          el.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3))));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        el.textContent = '0';
+        requestAnimationFrame(step);
+      }
+    },
+    { threshold: 0.6 },
+  );
+  els.forEach((el) => io.observe(el));
+}
+
+function initTabs(): void {
+  document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((root) => {
+    const list = root.querySelector<HTMLElement>('[data-tablist]');
+    if (!list) return;
+    const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
+    list.hidden = false;
+    root.classList.add('is-tabbed');
+    const select = (i: number, focus = false): void => {
+      tabs.forEach((t, j) => {
+        const on = i === j;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = panels[j];
+        if (panel) panel.hidden = !on;
+      });
+      const tab = tabs[i];
+      if (tab) {
+        if (focus) tab.focus();
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      }
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(i));
+      t.addEventListener('keydown', (e) => {
+        const n = tabs.length;
+        const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+        if (to < 0) return;
+        e.preventDefault();
+        select(to, true);
+      });
+    });
+    select(0);
+  });
+}
+
+function initFlips(): void {
+  document.querySelectorAll<HTMLElement>('[data-flip]').forEach((root) => {
+    const ctrl = root.querySelector<HTMLElement>('[data-flip-ctrl]');
+    if (!ctrl) return;
+    ctrl.hidden = false;
+    const buttons = Array.from(ctrl.querySelectorAll<HTMLButtonElement>('[data-show]'));
+    const views = Array.from(root.querySelectorAll<HTMLElement>('[data-view]'));
+    const show = (name: string): void => {
+      views.forEach((v) => {
+        const on = v.dataset.view === name;
+        v.classList.toggle('is-active', on);
+        v.setAttribute('aria-hidden', String(!on));
+      });
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.show === name)));
+    };
+    buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.show ?? 'front')));
+    show('front');
+  });
+}
+
+function initChecklist(): void {
+  document.querySelectorAll<HTMLElement>('[data-checklist]').forEach((root) => {
+    const boxes = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const count = root.querySelector<HTMLElement>('[data-checked]');
+    const bar = root.querySelector<HTMLElement>('[data-check-bar]');
+    const update = (): void => {
+      const n = boxes.filter((b) => b.checked).length;
+      if (count) count.textContent = String(n);
+      if (bar) bar.style.width = `${boxes.length ? (n / boxes.length) * 100 : 0}%`;
+    };
+    boxes.forEach((b) => b.addEventListener('change', update));
+    update();
+  });
+}
+
 document.documentElement.classList.add('js');
 initHeader();
 initMenu();
@@ -230,3 +377,8 @@ initMarquee();
 initReveals();
 initLookbooks();
 initWaitlist();
+initChapterBar();
+initCounters();
+initTabs();
+initFlips();
+initChecklist();

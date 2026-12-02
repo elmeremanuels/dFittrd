@@ -41,4 +41,5 @@ and the waistline estimated; on those the checks are indicative only.
   size checks on its output is the next build step. Those images are with the founder only (not in the repository).
 - **Hair.** The finished figures now start from the realistic figure with its procedural hair, so the heads have hair.
 - **Face scan on /status/.** The site reads a face photo on the device for skin, hair and eye colour and a hairstyle
-  indication, and dresses the 3D figure with them (see docs/SITE.md). Eye colour is not drawn on the 3D figure yet.
+  indication, and dresses the 3D figure with them (see docs/SITE.md). Eye colour is drawn on the realistic figure's
+  eyes (`packages/garment-viewer/src/eyes.ts`), on the site and in the app's 3D view.

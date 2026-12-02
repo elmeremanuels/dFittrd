@@ -10,7 +10,10 @@
  *    the safe direction);
  *  - garment = figure pixels within `garmentKeyDeltaE` of the AI image's own median garment colour,
  *    taken inside the 3D garment mask shrunk by `erodePx` (so a recoloured garment is still found and
- *    then fails on colour, not on outline).
+ *    then fails on colour, not on outline), minus pixels that are closer to the AI image's own body
+ *    colour (taken where the 3D view shows body, not garment) than to the garment colour: warm skin
+ *    falls inside the hue window of a warm garment (a terracotta dress on warm-brown legs measured the
+ *    hem 27 cm too low on a real fal run, 2 Dec 2026).
  * This works for plain-colour garments (the drape bake is drawn in one plain colour). A garment that
  * is too close to the skin or the backdrop cannot be verified this way and is refused as
  * `unverifiable`, never passed unchecked.
@@ -243,12 +246,16 @@ export function isGarmentColour(px: Lab, ref: Lab, keyDeltaE: number): boolean {
   return keyDistance(px, ref) <= keyDeltaE;
 }
 
-/** AI garment: figure pixels of the garment's colour (`isGarmentColour`). */
-export function garmentOf(img: RgbaImage, figure: MaskImage, ref: Lab, keyDeltaE: number): MaskImage {
+/**
+ * AI garment: figure pixels of the garment's colour (`isGarmentColour`). With `body` (the AI image's own body
+ * colour), a pixel closer to the body than to the garment (`keyDistance`) is body, even inside the hue window.
+ */
+export function garmentOf(img: RgbaImage, figure: MaskImage, ref: Lab, keyDeltaE: number, body: Lab | null = null): MaskImage {
   const out = new Uint8Array(img.width * img.height);
   for (let i = 0; i < out.length; i++) {
     if (!on(figure, i)) continue;
-    out[i] = isGarmentColour(srgbToLab(img.data[4 * i]!, img.data[4 * i + 1]!, img.data[4 * i + 2]!), ref, keyDeltaE) ? 255 : 0;
+    const px = srgbToLab(img.data[4 * i]!, img.data[4 * i + 1]!, img.data[4 * i + 2]!);
+    out[i] = isGarmentColour(px, ref, keyDeltaE) && !(body && keyDistance(px, body) < keyDistance(px, ref)) ? 255 : 0;
   }
   return { width: img.width, height: img.height, data: out };
 }
@@ -279,7 +286,13 @@ export function checkFidelity(passes: RenderPasses, ai: RgbaImage, overrides: Pa
   const figureAi = figureOf(ai, passes.meta.backdropHex, t.backdropKeyDeltaE);
   const garmentLabAi = medianLab(ai, core);
   if (!garmentLabAi) return refuse('unverifiable');
-  const garmentAi = garmentOf(ai, figureAi, garmentLabAi, t.garmentKeyDeltaE);
+  // The AI image's own body colour, where the 3D view shows body and not garment. Used only when that body is
+  // chromatic (skin, not the grey mannequin): then a pixel nearer the skin than the garment is skin, even inside the
+  // garment's hue window. On the grey mannequin the key stays as it was, so a garment's shaded, low-chroma edges are
+  // not handed to the body.
+  const bodyLabAi = medianLab(ai, erode(minus(figure3d, garment3d), t.erodePx));
+  const confusable = bodyLabAi && chroma(bodyLabAi) >= CHROMATIC_REF_C ? bodyLabAi : null;
+  const garmentAi = garmentOf(ai, figureAi, garmentLabAi, t.garmentKeyDeltaE, confusable);
 
   const silhouetteIoU = iou(figureAi, figure3d);
   const garmentIoU = iou(garmentAi, garment3d);

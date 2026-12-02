@@ -87,6 +87,21 @@ describe('fidelity checks: the AI image may not lie about the estimate', () => {
     expect(r.metrics!.hemShiftCm).toBeGreaterThan(3);
   });
 
+  it('does not count warm skin as a warm garment (terracotta dress on warm-brown legs, 2 Dec 2026)', async () => {
+    // A real fal run measured the hem 27 cm too low: the bare legs under a terracotta dress fell inside the hue key.
+    // The skin here is within the hue window of the garment (about 10° apart), as on that image.
+    const passes = syntheticPasses({ garmentHex: '#B5523B', skinHex: '#B87556', neighbour: { size: 'L', grow: 10, longer: 14 } });
+    const faithful = await new FakeRealismProvider().enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });
+    const r = checkFidelity(passes, faithful.image);
+    expect(r.reasons).toEqual([]);
+    expect(r.metrics!.hemShiftCm).toBeLessThan(0.5);
+    // A hem that really moved is still refused with the same colours.
+    const moved = await new FakeRealismProvider({ mode: 'move-hem', cm: 4 }).enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });
+    const m = checkFidelity(passes, moved.image);
+    expect(m.reasons).toContain('hem');
+    expect(m.metrics!.hemShiftCm).toBeGreaterThan(3);
+  });
+
   it('rejects an image that changed the colour', async () => {
     const passes = syntheticPasses({ garmentHex: '#B0303A' });
     const out = await new FakeRealismProvider({ mode: 'recolour' }).enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });

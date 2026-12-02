@@ -12,8 +12,8 @@ export const site = {
   privacyEmail: null as string | null,
   /** FOUNDER: e.g. "two working days". */
   responseTime: null as string | null,
-  /** FOUNDER: company legal name for the footer and imprint. */
-  legalName: null as string | null,
+  /** FOUNDER: company legal name for the footer and imprint. Curtain is run by the founder's sole proprietorship (eenmanszaak), confirmed 2 Dec 2026. */
+  legalName: 'Elmer Emanuels' as string | null,
   /** FOUNDER: trial length in days (code default 7, listing draft 14). */
   trialDays: null as number | null,
   price: { amount: '8.99', currency: 'USD', per: 'month, per shop' },
@@ -50,14 +50,17 @@ export const site = {
    * The waitlist notice on /legal/#waitlist and the imprint use these.
    */
   company: {
-    address: null as string | null,
-    registration: null as string | null,
-    vat: null as string | null,
+    address: 'Paxtonstraat 4, 8013 RP Zwolle, the Netherlands' as string | null,
+    registration: 'Dutch Chamber of Commerce (KvK) 84318392' as string | null,
+    vat: 'NL003951914B31' as string | null,
   },
-  /** LAUNCH GATE: true once hello@curtain.fit (or contactEmail) exists and receives mail. */
-  mailboxReady: false,
-  /** LAUNCH GATE: true once a lawyer has reviewed the waitlist notice on /legal/#waitlist. */
-  waitlistNoticeReviewed: false,
+  /** LAUNCH GATE: true once hello@curtain.fit (or contactEmail) exists and receives mail. Founder confirmed 2 Dec 2026. */
+  mailboxReady: true,
+  /**
+   * LAUNCH GATE: true once the waitlist notice on /legal/#waitlist is reviewed. Cleared 2 Dec 2026 by the founder's own
+   * approval, not by a lawyer: the founder accepted that risk. A legal review stays advisable (docs/SITE.md).
+   */
+  waitlistNoticeReviewed: true,
 } as const;
 
 /** How the pilot shop is named in running text. */

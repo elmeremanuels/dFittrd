@@ -81,9 +81,12 @@ decisions are all in `src/data/site.ts`.
    only applies while a page shows one).
 3. **`legalName`, `company.address`, `company.registration`** (and `company.vat` if registered) — the identity
    behind the waitlist. GDPR Art. 13 requires it as soon as the site collects e-mail addresses; it fills the
-   imprint and the "Who is responsible" line of the waitlist notice on `/legal/#waitlist`.
-4. **`mailboxReady`** — `hello@curtain.fit` (or whatever `contactEmail` is) exists and receives mail.
-5. **`waitlistNoticeReviewed`** — a lawyer has read the waitlist notice on `/legal/#waitlist` (controller,
+   imprint and the "Who is responsible" line of the waitlist notice on `/legal/#waitlist`. **Cleared** (2 Dec 2026):
+   the founder's sole proprietorship (Elmer Emanuels, KvK 84318392), confirmed by the founder.
+4. **`mailboxReady`** — `hello@curtain.fit` (or whatever `contactEmail` is) exists and receives mail. **Cleared**
+   (2 Dec 2026, founder: the mailbox works).
+5. **`waitlistNoticeReviewed`** — **cleared by the founder's own approval** (2 Dec 2026), not by a lawyer; the founder
+   accepted that risk and a legal review stays advisable. The gate was meant as: a lawyer has read the waitlist notice on `/legal/#waitlist` (controller,
    purpose, consent as legal basis, retention "12 months after public launch or on request", rights, the right
    to complain to the Autoriteit Persoonsgegevens or another supervisory authority).
 

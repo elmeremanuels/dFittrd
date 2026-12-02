@@ -3,10 +3,9 @@
  * Live "Render on my figure" for the status page (/status/), while the site is on Hostinger hosting (temporary,
  * docs/DEPLOY.md). A whitelisted proxy to fal.ai: the browser runs the steps and checks the result; this file only
  * holds the key, fixes the models and prompts, and counts calls. Pipeline v2 (docs/reports/claude/photo-real-finish-test.md):
+ *   op "portrait" Nano Banana edit: the snapshot, a real photo of the shopper in the base layer, from the 3D figure (and the
+ *                face crop, opt-in); the page keeps it on the device and puts each garment on it with "tryon".
  *   op "tryon"   FASHN try-on: the shop's garment (print 1:1) onto the visitor's 3D figure (a render from slider values).
- *   op "person"  Nano Banana edit: a real photograph of the person in that garment, same body and pose. With the
- *                visitor's head-and-neck crop when they ticked "Use my face" (D19: head and neck only, explicit yes,
- *                processed in memory, never stored or logged); otherwise from a plain description (skin, eyes, hair).
  *   op "skin"    Nano Banana edit: real skin on arms, neck and legs, the same colour as the face; nothing else changes.
  *   op "segment" BiRefNet: the person's outline, so the browser can check the body was not slimmed.
  * Never a photo of a body (AGENTS.md rule 1): "image" is the 3D figure or a result of these steps; "face" is checked to
@@ -31,16 +30,17 @@ const GARMENTS = [
     'wildflower-skirt' => 'bottoms',
     'rose-palazzo' => 'bottoms',
 ];
-// The wording of the bake-off run that kept both her likeness and her shape (2 Dec 2026); %s is the scan's description.
-const PERSON_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face and identity, her face shape and full cheeks, her smile, '
-    . 'her hair as in image 1 (%s); do not beautify or slim her face. She wears exactly the garment from image 2 with its exact print, colours and cut, '
-    . 'and stands exactly like the figure in image 2: same pose with arms slightly away from the body, same body shape and width, same proportions, '
-    . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Natural skin texture, soft even light.';
-const PERSON_TEXT = 'A real full-length studio photograph of a woman with %s. She wears exactly the garment from image 1 with its exact print, colours and cut, '
-    . 'and stands exactly like the figure in image 1: same pose with arms slightly away from the body, same body shape and width, same proportions, '
-    . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Natural skin texture, soft even light.';
-// Bring head and body together (3 Dec 2026): one light, one skin, the head in proportion; with the face crop as the skin
-// reference it kept the outline (IoU 0.96). %s is the scan's skin words, or "her" skin when there is no scan.
+// The snapshot (op "portrait"): a real photo of the shopper in the base layer, from the 3D figure; garments go on it later.
+// A covered base garment: with a real face, a fitted top and shorts were refused by the model's content check (3 Dec 2026);
+// a plain knee-length t-shirt dress passes and still shows the figure. The shop's garment replaces it in "tryon".
+const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
+const PORTRAIT_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face and identity, her face shape and full cheeks, her smile, '
+    . 'her hair as in image 1 (%s); do not beautify or slim her face. ' . BASE . 'She stands exactly like the figure in image 2: same pose with arms '
+    . 'slightly away from the body, same body shape and width, same proportions, barefoot, plain cream studio backdrop with a soft floor, full body in frame '
+    . 'from head to both feet. Natural skin texture, soft even light, one coherent photograph.';
+const PORTRAIT_TEXT = 'A real full-length studio photograph of a woman with %s. ' . BASE . 'She stands exactly like the figure in image 1: same pose with arms '
+    . 'slightly away from the body, same body shape and width, same proportions, barefoot, plain cream studio backdrop with a soft floor, full body in frame '
+    . 'from head to both feet. Natural skin texture, soft even light.';
 const SKIN = 'Make this one coherent real photograph of one real woman, taken with one camera in one soft studio light. Keep her face, identity, '
     . 'expression and hair exactly. Her head is in natural proportion to her full figure. Re-photograph her neck, shoulders, chest, arms, hands, legs '
     . 'and feet as real human skin with exactly the same %s, texture and lighting as her face: natural shadows under the chin, at the collarbones, '
@@ -89,7 +89,7 @@ if (is_array($o) && (($o['host'] ?? '') . (isset($o['port']) ? ':' . $o['port'] 
 $in = json_decode((string) file_get_contents('php://input'), true);
 if (!is_array($in)) reply(400, ['error' => 'body']);
 $op = $in['op'] ?? 'tryon';
-if (!in_array($op, ['tryon', 'person', 'skin', 'segment'], true)) reply(400, ['error' => 'op']);
+if (!in_array($op, ['portrait', 'tryon', 'skin', 'segment'], true)) reply(400, ['error' => 'op']);
 
 /** A JPEG or PNG data URL within limits, or null. */
 function picture(mixed $v, int $maxBytes, int $maxSide): ?string
@@ -104,7 +104,7 @@ function picture(mixed $v, int $maxBytes, int $maxSide): ?string
 $image = picture($in['image'] ?? null, 2_600_000, 2048);
 if ($image === null) reply(400, ['error' => 'image']);
 $face = null;
-if (($op === 'person' || $op === 'skin') && isset($in['face'])) {
+if (in_array($op, ['portrait', 'skin'], true) && isset($in['face'])) {
     // Head and neck only: a small crop, never a full photo.
     $face = picture($in['face'], 300_000, 700);
     if ($face === null) reply(400, ['error' => 'face']);
@@ -187,14 +187,15 @@ if ($op === 'tryon') {
         'output_format' => 'jpeg',
         'sync_mode' => true,
     ]);
-} elseif ($op === 'person') {
+} elseif ($op === 'portrait') {
     $out = fal($key, 'fal-ai/nano-banana/edit', [
-        'prompt' => sprintf($face !== null ? PERSON_FACE : PERSON_TEXT, $description),
+        'prompt' => sprintf($face !== null ? PORTRAIT_FACE : PORTRAIT_TEXT, $description),
         'image_urls' => $face !== null ? [$face, $image] : [$image],
         'num_images' => 1,
         'output_format' => 'jpeg',
         'sync_mode' => true,
     ]);
+    if ($out === null && ($GLOBALS['falType'] ?? '') === 'content_policy_violation') reply(422, ['error' => 'refused']);
 } elseif ($op === 'skin') {
     $skinWords = preg_match('/^([a-z ,\-]*skin with [a-z ,\-]*undertone)/', $description, $mm) ? preg_replace('/ skin with /', ' skin tone with ', $mm[1]) : 'skin tone';
     $out = fal($key, 'fal-ai/nano-banana/edit', [

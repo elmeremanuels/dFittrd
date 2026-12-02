@@ -1,10 +1,10 @@
 /**
  * "Put it on" on the status page: a tap on a garment shows its photo-real estimate on the size figure nearest to the
  * sliders (pre-made pictures, /img/tryon/). Where the site runs its small render endpoint (Hostinger: /api/render.php,
- * infra/hostinger/), "Render on my figure" runs pipeline v2 step by step: the shop's garment on the 3D figure (try-on),
- * a real photograph of the person in it (from the scan's description, or from the head-and-neck crop when the shopper
- * ticked "Use my face"; D19), real skin, then a shape check (outlines of the dressed figure and the result must agree)
- * before anything is shown. The full face photo is never sent. Without the endpoint the button stays hidden.
+ * infra/hostinger/), "Make snapshot" makes one real photo of the shopper from the 3D figure (base layer; with the head crop
+ * when "Use my face" is ticked, D19), checks the outline against the figure, and keeps it on this device; each garment is
+ * then put on that photo by the shop's try-on and kept too, so nothing is made twice. The full face photo is never sent.
+ * Without the endpoint the buttons stay hidden.
  */
 interface Body {
   bust?: number;
@@ -156,7 +156,6 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     if (tip) tip.hidden = true;
     items.forEach((b) => b.setAttribute('aria-pressed', 'false'));
     chosen = null;
-    if (render) render.disabled = true;
   };
   photo.querySelector('[data-wear-back]')?.addEventListener('click', back);
 
@@ -229,21 +228,90 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     syncTipToggle();
   };
 
+  // The snapshot: one real photo of the shopper made from the 3D figure (and the face crop, opt-in), kept on this device,
+  // so it is made once; each garment is then put on that photo (one try-on call) and kept too.
+  const SNAP_KEY = 'curtain.site.snapshot.v1';
+  const WEAR_KEY = 'curtain.site.snapwear.v1.';
+  interface Snap {
+    id: string;
+    image: string;
+    body: string;
+  }
+  const store = {
+    get<T>(k: string): T | null {
+      try {
+        const v = localStorage.getItem(k);
+        return v ? (JSON.parse(v) as T) : null;
+      } catch {
+        return null;
+      }
+    },
+    set(k: string, v: unknown): void {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch {
+        /* full or private mode: kept for this visit only */
+      }
+    },
+    clearWear(): void {
+      try {
+        for (const k of Object.keys(localStorage)) if (k.startsWith(WEAR_KEY)) localStorage.removeItem(k);
+      } catch {
+        /* private mode */
+      }
+    },
+  };
+  let snap = store.get<Snap>(SNAP_KEY);
+  let liveReady = false;
+  const bodyKey = (): string => JSON.stringify(host.read());
+  const nameOf = (id: string): string => items.find((b) => b.dataset.wearItem === id)?.querySelector('.st-wear__name')?.textContent ?? 'the garment';
+  const forget = rail.querySelector<HTMLButtonElement>('[data-wear-forget]');
+  const syncSnap = (): void => {
+    if (forget) forget.hidden = !snap;
+    if (render) render.textContent = snap ? 'Make a new snapshot' : 'Make snapshot';
+  };
+
+  const wearOnSnapshot = async (garment: string): Promise<void> => {
+    if (!snap) return;
+    const cached = store.get<string>(WEAR_KEY + snap.id + '.' + garment);
+    const note = snap.body !== bodyKey() ? ' (your snapshot was made with other measurements: make a new one to follow the sliders)' : '';
+    if (cached) {
+      show(cached, `your snapshot in the ${nameOf(garment)}${note}`, `You in the ${nameOf(garment)}, photo-real estimate`);
+      say('');
+      return;
+    }
+    busy = true;
+    root.classList.add('is-rendering');
+    say(`Putting the ${nameOf(garment)} on your snapshot…`);
+    try {
+      const worn = await step({ op: 'tryon', garment, image: snap.image });
+      store.set(WEAR_KEY + snap.id + '.' + garment, worn);
+      if (chosen === garment) show(worn, `your snapshot in the ${nameOf(garment)}${note}`, `You in the ${nameOf(garment)}, photo-real estimate`);
+      say('Done, and kept on this device: the next time it shows at once.');
+    } catch (e) {
+      say(String((e as Error)?.message) === 'busy' ? 'The render service is busy for now; showing the nearest size figure instead.' : 'That did not work this time; showing the nearest size figure instead.');
+      showPreset(garment, true);
+    } finally {
+      busy = false;
+      root.classList.remove('is-rendering');
+    }
+  };
+
   items.forEach((btn) =>
     btn.addEventListener('click', () => {
       if (busy) return;
       showTip(btn);
       chosen = btn.dataset.wearItem ?? null;
       items.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-      if (render) render.disabled = !chosen;
-      if (chosen) showPreset(chosen);
-      // On a phone the picture is in the sticky stage above; keep the rail where it is.
+      if (!chosen) return;
+      if (snap && liveReady) void wearOnSnapshot(chosen);
+      else showPreset(chosen);
     }),
   );
-  // When the sliders change while a picture shows, follow with the nearest size.
+  // When the sliders change while a pre-made picture shows, follow with the nearest size.
   root.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach((el) =>
     el.addEventListener('change', () => {
-      if (chosen && !photo.hidden && !busy && photo.dataset.mode !== 'live') showPreset(chosen);
+      if (chosen && !photo.hidden && !busy && !snap) showPreset(chosen);
     }),
   );
 
@@ -252,7 +320,11 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   fetch(`${RENDER_URL}?ping=1`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { ready?: boolean } | null) => {
-      if (j?.ready) live.hidden = false;
+      if (!j?.ready) return;
+      live.hidden = false;
+      liveReady = true;
+      render.disabled = false;
+      syncSnap();
     })
     .catch(() => undefined);
 
@@ -267,45 +339,61 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   root.addEventListener('curtain:face', syncFace);
   syncFace();
 
+  forget?.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(SNAP_KEY);
+    } catch {
+      /* private mode */
+    }
+    store.clearWear();
+    snap = null;
+    syncSnap();
+    back();
+    say('Your snapshot and its pictures are deleted from this device.');
+  });
+
   render.addEventListener('click', async () => {
-    if (!chosen || busy) return;
+    if (busy) return;
     busy = true;
     render.disabled = true;
     root.classList.add('is-rendering');
-    const garment = chosen;
     const look = host.look();
     const face = useFace?.checked && look?.headJpeg ? look.headJpeg : undefined;
+    const description = look?.description ?? '';
     try {
-      say('Dressing your figure in this garment…');
       const figure = host.snapshot();
-      const dressed = await step({ op: 'tryon', garment, image: figure });
-      let final: string | null = null;
-      for (let attempt = 0; attempt < 2 && !final; attempt++) {
-        say(face ? 'Making it a photo of you…' : 'Making it photo-real…');
-        const person = await step({ op: 'person', image: dressed, description: look?.description ?? '', ...(face ? { face } : {}) });
-        const real = await step({ op: 'skin', image: person, description: look?.description ?? '', ...(face ? { face } : {}) });
+      let made: string | null = null;
+      for (let attempt = 0; attempt < 2 && !made; attempt++) {
+        say(face ? 'Making a real photo of you from your figure…' : 'Making a real photo from your figure…');
+        const real = await step({ op: 'portrait', image: figure, description, ...(face ? { face } : {}) });
         say('Checking that your shape was kept…');
-        const [ma, mb] = await Promise.all([step({ op: 'segment', image: dressed }), step({ op: 'segment', image: real })]);
+        const [ma, mb] = await Promise.all([step({ op: 'segment', image: figure }), step({ op: 'segment', image: real })]);
         const kept = await shapeKept(ma, mb);
-        if (kept.iou >= 0.88 && kept.torso >= 0.94 && kept.neck <= 1.7) final = real;
+        // The snapshot wears a plain t-shirt dress over the figure's base layer, so the outline differs below the hips:
+        // the torso band carries the check (not slimmer, not bulked up), the whole outline only roughly.
+        if (kept.iou >= 0.78 && kept.torso >= 0.94 && kept.torso <= 1.12 && kept.neck <= 1.7) made = real;
       }
-      if (final) {
-        show(final, face ? 'you, rendered just now' : 'your figure, rendered just now', 'Your figure in the garment, photo-real estimate');
-        say('Done. A photo-real estimate; the size advice still comes from the measurements.');
-      } else {
-        show(dressed, 'your figure in the garment (the photo-real step changed your shape, so it is not shown)', 'Your 3D figure in the garment');
-        say('The photo-real step did not keep your shape, so you see your figure in the garment instead.');
+      if (!made) {
+        say('The photo did not keep your shape, so it is not shown. Try again, or change the light in your face photo.');
+        return;
       }
-      photo.dataset.mode = 'live';
+      store.clearWear();
+      snap = { id: Date.now().toString(36), image: made, body: bodyKey() };
+      store.set(SNAP_KEY, snap);
+      syncSnap();
+      show(made, 'your snapshot: a real photo made from your figure', 'Your snapshot, photo-real estimate');
+      say('Your snapshot is ready and kept on this device. Tap a garment to put it on.');
+      if (chosen) {
+        busy = false;
+        await wearOnSnapshot(chosen);
+      }
     } catch (e) {
-      const m = String((e as Error)?.message ?? e);
-      say(m === 'busy' ? 'The render service is busy for now; showing the nearest size figure instead.' : 'The live render did not work this time; showing the nearest size figure instead.');
-      showPreset(garment, true);
+      const m = String((e as Error)?.message);
+      say(m === 'busy' ? 'The render service is busy for now. Try again later.' : m === 'refused' ? 'The photo service declined this picture. Try another face photo, or make the snapshot without “Use my face”.' : 'The snapshot did not work this time. Try again later.');
     } finally {
       busy = false;
-      render.disabled = !chosen;
+      render.disabled = false;
       root.classList.remove('is-rendering');
     }
   });
-  items.forEach((b) => b.addEventListener('click', () => delete photo.dataset.mode));
 }

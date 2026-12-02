@@ -12,6 +12,7 @@ import { fitNeckToHead } from './body';
 import type { AvatarLook, HeadKind } from './mount';
 import type { AnchorRing } from '@curtain/anchors';
 import { hairOf, type HairOptions } from './hairOptions';
+import { createPhotoFace, type PhotoFace } from './photoFace';
 import type { FetchBytes } from './realisticBodyLoad';
 import { createEyes, splitEyes, type EyesView } from './eyes';
 import * as THREE from 'three';
@@ -76,6 +77,8 @@ export interface FigureView {
   setHair(hair: HairOptions | null): void;
   /** With the realistic body: the iris colour (`#rrggbb`), redrawn at once. */
   setEyes(hex: string | null): void;
+  /** With the realistic body: the shopper's own face photo on the head (null: the figure's own face); rebuilds the figure. */
+  setPhotoFace(face: PhotoFace | null): void;
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
   /**
@@ -106,6 +109,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   let lastBody: FigureBody | undefined = opts.body;
   let eyeHex: string | null = opts.eyeHex ?? null;
   let eyes: EyesView | null = null;
+  let photoFace: PhotoFace | null = null;
   const fetchFn: FetchBytes = opts.fetch ?? ((url) => fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }));
   canvas.dataset.body = realistic ? 'realistic-loading' : 'procedural';
   // The realistic figure is shown only when complete (body, skin, base layer, hair): until the first one is ready the
@@ -148,6 +152,13 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
           g.setIndex(Array.from(split.bodyIndices));
           next.figure.group.add(eyeView.mesh);
           made.push(eyeView);
+        }
+        if (photoFace) {
+          const pf = createPhotoFace(g.getAttribute('position') as THREE.BufferAttribute, r.mesh.indices, asset.headWeight, asset.meta.bodyVertexCount, photoFace);
+          if (pf) {
+            next.figure.group.add(pf.mesh);
+            made.push(pf);
+          }
         }
         const base = mod.attachBaseLayer(next.figure, r.mesh, asset, next.m);
         made.push(base);
@@ -274,6 +285,10 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         stage.render(true);
       }
     },
+    setPhotoFace: (face) => {
+      photoFace = face;
+      if (realistic && !disposed) showRealistic(lastBody);
+    },
     setYaw: (deg) => {
       figure.group.rotation.y = (deg * Math.PI) / 180;
       draw();
@@ -328,3 +343,4 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     },
   };
 }
+export type { PhotoFace } from './photoFace';

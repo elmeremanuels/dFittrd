@@ -312,8 +312,11 @@ function wardrobeRail(): SafeHtml {
     </div>
     <div class="st-wear__live" data-wear-live hidden>
       <label class="st-wear__face" data-wear-face-row hidden><input type="checkbox" data-wear-face> Use my face in the photo</label>
-      <button type="button" class="st-face__btn" data-wear-render disabled>Render on my figure</button>
-      <p class="micro">Sends a picture of this 3D figure to our render service, which makes it a photo in the chosen garment. With “Use my face”, it also sends the head and neck from your face photo, once; it is not stored. Never the rest of your photo. About 45 seconds.</p>
+      <div class="st-face__actions">
+        <button type="button" class="st-face__btn" data-wear-render disabled>Make snapshot</button>
+        <button type="button" class="st-face__btn st-face__btn--ghost" data-wear-forget hidden>Delete snapshot</button>
+      </div>
+      <p class="micro">Makes one real photo of you from this 3D figure, in a plain grey dress, kept on this device; then tap a garment to put it on. It sends a picture of the 3D figure to our render service and, with “Use my face”, your head from the face photo, once; nothing is stored there. Never the rest of your photo. About 40 seconds, then a few seconds per garment.</p>
     </div>
     <p class="st-face__status" aria-live="polite" data-wear-status></p>
   </div>`;
@@ -586,7 +589,7 @@ ${chapterBar()}
       <li><strong>Face photo:</strong> read on your device for colours and an indication of hairstyle; the hairstyle is a best guess from the hair’s outline and you can change it with the buttons.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
       <li><strong>Put it on:</strong> the pictures are photo-real estimates made from our 3D figure in three sizes and the shop’s product photo. They show look and print; the size advice comes from the measurements, never from a picture.</li>
-      <li><strong>The photo-real finish:</strong> runs on our server, only after a yes. Nothing on this page is sent anywhere unless you press “Render on my figure”: then the picture of the 3D figure, plus the head and neck from your face photo only if you ticked “Use my face”.</li>
+      <li><strong>The photo-real finish:</strong> runs on our server, only after a yes. Nothing on this page is sent anywhere unless you press “Make snapshot” or put a garment on your snapshot: then the picture of the 3D figure, plus the head and neck from your face photo only if you ticked “Use my face”.</li>
     </ul>
   </aside>
   ${assistantNote()}

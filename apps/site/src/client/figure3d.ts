@@ -4,8 +4,8 @@
  * typed body), and a skin slider sets its colour. Loaded by `import()` only on a page that has
  * `[data-figure3d]`, so no other page fetches three.js.
  *
- * Nothing leaves the browser: the values live in the sliders and in memory. The one exception is "Render on my figure"
- * (`wardrobe.ts`), which sends a picture of the 3D figure only, and only when pressed.
+ * Nothing leaves the browser: the values live in the sliders and in memory. The one exception is "Make snapshot" and
+ * putting a garment on the snapshot (`wardrobe.ts`), only when pressed.
  */
 import { mountFigureView, type FigureBody, type FigureView } from '@curtain/garment-viewer/figureView';
 import type { HairOptions } from '@curtain/garment-viewer/hairOptions';
@@ -171,6 +171,13 @@ export function initFigure3d(root: HTMLElement): void {
       if (swatch) swatch.style.background = look.skinHex;
     }
     view.setLook({ skinHex: look.skinHex });
+    // Her own face on the 3D figure (still a figure, now recognisably hers): drawn from the head crop, on this device.
+    if (look.headJpeg && look.headPoints) {
+      const img = new Image();
+      const pts = look.headPoints;
+      img.onload = () => view.setPhotoFace({ image: img, ...pts });
+      img.src = look.headJpeg;
+    }
     root.dispatchEvent(new Event('curtain:face'));
     if (look.eyeHex) view.setEyes(look.eyeHex);
     if (look.hairHex && look.hairLength && look.hairType) {

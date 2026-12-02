@@ -28,6 +28,8 @@ export interface FaceLook {
    * "Use my face" (D19); otherwise it stays in this page's memory and is dropped with it.
    */
   headJpeg: string | null;
+  /** In `headJpeg`'s pixels: the iris centres (image-left first) and the chin, to put the face on the 3D figure. */
+  headPoints: { eyeL: [number, number]; eyeR: [number, number]; chin: [number, number] } | null;
 }
 
 /** Depth and undertone of a skin colour, in words. */
@@ -371,8 +373,11 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     const [hc, hctx] = canvasOf(Math.round((hx1 - hx0) * hs), Math.round((hy1 - hy0) * hs));
     hctx.drawImage(canvas, hx0, hy0, hx1 - hx0, hy1 - hy0, 0, 0, hc.width, hc.height);
     const headJpeg = hc.toDataURL('image/jpeg', 0.9);
+    const at = (i: number): [number, number] => [(P(i)[0] - hx0) * hs, (P(i)[1] - hy0) * hs];
+    const [e1, e2] = [at(468), at(473)].sort((a, b) => a[0] - b[0]) as [[number, number], [number, number]];
+    const headPoints = { eyeL: e1, eyeR: e2, chin: at(152) };
     hc.width = 0;
-    return { skinHex: hex(skin), hairHex, eyeHex: iris ? hex(perceivedIris(iris)) : null, eyeName: eyeWord, hairLength, hairType, warnings, description, headJpeg };
+    return { skinHex: hex(skin), hairHex, eyeHex: iris ? hex(perceivedIris(iris)) : null, eyeName: eyeWord, hairLength, hairType, warnings, description, headJpeg, headPoints };
   } finally {
     ctx.clearRect(0, 0, w, h);
     canvas.width = 0;

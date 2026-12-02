@@ -30,7 +30,7 @@ export const home: Page = {
     <div class="hero__copy">
       <p class="standfirst">Curtain adds a <em>Try it on</em> button to your product pages. Shoppers answer three quick questions and get a size from your own size chart, with the fit at bust, waist and hips. Their measurements never leave their phone.</p>
       <div class="btn-row">${button('/waitlist/', 'Join the waitlist')}${button('/how-it-works/', 'See how it works', 'secondary')}</div>
-      <p class="micro">For Shopify and WooCommerce · USD ${site.price.amount} a month per shop · Now in pilot</p>
+      <p class="micro">For Shopify and WooCommerce · Now in pilot</p>
       <nav class="hero__index" aria-label="In this issue">
         <p class="kicker">In this issue</p>
         <ol>
@@ -38,7 +38,7 @@ export const home: Page = {
           <li><a href="#threed-h"><span>02</span> The 3D estimate</a></li>
           <li><a href="#merchants-h"><span>03</span> For your team</a></li>
           <li><a href="#privacy-h"><span>04</span> Privacy &amp; trust</a></li>
-          <li><a href="#price-h"><span>05</span> Pricing</a></li>
+          <li><a href="#faq-h"><span>05</span> Questions</a></li>
         </ol>
       </nav>
     </div>
@@ -66,7 +66,7 @@ export const home: Page = {
   <div class="asym__small">${figure('photos/knits-pampas-rail', { ratio: '11', caption: 'Knits, linen, soft shapes: where a size table says least.', sizes: '(min-width: 1024px) 30vw, 80vw', pos: '62% 50%' })}</div>
 </section>
 
-${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an estimate, always labelled', `$${site.price.amount} / month`, 'Shopify & WooCommerce'])}
+${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an estimate, always labelled', 'Your charts, your sizes', 'Shopify & WooCommerce'])}
 
 <section class="section wrap" aria-labelledby="how-h">
   ${chapter({ num: '01', kicker: 'How it works', title: 'Three taps, one *size.*', standfirst: 'For your shopper it takes a few taps. For you it is a block in your theme.', id: 'how-h' })}
@@ -128,24 +128,9 @@ ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an e
   </div>
 </section>
 
-<section class="section wrap pricing-teaser" aria-labelledby="price-h">
-  <div class="pricing-teaser__grid">
-    ${chapter({ num: '05', kicker: 'Pricing', title: `One plan. *USD\u00a0${site.price.amount}* a month.`, id: 'price-h' })}
-    <div class="pricing-teaser__text">
-      <p class="lead">Per shop, flat.</p>
-      <ul class="ticks ticks--compact">
-        <li>Unlimited products</li>
-        <li>Every chart template: AU, UK, EU and US</li>
-        <li>No fee per try-on</li>
-      </ul>
-      ${textLink('/pricing/', 'See the plan')}
-    </div>
-  </div>
-</section>
-
 <section class="section wrap split split--4-8" aria-labelledby="faq-h">
   <div class="split__text">
-    ${chapter({ num: '06', kicker: 'FAQ', title: 'Good *questions.*', id: 'faq-h' })}
+    ${chapter({ num: '05', kicker: 'FAQ', title: 'Good *questions.*', id: 'faq-h' })}
     ${textLink('/faq/', 'All questions')}
   </div>
   <div>${faqList(faq.slice(0, 6))}</div>

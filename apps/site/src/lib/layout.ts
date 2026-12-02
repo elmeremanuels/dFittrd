@@ -63,7 +63,7 @@ function footer(): SafeHtml {
         <p class="site-footer__line">Your private fitting room. <a href="/waitlist/">Join the waitlist<span aria-hidden="true"> →</span></a></p>
       </div>
       <nav class="site-footer__cols" aria-label="Footer">
-        <div><p class="kicker">Product</p><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/3d/">The 3D estimate</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+        <div><p class="kicker">Product</p><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/3d/">The 3D estimate</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
         <div><p class="kicker">Company</p><ul><li><a href="/about/">Who we are</a></li><li><a href="/why/">Why we do this</a></li><li><a href="/journal/">Journal</a></li></ul></div>
         <div><p class="kicker">Trust</p><ul><li><a href="/privacy-promise/">Privacy &amp; trust</a></li><li><a href="/legal/#privacy">Privacy policy</a></li><li><a href="/legal/#terms">Terms</a></li><li><a href="/legal/#imprint">Imprint</a></li></ul></div>
         <div><p class="kicker">Contact</p><ul><li><a href="/waitlist/">Waitlist</a></li><li><a href="mailto:${site.contactEmail}">E-mail us</a></li><li><a href="/legal/#cookies">Cookies</a></li><li><a href="/credits/">Image credits</a></li></ul></div>

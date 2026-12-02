@@ -8,11 +8,10 @@ import { legal } from './legal.ts';
 import { notFound } from './notfound.ts';
 import { ogCard } from './og.ts';
 import { status } from './status.ts';
-import { pricing } from './pricing.ts';
 import { privacy } from './privacy.ts';
 import { threed } from './threed.ts';
 import { type Page } from './types.ts';
 import { waitlist } from './waitlist.ts';
 import { why } from './why.ts';
 
-export const pages: Page[] = [home, how, threed, why, pricing, privacy, faqPage, about, journal, waitlist, credits, legal, status, notFound, ogCard];
+export const pages: Page[] = [home, how, threed, why, privacy, faqPage, about, journal, waitlist, credits, legal, status, notFound, ogCard];

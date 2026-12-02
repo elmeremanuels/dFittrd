@@ -23,7 +23,8 @@ consumer PWA (`app.<domain>`) and the API (`api.<domain>`), and has nothing to d
 > **2 Dec 2026, founder:** the site no longer names or shows the pilot shop anywhere: no name, logo, product
 > photos or 3D estimates made from their photos, and no `/pilot/` page. `partner.showName` and
 > `partner.assetsApproved` are `false`, so the build refuses any of their images should one come back; `/og.jpg`
-> was regenerated from a CC0 photo (`ogFromPartner = false`). Five CC0 photos were added (dress rack, fitting
+> was regenerated from a CC0 photo (`ogFromPartner = false`). Also 2 Dec 2026: no pricing anywhere on the site (no `/pricing/`
+> page, no price on home, FAQ or `/3d/`; `site.price` and `trialDays` removed). Prices go on the tailored investor pages. Five CC0 photos were added (dress rack, fitting
 > rooms, striped dress, scarves, crochet dress; WordPress Photo Directory, house grade). Where the text below still
 > describes the pilot shop on the site, it is history.
 
@@ -51,7 +52,6 @@ still open (see below). The site is part of `pnpm check` through the normal `bui
 | `/how-it-works/` | Shopper walkthrough (5 steps, demo-shop screens) and the merchant side (install, charts, approve 3D, totals) |
 | `/3d/` | The garment engine and the 3D estimate, with synthetic renders only |
 | `/why/` | Sizes are a guess; returns; less shipping; privacy |
-| `/pricing/` | One plan, USD 8.99 / month per shop |
 | `/privacy-promise/` | The privacy ledger: device / our server / what the shop sees |
 | `/faq/` | Twelve questions |
 | `/about/` | Who we are |

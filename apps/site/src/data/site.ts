@@ -14,9 +14,6 @@ export const site = {
   responseTime: null as string | null,
   /** FOUNDER: company legal name for the footer and imprint. Curtain is run by the founder's sole proprietorship (eenmanszaak), confirmed 2 Dec 2026. */
   legalName: 'Elmer Emanuels' as string | null,
-  /** FOUNDER: trial length in days (code default 7, listing draft 14). */
-  trialDays: null as number | null,
-  price: { amount: '8.99', currency: 'USD', per: 'month, per shop' },
   issue: 'Issue 01 — Autumn 2026',
   partner: {
     /** The founder calls Bohohippychic "our partner"; we describe them factually as the pilot shop. */
@@ -74,7 +71,6 @@ export function openDecisions(): string[] {
   if (!site.privacyEmail) open.push('privacyEmail (falls back to contactEmail)');
   if (!site.responseTime) open.push('responseTime');
   if (!site.legalName) open.push('legalName (footer, imprint)');
-  if (site.trialDays === null) open.push('trialDays (pricing, FAQ)');
   return open;
 }
 
@@ -101,18 +97,17 @@ export const contents: NavItem[] = [
   { href: '/how-it-works/', label: 'How it works', num: '01' },
   { href: '/3d/', label: 'The 3D estimate', num: '02' },
   { href: '/why/', label: 'Why we do this', num: '03' },
-  { href: '/pricing/', label: 'Pricing', num: '04' },
-  { href: '/privacy-promise/', label: 'Privacy & trust', num: '05' },
-  { href: '/faq/', label: 'FAQ', num: '06' },
-  { href: '/about/', label: 'Who we are', num: '07' },
-  { href: '/journal/', label: 'Journal', num: '08' },
-  { href: '/waitlist/', label: 'Join the waitlist', num: '09' },
+  { href: '/privacy-promise/', label: 'Privacy & trust', num: '04' },
+  { href: '/faq/', label: 'FAQ', num: '05' },
+  { href: '/about/', label: 'Who we are', num: '06' },
+  { href: '/journal/', label: 'Journal', num: '07' },
+  { href: '/waitlist/', label: 'Join the waitlist', num: '08' },
 ];
 
 export const primaryNav: { href: string; label: string }[] = [
   { href: '/how-it-works/', label: 'How it works' },
   { href: '/3d/', label: '3D estimate' },
-  { href: '/pricing/', label: 'Pricing' },
+  { href: '/why/', label: 'Why' },
   { href: '/journal/', label: 'Journal' },
   { href: '/about/', label: 'About' },
 ];

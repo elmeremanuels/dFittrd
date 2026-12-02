@@ -44,26 +44,6 @@ export function closingCta(title: string): SafeHtml {
 </section>`;
 }
 
-export function pricingCard(): SafeHtml {
-  return html`<article class="price-card" aria-labelledby="plan-h">
-  <div class="price-card__head">
-    <p class="kicker">One plan</p>
-    <h2 class="price-card__name" id="plan-h">Curtain</h2>
-  </div>
-  <p class="price-card__price"><span class="price-card__cur">USD</span><span class="price-card__amt">${site.price.amount}</span><span class="price-card__per">/ ${site.price.per}</span></p>
-  <ul class="ticks">
-    <li>Size advice on every product page</li>
-    <li>Unlimited products</li>
-    <li>All chart templates: AU, UK, EU and US women's body charts, plus garment templates</li>
-    <li>Bulk assign by collection, tag or product type</li>
-    <li>Fit totals in your dashboard</li>
-    <li>No fee per try-on</li>
-  </ul>
-  <p class="price-card__trial">${site.trialDays ? `Free trial: ${site.trialDays} days.` : 'Free trial at launch; its length is confirmed when installs open.'}</p>
-  ${button('/waitlist/', 'Join the waitlist')}
-  <p class="price-card__fine">Not "start trial": Curtain can't be installed publicly yet.</p>
-</article>`;
-}
 
 export const ledgerRows = {
   device: [

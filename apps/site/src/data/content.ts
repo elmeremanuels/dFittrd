@@ -1,8 +1,6 @@
 import { html } from '../lib/html.ts';
 import { type Qa } from '../lib/components.ts';
-import { site } from './site.ts';
 
-const trial = site.trialDays ? `with a free trial of ${site.trialDays} days` : 'with a free trial (its length is announced at launch)';
 
 export const faq: Qa[] = [
   {
@@ -36,10 +34,6 @@ export const faq: Qa[] = [
   {
     q: 'Do I need a developer?',
     a: html`<p>No code changes. On Shopify you add the block in the theme editor; on WooCommerce you upload the plugin and press Connect.</p>`,
-  },
-  {
-    q: 'What does it cost?',
-    a: html`<p>USD ${site.price.amount} a month per shop, flat, ${trial}. No fee per try-on. The 3D estimate is in development and not part of the plan; whether and how it is priced is decided after the pilot.</p>`,
   },
   {
     q: 'What is the 3D estimate?',

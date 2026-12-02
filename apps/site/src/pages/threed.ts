@@ -36,7 +36,7 @@ export const threed: Page = {
   },
   body: () => html`
 <section class="page-hero wrap split split--7-5">
-  ${chapter({ level: 1, kicker: 'In development · demo only · not part of the plan', title: 'Your product photos, *in three dimensions.*', standfirst: 'An honest preview of how a garment hangs, at the size Curtain recommended. We call it an estimate, every time.' })}
+  ${chapter({ level: 1, kicker: 'In development · demo only', title: 'Your product photos, *in three dimensions.*', standfirst: 'An honest preview of how a garment hangs, at the size Curtain recommended. We call it an estimate, every time.' })}
   <div class="page-hero__aside">${figure('renders/engine-dress-M-col', { ratio: '23', caption: `A synthetic test dress in size M, made by our garment engine. ${ESTIMATE_CAPTION}`, eager: true, sizes: '(min-width: 1024px) 30vw, 90vw', reveal: false, figCls: 'threed__figure' })}</div>
 </section>
 
@@ -89,7 +89,6 @@ export const threed: Page = {
     <li><span class="tag tag--pill">Demo only</span><p>The 3D estimate works in our demo store today. At a real shop, including our pilot shop, it stays off until the approval screen and preview are finished.</p></li>
     <li><span class="tag tag--pill">Improving</span><p>Each garment goes through our engine one product at a time. We're still improving which garment types come out well; dresses are furthest along.</p></li>
     <li><span class="tag tag--pill">Needs</span><p>A phone or computer with WebGL2. Without it, the button doesn't appear and the size advice works as usual.</p></li>
-    <li><span class="tag tag--pill">Price</span><p>Decided after the pilot. Not part of the USD 8.99 plan.</p></li>
   </ul>
   ${marginNote(html`Rights: a shop's garment is shown in 3D only with that shop's permission, and on its own store only after it approves that garment. ${textLink('/privacy-promise/', 'Privacy & trust')}`)}
 </section>

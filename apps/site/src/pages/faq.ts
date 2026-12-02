@@ -8,7 +8,7 @@ export const faqPage: Page = {
   meta: {
     path: '/faq/',
     title: 'FAQ — Curtain',
-    description: 'Is Curtain live, which platforms, where the size comes from, what it costs, and what the 3D estimate is.',
+    description: 'Is Curtain live, which platforms, where the size comes from, and what the 3D estimate is.',
   },
   body: () => html`
 <section class="page-hero wrap">

@@ -30,9 +30,9 @@ interface Checkpoint {
 /**
  * The road from today to the dot on the horizon. Facts: docs/STATUS.md (what is built and verified),
  * docs/LAUNCH-RUNBOOK.md (the go-live steps), docs/ENGINE-HANDOFF.md (engine phases 0 to 5 and their acceptance).
- * Dates: the month a done checkpoint was reached; for open ones an estimate from the plan's own durations (engine
- * phases 1 to 3 about 4 to 6 months, phase 4 about 4 to 6 weeks, phase 5 about 8 to 12 weeks; ENGINE-HANDOFF.md),
- * counted from a first live shop in January 2027. Founder: correct them here when the plan moves. No financial figures
+ * Dates: the month a done checkpoint was reached; for open ones the founder's target (2 Dec 2026): the horizon by mid-Q2
+ * 2027, with AI builders running day and night once investors are in. That compresses the plan's own durations (engine
+ * phases 1 to 5, ENGINE-HANDOFF.md) by roughly three times. Correct them here when the plan moves. No financial figures
  * on this page: those go on the tailored investor pages.
  */
 const road: Checkpoint[] = [
@@ -106,7 +106,7 @@ const road: Checkpoint[] = [
   {
     state: 'later',
     phase: 'Engine phases 1 to 3',
-    when: 'Q2 2027',
+    when: 'March 2027',
     title: '3D at shops',
     text: 'The garment in 3D on the shopper’s own figure, in the size the advice chose.',
     items: [
@@ -120,7 +120,7 @@ const road: Checkpoint[] = [
   {
     state: 'later',
     phase: 'Engine phase 4 · listings',
-    when: 'Q3 2027',
+    when: 'April 2027',
     title: 'More garments, more shops',
     text: 'From the pilot to any Shopify or WooCommerce fashion shop.',
     items: [
@@ -133,7 +133,7 @@ const road: Checkpoint[] = [
   {
     state: 'horizon',
     phase: 'Engine phase 5',
-    when: 'Late 2027 onward',
+    when: 'Mid-May 2027',
     title: 'The dot on the horizon',
     text: 'A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.',
     items: [
@@ -340,14 +340,83 @@ function checklist(): SafeHtml {
 </div>`;
 }
 
+/**
+ * Projected online returns per 100 fashion orders, without Curtain and after each checkpoint (a projection, not a
+ * measurement: Curtain has no live shop yet; the first shop's returns are measured from checkpoint 5 on).
+ * - Baseline 24.4: Coresight Research, average return rate of online apparel orders, 12 months to 6 Mar 2023.
+ * - Half of those for size and fit: our assumption. Size and fit is the most named reason (53% of apparel sellers in
+ *   the same Coresight survey); the other half (colour, damage, changed mind) Curtain does not touch, so it stays.
+ * - Each step removes about a sixth of the size returns still left (factor 0.84 per step): an exponential fall toward
+ *   that floor. Step 1 (−16%) sits between Zalando's size advice (8 to 9% of size-related returns prevented, 2025–2026)
+ *   and fit-tool case studies (about 20% on average, up to 47%; vendor-reported). After step 4 the size returns are
+ *   about half of today's, inside the 20 to 47% range those studies report for fit tools.
+ */
+const BASE_RETURNS = 24.4;
+const SIZE_SHARE = 0.5;
+const STEP_FACTOR = 0.84;
+const returnStages = [
+  { label: 'Without Curtain', when: 'Today' },
+  { label: 'Size advice live', when: 'January 2027' },
+  { label: '3D at shops', when: 'March 2027' },
+  { label: 'More garments', when: 'April 2027' },
+  { label: 'The horizon', when: 'Mid-May 2027' },
+].map((st, i) => {
+  const other = BASE_RETURNS * (1 - SIZE_SHARE);
+  const size = BASE_RETURNS * SIZE_SHARE * STEP_FACTOR ** i;
+  return { ...st, other, size, total: other + size };
+});
+const fmt = (n: number): string => n.toFixed(1);
+
+function returnsChart(): SafeHtml {
+  const max = 28;
+  const ticks = [0, 5, 10, 15, 20, 25];
+  const pct = (v: number): string => `${((v / max) * 100).toFixed(2)}%`;
+  return html`<figure class="st-chart" data-chart>
+  <div class="st-chart__legend" aria-hidden="true">
+    <span><i class="st-swatch st-swatch--size"></i>Returned for size or fit</span>
+    <span><i class="st-swatch st-swatch--other"></i>Returned for other reasons</span>
+  </div>
+  <div class="st-chart__plot" role="img" aria-label="Projected returns per 100 online fashion orders: ${returnStages.map((r) => `${r.label}, ${fmt(r.total)}`).join('; ')}. The table below has the values.">
+    <div class="st-chart__grid" aria-hidden="true">${ticks.map((t) => html`<span class="st-chart__tick" style="bottom:${pct(t)}"><em>${t}</em></span>`)}</div>
+    <ol class="st-chart__cols">
+      ${returnStages.map(
+        (r, i) => html`<li class="st-col${i === 0 ? ' st-col--base' : ''}" tabindex="0" data-tip="${r.label} (${r.when}): ${fmt(r.total)} returns per 100 orders, of which ${fmt(r.size)} for size or fit">
+        <div class="st-col__bar" style="height:${pct(r.total)}">
+          <p class="st-col__total">${fmt(r.total)}</p>
+          <span class="st-col__size" style="flex-basis:${((r.size / r.total) * 100).toFixed(2)}%"></span>
+          <span class="st-col__other" style="flex-basis:${((r.other / r.total) * 100).toFixed(2)}%"></span>
+        </div>
+        <p class="st-col__label">${r.label}<span>${r.when}</span></p>
+      </li>`,
+      )}
+    </ol>
+    <p class="st-chart__tip" data-chart-tip hidden></p>
+  </div>
+  <figcaption class="fig__cap">Returns per 100 online fashion orders. <strong>A projection, not a measurement:</strong> Curtain is not live at a shop yet; from the first shop on we measure it.</figcaption>
+  <details class="st-chart__table">
+    <summary>Show as a table, with the sources</summary>
+    <table>
+      <thead><tr><th scope="col">Step</th><th scope="col">When</th><th scope="col">For size or fit</th><th scope="col">Other reasons</th><th scope="col">All returns</th></tr></thead>
+      <tbody>${returnStages.map((r) => html`<tr><th scope="row">${r.label}</th><td>${r.when}</td><td>${fmt(r.size)}</td><td>${fmt(r.other)}</td><td>${fmt(r.total)}</td></tr>`)}</tbody>
+    </table>
+    <ul class="st-sources">
+      <li>Without Curtain: 24.4 of 100 online apparel orders returned (<a href="https://coresight.com/research/the-true-cost-of-apparel-returns-alarming-return-rates-require-loss-minimization-solutions/" rel="noopener">Coresight Research, 2023</a>). Other studies range from about 19 of 100 for all online sales (<a href="https://nrf.com/research/2025-retail-returns-landscape" rel="noopener">NRF, 2025</a>) to half of all items at Europe’s largest fashion platform (<a href="https://corporate.zalando.com/en/about-us/what-we-do/returns-zalando" rel="noopener">Zalando</a>).</li>
+      <li>Half of returns for size or fit: our assumption. Size and fit is the reason named most (53% of apparel sellers, Coresight).</li>
+      <li>The fall per step: each step removes about a sixth of the size returns still left. Zalando’s size advice prevented 8 to 9% of size-related returns (2025–2026); fit-tool case studies report about 20%, up to 47% (vendor-reported).</li>
+    </ul>
+  </details>
+</figure>`;
+}
+
 const chapters = [
   { id: 'glance', num: '01', label: 'At a glance' },
   { id: 'road', num: '02', label: 'The road' },
-  { id: 'shopper', num: '03', label: 'The shopper' },
-  { id: 'figure', num: '04', label: 'Try the 3D figure' },
-  { id: 'engine', num: '05', label: 'The 3D engine' },
-  { id: 'workshop', num: '06', label: 'New' },
-  { id: 'onboarding', num: '07', label: 'Shop setup' },
+  { id: 'returns', num: '03', label: 'Fewer returns' },
+  { id: 'shopper', num: '04', label: 'The shopper' },
+  { id: 'figure', num: '05', label: 'Try the 3D figure' },
+  { id: 'engine', num: '06', label: 'The 3D engine' },
+  { id: 'workshop', num: '07', label: 'New' },
+  { id: 'onboarding', num: '08', label: 'Shop setup' },
 ];
 
 function chapterBar(): SafeHtml {
@@ -393,12 +462,18 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="road" aria-labelledby="road-h">
   <div class="section-head"><div><p class="kicker">02 · The road</p><h2 class="h2" id="road-h" data-reveal="lines">${em('From here to *the horizon.*')}</h2></div></div>
-  <p class="lead section-lead">${doneCount} of ${checkpoints.length} checkpoints done, one in progress. Between each checkpoint, the steps it takes; at the end, where it all leads. Dates ahead are estimates from the plan, not promises.</p>
+  <p class="lead section-lead">${doneCount} of ${checkpoints.length} checkpoints done, one in progress. Between each checkpoint, the steps it takes; at the end, where it all leads. Dates ahead are targets, not promises.</p>
   ${roadmap()}
 </section>
 
+<section class="section wrap st-section" id="returns" aria-labelledby="returns-h">
+  <div class="section-head"><div><p class="kicker">03 · Fewer returns</p><h2 class="h2" id="returns-h" data-reveal="lines">${em('Every step, *fewer parcels back.*')}</h2></div></div>
+  <p class="lead section-lead">About one in four fashion orders bought online comes back, and size or fit is the reason named most. Curtain only touches that part: each step removes about a sixth of the size returns still left, so they fall steeply at first and then level off toward the returns no size advice can prevent.</p>
+  ${returnsChart()}
+</section>
+
 <section class="band-sand st-section" id="shopper" aria-labelledby="shopper-h">
-  <div class="wrap section-head st-journey-head"><div><p class="kicker">03 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Three taps, *one size.*')}</h2></div></div>
+  <div class="wrap section-head st-journey-head"><div><p class="kicker">04 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Three taps, *one size.*')}</h2></div></div>
   <p class="wrap lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
   ${lookbook('Shopper journey', [
     { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
@@ -409,20 +484,20 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
-  <div class="section-head"><div><p class="kicker">04 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
+  <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
   <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Change the waist or the shoulders and it is redrawn at once; pick a skin tone from light to deep.</p>
   ${figureStudio()}
 </section>
 
 <section class="section wrap st-section" id="engine" aria-labelledby="engine-h">
-  <div class="section-head"><div><p class="kicker">05 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
+  <div class="section-head"><div><p class="kicker">06 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
   <p class="lead section-lead">The engine turns ordinary product photos into a 3D estimate of the garment. We ran it on five garments from a real shop’s rail and reviewed each result ourselves. 3D stays off at shops until the approval screen exists; the size advice never comes from the picture.</p>
   ${engineTable()}
 </section>
 
 <section class="night section-night st-section" id="workshop" aria-labelledby="workshop-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">06 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
+    <div class="section-head"><div><p class="kicker">07 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
     <ol class="st-work">
       ${workshop.map(
         (w, i) => html`<li class="st-work__card" data-reveal="fade">
@@ -439,7 +514,7 @@ ${chapterBar()}
 <section class="section wrap st-section st-asks-wrap" id="onboarding" aria-labelledby="onboarding-h">
   <div class="split split--4-8">
     <div class="split__text">
-      <p class="kicker">07 · Shop setup</p>
+      <p class="kicker">08 · Shop setup</p>
       <h2 class="h2" id="onboarding-h" data-reveal="lines">${em('What a shop does, *step by step.*')}</h2>
       <p>The first three steps are all the size advice needs. The rest is only for the 3D view, and only when a shop wants it.</p>
     </div>

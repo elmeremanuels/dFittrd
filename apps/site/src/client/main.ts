@@ -370,6 +370,44 @@ function initChecklist(): void {
   });
 }
 
+/* ---------- status page: returns chart (grow on view, tooltip on hover and focus) ---------- */
+function initCharts(): void {
+  document.querySelectorAll<HTMLElement>('[data-chart]').forEach((root) => {
+    const plot = root.querySelector<HTMLElement>('.st-chart__plot');
+    const tip = root.querySelector<HTMLElement>('[data-chart-tip]');
+    if (!plot || !tip) return;
+    if (!reduceMotion.matches && 'IntersectionObserver' in window && root.getBoundingClientRect().top > window.innerHeight) {
+      root.classList.add('js-chart-grow');
+      const io = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        requestAnimationFrame(() => root.classList.remove('js-chart-grow'));
+      }, { threshold: 0.35 });
+      io.observe(root);
+    }
+    const show = (col: HTMLElement): void => {
+      const bar = col.querySelector<HTMLElement>('.st-col__bar');
+      if (!bar) return;
+      const p = plot.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      tip.textContent = col.dataset.tip ?? '';
+      tip.hidden = false;
+      const half = Math.min(130, p.width / 2);
+      tip.style.left = `${Math.min(p.width - half, Math.max(half, b.left - p.left + b.width / 2))}px`;
+      tip.style.top = `${b.top - p.top - 28}px`;
+    };
+    const hide = (): void => {
+      tip.hidden = true;
+    };
+    root.querySelectorAll<HTMLElement>('.st-col').forEach((col) => {
+      col.addEventListener('mouseenter', () => show(col));
+      col.addEventListener('focus', () => show(col));
+      col.addEventListener('mouseleave', hide);
+      col.addEventListener('blur', hide);
+    });
+  });
+}
+
 document.documentElement.classList.add('js');
 initHeader();
 initMenu();
@@ -382,6 +420,7 @@ initCounters();
 initTabs();
 initFlips();
 initChecklist();
+initCharts();
 /* the 3D figure (status page only): three.js arrives as a lazy chunk, after the page is usable */
 const figureRoot = document.querySelector<HTMLElement>('[data-figure3d]');
 if (figureRoot) {

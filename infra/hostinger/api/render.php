@@ -37,7 +37,14 @@ header('X-Robots-Tag: noindex');
 
 $private = dirname(__DIR__, 2) . '/curtain-private';
 $keyFile = $private . '/fal.key';
-$key = is_readable($keyFile) ? trim((string) file_get_contents($keyFile)) : '';
+// The first line that is not empty, not a comment (#) and not the template's placeholder (infra/hostinger/fal.key.example).
+$key = '';
+foreach (is_readable($keyFile) ? (file($keyFile, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+    $line = trim($line);
+    if ($line === '' || str_starts_with($line, '#') || str_contains($line, 'PLAK-HIER')) continue;
+    $key = $line;
+    break;
+}
 
 function reply(int $code, array $body): never
 {

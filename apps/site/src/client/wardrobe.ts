@@ -91,11 +91,11 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   };
   photo.querySelector('[data-wear-back]')?.addEventListener('click', back);
 
-  const showPreset = (id: string): void => {
+  const showPreset = (id: string, keepStatus = false): void => {
     const k = nearestSize(host.read());
     const name = items.find((b) => b.dataset.wearItem === id)?.querySelector('.st-wear__name')?.textContent ?? 'The garment';
     show(`/img/tryon/${id}-${k}.webp`, `${sizes[k] ?? ''} figure, the size closest to your sliders`, `${name} on the ${sizes[k] ?? ''} size figure, photo-real estimate`);
-    say('');
+    if (!keepStatus) say('');
   };
 
   items.forEach((btn) =>
@@ -143,7 +143,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
       say(m === 'busy' ? 'The render service is busy for now; showing the nearest size figure instead.' : 'The live render did not work this time; showing the nearest size figure instead.');
-      showPreset(chosen);
+      showPreset(chosen, true);
     } finally {
       busy = false;
       render.disabled = !chosen;

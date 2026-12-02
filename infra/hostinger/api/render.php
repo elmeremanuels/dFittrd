@@ -24,9 +24,12 @@ const GARMENTS = [
     'wildflower-skirt' => 'bottoms',
     'rose-palazzo' => 'bottoms',
 ];
-const PROMPT = 'Photorealistic full-length studio photograph of a real woman, standing in exactly this pose with arms slightly away from her body, '
-    . 'wearing a plain stone-grey fitted tank top and plain stone-grey briefs, barefoot, plain cream backdrop with a soft floor, soft even studio light, '
-    . 'natural skin texture. Keep the skin tone, the hair colour and hairstyle, the body shape, proportions and pose exactly as drawn. No logos, no text.';
+// Tested on a full figure (2 Dec 2026): above 0.4 the model slims the waist and arms; the prompt also says not to.
+const STRENGTH = 0.4;
+const PROMPT = 'Photorealistic full-length studio photograph of a real woman, exactly the body drawn here: same width of waist, hips, thighs and arms, same weight, '
+    . 'standing in exactly this pose with arms slightly away from her body, wearing a plain stone-grey fitted tank top and plain stone-grey briefs, barefoot, '
+    . 'plain cream backdrop with a soft floor, soft even studio light, natural skin texture, the same skin tone, hair colour and hairstyle as drawn. '
+    . 'Do not slim the body. No logos, no text.';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
@@ -50,7 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, ['error' => 'method']);
 if ($key === '') reply(503, ['error' => 'not configured']);
 if (($_SERVER['CONTENT_LENGTH'] ?? 0) > 2_500_000) reply(413, ['error' => 'too large']);
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== ($_SERVER['HTTP_HOST'] ?? '')) reply(403, ['error' => 'origin']);
+$o = $origin === '' ? null : parse_url($origin);
+if (is_array($o) && (($o['host'] ?? '') . (isset($o['port']) ? ':' . $o['port'] : '')) !== ($_SERVER['HTTP_HOST'] ?? '')) reply(403, ['error' => 'origin']);
 
 $in = json_decode((string) file_get_contents('php://input'), true);
 $garment = is_array($in) ? ($in['garment'] ?? '') : '';
@@ -116,7 +120,7 @@ function fal(string $key, string $model, array $body): ?string
 $real = fal($key, 'fal-ai/z-image/turbo/image-to-image', [
     'prompt' => PROMPT,
     'image_url' => $image,
-    'strength' => 0.55,
+    'strength' => STRENGTH,
     'num_inference_steps' => 8,
     'image_size' => ['width' => 768, 'height' => 1152],
     'enable_safety_checker' => true,

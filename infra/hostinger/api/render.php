@@ -15,13 +15,15 @@
  *   <domain folder>/curtain-private/fal.key   (see infra/hostinger/fal.key.example)
  * Without it the endpoint answers {"ready": false, "reason": …} and the page keeps the button hidden.
  * Caps (cost), per call: CALL_DAY_CAP for the whole site per day, CALL_HOUR_CAP per visitor per hour.
- * A render is 5 calls (about 0.15 USD), at most 9 with one retry.
+ * A snapshot costs about 0.10 USD (two photos, three outlines), a garment on it about 0.08 USD; both are kept on the
+ * visitor's device, so neither is made twice.
  */
 declare(strict_types=1);
 
-// A small prepaid fal balance (Dec 2026): about 12 renders a day for the whole site.
-const CALL_DAY_CAP = 60;
-const CALL_HOUR_CAP = 20;
+// A snapshot is 6 to 8 calls (two photos at once, their outlines), a garment 2 to 4. The day cap bounds the cost at
+// roughly 15 USD a day; the hour cap is one visitor's snapshot and a rail of garments, with retries.
+const CALL_DAY_CAP = 300;
+const CALL_HOUR_CAP = 45;
 const GARMENTS = [
     'palm-babydoll' => 'one-pieces',
     'coral-maxi' => 'one-pieces',
@@ -34,10 +36,14 @@ const GARMENTS = [
 // A covered base garment: with a real face, a fitted top and shorts were refused by the model's content check (3 Dec 2026);
 // a plain knee-length t-shirt dress passes and still shows the figure. The shop's garment replaces it in "tryon".
 const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
+// Wording of 3 Dec 2026: "use image 1 only for her face and hair" and the head's size, after the first snapshots came
+// out with the shopper's own collar and a head 15 to 25 % too large (measured: spikes/realism-v2/headratio.py).
 const PORTRAIT_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face and identity, her face shape and full cheeks, her smile, '
-    . 'her hair as in image 1 (%s); do not beautify or slim her face. ' . BASE . 'She stands exactly like the figure in image 2: same pose with arms '
-    . 'slightly away from the body, same body shape and width, same proportions, barefoot, plain cream studio backdrop with a soft floor, full body in frame '
-    . 'from head to both feet. Natural skin texture, soft even light, one coherent photograph.';
+    . 'her hair as in image 1 (%s); do not beautify or slim her face. Use image 1 only for her face and hair: ignore any clothing, hands or background in it. '
+    . 'Her head is upright, facing the camera, and small against her body like the head of the figure in image 2: her whole head is about one eighth of her height. '
+    . BASE . 'She stands exactly like the figure in image 2: same pose with arms slightly away from the body, same body shape and width, same proportions, '
+    . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Real skin on her arms and legs with natural texture, '
+    . 'soft even light, one coherent photograph taken with one camera.';
 const PORTRAIT_TEXT = 'A real full-length studio photograph of a woman with %s. ' . BASE . 'She stands exactly like the figure in image 1: same pose with arms '
     . 'slightly away from the body, same body shape and width, same proportions, barefoot, plain cream studio backdrop with a soft floor, full body in frame '
     . 'from head to both feet. Natural skin texture, soft even light.';
@@ -183,7 +189,7 @@ if ($op === 'tryon') {
         'mode' => 'quality',
         'garment_photo_type' => 'model',
         'num_samples' => 1,
-        'seed' => 42,
+        'seed' => is_int($in['seed'] ?? null) && $in['seed'] >= 0 && $in['seed'] < 10000 ? $in['seed'] : 42,
         'output_format' => 'jpeg',
         'sync_mode' => true,
     ]);

@@ -93,7 +93,7 @@ export function initFigure3d(root: HTMLElement): void {
       if (out) out.textContent = `${el.value} cm`;
     });
   };
-  const skinHex = (): string => skinHexAt(Number(skin?.value ?? 50) / 100);
+  const skinHex = (): string => skinHexAt(Number(skin?.value ?? 45) / 100);
   const showSkin = (): void => {
     const hex = skinHex();
     if (swatch) swatch.style.background = hex;

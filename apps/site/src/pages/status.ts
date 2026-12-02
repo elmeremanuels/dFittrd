@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { em, html, type SafeHtml } from '../lib/html.ts';
 import { chapter, figure, lookbook } from '../lib/components.ts';
 import { site } from '../data/site.ts';
@@ -206,7 +207,7 @@ interface Slider {
 /** Defaults: AU 12 of the AU body chart (docs/research/au-size-chart.md), 168 cm, 39 cm shoulders. */
 const sliders: Slider[] = [
   { name: 'heightCm', label: 'Height', min: 150, max: 190, value: 168 },
-  { name: 'shoulderCm', label: 'Shoulder width', min: 34, max: 46, value: 39 },
+  { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 46, value: 39 },
   { name: 'bust', label: 'Chest', min: 76, max: 130, value: 95 },
   { name: 'waist', label: 'Waist', min: 58, max: 120, value: 77.5 },
   { name: 'hip', label: 'Hips', min: 84, max: 136, value: 104 },
@@ -222,15 +223,9 @@ const presets: { label: string; values: number[] }[] = [
   { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38] },
 ];
 
-/** Hair on the figure (`type,length,colour` of `@curtain/garment-viewer` hairOptions); the first is the default. */
-const hairStyles: { label: string; value: string }[] = [
-  { label: 'Bob', value: '1,chin,dark-brown' },
-  { label: 'Wavy bob', value: '2A,chin,light-brown' },
-  { label: 'Curls', value: '4C,chin,black' },
-];
 
 function figureStudio(): SafeHtml {
-  return html`<div class="st-studio" data-figure3d data-hair="${hairStyles[0]?.value ?? ''}">
+  return html`<div class="st-studio" data-figure3d>
   <div class="st-studio__stage">
     <canvas class="st-studio__canvas" aria-label="3D figure built from the measurements on the sliders. Drag to turn it." role="img"></canvas>
     <span class="tag tag--estimate st-studio__tag">Estimate</span>
@@ -243,6 +238,7 @@ function figureStudio(): SafeHtml {
     <noscript><p class="st-studio__fallback">The 3D figure needs JavaScript.</p></noscript>
   </div>
   <div class="st-studio__panel" role="group" aria-label="Body measurements">
+    <p class="st-stepname"><b>1</b> Your measurements</p>
     <div class="st-presets" role="group" aria-label="Start from a size">
       ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}" aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
     </div>
@@ -254,24 +250,40 @@ function figureStudio(): SafeHtml {
     </label>`,
     )}
     </div>
-    <div class="st-hair">
-      <span class="st-range__label" id="hair-label">Hair</span>
-      <div class="st-presets" role="group" aria-labelledby="hair-label">
-        ${hairStyles.map((h, i) => html`<button type="button" class="st-chip" data-hair-choice="${h.value}" aria-pressed="${i === 0 ? 'true' : 'false'}">${h.label}</button>`)}
-      </div>
-    </div>
-    <label class="st-range st-range--skin">
-      <span class="st-range__head"><span class="st-range__label">Skin tone</span><span class="st-skin-swatch" data-skin-swatch aria-hidden="true"></span></span>
-      <input type="range" name="skin" min="0" max="100" step="1" value="45" aria-valuetext="From light to deep">
-    </label>
     <label class="st-range">
       <span class="st-range__head"><span class="st-range__label">Turn</span></span>
       <input type="range" name="turn" min="-180" max="180" step="1" value="0">
     </label>
-    <p class="micro">Drawn in your browser from these numbers alone. The figure is an estimate built from measurements, not a photo or a scan of anyone.</p>
+    <p class="micro">The figure is for proportions only: drawn in your browser from these numbers, not a photo or a scan of anyone.</p>
     ${snapshotBlock()}
     ${wardrobeRail()}
   </div>
+</div>`;
+}
+
+/** Files of the worked example (apps/site/.tryon/, not in git): the founder's wife, shown with her permission (3 Dec 2026). */
+const exampleSteps: { file: string; step: string; text: string; ai: boolean }[] = [
+  { file: 'example-figure', step: '1', text: 'Measurements become a figure, for proportions only.', ai: false },
+  { file: 'example-snapshot', step: '2', text: 'One real photo with those proportions, from a face photo. Made once, kept on her phone.', ai: true },
+  { file: 'example-wear-1', step: '3', text: 'The shop’s garments on that photo, print for print.', ai: true },
+  { file: 'example-wear-2', step: '', text: '', ai: true },
+  { file: 'example-wear-3', step: '', text: '', ai: true },
+];
+
+/** The whole flow as fixed pictures, so the page shows it without anyone pressing a button. Left out where the files are not there (a checkout without .tryon/). */
+function exampleStrip(): SafeHtml {
+  if (!exampleSteps.every((e) => existsSync(new URL(`../../.tryon/${e.file}.webp`, import.meta.url)))) return html``;
+  return html`<div class="st-example">
+  <p class="st-range__label">An example, start to finish</p>
+  <ol class="st-example__row">
+    ${exampleSteps.map(
+      (e) => html`<li${e.step ? '' : html` class="st-example__more"`}>
+      <span class="st-example__pic"><img src="/img/tryon/${e.file}.webp" alt="" width="512" height="768" loading="lazy" decoding="async">${e.ai ? html`<span class="tag tag--estimate">Estimate · AI</span>` : ''}${e.file === 'example-snapshot' ? html`<img class="st-example__face" src="/img/tryon/example-face.webp" alt="" width="160" height="160" loading="lazy" decoding="async">` : ''}</span>
+      ${e.step ? html`<span class="st-example__text"><b>${e.step}</b> ${e.text}</span>` : ''}
+    </li>`,
+    )}
+  </ol>
+  <p class="micro">A real shopper, shown with her permission. The photos are AI-made estimates: they show look and print; the size advice always comes from the measurements.</p>
 </div>`;
 }
 
@@ -282,8 +294,8 @@ function figureStudio(): SafeHtml {
  */
 function snapshotBlock(): SafeHtml {
   return html`<div class="st-snap" data-wear-live hidden>
-    <p class="st-range__label">Your snapshot</p>
-    <p class="micro">A real photo of you, with the proportions of this figure. Add a face photo as the reference, then make the snapshot; tap a garment below to put it on.</p>
+    <p class="st-stepname"><b>2</b> Your snapshot</p>
+    <p class="micro">One real photo of you with the proportions of this figure, made once and kept on this device. Add a face photo as the reference, then make the snapshot.</p>
     <div class="st-face" data-face-block hidden>
       <div class="st-face__actions">
         <button type="button" class="st-face__btn st-face__btn--ghost" data-face-camera hidden>Take a photo</button>
@@ -305,8 +317,8 @@ function snapshotBlock(): SafeHtml {
 /** "Put it on": a pilot shop's garments, photo-real on the nearest size figure (pre-made), or on this figure (live). */
 function wardrobeRail(): SafeHtml {
   return html`<div class="st-wear" data-wear data-sizes="${wardrobeSizes.join(',')}">
-    <p class="st-range__label">Put it on</p>
-    <p class="micro">Six garments from a real shop’s rail. Tap one to see it on your snapshot, or without one on the size figure closest to your sliders.</p>
+    <p class="st-stepname"><b>3</b> Put it on</p>
+    <p class="micro">Six garments from a real shop’s rail. Tap one to put it on your snapshot; each is made once and kept on this device.</p>
     <div class="st-wear__grid" role="group" aria-label="Garments">
       ${wardrobe.map(
         (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" data-sizes="${g.sizes.join('-')}" data-also="${g.alsoLike.id}" data-why="${g.alsoLike.why}" aria-pressed="false">
@@ -315,6 +327,7 @@ function wardrobeRail(): SafeHtml {
       </button>`,
       )}
     </div>
+    <p class="st-face__status" aria-live="polite" data-wear-note></p>
     <div class="st-tip" data-wear-tip hidden>
       <p class="st-tip__head"><span>Shopping assistant · example</span> <button type="button" class="st-tip__hide" data-tip-hide>Hide tips</button></p>
       <div data-tip-body>
@@ -511,7 +524,7 @@ const chapters = [
   { id: 'road', num: '02', label: 'The road' },
   { id: 'returns', num: '03', label: 'Fewer returns' },
   { id: 'shopper', num: '04', label: 'The shopper' },
-  { id: 'figure', num: '05', label: 'Try the 3D figure' },
+  { id: 'figure', num: '05', label: 'Try it yourself' },
   { id: 'engine', num: '06', label: 'The 3D engine' },
   { id: 'finish', num: '07', label: 'Photo-real finish' },
   { id: 'workshop', num: '08', label: 'New' },
@@ -583,8 +596,9 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
-  <div class="section-head"><div><p class="kicker">05 · Try the 3D figure</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Move a slider, *watch it change.*')}</h2></div></div>
-  <p class="lead section-lead">The figure the 3D view dresses, built from measurements alone, the way it is built on a shopper’s phone. Change the waist, hips or legs and it is redrawn at once. Then make a snapshot, a real photo of you with these proportions, and put a real garment on it.</p>
+  <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your photo, *their dress.*')}</h2></div></div>
+  <p class="lead section-lead">Three steps, the way a shopper would take them. Measurements make a figure, for proportions. One face photo turns that figure into a real photo of you, made once and kept on your phone. Then the shop’s garments go on that photo.</p>
+  ${exampleStrip()}
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>

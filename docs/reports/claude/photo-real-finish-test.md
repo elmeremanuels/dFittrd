@@ -79,3 +79,28 @@ re-photographs neck, chest, arms, hands, legs and feet in the same light and ski
 proportion, using the face crop as the skin reference (outline kept: IoU 0.96). One run pasted the whole face photo in,
 hand and shirt included: the crop is now head only (1.6 face widths, to just under the chin), and the browser also rejects
 a result whose neck band is much wider than the figure's (1.9× in that failure, 1.4× in a good render).
+
+## The flow that stayed: figure, snapshot, garments (3 Dec 2026)
+After several rounds the founder fixed the roles: the 3D figure gives the proportions and nothing else; the face photo is
+only the reference for the snapshot; the garment comes from the shop. On /status/ ("Try it yourself"):
+1. **Your measurements**: sliders, a bald neutral figure.
+2. **Your snapshot**: a face photo (head and hair cut out on the device, everything else painted out), then one real
+   photo in a plain grey t-shirt dress, made once and kept on the device (`localStorage`); "Send or save" adds an
+   "AI estimate" label.
+3. **Put it on**: the shop's garment on that photo (FASHN), made once per garment and kept too.
+
+What made it work:
+- **Shape check anchored on the neck**, at the waist and the hips (`bandsOfMask`, `spikes/realism-v2/bands.py`). The first
+  check compared whole outlines and the neck zone and refused nearly every real photo: with real hair the neck zone is
+  2.2 to 2.8 times the bald figure's. Kept photos measure 1.0 to 1.1 at the hips and 1.1 to 1.3 at the waist (a loose
+  dress); slimmed ones 0.64 to 0.76 at the hips.
+- **Head size**, measured: pupils are about 6.3 cm apart and the chin sits at about 87.5 % of the stature, so the photo's
+  chin-to-floor length gives its scale (`headScale`, `spikes/realism-v2/headratio.py`). The first snapshots had heads 15
+  to 35 % too large. Now two photos are made at once and the one closest to 1.0 is kept; the prompt also states the head's
+  size. The run for the page's example chose 1.07 over 1.33.
+- **A covered base garment**: with a real face, a fitted top and shorts were refused by the model's content check.
+- The page's worked example (the founder's wife, with her permission) is in `apps/site/.tryon/`, not in git.
+
+Open: the try-on step shows a fitted waist where the grey dress hung loose, so she reads a little slimmer in the garments
+(within the 0.86 limit against the figure); the head still tilts when the reference photo tilts (the camera's guide
+prevents that, an upload does not). Cost: a snapshot about 0.10 USD, a garment about 0.08 USD, each once per device.

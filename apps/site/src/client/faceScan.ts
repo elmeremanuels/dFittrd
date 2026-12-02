@@ -136,6 +136,8 @@ function inPolygon(x: number, y: number, poly: [number, number][]): boolean {
 /** Eye openings (upper and lower lid), MediaPipe face mesh indices. */
 const LEFT_EYE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
 const RIGHT_EYE = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+/** The outline of the face (MediaPipe's face oval), clockwise from the top of the forehead. */
+const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
 /** Cheeks (two each side), cheekbones, forehead (centre and both sides), nose bridge and chin. */
 const SKIN_POINTS = [205, 425, 50, 280, 117, 346, 151, 108, 337, 6, 199];
 
@@ -358,7 +360,6 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
         hairText = parts.join(', ');
       }
     }
-    seg.close();
     const eyeWord = iris ? eyeName(iris) : null;
     const description = [skinWords(skin), eyeWord ? `${eyeWord} eyes` : '', hairText].filter(Boolean).join(', ');
     // Head only (D19), tight: from above the hair (a bun) to just under the chin, 1.6 face widths wide, so no hand,
@@ -370,6 +371,24 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     const hs = Math.min(1, 640 / Math.max(hx1 - hx0, hy1 - hy0));
     const [hc, hctx] = canvasOf(Math.round((hx1 - hx0) * hs), Math.round((hy1 - hy0) * hs));
     hctx.drawImage(canvas, hx0, hy0, hx1 - hx0, hy1 - hy0, 0, 0, hc.width, hc.height);
+    // Only face and hair stay; shirt, hands and background are painted out in a plain cream, so the photo model has
+    // nothing else to copy (a white collar from the shopper's own t-shirt came along into the snapshot; 3 Dec 2026).
+    if (mask) {
+      const oval = FACE_OVAL.map(P);
+      const hd = hctx.getImageData(0, 0, hc.width, hc.height);
+      for (let y = 0; y < hc.height; y++)
+        for (let x = 0; x < hc.width; x++) {
+          const sx = Math.min(w - 1, Math.round(hx0 + x / hs));
+          const sy = Math.min(h - 1, Math.round(hy0 + y / hs));
+          if (mask[sy * w + sx] || inPolygon(sx, sy, oval)) continue;
+          const i = 4 * (y * hc.width + x);
+          hd.data[i] = 246;
+          hd.data[i + 1] = 237;
+          hd.data[i + 2] = 228;
+        }
+      hctx.putImageData(hd, 0, 0);
+    }
+    seg.close();
     const headJpeg = hc.toDataURL('image/jpeg', 0.9);
     hc.width = 0;
     return { skinHex: hex(skin), hairHex, eyeHex: iris ? hex(perceivedIris(iris)) : null, eyeName: eyeWord, hairLength, hairType, warnings, description, headJpeg };
@@ -378,4 +397,23 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     canvas.width = 0;
     canvas.height = 0;
   }
+}
+
+/**
+ * Where the face is in a full-length photo: the distance between the pupils and the chin's height, in the image's own
+ * pixels. Used to check that a generated photo's head is in proportion to its body (`headScale` in wardrobe.ts).
+ */
+export async function faceMetrics(image: HTMLImageElement): Promise<{ ipd: number; chinY: number } | null> {
+  const { face } = await load();
+  const W = image.naturalWidth;
+  const H = Math.round(image.naturalHeight * 0.4);
+  // The head is small in a full-length photo: read the top 40 %, enlarged.
+  const k = Math.min(3, 1600 / W);
+  const [c, ctx] = canvasOf(Math.round(W * k), Math.round(H * k));
+  ctx.drawImage(image, 0, 0, W, H, 0, 0, c.width, c.height);
+  const lm = largest(face.detect(c).faceLandmarks);
+  c.width = 0;
+  if (!lm) return null;
+  const P = (i: number): [number, number] => [lm[i]!.x * W, lm[i]!.y * H];
+  return { ipd: Math.hypot(P(473)[0] - P(468)[0], P(473)[1] - P(468)[1]), chinY: P(152)[1] };
 }

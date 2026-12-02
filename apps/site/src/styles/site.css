@@ -1684,3 +1684,20 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-snap .st-face__preview { width: 44px; height: 44px; }
 .st-snap .st-face__preview[hidden] { display: none; }
 .st-snap .st-face__btn { padding: 10px 16px; }
+
+/* The three steps of "Try it yourself", and the worked example above them. */
+.st-stepname { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 20px; }
+.st-stepname b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--cream); font-family: var(--sans); font-size: 13px; font-weight: 600; }
+.st-example { display: grid; gap: 12px; margin-bottom: 40px; }
+.st-example__row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; list-style: none; padding: 0; margin: 0; align-items: start; }
+.st-example__row li { display: grid; gap: 8px; }
+.st-example__pic { position: relative; display: block; border: 1px solid var(--stone); background: var(--cream); }
+.st-example__pic > img:first-child { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.st-example__pic .tag { position: absolute; left: 6px; bottom: 6px; font-size: 9px; padding: 3px 7px; }
+.st-example__face { position: absolute; right: 6px; top: 6px; width: 28%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 2px solid var(--cream); }
+.st-example__text { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.st-example__text b { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 4px; border-radius: 50%; background: var(--ink); color: var(--cream); font-size: 11px; }
+@media (max-width: 719px) {
+  .st-example__row { grid-template-columns: repeat(5, 46vw); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .st-example__row li { scroll-snap-align: start; }
+}

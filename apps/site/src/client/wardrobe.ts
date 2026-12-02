@@ -7,6 +7,7 @@
  * Without the endpoint the buttons stay hidden.
  */
 interface Body {
+  heightCm?: number;
   bust?: number;
   waist?: number;
   hip?: number;
@@ -58,72 +59,111 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** A person mask, cropped to the figure's height, scaled to 400 rows and centred on the body: comparable across renders. */
-async function normalisedMask(src: string): Promise<Uint8Array | null> {
-  const im = await loadImage(src);
-  const c = document.createElement('canvas');
-  c.width = im.naturalWidth;
-  c.height = im.naturalHeight;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(im, 0, 0);
-  const d = ctx.getImageData(0, 0, c.width, c.height).data;
-  const W = c.width;
-  const on = (x: number, y: number): boolean => d[4 * (y * W + x)]! > 128;
+export interface Bands {
+  waist: number;
+  hip: number;
+  /** The soles' row, as a share of the picture's height. */
+  feet: number;
+}
+
+/**
+ * How large the head is against the body, 1 = in proportion. The distance between the pupils is about 6.3 cm in every
+ * adult, and the chin is at about 87.5 % of the stature: the photo's chin-to-floor length gives its scale, the pupils
+ * the head's. The first snapshots measured 1.25 to 1.35 (the founder: "the head is a bit too big"); a good one 1.1.
+ */
+export function headScale(ipdPx: number, chinYPx: number, feetYPx: number, statureCm: number): number {
+  const pxPerCm = (feetYPx - chinYPx) / (0.875 * statureCm);
+  return pxPerCm > 0 ? ipdPx / (6.3 * pxPerCm) : 9;
+}
+
+/**
+ * The shape check's measure: the width of the body at the waist and at the hips, as a share of the height from the neck
+ * to the feet, read from a person mask. Anchored on the neck (the narrowest row just above the shoulders), not on the
+ * top of the head: real hair, a bun or a fringe then cannot shift it (the first check compared whole outlines and the
+ * neck zone, and refused nearly every real photo: with hair the neck zone is over twice the bald figure's; 3 Dec 2026).
+ * The same code as `spikes/realism-v2/bands.py`, which calibrated it.
+ */
+export function bandsOfMask(on: (x: number, y: number) => boolean, W: number, Himg: number): Bands | null {
   let top = -1;
   let bot = -1;
-  for (let y = 0; y < c.height; y++)
-    for (let x = 0; x < W; x += 2)
+  for (let y = 0; y < Himg; y++)
+    for (let x = 0; x < W; x++)
       if (on(x, y)) {
         if (top < 0) top = y;
         bot = y;
         break;
       }
-  if (top < 0 || bot - top < 50) return null;
-  const H = 400;
-  const S = 320;
-  const scale = (bot - top) / H;
-  const midRow = Math.round(top + 0.45 * (bot - top));
+  const H = bot - top;
+  if (top < 0 || H < 80) return null;
+  const mid = Math.round(top + 0.5 * H);
   const xs: number[] = [];
-  for (let x = 0; x < W; x++) if (on(x, midRow)) xs.push(x);
-  const cx = xs.length ? xs[Math.floor(xs.length / 2)]! : W / 2;
-  const out = new Uint8Array(H * S);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < S; x++) {
-      const sx = Math.round(cx + (x - S / 2) * scale);
-      const sy = Math.round(top + y * scale);
-      if (sx >= 0 && sx < W && sy < c.height && on(sx, sy)) out[y * S + x] = 1;
+  for (let x = 0; x < W; x++) if (on(x, mid)) xs.push(x);
+  if (!xs.length) return null;
+  const cx0 = xs[Math.floor(xs.length / 2)]!;
+  /** The run of mask pixels through the body's centre column on row y (arms that stand free of the torso are left out). */
+  const run = (y: number): number => {
+    let cx = cx0;
+    if (!on(cx, y)) {
+      let best = -1;
+      for (let x = 0; x < W; x++) if (on(x, y) && (best < 0 || Math.abs(x - cx0) < Math.abs(best - cx0))) best = x;
+      if (best < 0) return 0;
+      cx = best;
     }
+    let l = cx;
+    while (l > 0 && on(l - 1, y)) l--;
+    let r = cx;
+    while (r < W - 1 && on(r + 1, y)) r++;
+    return r - l + 1;
+  };
+  const w: number[] = [];
+  for (let y = top; y <= bot; y++) w.push(run(y));
+  let sh = -1;
+  for (let i = Math.round(0.05 * H); i < Math.round(0.45 * H); i++)
+    if (w[i]! > 0.2 * H) {
+      sh = i;
+      break;
+    }
+  if (sh < 0) return null;
+  let neck = Math.max(0, sh - Math.round(0.09 * H));
+  for (let i = neck; i <= sh; i++) if (w[i]! < w[neck]!) neck = i;
+  const B = w.length - 1 - neck;
+  const med = (f0: number, f1: number): number => {
+    const v = w.slice(neck + Math.round(f0 * B), neck + Math.round(f1 * B)).sort((a, b) => a - b);
+    return v.length ? v[Math.floor(v.length / 2)]! / B : 0;
+  };
+  const waist = med(0.24, 0.3);
+  const hip = med(0.36, 0.42);
+  return waist > 0 && hip > 0 ? { waist, hip, feet: bot / Himg } : null;
+}
+
+async function bandsOf(maskSrc: string): Promise<Bands | null> {
+  const im = await loadImage(maskSrc);
+  const c = document.createElement('canvas');
+  // 512 rows are plenty for widths of a few per cent.
+  const scale = Math.min(1, 512 / im.naturalHeight);
+  c.width = Math.round(im.naturalWidth * scale);
+  c.height = Math.round(im.naturalHeight * scale);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(im, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const W = c.width;
+  const out = bandsOfMask((x, y) => d[4 * (y * W + x)]! > 128, W, c.height);
   c.width = 0;
   return out;
 }
 
-/** Outline overlap of two renders, and the torso band (35–60 % of the height, the middle of the width) ratio. */
-export async function shapeKept(maskA: string, maskB: string): Promise<{ iou: number; torso: number; neck: number }> {
-  const [a, b] = await Promise.all([normalisedMask(maskA), normalisedMask(maskB)]);
-  if (!a || !b) return { iou: 0, torso: 0, neck: 9 };
-  let inter = 0;
-  let uni = 0;
-  let ta = 0;
-  let tb = 0;
-  // The neck band (10–17.5 % of the height): a face photo pasted in whole, shirt and shoulders and all, widens it
-  // (1.9× in the failure of 3 Dec 2026; a good render with real hair 1.4×).
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] && b[i]) inter++;
-    if (a[i] || b[i]) uni++;
-    const y = Math.floor(i / 320);
-    const x = i % 320;
-    if (y >= 40 && y < 70) {
-      na += a[i]!;
-      nb += b[i]!;
-    }
-    if (y > 140 && y < 240 && x > 96 && x < 224) {
-      ta += a[i]!;
-      tb += b[i]!;
-    }
-  }
-  return { iou: uni ? inter / uni : 0, torso: ta ? tb / ta : 0, neck: na ? nb / na : 9 };
+/** The snapshot (a loose t-shirt dress on the figure): never narrower than the figure, and not bulked up. */
+export function snapshotKept(figure: Bands, photo: Bands | null): boolean {
+  if (!photo) return false;
+  const waist = photo.waist / figure.waist;
+  const hip = photo.hip / figure.hip;
+  return waist >= 0.92 && waist <= 1.4 && hip >= 0.92 && hip <= 1.3;
+}
+
+/** A garment on the snapshot: any cut may be wider than the body, none may make the body narrower than the figure. */
+export function garmentKept(figure: Bands, worn: Bands | null): boolean {
+  // 0.86: the try-on's own renders of a kept body measure 0.89 to 1.1 at the hips; the slimmed ones of the bake-off 0.64 to 0.76.
+  return !!worn && worn.waist / figure.waist >= 0.86 && worn.hip / figure.hip >= 0.86;
 }
 
 export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
@@ -234,12 +274,14 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
 
   // The snapshot: one real photo of the shopper made from the 3D figure (and the face crop, opt-in), kept on this device,
   // so it is made once; each garment is then put on that photo (one try-on call) and kept too.
-  const SNAP_KEY = 'curtain.site.snapshot.v1';
+  const SNAP_KEY = 'curtain.site.snapshot.v2';
   const WEAR_KEY = 'curtain.site.snapwear.v1.';
   interface Snap {
     id: string;
     image: string;
     body: string;
+    /** The 3D figure's waist and hip widths the snapshot was checked against; garments on it are checked against them too. */
+    ref: Bands;
   }
   const store = {
     get<T>(k: string): T | null {
@@ -270,10 +312,17 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   const bodyKey = (): string => JSON.stringify(host.read());
   const nameOf = (id: string): string => items.find((b) => b.dataset.wearItem === id)?.querySelector('.st-wear__name')?.textContent ?? 'the garment';
   const forget = root.querySelector<HTMLButtonElement>('[data-wear-forget]');
+  const note = rail.querySelector<HTMLElement>('[data-wear-note]');
+  /** Messages about a garment, shown under the rail (the snapshot's own status sits by its button). */
+  const sayRail = (t: string): void => {
+    if (note) note.textContent = t;
+  };
   const syncSnap = (): void => {
     if (forget) forget.hidden = !snap;
-    const withPhoto = !!host.look()?.headJpeg;
-    if (render) render.textContent = `${snap ? 'Make a new snapshot' : 'Make snapshot'}${withPhoto ? ' with my photo' : ''}`;
+    if (!render) return;
+    render.textContent = snap ? 'Make a new snapshot' : 'Make snapshot';
+    // The face photo is the snapshot's reference: no photo, no snapshot.
+    render.disabled = busy || !liveReady || !host.look()?.headJpeg;
   };
 
   // "Send or save": the picture on screen as a JPEG with a small "AI estimate" label burnt in (AGENTS.md rule 3), through
@@ -316,26 +365,41 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
 
   const wearOnSnapshot = async (garment: string): Promise<void> => {
     if (!snap) return;
-    const cached = store.get<string>(WEAR_KEY + snap.id + '.' + garment);
-    const note = snap.body !== bodyKey() ? ' (your snapshot was made with other measurements: make a new one to follow the sliders)' : '';
+    const mine = snap;
+    const cached = store.get<string>(WEAR_KEY + mine.id + '.' + garment);
+    const other = mine.body !== bodyKey() ? ' (made with other measurements: make a new snapshot to follow the sliders)' : '';
+    const caption = `your snapshot in the ${nameOf(garment)}${other}`;
     if (cached) {
-      show(cached, `your snapshot in the ${nameOf(garment)}${note}`, `You in the ${nameOf(garment)}, photo-real estimate`);
-      say('');
+      show(cached, caption, `You in the ${nameOf(garment)}, photo-real estimate`);
+      sayRail('');
       return;
     }
     busy = true;
+    syncSnap();
     root.classList.add('is-rendering');
-    say(`Putting the ${nameOf(garment)} on your snapshot…`);
+    sayRail(`Putting the ${nameOf(garment)} on your snapshot…`);
     try {
-      const worn = await step({ op: 'tryon', garment, image: snap.image });
-      store.set(WEAR_KEY + snap.id + '.' + garment, worn);
-      if (chosen === garment) show(worn, `your snapshot in the ${nameOf(garment)}${note}`, `You in the ${nameOf(garment)}, photo-real estimate`);
-      say('Done, and kept on this device: the next time it shows at once.');
+      // The try-on may not make the body narrower than the figure: one more try with another seed, else nothing is shown.
+      let worn: string | null = null;
+      for (const seed of [42, 7]) {
+        const out = await step({ op: 'tryon', garment, image: mine.image, seed });
+        if (garmentKept(mine.ref, await bandsOf(await step({ op: 'segment', image: out })))) {
+          worn = out;
+          break;
+        }
+      }
+      if (!worn) {
+        sayRail(`The ${nameOf(garment)} came out narrower than your figure twice, so it is not shown. Tap it again to retry.`);
+        return;
+      }
+      store.set(WEAR_KEY + mine.id + '.' + garment, worn);
+      if (chosen === garment) show(worn, caption, `You in the ${nameOf(garment)}, photo-real estimate`);
+      sayRail('Done, and kept on this device: next time it shows at once.');
     } catch (e) {
-      say(String((e as Error)?.message) === 'busy' ? 'The render service is busy for now; showing the nearest size figure instead.' : 'That did not work this time; showing the nearest size figure instead.');
-      showPreset(garment, true);
+      sayRail(String((e as Error)?.message) === 'busy' ? 'The render service is busy for now. Try again later.' : 'That did not work this time. Tap the garment again to retry.');
     } finally {
       busy = false;
+      syncSnap();
       root.classList.remove('is-rendering');
     }
   };
@@ -348,13 +412,15 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       items.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       if (!chosen) return;
       if (snap && liveReady) void wearOnSnapshot(chosen);
+      // With the live route the stage shows only the figure or the shopper's own pictures: a garment needs the snapshot first.
+      else if (liveReady) sayRail('Make your snapshot first (step 2), then tap a garment to put it on.');
       else showPreset(chosen);
     }),
   );
   // When the sliders change while a pre-made picture shows, follow with the nearest size.
   root.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach((el) =>
     el.addEventListener('change', () => {
-      if (chosen && !photo.hidden && !busy && !snap) showPreset(chosen);
+      if (chosen && !photo.hidden && !busy && !liveReady) showPreset(chosen);
     }),
   );
 
@@ -366,7 +432,6 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       if (!j?.ready) return;
       live.hidden = false;
       liveReady = true;
-      render.disabled = false;
       syncSnap();
     })
     .catch(() => undefined);
@@ -388,48 +453,69 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   });
 
   render.addEventListener('click', async () => {
-    if (busy) return;
+    const face = host.look()?.headJpeg;
+    if (busy || !face) return;
     busy = true;
-    render.disabled = true;
+    syncSnap();
     root.classList.add('is-rendering');
-    const look = host.look();
-    const face = look?.headJpeg ?? undefined;
-    const description = look?.description ?? '';
+    const description = host.look()?.description ?? '';
     try {
       const figure = host.snapshot();
-      let made: string | null = null;
-      for (let attempt = 0; attempt < 2 && !made; attempt++) {
-        say(face ? 'Making a real photo of you from your figure…' : 'Making a real photo from your figure…');
-        const real = await step({ op: 'portrait', image: figure, description, ...(face ? { face } : {}) });
-        say('Checking that your shape was kept…');
-        const [ma, mb] = await Promise.all([step({ op: 'segment', image: figure }), step({ op: 'segment', image: real })]);
-        const kept = await shapeKept(ma, mb);
-        // The snapshot wears a plain t-shirt dress over the figure's base layer and has real hair, so the outline differs
-        // from the bald figure's: the torso band carries the check (never slimmer; a loose dress adds up to a fifth), the
-        // whole outline only roughly. Calibrated on 3 Dec 2026: a good photo scored IoU 0.68, torso 1.14 and was refused
-        // by the first, stricter limits.
-        if (kept.iou >= 0.6 && kept.torso >= 0.94 && kept.torso <= 1.2 && kept.neck <= 1.7) made = real;
+      say('Making a real photo of you with the proportions of your figure… about 40 seconds.');
+      // Two photos at once and the figure's outline; the one closest to the figure is kept.
+      const attempt = (): Promise<string | Error> => step({ op: 'portrait', image: figure, description, face }).catch((e: Error) => e);
+      const [figureMask, ...first] = await Promise.all([step({ op: 'segment', image: figure }), attempt(), attempt()]);
+      const ref = await bandsOf(figureMask);
+      if (!ref) throw new Error('figure');
+      const stature = host.read().heightCm ?? 168;
+      const { faceMetrics } = await import('./faceScan.ts');
+      interface Scored {
+        image: string;
+        head: number;
       }
-      if (!made) {
-        say('The photo did not keep your shape, so it is not shown. Try again, or change the light in your face photo.');
+      /** The photos that kept the figure's shape, each with its head's size against the body (1 = in proportion). */
+      const judge = async (photos: (string | Error)[]): Promise<Scored[]> => {
+        const real = photos.filter((x): x is string => typeof x === 'string');
+        if (!real.length) throw photos[0] instanceof Error ? photos[0] : new Error('render');
+        say('Checking your shape and proportions…');
+        const scored = await Promise.all(
+          real.map(async (image): Promise<Scored | null> => {
+            const b = await bandsOf(await step({ op: 'segment', image }));
+            if (!b || !snapshotKept(ref, b)) return null;
+            const im = await loadImage(image);
+            const f = await faceMetrics(im).catch(() => null);
+            return { image, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1.5 };
+          }),
+        );
+        return scored.filter((x): x is Scored => !!x);
+      };
+      // Kept: the photo whose head is closest to in proportion. A head more than a fifth too large earns one more try.
+      const HEAD_OK = 1.2;
+      let kept = await judge(first);
+      if (!kept.some((x) => x.head <= HEAD_OK)) {
+        say('One more try…');
+        kept = kept.concat(await judge([await attempt()]).catch(() => []));
+      }
+      const best = kept.sort((a, b) => Math.abs(a.head - 1) - Math.abs(b.head - 1))[0];
+      if (!best) {
+        say('The photos did not keep your shape, so none is shown. Press the button to try again.');
         return;
       }
       store.clearWear();
-      snap = { id: Date.now().toString(36), image: made, body: bodyKey() };
+      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref };
       store.set(SNAP_KEY, snap);
-      syncSnap();
-      show(made, 'your snapshot: a real photo made from your figure', 'Your snapshot, photo-real estimate');
-      say('Your snapshot is ready and kept on this device. Tap a garment to put it on.');
+      show(best.image, 'your snapshot: a real photo with the proportions of your figure', 'Your snapshot, photo-real estimate');
+      say('Your snapshot is ready and kept on this device. Tap a garment below to put it on.');
       if (chosen) {
         busy = false;
         await wearOnSnapshot(chosen);
       }
     } catch (e) {
       const m = String((e as Error)?.message);
-      say(m === 'busy' ? 'The render service is busy for now. Try again later.' : m === 'refused' ? 'The photo service declined this picture. Try another face photo, or make the snapshot without “Use my face”.' : 'The snapshot did not work this time. Try again later.');
+      say(m === 'busy' ? 'The render service is busy for now. Try again later.' : m === 'refused' ? 'The photo service declined this picture. Try another face photo.' : 'The snapshot did not work this time. Try again later.');
     } finally {
       busy = false;
-      render.disabled = false;
+      syncSnap();
       root.classList.remove('is-rendering');
     }
   });

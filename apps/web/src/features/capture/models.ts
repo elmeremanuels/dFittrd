@@ -11,6 +11,8 @@ export const MODEL_FILES = {
   poseLite: `${MODEL_BASE}/pose_landmarker_lite.task`,
   segmenter: `${MODEL_BASE}/selfie_multiclass_256x256.tflite`,
   face: `${MODEL_BASE}/face_landmarker.task`,
+  /** 0.8 MB hair segmenter (Apache-2.0): hair colour and an indication of length and volume from a face photo. */
+  hair: `${MODEL_BASE}/hair_segmenter.tflite`,
 } as const;
 
 /**

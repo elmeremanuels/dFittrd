@@ -408,6 +408,40 @@ function returnsChart(): SafeHtml {
 </figure>`;
 }
 
+/**
+ * The photo-real finish (D22, pulled forward on 2 Dec 2026): our 3D view of a synthetic dress, then the same view
+ * finished by an image model (fal.ai Z-Image-Turbo, image to image, Apache-2.0 weights). Each finished image passed
+ * every fidelity check of `@curtain/tryon-providers` against the 3D view's own passes; images that failed were not
+ * kept. Numbers: the check reports of these exact images (run 2 Dec 2026).
+ */
+const finishRows: { size: string; outline: string; colour: string; hem: string; waist: string; widths: string }[] = [
+  { size: 'M', outline: '95%', colour: '2.1', hem: '0.3 cm', waist: '1.5 cm', widths: '0.5 / 0.3 cm' },
+  { size: 'L', outline: '96%', colour: '1.6', hem: '0.3 cm', waist: '1.7 cm', widths: '0.4 / 0.5 cm' },
+];
+
+function finishSection(): SafeHtml {
+  return html`<div class="st-finish">
+  <div class="st-finish__pairs">
+    ${[['M', 'm'], ['L', 'l']].map(
+      ([size, id]) => html`<div class="st-finish__pair">
+      ${figure(`renders/finish-${id}-3d`, { ratio: '23', caption: `Size ${size} · our 3D view.`, sizes: '(min-width: 1024px) 20vw, 45vw', figCls: 'st-finish__fig', reveal: false })}
+      ${figure(`renders/finish-${id}-ai`, { ratio: '23', caption: `Size ${size} · with the photo-real finish. AI-enhanced estimate.`, sizes: '(min-width: 1024px) 20vw, 45vw', figCls: 'st-finish__fig', reveal: false })}
+    </div>`,
+    )}
+  </div>
+  <table class="st-finish__table">
+    <caption>What our checks measured on these four images (the image is refused if any one is off)</caption>
+    <thead><tr><th scope="col">Size</th><th scope="col">Outline match</th><th scope="col">Colour change (ΔE)</th><th scope="col">Hem moved</th><th scope="col">Waistline moved</th><th scope="col">Waist / hip width</th></tr></thead>
+    <tbody>${finishRows.map((r) => html`<tr><th scope="row">${r.size}</th><td>${r.outline}</td><td>${r.colour}</td><td>${r.hem}</td><td>${r.waist}</td><td>${r.widths}</td></tr>`)}</tbody>
+  </table>
+  <ul class="st-sources">
+    <li>Limits: at least 90% outline match, colour change under 5, hem under 1.5 cm, waistline under 2 cm, widths under 1.5 cm, and the step to the next size must stay visible.</li>
+    <li>Not every try passes: of the attempts in this test, the ones that moved the waist or hem too far were refused and are not shown. That is the point of the checks.</li>
+    <li>A synthetic test dress on a figure built from measurements; the people are generated, not real persons, and differ per image. Nothing about a shopper went to the model.</li>
+  </ul>
+</div>`;
+}
+
 const chapters = [
   { id: 'glance', num: '01', label: 'At a glance' },
   { id: 'road', num: '02', label: 'The road' },
@@ -415,8 +449,9 @@ const chapters = [
   { id: 'shopper', num: '04', label: 'The shopper' },
   { id: 'figure', num: '05', label: 'Try the 3D figure' },
   { id: 'engine', num: '06', label: 'The 3D engine' },
-  { id: 'workshop', num: '07', label: 'New' },
-  { id: 'onboarding', num: '08', label: 'Shop setup' },
+  { id: 'finish', num: '07', label: 'Photo-real finish' },
+  { id: 'workshop', num: '08', label: 'New' },
+  { id: 'onboarding', num: '09', label: 'Shop setup' },
 ];
 
 function chapterBar(): SafeHtml {
@@ -495,9 +530,15 @@ ${chapterBar()}
   ${engineTable()}
 </section>
 
+<section class="section wrap st-section" id="finish" aria-labelledby="finish-h">
+  <div class="section-head"><div><p class="kicker">07 · Photo-real finish · in development</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('From 3D to photo, *same size.*')}</h2></div></div>
+  <p class="lead section-lead">The 3D view is exact but looks like a render. An image model can make it look like a photo, but left alone it invents: a shorter hem, a slimmer waist. So we let it finish our own 3D view, then measure the result against that view and refuse any image that moved the garment. What passes looks real and still shows the size.</p>
+  ${finishSection()}
+</section>
+
 <section class="night section-night st-section" id="workshop" aria-labelledby="workshop-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">07 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
+    <div class="section-head"><div><p class="kicker">08 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
     <ol class="st-work">
       ${workshop.map(
         (w, i) => html`<li class="st-work__card" data-reveal="fade">
@@ -514,7 +555,7 @@ ${chapterBar()}
 <section class="section wrap st-section st-asks-wrap" id="onboarding" aria-labelledby="onboarding-h">
   <div class="split split--4-8">
     <div class="split__text">
-      <p class="kicker">08 · Shop setup</p>
+      <p class="kicker">09 · Shop setup</p>
       <h2 class="h2" id="onboarding-h" data-reveal="lines">${em('What a shop does, *step by step.*')}</h2>
       <p>The first three steps are all the size advice needs. The rest is only for the 3D view, and only when a shop wants it.</p>
     </div>

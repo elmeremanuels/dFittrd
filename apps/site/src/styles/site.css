@@ -1570,3 +1570,15 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .st-sources { display: grid; gap: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .st-sources a { color: var(--ink); }
 @media (max-width: 639px) { .st-col__label { font-size: 10px; } .st-col__total { font-size: 15px; } .st-chart__plot { margin-bottom: 84px; } }
+
+/* status page: photo-real finish */
+.st-finish__pairs { display: grid; gap: 32px var(--gutter); }
+@media (min-width: 900px) { .st-finish__pairs { grid-template-columns: 1fr 1fr; } }
+.st-finish__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.st-finish__fig .fig__frame { background: var(--paper); border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); }
+.st-finish__table { width: 100%; margin: 40px 0 16px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.st-finish__table caption { text-align: left; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.st-finish__table th, .st-finish__table td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--stone); text-align: left; }
+@media (max-width: 639px) { .st-finish__table { font-size: 12px; } .st-finish__table th, .st-finish__table td { padding-right: 6px; } }
+.st-finish__fig .fig__frame { width: 100%; }
+.st-finish__fig .fig__frame img { object-fit: contain; }

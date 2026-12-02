@@ -167,5 +167,33 @@
       800,
       1200
     ]
+  },
+  "renders/finish-m-3d": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "renders/finish-m-ai": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "renders/finish-l-3d": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "renders/finish-l-ai": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
   }
 }

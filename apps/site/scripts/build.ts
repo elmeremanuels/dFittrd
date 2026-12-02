@@ -39,6 +39,9 @@ const result = await build({
   target: ['es2020', 'safari15'],
   outdir: join(dist, 'assets'),
   entryNames: '[name]-[hash]',
+  // The 3D figure of /pilot/status/ (three.js) is a lazy chunk: no other page fetches it.
+  splitting: true,
+  chunkNames: 'chunks/[name]-[hash]',
   external: ['/fonts/*', '/img/*'],
   metafile: true,
   legalComments: 'none',
@@ -46,7 +49,7 @@ const result = await build({
 });
 const outputs = Object.keys(result.metafile.outputs).map((p) => '/' + relative(dist, join(process.cwd(), p)).replace(/\\/g, '/'));
 const css = outputs.find((p) => p.endsWith('.css'));
-const js = outputs.find((p) => p.endsWith('.js'));
+const js = outputs.find((p) => /\/assets\/site-[^/]+\.js$/.test(p));
 if (!css || !js) throw new Error('esbuild produced no css/js');
 // Preload only the upright Fraunces and Inter (the italic loads on demand).
 const assets: Assets = { css, js, fonts: ['/fonts/fraunces-latin-full-normal.woff2', '/fonts/inter-latin-wght-normal.woff2'] };

@@ -1,6 +1,6 @@
 /**
  * Progressive enhancement only: every page is complete and readable without this script.
- * No cookies, no storage, no network requests.
+ * No cookies, no storage, no requests to other origins (the status page loads its 3D figure as a same-origin chunk).
  */
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -382,3 +382,22 @@ initCounters();
 initTabs();
 initFlips();
 initChecklist();
+/* the 3D figure (status page only): three.js arrives as a lazy chunk, after the page is usable */
+const figureRoot = document.querySelector<HTMLElement>('[data-figure3d]');
+if (figureRoot) {
+  const load = (): void => {
+    void import('./figure3d.ts').then((m) => m.initFigure3d(figureRoot)).catch(() => {
+      figureRoot.querySelector<HTMLElement>('[data-figure-fallback]')?.removeAttribute('hidden');
+    });
+  };
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        load();
+      }
+    }, { rootMargin: '600px 0px' });
+    io.observe(figureRoot);
+  } else load();
+}
+

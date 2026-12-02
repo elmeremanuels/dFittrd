@@ -24,5 +24,8 @@
     "typescript": "~5.8.2",
     "typescript-eslint": "8.72.1",
     "vite": "^6.2.3"
+  },
+  "dependencies": {
+    "@curtain/garment-viewer": "workspace:*"
   }
 }

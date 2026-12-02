@@ -1450,3 +1450,46 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .pilot-facts dt { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .pilot-facts dd { margin-top: 6px; font-family: var(--serif); font-size: 22px; line-height: 1.1; }
 
+
+/* status page: the 3D figure studio */
+.st-studio { display: grid; gap: 32px var(--gutter); align-items: stretch; }
+@media (min-width: 1024px) { .st-studio { grid-template-columns: 7fr 5fr; } }
+.st-studio__stage { position: relative; min-height: 520px; aspect-ratio: 4 / 5; max-height: 78vh; width: 100%; background: radial-gradient(120% 80% at 50% 20%, var(--paper) 0%, var(--sand) 100%); border: 1px solid var(--ink); overflow: hidden; }
+@media (min-width: 1024px) { .st-studio__stage { aspect-ratio: auto; min-height: 640px; } }
+.st-studio__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.st-studio__canvas:active { cursor: grabbing; }
+.st-studio__tag { position: absolute; top: 14px; left: 14px; z-index: 2; }
+.st-studio__fallback { position: absolute; inset: auto 24px 24px; font-size: 14px; color: var(--muted); }
+.st-studio__panel { display: grid; gap: 22px; align-content: start; padding: 28px; background: var(--paper); border: 1px solid var(--stone); }
+.st-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-chip { font: inherit; font-size: 13px; letter-spacing: 0.06em; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease); }
+.st-chip:hover { background: var(--sand); }
+.st-chip[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
+.st-range { display: grid; gap: 10px; }
+.st-range__head { display: flex; justify-content: space-between; align-items: baseline; }
+.st-range__label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.st-range__value { font-family: var(--serif); font-size: 22px; font-variant-numeric: tabular-nums; }
+.st-skin-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--ink); background: #c9a27f; }
+.st-range input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; }
+.st-range input[type='range']::-webkit-slider-runnable-track { height: 3px; background: var(--ink); border-radius: 3px; }
+.st-range input[type='range']::-moz-range-track { height: 3px; background: var(--ink); border-radius: 3px; }
+.st-range input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9.5px; border-radius: 50%; background: var(--coral); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--ink); }
+.st-range input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--coral); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--ink); }
+.st-range input[type='range']:focus-visible { outline: 2px solid var(--coral); outline-offset: 4px; }
+.st-range--skin input[type='range']::-webkit-slider-runnable-track { height: 10px; background: linear-gradient(90deg, #f6ede4, #f3e7db, #f7ead0, #eadaba, #d7bd96, #a07e56, #825c43, #604134, #3a312a, #292420); border: 1px solid var(--stone); }
+.st-range--skin input[type='range']::-moz-range-track { height: 10px; background: linear-gradient(90deg, #f6ede4, #f3e7db, #f7ead0, #eadaba, #d7bd96, #a07e56, #825c43, #604134, #3a312a, #292420); border: 1px solid var(--stone); }
+.st-range--skin input[type='range']::-webkit-slider-thumb { margin-top: -7px; }
+
+/* status page: engine results */
+.st-engine { border-top: 1px solid var(--ink); }
+.st-engine__row { display: grid; grid-template-columns: 40px 1fr; gap: 6px 16px; padding: 26px 0; border-bottom: 1px solid var(--stone); }
+.st-engine__row > :not(.st-engine__n) { grid-column: 2; }
+@media (min-width: 900px) {
+  .st-engine__row { grid-template-columns: 56px 1.1fr 170px 2fr 1.6fr; align-items: baseline; }
+  .st-engine__row > :not(.st-engine__n) { grid-column: auto; }
+}
+.st-engine__n { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--coral-text); grid-row: span 4; }
+@media (min-width: 900px) { .st-engine__n { grid-row: auto; } }
+.st-engine__kind { font-family: var(--serif); font-size: 22px; font-weight: 420; line-height: 1.15; }
+.st-engine__verdict { font-size: 15px; line-height: 1.5; }
+.st-engine__gaps { font-size: 14px; color: var(--muted); line-height: 1.5; }

@@ -9,10 +9,19 @@
 import { skinShadingOf } from './skin';
 import { buildBody, buildMannequinMesh, faceUvOf } from '@curtain/mannequin';
 import { fitNeckToHead } from './body';
-import type { AvatarLook } from './mount';
+import type { AvatarLook, HeadKind } from './mount';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
 
 export type FigureFrame = 'face' | 'head' | 'body';
+
+/** Typed measurements, cm (as `BodyInput` of `@curtain/mannequin`, without the family). Missing values come from the family's table. */
+export interface FigureBody {
+  heightCm?: number;
+  shoulderCm?: number;
+  bust?: number;
+  waist?: number;
+  hip?: number;
+}
 
 export interface FigureViewOptions {
   family?: 'female' | 'male';
@@ -21,6 +30,15 @@ export interface FigureViewOptions {
   lighting?: Lighting;
   /** `face`: the face filling the view; `head`: head and shoulders; `body`: the whole figure (default `head`). */
   frame?: FigureFrame;
+  /** The body to draw (default: the family's base body). Held to `BODY_INPUT_LIMITS` by `@curtain/mannequin`. */
+  body?: FigureBody;
+  /** Head mesh (default `neutral-v2`; a face texture fits only head v2). */
+  head?: Exclude<HeadKind, 'neutral' | 'egg'>;
+  /**
+   * With `frame: 'body'`: frame for a figure of this stature (cm) instead of the drawn one, and keep that
+   * framing when `setBody` changes the height, so a taller body is seen to grow (the marketing site's sliders).
+   */
+  frameStatureCm?: number;
 }
 
 export interface FigureView {
@@ -28,6 +46,8 @@ export interface FigureView {
   /** Turn the figure about its vertical axis, degrees (0 = facing the camera). */
   setYaw(deg: number): void;
   setFrame(frame: FigureFrame): void;
+  /** Redraw the figure for new measurements; the look, turn and camera stay. */
+  setBody(body: FigureBody): void;
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
   /** Whether a face is on the head now. */
@@ -36,15 +56,23 @@ export interface FigureView {
 }
 
 export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptions = {}): FigureView {
-  const m = buildBody({ family: opts.family ?? 'female' });
-  const mesh = fitNeckToHead(buildMannequinMesh(m, { head: 'neutral-v2' }), m).mesh;
-  const faceUv = faceUvOf(mesh);
+  const family = opts.family ?? 'female';
+  const head = opts.head ?? 'neutral-v2';
+  const build = (body: FigureBody | undefined) => {
+    const m = buildBody({ ...body, family });
+    const mesh = fitNeckToHead(buildMannequinMesh(m, { head }), m).mesh;
+    const figure = new Figure(meshGeometry(mesh), new Uint32Array(0), 0, null);
+    figure.garment.visible = false;
+    return { m, figure, faceUv: head === 'neutral-v2' ? faceUvOf(mesh) : null };
+  };
+  let { m, figure, faceUv } = build(opts.body);
   const stage = new Stage(canvas, { controls: true, lighting: opts.lighting ?? 'neutral-v2' });
-  const figure = new Figure(meshGeometry(mesh), new Uint32Array(0), 0, null);
-  figure.garment.visible = false;
   stage.scene.add(figure.group);
   let shading = skinShadingOf(undefined);
+  let lastLook: Omit<AvatarLook, 'head'> | null | undefined = opts.look;
+  let frameNow: FigureFrame = opts.frame ?? 'head';
   const apply = (look: Omit<AvatarLook, 'head'> | null | undefined): void => {
+    lastLook = look;
     if (look?.shading !== undefined) shading = skinShadingOf(look.shading);
     figure.setSkinShading(shading, opts.lighting ?? 'neutral-v2');
     figure.setSkin(parseSkinHex(look?.skinHex));
@@ -52,8 +80,9 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     figure.setFace(look?.face, faceUv);
   };
   const frameTo = (frame: FigureFrame): void => {
+    frameNow = frame;
     if (frame === 'body') {
-      stage.frame(60, m.statureCm);
+      stage.frame(60, opts.frameStatureCm ?? m.statureCm);
       return;
     }
     const y = (frame === 'face' ? 0.94 : 0.925) * m.statureCm;
@@ -96,6 +125,20 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     },
     setFrame: (frame) => {
       frameTo(frame);
+      draw();
+    },
+    setBody: (body) => {
+      if (disposed) return;
+      const yaw = figure.group.rotation.y;
+      const next = build(body);
+      stage.scene.remove(figure.group);
+      figure.dispose();
+      ({ m, figure, faceUv } = next);
+      figure.group.rotation.y = yaw;
+      stage.scene.add(figure.group);
+      apply(lastLook);
+      // A fixed body frame keeps the camera, so the change in size is visible; otherwise re-frame.
+      if (!(frameNow === 'body' && opts.frameStatureCm)) frameTo(frameNow);
       draw();
     },
     render: () => {

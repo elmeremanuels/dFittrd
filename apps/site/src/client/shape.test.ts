@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOfMask, garmentKept, headScale, headWarpWeight, snapshotKept } from './shape.ts';
+import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, snapshotKept } from './shape.ts';
 
 /** A front-view figure as a mask, 300 × 600: head, neck, shoulders with A-pose arms, torso, hips, two legs. */
 function figure(opts: { waist?: number; hip?: number; hair?: boolean; bun?: boolean } = {}): (x: number, y: number) => boolean {
@@ -57,6 +57,15 @@ describe('shape check (waist and hips, anchored on the neck)', () => {
 
   it('gives nothing for an empty mask', () => {
     expect(bandsOfMask(() => false, 300, 600)).toBeNull();
+  });
+});
+
+describe('the bust in one word, for the photo', () => {
+  it('follows the difference between chest and waist, as the figure does', () => {
+    expect(bustWord(100, 100)).toBe('small');
+    expect(bustWord(105, 87.5)).toBe('medium'); // a row of the size chart
+    expect(bustWord(112, 82)).toBe('full');
+    expect(bustWord(undefined, undefined)).toBe('medium');
   });
 });
 

@@ -8,7 +8,7 @@
  */
 import type { FaceInPhoto } from './faceScan.ts';
 import { auOf, colourPicks, fits, greeting, morePicks, sizeLine, toneLine, toneOf, type AssistGarment, type Tone } from './assistant.ts';
-import { bandsOfMask, garmentKept, headScale, headWarpWeight, snapshotKept, type Bands } from './shape.ts';
+import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, snapshotKept, type Bands } from './shape.ts';
 
 interface Body {
   heightCm?: number;
@@ -200,7 +200,13 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     items.forEach((b) => b.setAttribute('aria-pressed', 'false'));
     chosen = null;
   };
-  photo.querySelector('[data-wear-back]')?.addEventListener('click', back);
+  // "Back to 3D" is where the figure can be changed: in the walk it opens the measurements (step 2), from where "Back to
+  // my avatar" returns (founder, 3 Dec 2026). Without the live route it only puts the pre-made picture away.
+  photo.querySelector('[data-wear-back]')?.addEventListener('click', () => {
+    const measure = root.classList.contains('is-stepped') ? root.querySelector<HTMLButtonElement>('[data-step-dot="2"] [data-step-go]') : null;
+    if (measure) measure.click();
+    else back();
+  });
 
   const showPreset = (id: string, keepStatus = false): void => {
     const k = nearestSize(host.read());
@@ -347,6 +353,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     tone?: Tone | null;
     /** Whose avatar it is (absent: a woman's, as before 3 Dec 2026); the garment step is worded for it. */
     family?: 'female' | 'male';
+    /** The bust in one word, from the measurements the avatar was built with: each garment is worded with it too. */
+    bust?: 'small' | 'medium' | 'full';
   }
   const store = {
     get<T>(k: string): T | null {
@@ -376,6 +384,15 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   skinTone = () => toneOf(host.look()?.description) ?? snap?.tone ?? null;
   let liveReady = false;
   const bodyKey = (): string => JSON.stringify({ ...host.read(), family: host.family() });
+  /** The bust word of an avatar kept from before it was stored with one: from the measurements in its key. */
+  const bustOfBody = (key: string): 'small' | 'medium' | 'full' => {
+    try {
+      const b = JSON.parse(key) as Body;
+      return bustWord(b.bust, b.waist);
+    } catch {
+      return 'medium';
+    }
+  };
   const nameOf = (id: string): string => items.find((b) => b.dataset.wearItem === id)?.querySelector('.st-wear__name')?.textContent ?? 'the garment';
   const forget = root.querySelector<HTMLButtonElement>('[data-wear-forget]');
   const note = rail.querySelector<HTMLElement>('[data-wear-note]');
@@ -385,6 +402,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   };
   const syncSnap = (): void => {
     if (forget) forget.hidden = !snap;
+    // From the measurements or the scan, the way back to an avatar that is already there.
+    root.querySelectorAll<HTMLElement>('[data-avatar-back]').forEach((el) => (el.hidden = !snap));
     if (!render) return;
     render.textContent = snap ? 'Build a new avatar' : 'Build my avatar';
     // The face scan is the avatar's reference: no scan, no avatar.
@@ -483,7 +502,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       // The try-on may not make the body narrower than the figure: up to two more tries with another seed, else nothing is shown.
       let worn: string | null = null;
       for (const seed of [42, 7, 1234]) {
-        const out = await step({ op: 'tryon', garment, image: mine.image, seed, family: mine.family ?? 'female' });
+        const out = await step({ op: 'tryon', garment, image: mine.image, seed, family: mine.family ?? 'female', bust: mine.bust ?? bustOfBody(mine.body) });
         if (garmentKept(mine.ref, await bandsOf(await step({ op: 'segment', image: out })))) {
           worn = out;
           break;
@@ -578,7 +597,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       // One photo and the figure's outline at the same time. The photo is shown only when it kept the figure's shape.
       const family = host.family();
       // A declined picture is tried again like any other miss: the photo model draws a new one each time.
-      const attempt = (): Promise<string | Error> => step({ op: 'portrait', image: figure, description, face, family }).catch((e: Error) => e);
+      const bust = bustWord(host.read().bust, host.read().waist);
+      const attempt = (): Promise<string | Error> => step({ op: 'portrait', image: figure, description, face, family, bust }).catch((e: Error) => e);
       const [figureMask, first] = await Promise.all([step({ op: 'segment', image: figure }), attempt()]);
       const ref = await bandsOf(figureMask);
       if (!ref) throw new Error('figure');
@@ -622,7 +642,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         return;
       }
       store.clearWear();
-      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description), family };
+      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description), family, bust };
       store.set(SNAP_KEY, snap);
       goStep(4);
     } catch (e) {

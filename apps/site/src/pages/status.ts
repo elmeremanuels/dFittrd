@@ -354,6 +354,7 @@ function figureStudio(): SafeHtml {
     <p class="micro">The figure is for proportions only: drawn in your browser from these numbers, not a photo or a scan of anyone. Arm length is from the tip of the shoulder to the wrist bone, with the arm hanging.</p>
     <div class="st-face__actions" data-stepped-only>
       <button type="button" class="st-face__btn" data-step-go="3">Next: scan your face</button>
+      <button type="button" class="st-face__btn st-face__btn--ghost" data-step-go="4" data-avatar-back hidden>Back to my avatar</button>
       <button type="button" class="st-tip__hide" data-step-go="1">Back: woman or man</button>
     </div>
     </div>
@@ -500,6 +501,7 @@ function snapshotBlock(): SafeHtml {
     </div>
     <div class="st-face__actions">
       <button type="button" class="st-face__btn" data-wear-render disabled>Build my avatar</button>
+      <button type="button" class="st-face__btn st-face__btn--ghost" data-step-go="4" data-avatar-back hidden>Back to my avatar</button>
       <button type="button" class="st-tip__hide" data-step-go="2">Back to measurements</button>
     </div>
     <p class="st-face__status" aria-live="polite" data-wear-status></p>
@@ -828,7 +830,7 @@ ${chapterBar()}
       <li><strong>Face scan:</strong> taken live with the camera, and needed only for the avatar (your face and hair). The size advice works without it; the 3D figure is for proportions and does not change with it.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
       <li><strong>Avatar and garments:</strong> AI-made estimates. They show look and print; the size advice comes from the measurements, never from a picture. The photo does not yet show the difference between two sizes.</li>
-      <li><strong>What is sent:</strong> nothing, until you press a button. “Build my avatar” sends the picture of the 3D figure, only your head from the scan, and a few words on skin and eye colour to our render service. Putting a garment on sends your avatar and the shop’s product photo. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
+      <li><strong>What is sent:</strong> nothing, until you press a button. “Build my avatar” sends the picture of the 3D figure, only your head from the scan, a few words on skin and eye colour and one word for the bust (small, medium or full) to our render service. Putting a garment on sends your avatar and the shop’s product photo. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
     </ul>
   </aside>
   ${assistantNote({ figures: false })}

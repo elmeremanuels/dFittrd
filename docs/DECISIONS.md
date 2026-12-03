@@ -278,3 +278,13 @@ Founder, 3 Dec 2026, after the model comparison of `spikes/realism-v3` (report: 
 9. **Building an avatar may not dead-end.** The camera's guide advises; its button works as soon as one face of a workable size is in view. A failed or declined render is tried again (three tries per call and per avatar; the limits and the budget stop at once). The rule of point 5 stays: a photo that did not keep the figure's shape is never shown.
 
 For the lawyer, with the D19 text: the processor of the head cut-out is now Google (through fal.ai), fal publishes no data region, and BytePlus (ByteDance) was looked at and not used (no selectable EU region; 180 days of retention after a content-filter hit).
+
+## D32 — The photo follows the 3D figure; 20 generates per session; the fitting room next to the cart
+
+Founder, 3 Dec 2026, after a photo that drew a far larger bust than the 3D figure it was made from.
+
+1. **The 3D figure decides the body, also where an outline cannot measure it.** Waist and hips are measured on every photo; a bust that stands out further is not visible in a front outline. So the page sends one word for the bust with the avatar and with every garment (small, medium or full, from the chest and waist girths the figure is drawn from; never a number), and the wording tells the model to keep it. For trousers and skirts the wording also names the waist. Tried on a figure with chest and waist both 100 cm: the old wording drew a full bust two times of two, the new one a modest bust nine times of nine, judged by eye (three avatars, six garment pictures); the waist under a tucked-in t-shirt still comes out too narrow in some tries, which the check refuses.
+2. **"Back to 3D" is where the figure can be changed.** From the avatar it opens the measurements; "Back to my avatar" returns without building again. An avatar made with other measurements says so.
+3. **At most 20 generates per shop session in the plugin** (not built; the avatar is a test on `/status/` only). The shopper sees how many are left.
+4. **The fitting room as a serious option next to the shopping cart, not a replacement** (direction, not built). What is added to it is generated in the background.
+5. **Before go-live there is a plan so that not every picture is a paid generate:** `docs/reports/claude/render-cost-plan.md`. Not decided yet: the four questions at its end.

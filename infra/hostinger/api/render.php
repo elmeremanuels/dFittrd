@@ -34,17 +34,29 @@ const GARMENTS = [
     'wildflower-skirt' => 'skirt',
     'rose-palazzo' => 'trousers',
 ];
+// A bottom with a tucked-in t-shirt: the model drew the waist 9 to 15 % narrower than the figure, three times of three, and
+// the page's check refused all three (3 Dec 2026); the waist is now named in the wording.
 // The garment (op "tryon"), wording of 3 Dec 2026 (spikes/realism-v3): image 1 is the avatar, image 2 the shop's product
 // photo. The same model as the avatar keeps her body as it is; the try-on model used before enlarged the bust in one
 // dress and slimmed the body in another (hips 0.89 of the figure against 0.98 to 1.04 here).
 const WEAR_KEEP = 'Keep the {person} of image 1 exactly as {she} is: {her} face, head, hair, skin, {her} body shape and width at the {bust}, waist and hips, '
     . '{her} pose with the arms slightly away from the body, bare feet, the plain cream backdrop, the framing and the light. The garment follows {her} '
-    . 'body as it is: do not slim {herobj}, do not enlarge or reshape {her} {bust}. Take nothing else from image 2: not the model, her pose, her jewellery, '
-    . 'bag, shoes or the background. One real photograph.';
+    . 'body as it is: do not slim {herobj}, do not enlarge or reshape {her} {bust}.{bustline} Take nothing else from image 2: not the model, her pose, '
+    . 'her body or bust, her jewellery, bag, shoes or the background. One real photograph.';
+// The bust follows the 3D figure (founder, 3 Dec 2026: a photo drew a far larger bust than the figure; a front outline cannot
+// measure that, so it is said in words). The page sends one word from the measurements, never a number. Tried 3 Dec 2026 on
+// a figure with chest and waist both 100 cm: the old wording drew a full bust in the avatar and under the white t-shirt, this
+// wording a flat one, twice each.
+const BUST = [
+    'small' => ' {Her} bust is small and nearly flat: keep it that small under the garment, do not give {herobj} a fuller bust.',
+    'medium' => ' {Her} bust is of modest size: keep it modest under the garment, do not give {herobj} a fuller bust.',
+    'full' => ' {Her} bust is full: keep it as it is, not larger.',
+];
 const WEAR_DRESS = 'Dress the {person} in image 1 in the dress worn by the model in image 2: exactly that dress, with its exact print, colours, fabric, '
     . 'cut, neckline, sleeves and length; it replaces {her} {base}. ' . WEAR_KEEP;
 const WEAR_BOTTOM = 'Dress the {person} in image 1 in the {kind} worn by the model in image 2: exactly that garment, with its exact print, colours, fabric, '
-    . 'cut and length, worn with a plain white fitted t-shirt tucked in; together they replace {her} {base}. ' . WEAR_KEEP;
+    . 'cut and length, worn with a plain white t-shirt tucked in; together they replace {her} {base}. {Her} waist stays exactly as wide as in '
+    . 'image 1: the waistband sits around {her} waist as it is and does not cinch {herobj} in, and the t-shirt does not narrow {her} waist. ' . WEAR_KEEP;
 // The avatar (op "portrait"): a photo-real picture of the shopper in a plain dress, from the 3D figure; garments go on it later.
 // A covered base garment: with a real face, a fitted top and shorts were refused by the model's content check (3 Dec 2026);
 // a plain knee-length t-shirt dress passes and still shows the figure. The shop's garment replaces it in "tryon".
@@ -67,7 +79,7 @@ const WORDS = [
 const PORTRAIT_FACE = 'A real full-length studio photograph of the {person} in image 1: exactly {her} face, identity and skin ({skin}), not beautified, '
     . 'and {her} hair exactly as in image 1: {hair}. '
     . 'Use image 1 only for {her} head. {wears}{She} stands exactly like the figure in image 2: same pose with arms slightly away from the body, '
-    . 'the same body shape, width and proportions, the same framing with the full body in frame from head to both bare feet. '
+    . 'the same body shape, width and proportions, the same framing with the full body in frame from head to both bare feet.{bustline2} '
     . '{Her} head is upright, facing the camera. Match the head of the figure in image 2 in size and position exactly: the same distance from chin to '
     . 'crown, the same width; do not enlarge the head. Seamless plain cream studio backdrop: the wall and the floor are the same cream colour with no visible '
     . 'line between them (do not copy the grey floor of image 2), only a soft shadow under {her} feet; soft even light. One coherent photograph taken '
@@ -111,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         : (!is_readable($keyFile) ? 'fal.key cannot be read (permissions)'
         : ($key === '' ? 'fal.key has no key line (still the placeholder?)'
         : (!function_exists('curl_init') ? 'PHP curl is off' : null))));
-    reply(200, $why === null ? ['ready' => true, 'v' => 3] : ['ready' => false, 'reason' => $why]);
+    reply(200, $why === null ? ['ready' => true, 'v' => 4] : ['ready' => false, 'reason' => $why]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, ['error' => 'method']);
 if ($key === '') reply(503, ['error' => 'not configured']);
@@ -148,6 +160,12 @@ if ($op === 'tryon' && (!is_string($garment) || !isset(GARMENTS[$garment]))) rep
 // Whose avatar: a woman's unless the page says a man's (the figure and the wording differ, nothing else).
 $man = ($in['family'] ?? '') === 'male';
 $words = WORDS[$man ? 'male' : 'female'];
+// The bust, one word from the page's measurements (women only): the photo follows the 3D figure there too.
+$bust = !$man && isset(BUST[$in['bust'] ?? '']) ? $in['bust'] : null;
+$words['{bustline}'] = $bust === null ? '' : strtr(BUST[$bust], $words);
+$words['{bustline2}'] = $bust === null ? '' : ' ' . strtr(['small' => '{Her} bust is small and nearly flat, exactly as on the figure in image 2: do not enlarge it.',
+    'medium' => '{Her} bust is of modest size, exactly as on the figure in image 2: do not enlarge it.',
+    'full' => '{Her} bust is full, as on the figure in image 2, not larger.'][$bust], $words);
 $description = is_string($in['description'] ?? null) ? (string) preg_replace('/[^A-Za-z ,\-]/', '', substr($in['description'], 0, 300)) : '';
 if ($description === '') $description = 'a natural look';
 

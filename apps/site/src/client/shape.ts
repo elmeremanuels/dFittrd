@@ -100,6 +100,17 @@ export function garmentKept(figure: Bands, worn: Bands | null): boolean {
 }
 
 /**
+ * The bust in one word, for the photo's wording: a front outline cannot measure how far a bust stands out, so the photo
+ * model is told (founder, 3 Dec 2026: a photo drew a far larger bust than the 3D figure). From the chest and waist
+ * girths the figure itself is drawn from: the size chart's rows differ by 17.5 cm, which the figure draws as a modest
+ * bust. Only the word leaves the device, never a number.
+ */
+export function bustWord(bustCm: number | undefined, waistCm: number | undefined): 'small' | 'medium' | 'full' {
+  const d = (bustCm ?? 95) - (waistCm ?? 77.5);
+  return d < 10 ? 'small' : d > 24 ? 'full' : 'medium';
+}
+
+/**
  * The head-size correction's field: how much of the scaling about the chin applies at an offset (dx, dy) from the chin
  * (px). Full above the chin within one and a half face widths (the hair), nothing from a little below the chin and from
  * 2.3 face widths to the side, smooth in between, so the neck and shoulders stay where they are.

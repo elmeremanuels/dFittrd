@@ -1738,3 +1738,20 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .st-example__row li { scroll-snap-align: start; }
 }
 .st-finish__next { margin-top: 56px; }
+/* small pictures at a checkpoint of the road */
+.st-cp__pics { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 16px; max-width: 40ch; }
+.st-cp__pics img { width: 64px; height: auto; aspect-ratio: 2 / 3; object-fit: cover; object-position: top; border: 1px solid var(--stone); background: var(--cream); }
+.st-cp__pics span { flex-basis: 100%; font-size: 12px; line-height: 1.4; color: var(--muted); }
+/* the picture's progress, on the night band */
+.st-progress { display: grid; gap: 20px; margin-bottom: 56px; }
+.st-progress .h3 { color: var(--cream); }
+.st-progress .st-example__pic { border-color: color-mix(in srgb, var(--stone) 45%, transparent); }
+.st-progress .st-example__pic > img:first-child { object-fit: contain; }
+.st-progress .st-example__text { color: color-mix(in srgb, var(--cream) 78%, transparent); }
+.st-progress .st-example__text strong { display: block; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cream); margin-bottom: 2px; }
+/* a fault found in testing, before and after */
+.st-caught { display: grid; gap: 16px; margin-bottom: 8px; }
+.st-caught__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 16px; }
+.st-caught__pair figure { display: grid; gap: 8px; margin: 0; align-content: start; }
+.st-caught__pair .st-example__pic > img:first-child { aspect-ratio: 1; }
+.st-caught__pair figcaption { font-size: 13px; line-height: 1.45; color: var(--ink-2); }

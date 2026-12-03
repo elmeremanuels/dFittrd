@@ -14,7 +14,7 @@ import { type Page } from './types.ts';
  * Interactive parts (chapter bar, counters, the 3D figure, checklist) are progressive enhancement: without
  * JavaScript or WebGL2 every number is final and the figure section says why it is empty.
  */
-const STATUS_DATE = '2 December 2026';
+const STATUS_DATE = '3 December 2026';
 
 type StepState = 'done' | 'now' | 'next' | 'later' | 'horizon';
 type ItemState = 'done' | 'now' | 'open';
@@ -28,7 +28,12 @@ interface Checkpoint {
   text: string;
   /** The steps between this checkpoint and the next one. */
   items: { state: ItemState; text: string }[];
+  /** Small pictures of what this checkpoint produced, with one line that says what they are (always: estimates). */
+  pics?: { src: string[]; note: string };
 }
+
+/** A picture under /img/tryon/ comes from the git-ignored apps/site/.tryon/: there or not, per checkout. */
+const have = (src: string): boolean => !src.startsWith('/img/tryon/') || existsSync(new URL(`../../.tryon/${src.slice('/img/tryon/'.length)}`, import.meta.url));
 
 /**
  * The road from today to the dot on the horizon. Facts: docs/STATUS.md (what is built and verified),
@@ -67,6 +72,7 @@ const road: Checkpoint[] = [
       { state: 'done', text: 'An automatic check of nine points on every garment before a shop may approve it.' },
       { state: 'open', text: 'Still open for this phase: the blind test with five people (can they tell size S from L, and linen from silk?).' },
     ],
+    pics: { src: ['/img/renders/engine-dress-S-col-660.webp', '/img/renders/engine-dress-M-col-660.webp', '/img/renders/engine-dress-L-col-660.webp'], note: '3D estimates: one dress from the engine in S, M and L.' },
   },
   {
     state: 'now',
@@ -141,11 +147,12 @@ const road: Checkpoint[] = [
     text: 'A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.',
     items: [
       { state: 'open', text: 'A personal figure from the shopper’s own short video, made on the phone wherever the phone can.' },
-      { state: 'now', text: 'A photo-real avatar of the shopper from a face scan, wearing the shop’s garment, checked for shape; in test on this page.' },
+      { state: 'now', text: 'A photo-real avatar of the shopper from a face scan, for women and men, wearing the shop’s garment, checked for shape; in test on this page.' },
       { state: 'open', text: 'The size difference visible in that photo, from the 3D drape.' },
       { state: 'open', text: 'On the product page: the shopper’s avatar wearing the garment as one of the product photos, kept with their profile; the shop chooses its place in the row.' },
       { state: 'open', text: 'The aim: fewer returns for size, and less shipping back and forth.' },
     ],
+    pics: { src: ['/img/tryon/example-figure.webp', '/img/tryon/example-snapshot.webp', '/img/tryon/example-wear-1.webp'], note: 'In test now: the figure, the avatar and the shop’s dress on it. The last two are AI-made estimates.' },
   },
 ];
 
@@ -163,6 +170,7 @@ function roadmap(): SafeHtml {
       <p class="st-cp__when st-cp__when--${c.state === 'done' ? 'done' : 'est'}">${c.state === 'done' ? html`Done · ${c.when}` : c.state === 'now' ? html`Now · ${c.when}` : html`<span class="st-cp__est">${STATE_LABEL[c.state]} · estimate</span> ${c.when}`}</p>
       <h3 class="st-cp__title">${c.title}</h3>
       <p class="st-cp__text">${c.text}</p>
+      ${c.pics && c.pics.src.every(have) ? html`<p class="st-cp__pics">${c.pics.src.map((src) => html`<img src="${src}" alt="" width="96" height="144" loading="lazy" decoding="async">`)}<span>${c.pics.note}</span></p>` : ''}
     </div>
     <ul class="st-cp__items">
       ${c.items.map((it) => html`<li class="st-item st-item--${it.state}"><span class="visually-hidden">${it.state === 'done' ? 'Done: ' : it.state === 'now' ? 'In progress: ' : 'To do: '}</span>${it.text}</li>`)}
@@ -330,6 +338,71 @@ function exampleStrip(): SafeHtml {
 }
 
 /**
+ * The test people of 3 Dec 2026 (docs/reports/claude/photo-real-finish-test.md): generated selfies, no real persons,
+ * each taken through the page's own steps. Files in apps/site/.tryon/ (not in git), like the example's.
+ */
+const people: { file: string; text: string }[] = [
+  { file: 'people-m50', text: 'Men’s L' },
+  { file: 'people-m40', text: 'Men’s XL' },
+  { file: 'people-m28', text: 'Men’s S' },
+  { file: 'people-f30', text: 'AU 8, in a dress from the rail' },
+  { file: 'people-f60', text: 'AU 12, in a dress from the rail' },
+];
+
+function peopleStrip(): SafeHtml {
+  if (!people.every((p) => have(`/img/tryon/${p.file}.webp`) && have(`/img/tryon/${p.file}-face.webp`))) return html``;
+  return html`<div class="st-example">
+  <p class="st-range__label">Other people, other sizes</p>
+  <ol class="st-example__row">
+    ${people.map(
+      (p) => html`<li>
+      <span class="st-example__pic"><img src="/img/tryon/${p.file}.webp" alt="" width="512" height="768" loading="lazy" decoding="async"><span class="tag tag--estimate">Estimate · AI</span><img class="st-example__face" src="/img/tryon/${p.file}-face.webp" alt="" width="160" height="160" loading="lazy" decoding="async"></span>
+      <span class="st-example__text">${p.text}</span>
+    </li>`,
+    )}
+  </ol>
+  <p class="micro">Five made-up test people: the faces in the circles are generated, not real persons. Each went through the same four steps in our test of 3 December 2026, with a woman’s or a man’s figure in their size. The men show their avatar as it is built; the rail is womenswear.</p>
+</div>`;
+}
+
+/** The progress of the picture itself, oldest first. Pictures from .tryon/ are left out where they are not there. */
+const progress: { src: string; when: string; text: string; tag: string }[] = [
+  { src: '/img/renders/engine-dress-M-col-660.webp', when: 'November', text: 'A grey mannequin, with the garment as a 3D estimate.', tag: 'Estimate · 3D' },
+  { src: '/img/renders/finish-l-3d-512.webp', when: '2 December', text: 'A lifelike figure, built from measurements.', tag: 'Estimate · 3D' },
+  { src: '/img/renders/finish-l-ai-512.webp', when: '2 December', text: 'The same view finished into a photo. A generated person, not the shopper.', tag: 'Estimate · AI' },
+  { src: '/img/tryon/example-snapshot.webp', when: '3 December', text: 'The shopper herself: an avatar from her measurements and a face scan.', tag: 'Estimate · AI' },
+  { src: '/img/tryon/example-wear-1.webp', when: '3 December', text: 'In the shop’s own dress, print for print.', tag: 'Estimate · AI' },
+];
+
+function progressStrip(): SafeHtml {
+  const shown = progress.filter((p) => have(p.src));
+  return html`<div class="st-progress">
+  <h3 class="h3">How the picture got here</h3>
+  <ol class="st-example__row">
+    ${shown.map(
+      (p) => html`<li>
+      <span class="st-example__pic"><img src="${p.src}" alt="" width="512" height="768" loading="lazy" decoding="async"><span class="tag tag--estimate">${p.tag}</span></span>
+      <span class="st-example__text"><strong>${p.when}</strong> ${p.text}</span>
+    </li>`,
+    )}
+  </ol>
+</div>`;
+}
+
+/** A fault the test of 3 Dec 2026 found, before and after the fix: shown because the page reports misses as well as hits. */
+function caughtPair(): SafeHtml {
+  if (!have('/img/tryon/caught-before.webp') || !have('/img/tryon/caught-after.webp')) return html``;
+  return html`<div class="st-caught">
+  <h3 class="h3 st-finish__next">Caught in testing, fixed the same day</h3>
+  <div class="st-caught__pair">
+    <figure><span class="st-example__pic"><img src="/img/tryon/caught-before.webp" alt="A man’s avatar with a pale band across his forehead" width="400" height="400" loading="lazy" decoding="async"><span class="tag tag--estimate">Estimate · AI</span></span><figcaption><strong>Before.</strong> A pale band across the forehead. The cut-out of the head left out the strip between the face and a high hairline, and the image model copied the gap.</figcaption></figure>
+    <figure><span class="st-example__pic"><img src="/img/tryon/caught-after.webp" alt="The same avatar with a whole forehead" width="400" height="400" loading="lazy" decoding="async"><span class="tag tag--estimate">Estimate · AI</span></span><figcaption><strong>After.</strong> The cut-out keeps the whole forehead, and the top of a shaved head.</figcaption></figure>
+  </div>
+  <p class="micro">A made-up test person with a generated face. Found on 3 December 2026, when five new faces went through the steps; until then one person had.</p>
+</div>`;
+}
+
+/**
  * Step 2, the face scan, and the button that builds the avatar: one real photo of the shopper, made from the 3D figure's
  * proportions with the scan as the reference (head only, sent once, after they scan here and press the button: D19, D31).
  * Kept on the device, and can be sent on. Shown only where the render endpoint answers; the page then walks through
@@ -437,7 +510,7 @@ interface Workshop {
 }
 
 const workshop: Workshop[] = [
-  { tag: 'In test · on this page', title: 'An avatar from a face scan', text: 'Measurements, a short face scan, then one photo of you: face and body come from a single photograph, checked for shape before it is shown.' },
+  { tag: 'In test · on this page', title: 'An avatar from a face scan', text: 'Measurements, a short face scan, then one photo of you: face and body come from a single photograph, checked for shape before it is shown. Tested with six people, women and men, in six sizes.' },
   { tag: 'Built · Shopify admin', title: 'A fabric form per product', text: 'Fibre content and stretch, typed once in the Curtain panel of the Shopify admin. Stretch decides whether a snug size still goes on.' },
   { tag: 'Built · off at shops for now', title: 'Skin tone as a slider', text: 'From light to deep, one smooth slider instead of a grid of swatches. The colour never leaves the phone.' },
   { tag: 'Built · off at shops for now', title: 'A hair picker', text: 'Ten hair types in four lengths, drawn by us, so the figure in the 3D view feels less like a mannequin.' },
@@ -683,6 +756,7 @@ ${chapterBar()}
   <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
   <p class="lead section-lead">Four steps, one at a time, the way a shopper would take them. First who it is for, a woman or a man. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a real photo of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
   ${exampleStrip()}
+  ${peopleStrip()}
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
@@ -706,6 +780,7 @@ ${chapterBar()}
   <div class="section-head"><div><p class="kicker">07 · Checked photos · in development</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('A real photo, *measured before you see it.*')}</h2></div></div>
   <p class="lead section-lead">An image model left alone flatters and invents: a slimmer waist, a bigger head, a shorter hem. So every photo of the avatar is measured against the figure it was made from, and one that changed the shape is thrown away before anyone sees it.</p>
   ${checksTable()}
+  ${caughtPair()}
   <h3 class="h3 st-finish__next">Next: the size itself in the photo</h3>
   <p class="lead section-lead">The try-on shows look and print, not yet the difference between a size 12 and a size 16; that comes from our 3D drape. In this test the same kind of checks keep that difference visible when the 3D view of a test dress is finished into a photo.</p>
   ${finishSection()}
@@ -714,6 +789,7 @@ ${chapterBar()}
 <section class="night section-night st-section" id="workshop" aria-labelledby="workshop-h">
   <div class="wrap">
     <div class="section-head"><div><p class="kicker">08 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
+    ${progressStrip()}
     <ol class="st-work">
       ${workshop.map(
         (w, i) => html`<li class="st-work__card" data-reveal="fade">

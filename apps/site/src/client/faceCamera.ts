@@ -23,14 +23,17 @@ function loadTracker(): Promise<FaceLandmarker> {
 const OVAL = { cx: 0.5, cy: 0.43, ry: 0.27, rx: 0.205 };
 
 interface Verdict {
+  /** Placed well: the photo is taken by itself. */
   ok: boolean;
+  /** One face of a workable size: the button works, whatever the guide still asks for. */
+  usable: boolean;
   text: string;
 }
 
 /** One instruction for the face in this frame (landmarks normalised to the frame, mirrored like the preview). */
 function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContext2D, w: number, h: number): Verdict {
-  if (!faces.length) return { ok: false, text: 'Put your face in the oval' };
-  if (faces.length > 1) return { ok: false, text: 'Only one face in the picture, please' };
+  if (!faces.length) return { ok: false, usable: false, text: 'Put your face in the oval' };
+  if (faces.length > 1) return { ok: false, usable: false, text: 'Only one face in the picture, please' };
   const f = faces[0]!;
   const P = (i: number): [number, number] => [f[i]!.x * w, f[i]!.y * h];
   const top = P(10);
@@ -39,17 +42,20 @@ function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContex
   const r = P(454);
   const faceH = Math.hypot(chin[0] - top[0], chin[1] - top[1]);
   const size = faceH / (2 * OVAL.ry * h);
-  if (size < 0.62) return { ok: false, text: 'Come a little closer' };
-  if (size > 1.0) return { ok: false, text: 'Move back a little' };
+  // The button works from here on: side light in a meeting room or a head held a little off must never leave the
+  // shopper with a camera that will not take the photo (the guide stays a guide; founder demo, 5 Dec 2026).
+  const usable = size > 0.45 && size < 1.25;
+  if (size < 0.62) return { ok: false, usable, text: 'Come a little closer' };
+  if (size > 1.0) return { ok: false, usable, text: 'Move back a little' };
   const cx = (l[0] + r[0]) / 2 / w;
   const cy = (top[1] + chin[1]) / 2 / h;
-  if (Math.abs(cx - OVAL.cx) > 0.06 || Math.abs(cy - OVAL.cy) > 0.06) return { ok: false, text: 'Centre your face in the oval' };
+  if (Math.abs(cx - OVAL.cx) > 0.06 || Math.abs(cy - OVAL.cy) > 0.06) return { ok: false, usable, text: 'Centre your face in the oval' };
   const nose = P(1);
   const turn = (nose[0] - l[0]) / Math.max(1, r[0] - l[0]);
-  if (turn < 0.38 || turn > 0.62) return { ok: false, text: 'Look straight at the camera' };
+  if (turn < 0.38 || turn > 0.62) return { ok: false, usable, text: 'Look straight at the camera' };
   const eyeL = P(33);
   const eyeR = P(263);
-  if (Math.abs(Math.atan2(eyeR[1] - eyeL[1], eyeR[0] - eyeL[0])) > 0.14) return { ok: false, text: 'Keep your head straight' };
+  if (Math.abs(Math.atan2(eyeR[1] - eyeL[1], eyeR[0] - eyeL[0])) > 0.14) return { ok: false, usable, text: 'Keep your head straight' };
   const patch = (i: number): number => {
     const [x, y] = P(i);
     const s = Math.max(4, Math.round(faceH * 0.05));
@@ -60,10 +66,12 @@ function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContex
   };
   const a = patch(205);
   const b = patch(425);
-  if (Math.max(a, b) < 70) return { ok: false, text: 'Too dark: face a window or a lamp' };
-  if (Math.min(a, b) > 235) return { ok: false, text: 'Too bright: step out of direct light' };
-  if (Math.max(a, b) / Math.max(1, Math.min(a, b)) > 1.5) return { ok: false, text: 'Turn towards the light, so both cheeks are lit' };
-  return { ok: true, text: 'Hold still…' };
+  if (Math.max(a, b) < 70) return { ok: false, usable, text: 'Too dark: face a window or a lamp' };
+  if (Math.min(a, b) > 235) return { ok: false, usable, text: 'Too bright: step out of direct light' };
+  // Side light from a window is normal in a room and the photo model relights the face anyway: only a face lit from
+  // one side alone is asked to turn (1.5 held the camera on almost every indoor selfie we tried; 3 Dec 2026).
+  if (Math.max(a, b) / Math.max(1, Math.min(a, b)) > 2) return { ok: false, usable, text: 'Turn towards the light, so both cheeks are lit' };
+  return { ok: true, usable: true, text: 'Hold still…' };
 }
 
 /**
@@ -97,11 +105,30 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
   const hint = overlay.querySelector<HTMLElement>('.st-cam__hint')!;
   const shoot = overlay.querySelector<HTMLButtonElement>('[data-cam-shoot]')!;
   const oval = overlay.querySelector<SVGEllipseElement>('.st-cam__oval')!;
+  const stop = (): void => {
+    stream.getTracks().forEach((t) => t.stop());
+    overlay.remove();
+    document.documentElement.classList.remove('has-cam');
+  };
+  // The video element is in the page (out of sight): iOS Safari does not reliably play one that is not, and wants the
+  // attributes as well as the properties.
   const video = document.createElement('video');
+  video.className = 'st-cam__video';
   video.muted = true;
   video.playsInline = true;
+  video.autoplay = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
   video.srcObject = stream;
-  await video.play();
+  overlay.append(video);
+  try {
+    await video.play();
+    // The frame size is not always known the moment `play` resolves.
+    for (let i = 0; i < 40 && !video.videoWidth; i++) await new Promise((r) => setTimeout(r, 75));
+  } catch (e) {
+    stop();
+    throw e;
+  }
   const vw = video.videoWidth || 960;
   const vh = video.videoHeight || 1280;
   // A centred 3:4 crop of the camera frame, at most 960 px tall.
@@ -125,14 +152,19 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
         hint.textContent = 'Guide not available; take the photo when your face fills the oval';
         shoot.disabled = false;
       });
+    // The guide's model is 4 MB: on a slow connection the button must not wait for it.
+    const slow = setTimeout(() => {
+      if (landmarker || done) return;
+      hint.textContent = 'Take the photo when your face fills the oval';
+      shoot.disabled = false;
+    }, 6000);
     const finish = (photo: HTMLCanvasElement | null): void => {
       if (done) return;
       done = true;
       cancelAnimationFrame(raf);
-      stream.getTracks().forEach((t) => t.stop());
+      clearTimeout(slow);
       video.srcObject = null;
-      overlay.remove();
-      document.documentElement.classList.remove('has-cam');
+      stop();
       document.removeEventListener('keydown', onKey);
       resolve(photo);
     };
@@ -158,10 +190,20 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
       ctx.restore();
       if (landmarker && now - lastCheck > 140) {
         lastCheck = now;
-        const v = judge(landmarker.detectForVideo(view, now).faceLandmarks, ctx, W, H);
-        hint.textContent = v.ok && okSince ? `Hold still… ${Math.max(1, Math.ceil((900 - (now - okSince)) / 300))}` : v.text;
+        let v: Verdict;
+        try {
+          v = judge(landmarker.detectForVideo(view, now).faceLandmarks, ctx, W, H);
+        } catch {
+          // The guide failed on this frame (out of memory on an old phone): the button takes over.
+          landmarker = null;
+          hint.textContent = 'Take the photo when your face fills the oval';
+          shoot.disabled = false;
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+        hint.textContent = v.ok && okSince ? `Hold still… ${Math.max(1, Math.ceil((900 - (now - okSince)) / 300))}` : v.usable && !v.ok ? `${v.text}, or press the button` : v.text;
         oval.classList.toggle('is-ok', v.ok);
-        shoot.disabled = !v.ok;
+        shoot.disabled = !v.usable;
         if (!v.ok) okSince = 0;
         else if (!okSince) okSince = now;
         else if (now - okSince > 900) return capture();

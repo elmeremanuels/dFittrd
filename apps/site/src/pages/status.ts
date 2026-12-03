@@ -209,15 +209,15 @@ interface Slider {
 /** Defaults: AU 12 of the AU body chart (docs/research/au-size-chart.md), 168 cm, 39 cm shoulders. Arm length: shoulder tip
  * to wrist, 0.34 × height (the average for women; the figure's own arm was 0.355, about 2.5 cm longer at 168 cm). */
 const sliders: Slider[] = [
-  { name: 'heightCm', label: 'Height', min: 150, max: 190, value: 168 },
-  { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 46, value: 39 },
+  { name: 'heightCm', label: 'Height', min: 150, max: 205, value: 168 },
+  { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 50, value: 39 },
   { name: 'bust', label: 'Chest', min: 76, max: 130, value: 95 },
   { name: 'waist', label: 'Waist', min: 58, max: 120, value: 77.5 },
   { name: 'hip', label: 'Hips', min: 84, max: 136, value: 104 },
   { name: 'thigh', label: 'Upper legs', min: 44, max: 80, value: 59.5 },
   { name: 'calf', label: 'Lower legs', min: 28, max: 48, value: 36 },
   { name: 'upperArm', label: 'Upper arms', min: 22, max: 44, value: 29 },
-  { name: 'armCm', label: 'Arm length', min: 48, max: 68, value: 57 },
+  { name: 'armCm', label: 'Arm length', min: 48, max: 72, value: 57 },
 ];
 
 /** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders, and the
@@ -227,6 +227,15 @@ const presets: { label: string; values: number[] }[] = [
   { label: 'AU 8', values: [168, 39, 85, 67.5, 94, 53.5, 33.5, 26.5, 57] },
   { label: 'AU 12', values: [168, 39, 95, 77.5, 104, 59.5, 36, 29, 57] },
   { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38, 32.5, 57] },
+];
+
+/** Men: the men's table of @curtain/mannequin (EN 13402 letter sizes: stature, shoulders, chest, waist, hip, thigh, calf,
+ * upper arm per size), and the arm length at that height. The rail is womenswear, so a man gets an avatar, not a size. */
+const menPresets: { label: string; values: number[] }[] = [
+  { label: 'S', values: [172.5, 40, 90, 78, 90.5, 54, 35.5, 29, 58.5] },
+  { label: 'M', values: [174, 40.5, 98, 86, 96, 58.5, 37.5, 31, 59] },
+  { label: 'L', values: [175.5, 41.5, 106, 94, 102, 62.5, 39.5, 33.5, 59.5] },
+  { label: 'XL', values: [177, 42.5, 114, 102, 108, 67, 41, 36, 60] },
 ];
 
 
@@ -252,8 +261,15 @@ function figureStudio(): SafeHtml {
     </ol>
     <div class="st-pane" data-pane="1" role="group" aria-label="Body measurements">
     <p class="st-stepname"><b>1</b> Your measurements</p>
-    <div class="st-presets" role="group" aria-label="Start from a size">
-      ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}" aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
+    <div class="st-presets" role="group" aria-label="Whose figure">
+      <button type="button" class="st-chip" data-family="female" aria-pressed="true">Woman</button>
+      <button type="button" class="st-chip" data-family="male" aria-pressed="false">Man</button>
+    </div>
+    <div class="st-presets" role="group" aria-label="Start from a size" data-preset-for="female">
+      ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}"${p.label === 'AU 12' ? html` data-preset-default` : ''} aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
+    </div>
+    <div class="st-presets" role="group" aria-label="Start from a size" data-preset-for="male" hidden>
+      ${menPresets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}"${p.label === 'M' ? html` data-preset-default` : ''} aria-pressed="false">${p.label}</button>`)}
     </div>
     <div class="st-sliders">
     ${sliders.map(
@@ -320,7 +336,7 @@ function snapshotBlock(): SafeHtml {
     <div class="st-face" data-face-block hidden>
       <div class="st-face__actions">
         <button type="button" class="st-face__btn st-face__btn--ghost" data-face-camera hidden>Scan my face</button>
-        <label class="st-face__btn st-face__btn--ghost" data-face-upload hidden><input type="file" accept="image/*" data-face-input><span>Upload a photo</span></label>
+        <label class="st-face__btn st-face__btn--ghost" data-face-upload hidden><input type="file" accept="image/*" data-face-input><span>Choose a photo</span></label>
         <img class="st-face__preview" alt="Your face scan, on this device only" data-face-preview hidden>
       </div>
       <p class="st-face__status" aria-live="polite" data-face-status></p>

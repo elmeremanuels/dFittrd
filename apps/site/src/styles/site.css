@@ -1464,6 +1464,7 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .st-studio__fallback { position: absolute; inset: auto 24px 24px; font-size: 14px; color: var(--muted); }
 .st-studio__panel { display: grid; gap: 22px; align-content: start; padding: 28px; background: var(--paper); border: 1px solid var(--stone); }
 .st-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-presets[hidden] { display: none; }
 .st-chip { font: inherit; font-size: 13px; letter-spacing: 0.06em; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease); }
 .st-chip:hover { background: var(--sand); }
 .st-chip[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
@@ -1645,6 +1646,7 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-cam { position: fixed; inset: 0; z-index: 200; display: grid; grid-template-rows: 1fr auto; background: var(--ink); color: var(--cream); }
 .st-cam__box { position: relative; place-self: center; width: min(100vw, calc((100svh - 96px) * 0.75)); aspect-ratio: 3 / 4; }
 .st-cam__view, .st-cam__guide { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.st-cam__video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .st-cam__oval { fill: none; stroke: var(--coral); stroke-width: 3; stroke-dasharray: 10 8; transition: stroke 0.2s; }
 .st-cam__oval.is-ok { stroke: var(--cream); stroke-dasharray: none; stroke-width: 4; }
 .st-cam__hint { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 80%, transparent); font-size: 15px; white-space: nowrap; }

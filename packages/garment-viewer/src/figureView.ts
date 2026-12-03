@@ -63,6 +63,8 @@ export interface FigureViewOptions {
   hair?: HairOptions;
   /** Where the realistic body asset is fetched from (default: the package's own file). */
   realisticBodyUrl?: string;
+  /** The men's figure: `v2` is the shaped torso of the men's table (default `v1`, the lofted one). Male family only. */
+  maleShape?: 'v1' | 'v2';
   /** For tests: the fetch used for the asset. */
   fetch?: FetchBytes;
   /** With the realistic body: the iris colour (`#rrggbb`; default a mid brown). A display value only. */
@@ -96,7 +98,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   const family = opts.family ?? 'female';
   const head = opts.head ?? 'neutral-v2';
   const build = (body: FigureBody | undefined) => {
-    const m = buildBody({ ...body, family });
+    const m = buildBody({ ...body, family }, opts.maleShape === 'v2' && family === 'male' ? { maleShape: 'v2' } : undefined);
     const mesh = fitNeckToHead(buildMannequinMesh(m, { head }), m).mesh;
     const figure = new Figure(meshGeometry(mesh), new Uint32Array(0), 0, null);
     figure.garment.visible = false;

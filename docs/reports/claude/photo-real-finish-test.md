@@ -169,3 +169,44 @@ camera on a real phone, and the new version on curtain.fit.
 region and 180 days of retention after a filter hit. Not used.
 
 Cost of this comparison: about 7 USD at fal.ai.
+
+## Every person at the table: men, other faces, and no dead ends (3 Dec 2026)
+
+The founder's only requirement for the demo of 5 Dec 2026: anyone can make an avatar of themselves and it works.
+Until now one face (a woman, AU 16) had been through it. Five generated test selfies (made-up people, no real persons;
+not in git) went through the whole flow in the browser against the local proxy: a man of about 50 with grey hair, a
+beard and glasses (men's L), a man with a shaved head and dark brown skin (XL), a man of about 28 (S), a woman with long
+dark curls (AU 8) and a woman of about 60 with short grey hair and glasses (AU 12), plus the founder's wife again (AU 16).
+
+What it found, and what changed:
+
+| Found | Change |
+| --- | --- |
+| Men could not be made at all: one figure (female) and prompts that said "the woman". | "Woman / Man" on the page; the men's mannequin (`maleShape: 'v2'`), men's sizes S to XL, and the proxy's prompts worded per family (the woman's wording stayed byte-identical at that point). |
+| A white band across the forehead of the man with a high hairline. The head cut-out kept MediaPipe's face oval and the hair mask, and painted out the strip of forehead between them; the model copied the strip. | `faceScan.ts` keeps everything between the oval and the nearest hair above it, and on a shaved head the skin-like pixels inside a dome, so the top of the head comes along. |
+| The woman without a fringe got one, in two of two photos. The woman's wording said "the same fringe". | "the same hairline (a fringe only if image 1 shows one, a bare forehead stays bare)". Checked on her (no fringe) and on the face with a fringe and a bun (both kept). |
+| The camera's button stayed off until every check of the guide passed. Side light from a window failed the light check on four of five selfies, so the photo could never be taken. | The button works as soon as one face of a workable size is in view; the light check asks to turn only at a ratio above 2 (was 1.5); the button also comes on when the guide's model has not loaded after 6 s or fails. |
+| Camera refused or absent: a message and nothing else. | "Choose a photo" appears (on a phone it offers the phone's own camera). |
+| One failed call ended the build; a declined picture ended it with a refusal. | Each call is tried three times (dropped connection, time-out after 130 s, failed render); the avatar is tried three times, a garment three times. |
+| People in one room share one address and so one hourly cap (90 calls; a full run is 15). | 300 an hour per address, 1200 a day, for the demo. |
+
+Results after the changes (final run per person; "tries" is photos made before one kept the figure's shape):
+
+| Person | Figure | Avatar | Tries | Build | Garments tried, each accepted first time |
+| --- | --- | --- | --- | --- | --- |
+| Man, about 50, glasses, beard | men's L | accepted | 1 | 41 s | palazzo pants |
+| Man, shaved head | men's XL | accepted | 1 | 39 s | palm babydoll dress |
+| Man, about 28 | men's S | accepted | 1 | 39 s | coral maxi dress |
+| Woman, long curls | AU 8 | accepted | 1 (2 in both earlier runs) | 40 s | coral maxi, wildflower skirt |
+| Woman, about 60, glasses | AU 12 | accepted | 1 | 40 s | mirror maxi, palazzo pants |
+| The founder's wife | AU 16 | accepted | 1 | 36 s | palm babydoll dress |
+
+The build times are from a slow software renderer in the test browser; the photo itself takes 10 to 15 s.
+Also run: the camera with a fake stream (face placed well, off to the side, too far away, camera refused), and a build
+whose first photo call was made to fail and whose second was made to be declined: the third was shown.
+
+Not tested: a real phone's camera (iPhone Safari, Android Chrome), anything on curtain.fit, a man's avatar from the
+side or back, more than one person building at the same moment. In one man's avatar of the first run the arms hung
+straight down instead of slightly away from the body; it was accepted (the check reads waist and hips) and did not
+return in the second run.
+

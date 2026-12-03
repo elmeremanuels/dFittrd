@@ -104,21 +104,23 @@ export function initFigure3d(root: HTMLElement): void {
   let view: FigureView;
   /** The last face scan (kept in this page's memory only). */
   let lastLook: FaceLook | null = null;
-  try {
-    // The realistic body (CC0 MakeHuman, fitted on the device) with its own skin and studio light, shoulder-length
-    // hair, and the `neutral` rig: no outline. The asset is copied to /models/ by scripts/build.ts.
-    view = mountFigureView(canvas, {
+  /** Whose figure: a woman's (the realistic body) or a man's (the men's mannequin; the realistic body is female only). */
+  let family: 'female' | 'male' = 'female';
+  const mount = (): FigureView =>
+    // Woman: the realistic body (CC0 MakeHuman, fitted on the device) with its own skin and studio light and the
+    // `neutral` rig: no outline. The asset is copied to /models/ by scripts/build.ts. Man: the lofted men's figure.
+    mountFigureView(canvas, {
+      family,
       body: read(),
       head: 'neutral-v3',
       frame: 'body',
       frameStatureCm: 196,
       look: { skinHex: skinHex() },
       lighting: 'neutral',
-      bodyShape: 'realistic',
-      realisticSkin: true,
-      realisticBodyUrl: '/models/female-v1.crb',
-      hair: hairChoice(root),
+      ...(family === 'female' ? { bodyShape: 'realistic' as const, realisticSkin: true, realisticBodyUrl: '/models/female-v1.crb', hair: hairChoice(root) } : { maleShape: 'v2' as const }),
     });
+  try {
+    view = mount();
   } catch {
     if (fallback) fallback.hidden = false;
     return;
@@ -166,6 +168,32 @@ export function initFigure3d(root: HTMLElement): void {
     }),
   );
   inputs.forEach((el) => el.addEventListener('input', () => root.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false'))));
+  // Woman or man: another figure and other starting sizes. The avatar's photo follows (wardrobe.ts sends the family).
+  const familyButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-family]')];
+  const showFamily = (): void => {
+    familyButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.family === family)));
+    root.querySelectorAll<HTMLElement>('[data-preset-for]').forEach((el) => (el.hidden = el.dataset.presetFor !== family));
+  };
+  familyButtons.forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.family === 'male' ? 'male' : 'female';
+      if (next === family) return;
+      family = next;
+      showFamily();
+      try {
+        view.dispose();
+        view = mount();
+        const turnNow = root.querySelector<HTMLInputElement>('input[name="turn"]');
+        if (turnNow) view.setYaw(Number(turnNow.value));
+      } catch {
+        if (fallback) fallback.hidden = false;
+      }
+      // Start from this family's middle size.
+      root.querySelector<HTMLButtonElement>(`[data-preset-for="${family}"] [data-preset-default]`)?.click();
+      root.dispatchEvent(new Event('curtain:family'));
+    }),
+  );
+  showFamily();
   root.querySelectorAll<HTMLButtonElement>('[data-hair-choice]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const [type, length, colour] = (btn.dataset.hairChoice ?? '').split(',');
@@ -182,6 +210,7 @@ export function initFigure3d(root: HTMLElement): void {
   turn?.addEventListener('input', () => view.setYaw(Number(turn.value)));
   initWardrobe(root, {
     read,
+    family: () => family,
     // The render's input: without the drawn hair (the photo-real step draws it from the face photo or the description)
     // and, when there is a face photo, in its skin colour for this one still; the figure on screen does not change.
     snapshot: () => {
@@ -241,8 +270,14 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     img.src = url;
   });
   // The camera module (and MediaPipe) loads only when the button is pressed.
+  // No camera, or one this browser will not open (no permission, an in-app browser): the photo button appears, so the
+  // shopper is never left without a way to go on. On a phone it offers the phone's own camera.
+  const fallBack = (text: string): void => {
+    if (upload) upload.hidden = false;
+    say(text);
+  };
   if (!(camera && 'mediaDevices' in navigator && typeof navigator.mediaDevices.getUserMedia === 'function')) {
-    say('The face scan needs a camera. Open this page on your phone to build your avatar.');
+    fallBack('This browser gives no camera to the page. Use “Choose a photo” to take or pick a face photo.');
   } else {
     camera.hidden = false;
     camera.addEventListener('click', async () => {
@@ -253,7 +288,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
         say('');
         if (shot) await run(shot, shot.toDataURL('image/jpeg', 0.8));
       } catch {
-        say('The camera could not be opened. Allow camera access for this page and try again.');
+        fallBack('The camera could not be opened. Allow camera access for this page and try again, or use “Choose a photo”.');
       }
     });
   }

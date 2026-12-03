@@ -376,12 +376,51 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     // nothing else to copy (a white collar from the shopper's own t-shirt came along into the snapshot; 3 Dec 2026).
     if (mask) {
       const oval = FACE_OVAL.map(P);
+      // The forehead above the oval. MediaPipe's oval ends at the upper forehead and the hair mask starts at the
+      // hairline, so on a high forehead the strip between them was painted out, and the photo model copied that as a
+      // white band across the forehead (a man with a receding hairline, 3 Dec 2026). Per column of the oval: everything
+      // up to the nearest hair above stays; with no hair above (a shaved head) the skin-like pixels between the
+      // forehead corners stay, inside a dome, so the top of the head comes along and a wall behind it does not.
+      const keep = new Uint8Array(w * h);
+      const midX = (P(54)[0] + P(284)[0]) / 2;
+      const ovalTop = Math.max(0, Math.floor(Math.min(...oval.map((p) => p[1]))));
+      const browY = Math.round(Math.min(P(105)[1], P(334)[1]));
+      for (let x = Math.max(0, Math.ceil(P(127)[0])); x <= Math.min(w - 1, Math.floor(P(356)[0])); x++) {
+        let yt = -1;
+        for (let y = ovalTop; y < browY; y++)
+          if (inPolygon(x, y, oval)) {
+            yt = y;
+            break;
+          }
+        if (yt < 0) continue;
+        const lowest = Math.max(0, yt - Math.round(0.5 * faceH));
+        let hairAt = -1;
+        for (let y = yt - 1; y >= lowest; y--)
+          if (mask[y * w + x]) {
+            hairAt = y;
+            break;
+          }
+        if (hairAt >= 0) {
+          for (let y = hairAt + 1; y < yt; y++) keep[y * w + x] = 1;
+          continue;
+        }
+        if (x < P(54)[0] || x > P(284)[0]) continue;
+        const off = (x - midX) / (0.75 * faceW);
+        const dome = Math.max(0, yt - Math.round(0.4 * faceH * Math.sqrt(Math.max(0, 1 - off * off))));
+        for (let y = yt - 1, miss = 0; y >= dome && miss < 4; y--) {
+          const i = 4 * (y * w + x);
+          if (skinLike([data[i]!, data[i + 1]!, data[i + 2]!])) {
+            keep[y * w + x] = 1;
+            miss = 0;
+          } else miss++;
+        }
+      }
       const hd = hctx.getImageData(0, 0, hc.width, hc.height);
       for (let y = 0; y < hc.height; y++)
         for (let x = 0; x < hc.width; x++) {
           const sx = Math.min(w - 1, Math.round(hx0 + x / hs));
           const sy = Math.min(h - 1, Math.round(hy0 + y / hs));
-          if (mask[sy * w + sx] || inPolygon(sx, sy, oval)) continue;
+          if (mask[sy * w + sx] || keep[sy * w + sx] || inPolygon(sx, sy, oval)) continue;
           const i = 4 * (y * hc.width + x);
           hd.data[i] = 246;
           hd.data[i + 1] = 237;

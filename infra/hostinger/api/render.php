@@ -20,11 +20,12 @@
  */
 declare(strict_types=1);
 
-// An avatar is 3 to 5 calls (the photo, its outline and the figure's; once more on a retry), a garment 2 to 4. The day
-// cap bounds the cost at roughly 20 USD a day; the hour cap is one visitor's avatar and a rail of garments four times over
-// (a full run is 15 calls; 45 an hour stopped the third garment of a third run in our own test, 3 Dec 2026).
-const CALL_DAY_CAP = 400;
-const CALL_HOUR_CAP = 90;
+// An avatar is 3 to 7 calls (the photo, its outline and the figure's; again on each retry), a garment 2 to 6. A full
+// run is 15 calls. People in one room share one address, so the hour cap is per room, not per person: 300 is a table
+// of about ten people each building an avatar and trying the rail. The day cap bounds the cost at roughly 55 USD a
+// day (about half the calls are photos at 0.08 USD). Set for the demo of 5 Dec 2026; lower both after it.
+const CALL_DAY_CAP = 1200;
+const CALL_HOUR_CAP = 300;
 const GARMENTS = [
     'palm-babydoll' => 'dress',
     'coral-maxi' => 'dress',
@@ -36,32 +37,41 @@ const GARMENTS = [
 // The garment (op "tryon"), wording of 4 Dec 2026 (spikes/realism-v3): image 1 is the avatar, image 2 the shop's product
 // photo. The same model as the avatar keeps her body as it is; the try-on model used before enlarged the bust in one
 // dress and slimmed the body in another (hips 0.89 of the figure against 0.98 to 1.04 here).
-const WEAR_KEEP = 'Keep the woman of image 1 exactly as she is: her face, head, hair, skin, her body shape and width at the bust, waist and hips, '
-    . 'her pose with the arms slightly away from the body, bare feet, the plain cream backdrop, the framing and the light. The garment follows her '
-    . 'body as it is: do not slim her, do not enlarge or reshape her bust. Take nothing else from image 2: not the model, her pose, her jewellery, '
+const WEAR_KEEP = 'Keep the {person} of image 1 exactly as {she} is: {her} face, head, hair, skin, {her} body shape and width at the {bust}, waist and hips, '
+    . '{her} pose with the arms slightly away from the body, bare feet, the plain cream backdrop, the framing and the light. The garment follows {her} '
+    . 'body as it is: do not slim {herobj}, do not enlarge or reshape {her} {bust}. Take nothing else from image 2: not the model, her pose, her jewellery, '
     . 'bag, shoes or the background. One real photograph.';
-const WEAR_DRESS = 'Dress the woman in image 1 in the dress worn by the model in image 2: exactly that dress, with its exact print, colours, fabric, '
-    . 'cut, neckline, sleeves and length; it replaces her grey dress. ' . WEAR_KEEP;
-const WEAR_BOTTOM = 'Dress the woman in image 1 in the %s worn by the model in image 2: exactly that garment, with its exact print, colours, fabric, '
-    . 'cut and length, worn with a plain white fitted t-shirt tucked in; together they replace her grey dress. ' . WEAR_KEEP;
+const WEAR_DRESS = 'Dress the {person} in image 1 in the dress worn by the model in image 2: exactly that dress, with its exact print, colours, fabric, '
+    . 'cut, neckline, sleeves and length; it replaces {her} {base}. ' . WEAR_KEEP;
+const WEAR_BOTTOM = 'Dress the {person} in image 1 in the {kind} worn by the model in image 2: exactly that garment, with its exact print, colours, fabric, '
+    . 'cut and length, worn with a plain white fitted t-shirt tucked in; together they replace {her} {base}. ' . WEAR_KEEP;
 // The avatar (op "portrait"): a real photo of the shopper in a plain dress, from the 3D figure; garments go on it later.
 // A covered base garment: with a real face, a fitted top and shorts were refused by the model's content check (3 Dec 2026);
 // a plain knee-length t-shirt dress passes and still shows the figure. The shop's garment replaces it in "tryon".
 const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
+// A man (4 Dec 2026): the same photograph worded for him, in a t-shirt and shorts, from the men's figure.
+const BASE_MAN = 'He wears a plain stone-grey crew-neck t-shirt and plain dark-grey knee-length shorts. ';
+const WORDS = [
+    'female' => ['{person}' => 'woman', '{her}' => 'her', '{herobj}' => 'her', '{She}' => 'She', '{she}' => 'she', '{Her}' => 'Her', '{bust}' => 'bust', '{base}' => 'grey dress',
+        '{wears}' => BASE, '{hair}' => 'the same colour, the same hairline (a fringe only if image 1 shows one, a bare forehead stays bare), the same length and worn the same way (hair tied up stays tied up)'],
+    'male' => ['{person}' => 'man', '{her}' => 'his', '{herobj}' => 'him', '{She}' => 'He', '{she}' => 'he', '{Her}' => 'His', '{bust}' => 'chest', '{base}' => 'grey t-shirt and shorts',
+        '{wears}' => BASE_MAN, '{hair}' => 'the same colour, length and hairline (a bald or shaved head stays bald), and his beard, moustache or stubble exactly as in image 1'],
+];
 // Wording of 4 Dec 2026, from the bake-off of spikes/realism-v3 (docs/reports/claude/photo-real-finish-test.md): with
 // Nano Banana 2 the head cut-out and the figure give one coherent photograph, where the first Nano Banana copied the
 // cut-out in like a sticker. "Match the head of the figure" keeps the head from growing (measured 1.09 to 1.12 against
 // 1.10 to 1.17 without it); the page sets the rest to size.
 // The hair is pointed at, not described: the scan once read "chin-length wavy hair" for a bun, and the model followed the
 // words. %s is the scan's skin and eye words only.
-const PORTRAIT_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face, identity and skin (%s), not beautified, '
-    . 'and her hair exactly as in image 1: the same colour, the same fringe, the same length and worn the same way (hair tied up stays tied up). '
-    . 'Use image 1 only for her head. ' . BASE . 'She stands exactly like the figure in image 2: same pose with arms slightly away from the body, '
+// "The same fringe" gave a woman without one a fringe, twice (3 Dec 2026): the hairline is now named either way.
+const PORTRAIT_FACE = 'A real full-length studio photograph of the {person} in image 1: exactly {her} face, identity and skin ({skin}), not beautified, '
+    . 'and {her} hair exactly as in image 1: {hair}. '
+    . 'Use image 1 only for {her} head. {wears}{She} stands exactly like the figure in image 2: same pose with arms slightly away from the body, '
     . 'the same body shape, width and proportions, the same framing with the full body in frame from head to both bare feet. '
-    . 'Her head is upright, facing the camera. Match the head of the figure in image 2 in size and position exactly: the same distance from chin to '
+    . '{Her} head is upright, facing the camera. Match the head of the figure in image 2 in size and position exactly: the same distance from chin to '
     . 'crown, the same width; do not enlarge the head. Seamless plain cream studio backdrop: the wall and the floor are the same cream colour with no visible '
-    . 'line between them (do not copy the grey floor of image 2), only a soft shadow under her feet; soft even light. One coherent photograph taken '
-    . 'with one camera: the same light and skin on her face, neck, arms and legs, natural skin texture, do not slim her.';
+    . 'line between them (do not copy the grey floor of image 2), only a soft shadow under {her} feet; soft even light. One coherent photograph taken '
+    . 'with one camera: the same light and skin on {her} face, neck, arms and legs, natural skin texture, do not slim {herobj}.';
 const PORTRAIT_TEXT = 'A real full-length studio photograph of a woman with %s. ' . BASE . 'She stands exactly like the figure in image 1: same pose with arms '
     . 'slightly away from the body, same body shape and width, same proportions, barefoot, plain cream studio backdrop with a soft floor, full body in frame '
     . 'from head to both feet. Natural skin texture, soft even light.';
@@ -135,6 +145,9 @@ if (in_array($op, ['portrait', 'skin'], true) && isset($in['face'])) {
 }
 $garment = $in['garment'] ?? '';
 if ($op === 'tryon' && (!is_string($garment) || !isset(GARMENTS[$garment]))) reply(400, ['error' => 'garment']);
+// Whose avatar: a woman's unless the page says a man's (the figure and the wording differ, nothing else).
+$man = ($in['family'] ?? '') === 'male';
+$words = WORDS[$man ? 'male' : 'female'];
 $description = is_string($in['description'] ?? null) ? (string) preg_replace('/[^A-Za-z ,\-]/', '', substr($in['description'], 0, 300)) : '';
 if ($description === '') $description = 'a natural look';
 
@@ -166,14 +179,14 @@ fclose($fh);
 @set_time_limit(120);
 
 /** The skin and eye words of the scan's description: everything before its first part about hair. */
-function skinWords(string $description): string
+function skinWords(string $description, bool $man = false): string
 {
     $keep = [];
     foreach (explode(', ', $description) as $part) {
         if (str_contains($part, 'hair')) break;
         $keep[] = $part;
     }
-    return $keep ? implode(', ', $keep) : 'her natural skin tone';
+    return $keep ? implode(', ', $keep) : ($man ? 'his' : 'her') . ' natural skin tone';
 }
 
 /** One fal call; the first image (or mask) of the answer as a data URL, or null. */
@@ -213,7 +226,7 @@ if ($op === 'tryon') {
     if (!is_readable($garmentFile)) reply(500, ['error' => 'garment file']);
     $kind = GARMENTS[$garment];
     $out = fal($key, 'fal-ai/nano-banana-2/edit', [
-        'prompt' => $kind === 'dress' ? WEAR_DRESS : sprintf(WEAR_BOTTOM, $kind),
+        'prompt' => strtr($kind === 'dress' ? WEAR_DRESS : WEAR_BOTTOM, ['{kind}' => $kind] + $words),
         'image_urls' => [$image, 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($garmentFile))],
         'num_images' => 1,
         'aspect_ratio' => '2:3',
@@ -225,7 +238,7 @@ if ($op === 'tryon') {
     if ($out === null && ($GLOBALS['falType'] ?? '') === 'content_policy_violation') reply(422, ['error' => 'refused']);
 } elseif ($op === 'portrait') {
     $out = fal($key, 'fal-ai/nano-banana-2/edit', [
-        'prompt' => $face !== null ? sprintf(PORTRAIT_FACE, skinWords($description)) : sprintf(PORTRAIT_TEXT, $description),
+        'prompt' => $face !== null ? strtr(PORTRAIT_FACE, ['{skin}' => skinWords($description, $man)] + $words) : sprintf(PORTRAIT_TEXT, $description),
         'image_urls' => $face !== null ? [$face, $image] : [$image],
         'num_images' => 1,
         'aspect_ratio' => '2:3',

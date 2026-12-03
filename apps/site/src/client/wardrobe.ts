@@ -39,6 +39,8 @@ export function nearestSize(body: Body): number {
 
 export interface WardrobeHost {
   read(): Body;
+  /** Whose figure it is: the avatar's photo is asked for a woman or a man accordingly. */
+  family(): 'female' | 'male';
   /** The 3D figure as it is now, front view, at a fixed size (JPEG data URL): the render's input. */
   snapshot(): string;
   /** From the face scan, when there was one: plain words for the render, and the head-and-neck crop (D19). */
@@ -56,11 +58,33 @@ function whyNot(e: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Answers that another try cannot change: the limits, the budget, a declined picture, a request the endpoint rejects. */
+const FINAL = new Set(['busy', 'balance', 'refused']);
+
+/**
+ * One call to the render endpoint. A dropped connection, an answer that takes over two minutes or a render that failed
+ * at the provider is tried again (three tries, a little longer apart each time), so one hiccup does not end the build.
+ */
 async function step(body: Record<string, unknown>): Promise<string> {
-  const r = await fetch(RENDER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const j = (await r.json().catch(() => ({}))) as { image?: string; error?: string };
-  if (!r.ok || !j.image?.startsWith('data:image/')) throw new Error(j.error ?? `HTTP ${r.status}`);
-  return j.image;
+  for (let tryNo = 1; ; tryNo++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 130_000);
+    let why = 'network';
+    try {
+      const r = await fetch(RENDER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+      const j = (await r.json().catch(() => ({}))) as { image?: string; error?: string };
+      if (r.ok && j.image?.startsWith('data:image/')) return j.image;
+      why = j.error ?? `HTTP ${r.status}`;
+      if (FINAL.has(why) || r.status === 400) throw new Error(why);
+    } catch (e) {
+      const m = (e as Error).message;
+      if (FINAL.has(m) || m === why) throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (tryNo >= 3) throw new Error(why);
+    await new Promise((r) => setTimeout(r, tryNo * 1800));
+  }
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -261,6 +285,9 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     assistLog?.replaceChildren(...(question ? [bubble('me', question)] : []), ...replies);
   };
   const au = (): number => auOf(host.read());
+  /** The rail is womenswear in AU sizes: a man gets his avatar and the garments on it, but no size from this chart. */
+  const forMan = (): boolean => (photo.hidden || !snap ? host.family() : (snap.family ?? 'female')) === 'male';
+  const MAN_NOTE = 'This rail is womenswear in AU sizes, so I have no size for a man here. You can still put a garment on your avatar to see how it works.';
   const colourReply = (): HTMLElement => {
     const tone = skinTone();
     if (tone) return bubble('bot', toneLine(tone) + ' From this rail:', picks(colourPicks(tone, au(), garments)));
@@ -269,13 +296,15 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   };
   const greet = (): void => {
     if (!assistLog) return;
+    if (forMan()) return answer(null, bubble('bot', MAN_NOTE));
     answer(null, bubble('bot', greeting(au(), garments)), ...(skinTone() ? [colourReply()] : []));
   };
   assist?.querySelectorAll<HTMLButtonElement>('[data-assist-ask]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const q = btn.textContent ?? '';
       const b = host.read();
-      if (btn.dataset.assistAsk === 'size') {
+      if (btn.dataset.assistAsk === 'size' && forMan()) answer(q, bubble('bot', MAN_NOTE));
+      else if (btn.dataset.assistAsk === 'size') {
         const mine = chosen ? garments.find((g) => g.id === chosen) : null;
         const inIt = mine ? ` The ${mine.name}: ${sizeLine(au(), mine).replace(/^You are closest to AU \d+\. /, '')}` : ' Tap a garment for the size to pick in it.';
         answer(q, bubble('bot', `Chest ${b.bust} cm, waist ${b.waist} cm and hips ${b.hip} cm sit closest to AU ${au()} on this shop’s chart.${inIt}`));
@@ -294,7 +323,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     const tone = skinTone();
     const also = garments.find((x) => x.id === g.also);
     const suit = tone && g.suits.includes(tone) ? ` Its colours (${g.colours}) tend to suit your ${tone} undertone.` : '';
-    answer(null, bubble('bot', `The ${g.name}. ${sizeLine(au(), g)}${suit}`), ...(also ? [bubble('bot', `You may also like this: ${g.why}.`, picks([also]))] : []));
+    answer(null, bubble('bot', `The ${g.name}. ${forMan() ? 'Womenswear, so no size for you from this chart.' : sizeLine(au(), g)}${suit}`), ...(also ? [bubble('bot', `You may also like this: ${g.why}.`, picks([also]))] : []));
   };
   syncAssist();
 
@@ -316,6 +345,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     ref: Bands;
     /** The skin's undertone from the scan the avatar was built from, for the assistant's colour tips. */
     tone?: Tone | null;
+    /** Whose avatar it is (absent: a woman's, as before 4 Dec 2026); the garment step is worded for it. */
+    family?: 'female' | 'male';
   }
   const store = {
     get<T>(k: string): T | null {
@@ -344,7 +375,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   let snap = store.get<Snap>(SNAP_KEY);
   skinTone = () => toneOf(host.look()?.description) ?? snap?.tone ?? null;
   let liveReady = false;
-  const bodyKey = (): string => JSON.stringify(host.read());
+  const bodyKey = (): string => JSON.stringify({ ...host.read(), family: host.family() });
   const nameOf = (id: string): string => items.find((b) => b.dataset.wearItem === id)?.querySelector('.st-wear__name')?.textContent ?? 'the garment';
   const forget = root.querySelector<HTMLButtonElement>('[data-wear-forget]');
   const note = rail.querySelector<HTMLElement>('[data-wear-note]');
@@ -448,17 +479,17 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     root.classList.add('is-rendering');
     sayRail(`Putting the ${nameOf(garment)} on your avatar…`);
     try {
-      // The try-on may not make the body narrower than the figure: one more try with another seed, else nothing is shown.
+      // The try-on may not make the body narrower than the figure: up to two more tries with another seed, else nothing is shown.
       let worn: string | null = null;
-      for (const seed of [42, 7]) {
-        const out = await step({ op: 'tryon', garment, image: mine.image, seed });
+      for (const seed of [42, 7, 1234]) {
+        const out = await step({ op: 'tryon', garment, image: mine.image, seed, family: mine.family ?? 'female' });
         if (garmentKept(mine.ref, await bandsOf(await step({ op: 'segment', image: out })))) {
           worn = out;
           break;
         }
       }
       if (!worn) {
-        sayRail(`The ${nameOf(garment)} came out narrower than your figure twice, so it is not shown. Tap it again to retry.`);
+        sayRail(`The ${nameOf(garment)} came out narrower than your figure three times, so it is not shown. Tap it again to retry.`);
         return;
       }
       store.set(WEAR_KEY + mine.id + '.' + garment, worn);
@@ -542,8 +573,10 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         if (busy) sayVeil('Building your avatar…');
       }, 1800);
       // One photo and the figure's outline at the same time. The photo is shown only when it kept the figure's shape.
-      const attempt = (): Promise<string> => step({ op: 'portrait', image: figure, description, face });
-      const [figureMask, first] = await Promise.all([step({ op: 'segment', image: figure }), attempt().catch((e: Error) => e)]);
+      const family = host.family();
+      // A declined picture is tried again like any other miss: the photo model draws a new one each time.
+      const attempt = (): Promise<string | Error> => step({ op: 'portrait', image: figure, description, face, family }).catch((e: Error) => e);
+      const [figureMask, first] = await Promise.all([step({ op: 'segment', image: figure }), attempt()]);
       const ref = await bandsOf(figureMask);
       if (!ref) throw new Error('figure');
       const stature = host.read().heightCm ?? 168;
@@ -564,13 +597,21 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         const f = await faceMetrics(im).catch(() => null);
         return { image, im, face: f, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1 };
       };
-      let best = typeof first === 'string' ? await judge(first) : null;
-      if (!best) {
-        // Not kept (or the service failed once): one more try, then stop.
-        say('One more try…');
-        sayVeil('One more try…');
-        best = await judge(await attempt());
+      // Not kept, or the service failed: up to two more tries, then stop. The limits and the budget stop it at once.
+      let best: Scored | null = null;
+      let failed: Error | null = null;
+      for (let n = 1, made = first; n <= 3; n++) {
+        if (n > 1) {
+          say('One more try…');
+          sayVeil('One more try…');
+          made = await attempt();
+        }
+        failed = typeof made === 'string' ? null : made;
+        if (failed && (failed.message === 'busy' || failed.message === 'balance')) throw failed;
+        best = typeof made === 'string' ? await judge(made) : null;
+        if (best) break;
       }
+      if (!best && failed) throw failed;
       // The model draws the head a little large (measured 1.09 to 1.17 on 4 Dec 2026): set to size about the chin, gently.
       if (best?.face && best.head > 1.08) best.image = shrinkHead(best.im, best.face, Math.max(0.86, 1.04 / best.head));
       if (!best) {
@@ -578,7 +619,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         return;
       }
       store.clearWear();
-      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description) };
+      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description), family };
       store.set(SNAP_KEY, snap);
       goStep(3);
     } catch (e) {

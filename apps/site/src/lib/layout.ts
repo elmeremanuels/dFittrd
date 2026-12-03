@@ -24,7 +24,9 @@ function wordmark(): SafeHtml {
 }
 
 function header(path: string): SafeHtml {
-  return html`<div class="announce"><p>Pilot stage — now inviting Shopify and WooCommerce fashion brands. <a href="/waitlist/">Join the waitlist<span aria-hidden="true"> →</span></a></p></div>
+  // /status/ is a plain product status: no invitation bar and no waitlist button there (founder, 3 Dec 2026).
+  const plain = path === '/status/';
+  return html`${plain ? '' : html`<div class="announce"><p>Pilot stage — now inviting Shopify and WooCommerce fashion brands. <a href="/waitlist/">Join the waitlist<span aria-hidden="true"> →</span></a></p></div>`}
 <header class="site-header" data-header>
   <div class="site-header__inner wrap">
     ${wordmark()}
@@ -32,7 +34,7 @@ function header(path: string): SafeHtml {
       <ul>${primaryNav.map((n) => html`<li><a href="${n.href}"${attrs({ 'aria-current': path === n.href ? 'page' : undefined })}>${n.label}</a></li>`)}</ul>
     </nav>
     <div class="site-header__actions">
-      <a class="btn btn--primary btn--sm header-cta" href="/waitlist/"><span>Join the waitlist</span></a>
+      ${plain ? '' : html`<a class="btn btn--primary btn--sm header-cta" href="/waitlist/"><span>Join the waitlist</span></a>`}
       <a class="menu-toggle" href="#site-contents" data-menu-link><span class="menu-toggle__lines" aria-hidden="true"></span><span class="menu-toggle__label">Menu</span></a>
       <button type="button" class="menu-toggle" data-menu-toggle aria-controls="menu-overlay" aria-expanded="false" hidden><span class="menu-toggle__lines" aria-hidden="true"></span><span class="menu-toggle__label">Menu</span></button>
     </div>

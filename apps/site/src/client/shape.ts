@@ -83,7 +83,7 @@ export function bandsOfMask(on: (x: number, y: number) => boolean, W: number, Hi
 /**
  * The avatar (a loose t-shirt dress on the figure): never narrower than the figure, and not bulked up at the hips. The
  * waist has no upper limit: a loose dress hangs wider there, and an arm held against the body joins the outline (one
- * good photo measured 2.0 at the waist and 0.99 at the hips; 4 Dec 2026).
+ * good photo measured 2.0 at the waist and 0.99 at the hips; 3 Dec 2026).
  */
 export function snapshotKept(figure: Bands, photo: Bands | null): boolean {
   if (!photo) return false;
@@ -94,7 +94,7 @@ export function snapshotKept(figure: Bands, photo: Bands | null): boolean {
 
 /** A garment on the snapshot: any cut may be wider than the body, none may make the body narrower than the figure. */
 export function garmentKept(figure: Bands, worn: Bands | null): boolean {
-  // 0.92, as for the avatar: with the avatar's own model the garments measure 0.98 to 1.04 at the hips (4 Dec 2026). The
+  // 0.92, as for the avatar: with the avatar's own model the garments measure 0.98 to 1.04 at the hips (3 Dec 2026). The
   // try-on model used before gave 0.89 on one dress, which read slimmer than the avatar; slimming models 0.64 to 0.76.
   return !!worn && worn.waist / figure.waist >= 0.92 && worn.hip / figure.hip >= 0.92;
 }

@@ -12,7 +12,7 @@ export const faqPage: Page = {
   },
   body: () => html`
 <section class="page-hero wrap">
-  ${chapter({ level: 1, kicker: 'FAQ', title: 'Questions, *answered.*', standfirst: 'Twelve things fashion brands ask us first.' })}
+  ${chapter({ level: 1, kicker: 'FAQ', title: 'Questions, *answered.*', standfirst: 'Eleven things fashion brands ask us first.' })}
 </section>
 <section class="wrap faq-page">${faqList(items, true)}</section>
 ${closingCta('Something we *didn’t answer?*')}

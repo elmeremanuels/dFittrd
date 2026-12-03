@@ -1,7 +1,7 @@
 /**
  * "Put it on" on the status page: a tap on a garment shows its photo-real estimate on the size figure nearest to the
  * sliders (pre-made pictures, /img/tryon/). Where the site runs its small render endpoint (Hostinger: /api/render.php,
- * infra/hostinger/), "Build my avatar" makes one real photo of the shopper from the 3D figure (base layer; with the head crop
+ * infra/hostinger/), "Build my avatar" makes one photo-real picture of the shopper from the 3D figure (base layer; with the head crop
  * when "Use my face" is ticked, D19), checks the outline against the figure, and keeps it on this device; each garment is
  * then put on that photo by the shop's try-on and kept too, so nothing is made twice. The full face photo is never sent.
  * Without the endpoint the buttons stay hidden.
@@ -327,11 +327,11 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   };
   syncAssist();
 
-  // The snapshot: one real photo of the shopper made from the 3D figure (and the face crop, opt-in), kept on this device,
+  // The snapshot: one photo-real picture of the shopper made from the 3D figure (and the face crop, opt-in), kept on this device,
   // so it is made once; each garment is then put on that photo (one try-on call) and kept too.
   const SNAP_KEY = 'curtain.site.avatar.v1';
   const WEAR_KEY = 'curtain.site.avatarwear.v1.';
-  // Pictures of the earlier snapshot flow (before 4 Dec 2026) are not shown any more: removed from the device.
+  // Pictures of the earlier snapshot flow (before 3 Dec 2026) are not shown any more: removed from the device.
   try {
     for (const k of Object.keys(localStorage)) if (k === 'curtain.site.snapshot.v2' || k.startsWith('curtain.site.snapwear.v1.')) localStorage.removeItem(k);
   } catch {
@@ -345,7 +345,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     ref: Bands;
     /** The skin's undertone from the scan the avatar was built from, for the assistant's colour tips. */
     tone?: Tone | null;
-    /** Whose avatar it is (absent: a woman's, as before 4 Dec 2026); the garment step is worded for it. */
+    /** Whose avatar it is (absent: a woman's, as before 3 Dec 2026); the garment step is worded for it. */
     family?: 'female' | 'male';
   }
   const store = {
@@ -396,7 +396,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   // garments. Steps 1 to 3 show the figure; step 4 the avatar.
   const dots = [...root.querySelectorAll<HTMLElement>('[data-step-dot]')];
   const avatarTitle = root.querySelector<HTMLElement>('[data-avatar-title]');
-  const AVATAR_CAPTION = 'your avatar: a real photo with the proportions of your figure';
+  const AVATAR_CAPTION = 'your avatar: a photo-real estimate with the proportions of your figure';
   const goStep = (n: 1 | 2 | 3 | 4): void => {
     root.dataset.step = String(n);
     for (const li of dots) {
@@ -571,7 +571,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     const description = host.look()?.description ?? '';
     try {
       const figure = host.snapshot();
-      say('Building your avatar: a real photo of you with the proportions of your figure… about 20 seconds.');
+      say('Building your avatar: a photo-real estimate of you with the proportions of your figure… about 20 seconds.');
       setTimeout(() => {
         if (busy) sayVeil('Building your avatar…');
       }, 1800);
@@ -615,7 +615,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         if (best) break;
       }
       if (!best && failed) throw failed;
-      // The model draws the head a little large (measured 1.09 to 1.17 on 4 Dec 2026): set to size about the chin, gently.
+      // The model draws the head a little large (measured 1.09 to 1.17 on 3 Dec 2026): set to size about the chin, gently.
       if (best?.face && best.head > 1.08) best.image = shrinkHead(best.im, best.face, Math.max(0.86, 1.04 / best.head));
       if (!best) {
         say('The photo did not keep your shape, so it is not shown. Press the button to try again.');

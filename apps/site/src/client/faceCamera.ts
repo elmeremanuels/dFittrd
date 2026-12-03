@@ -43,7 +43,7 @@ function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContex
   const faceH = Math.hypot(chin[0] - top[0], chin[1] - top[1]);
   const size = faceH / (2 * OVAL.ry * h);
   // The button works from here on: side light in a meeting room or a head held a little off must never leave the
-  // shopper with a camera that will not take the photo (the guide stays a guide; founder demo, 5 Dec 2026).
+  // shopper with a camera that will not take the photo (the guide stays a guide; for the demo of 5 Dec 2026).
   const usable = size > 0.45 && size < 1.25;
   if (size < 0.62) return { ok: false, usable, text: 'Come a little closer' };
   if (size > 1.0) return { ok: false, usable, text: 'Move back a little' };

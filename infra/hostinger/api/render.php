@@ -3,7 +3,7 @@
  * Live "Render on my figure" for the status page (/status/), while the site is on Hostinger hosting (temporary,
  * docs/DEPLOY.md). A whitelisted proxy to fal.ai: the browser runs the steps and checks the result; this file only
  * holds the key, fixes the models and prompts, and counts calls. Avatar v3 (docs/reports/claude/photo-real-finish-test.md):
- *   op "portrait" Nano Banana 2 edit: the avatar, one real photo of the shopper in a plain dress, from the 3D figure and the
+ *   op "portrait" Nano Banana 2 edit: the avatar, one photo-real picture of the shopper in a plain dress, from the 3D figure and the
  *                head cut-out of the face scan; the page keeps it on the device and puts each garment on it with "tryon".
  *   op "tryon"   Nano Banana 2 edit: the shop's garment, from its product photo, onto the avatar; her body stays as it is.
  *   op "skin"    Nano Banana edit: real skin on arms, neck and legs (the earlier pipeline; the page no longer calls it).
@@ -34,7 +34,7 @@ const GARMENTS = [
     'wildflower-skirt' => 'skirt',
     'rose-palazzo' => 'trousers',
 ];
-// The garment (op "tryon"), wording of 4 Dec 2026 (spikes/realism-v3): image 1 is the avatar, image 2 the shop's product
+// The garment (op "tryon"), wording of 3 Dec 2026 (spikes/realism-v3): image 1 is the avatar, image 2 the shop's product
 // photo. The same model as the avatar keeps her body as it is; the try-on model used before enlarged the bust in one
 // dress and slimmed the body in another (hips 0.89 of the figure against 0.98 to 1.04 here).
 const WEAR_KEEP = 'Keep the {person} of image 1 exactly as {she} is: {her} face, head, hair, skin, {her} body shape and width at the {bust}, waist and hips, '
@@ -45,11 +45,11 @@ const WEAR_DRESS = 'Dress the {person} in image 1 in the dress worn by the model
     . 'cut, neckline, sleeves and length; it replaces {her} {base}. ' . WEAR_KEEP;
 const WEAR_BOTTOM = 'Dress the {person} in image 1 in the {kind} worn by the model in image 2: exactly that garment, with its exact print, colours, fabric, '
     . 'cut and length, worn with a plain white fitted t-shirt tucked in; together they replace {her} {base}. ' . WEAR_KEEP;
-// The avatar (op "portrait"): a real photo of the shopper in a plain dress, from the 3D figure; garments go on it later.
+// The avatar (op "portrait"): a photo-real picture of the shopper in a plain dress, from the 3D figure; garments go on it later.
 // A covered base garment: with a real face, a fitted top and shorts were refused by the model's content check (3 Dec 2026);
 // a plain knee-length t-shirt dress passes and still shows the figure. The shop's garment replaces it in "tryon".
 const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
-// A man (4 Dec 2026): the same photograph worded for him, in a t-shirt and shorts, from the men's figure.
+// A man (3 Dec 2026): the same photograph worded for him, in a t-shirt and shorts, from the men's figure.
 const BASE_MAN = 'He wears a plain stone-grey crew-neck t-shirt and plain dark-grey knee-length shorts. ';
 const WORDS = [
     'female' => ['{person}' => 'woman', '{her}' => 'her', '{herobj}' => 'her', '{She}' => 'She', '{she}' => 'she', '{Her}' => 'Her', '{bust}' => 'bust', '{base}' => 'grey dress',
@@ -57,7 +57,7 @@ const WORDS = [
     'male' => ['{person}' => 'man', '{her}' => 'his', '{herobj}' => 'him', '{She}' => 'He', '{she}' => 'he', '{Her}' => 'His', '{bust}' => 'chest', '{base}' => 'grey t-shirt and shorts',
         '{wears}' => BASE_MAN, '{hair}' => 'the same colour, length and hairline (a bald or shaved head stays bald), and his beard, moustache or stubble exactly as in image 1'],
 ];
-// Wording of 4 Dec 2026, from the bake-off of spikes/realism-v3 (docs/reports/claude/photo-real-finish-test.md): with
+// Wording of 3 Dec 2026, from the bake-off of spikes/realism-v3 (docs/reports/claude/photo-real-finish-test.md): with
 // Nano Banana 2 the head cut-out and the figure give one coherent photograph, where the first Nano Banana copied the
 // cut-out in like a sticker. "Match the head of the figure" keeps the head from growing (measured 1.09 to 1.12 against
 // 1.10 to 1.17 without it); the page sets the rest to size.

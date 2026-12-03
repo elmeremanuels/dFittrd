@@ -46,37 +46,63 @@ const have = (src: string): boolean => !src.startsWith('/img/tryon/') || existsS
 const road: Checkpoint[] = [
   {
     state: 'done',
-    phase: 'Release 1',
+    phase: 'Before the code',
+    when: 'Before May 2026',
+    title: 'An idea, research and sketches',
+    text: 'Where it began.',
+    items: [
+      { state: 'done', text: 'The idea, and research into returns and into size advice as it exists.' },
+      { state: 'done', text: 'Sketches and designs of the fitting room.' },
+      { state: 'done', text: 'Earlier prototypes. None of this is in today’s code.' },
+    ],
+  },
+  {
+    state: 'done',
+    phase: 'Prototype',
+    when: 'May 2026',
+    title: 'A first clickable prototype',
+    text: 'A fitting room on the phone, with a drawn silhouette for a body.',
+    items: [
+      { state: 'done', text: 'Swiping through garments, a first onboarding and a first rule of thumb for the size.' },
+      { state: 'done', text: 'The avatar: a drawn silhouette with a circle for a face. No mannequin, no 3D, no server.' },
+    ],
+    pics: { src: ['/img/history/prototype-silhouette.webp'], note: 'The prototype’s avatar, drawn again from its own code.' },
+  },
+  {
+    state: 'done',
+    phase: 'Size advice',
     when: 'November 2026',
     title: 'Size advice, built and tested',
     text: 'The “Try it on” button, a size from the shop’s own chart, on Shopify and WooCommerce.',
     items: [
       { state: 'done', text: 'Fit engine on the shopper’s phone: a size and the fit at chest, waist and hips, with a check that a pull-on garment goes over the hips.' },
       { state: 'done', text: 'The overlay: About you, an optional camera scan that stays on the phone, and “Choose size” that sets the size in the shop’s own form.' },
+      { state: 'done', text: 'The picture at this stage: a drawn 2D figure from the shopper’s answers. It is still what a product without 3D shows.' },
       { state: 'done', text: 'Shopify: theme block and an admin page with a setup checklist, chart builder, garment tape and the fabric form.' },
-      { state: 'done', text: 'WooCommerce: the plugin, tested on a real WordPress with PHP 8.1 to 8.5.' },
+      { state: 'done', text: 'WooCommerce: the plugin, tested on a real WordPress with PHP 8.1, 8.2, 8.3 and 8.5.' },
       { state: 'done', text: 'Merchant console: products, monthly totals (never a person), settings.' },
       { state: 'done', text: 'Security and privacy review of every route, and a strict content policy on every page.' },
     ],
+    pics: { src: ['/img/history/figure-2d.webp'], note: 'A drawn estimate: the 2D figure of the first overlay.' },
   },
   {
     state: 'done',
-    phase: 'Engine phase 0',
+    phase: '3D engine, first proof',
     when: 'November 2026',
-    title: '3D engine proven on real garments',
+    title: 'Our own mannequin, and 3D from real garments',
     text: 'From ordinary product photos to a 3D estimate of the garment.',
     items: [
       { state: 'done', text: 'Our own mannequin in three shapes, with the measuring rings the size advice uses.' },
       { state: 'done', text: 'Photos to a turntable video on our mannequin, then the video to a 3D garment, on rented GPUs.' },
-      { state: 'done', text: 'Five garments from a real shop processed; two passed our review, three did not and are named as such.' },
+      { state: 'done', text: 'Five garments from a real shop processed: two passed our review, two were rejected and one is running again.' },
       { state: 'done', text: 'An automatic check of nine points on every garment before a shop may approve it.' },
-      { state: 'open', text: 'Still open for this phase: the blind test with five people (can they tell size S from L, and linen from silk?).' },
+      { state: 'open', text: 'Still open: the blind test with five people (can they tell size S from L, and linen from silk?).' },
     ],
     pics: { src: ['/img/renders/engine-dress-S-col-660.webp', '/img/renders/engine-dress-M-col-660.webp', '/img/renders/engine-dress-L-col-660.webp'], note: '3D estimates: one dress from the engine in S, M and L.' },
   },
   {
     state: 'now',
-    phase: 'Go-live, steps 1 to 9',
+    phase: 'Going live',
     when: 'December 2026',
     title: 'Server and Shopify app',
     text: 'Where we are now.',
@@ -89,8 +115,22 @@ const road: Checkpoint[] = [
     ],
   },
   {
+    state: 'now',
+    phase: 'In test on this page',
+    when: 'December 2026',
+    title: 'A photo-real avatar of the shopper',
+    text: 'The shopper as the model, from measurements and a face scan.',
+    items: [
+      { state: 'done', text: 'One image model makes head and body in one picture; it is measured against the figure before it is shown.' },
+      { state: 'done', text: 'For women and men: tried with six people in six sizes.' },
+      { state: 'done', text: 'The shop’s garment on the avatar, print for print.' },
+      { state: 'open', text: 'Not at shops yet: a test on this page only.' },
+    ],
+    pics: { src: ['/img/tryon/example-figure.webp', '/img/tryon/example-snapshot.webp', '/img/tryon/example-wear-1.webp'], note: 'The figure (a 3D estimate), the avatar and the shop’s dress on it (AI-made estimates).' },
+  },
+  {
     state: 'next',
-    phase: 'Go-live, steps 10 to 12',
+    phase: 'Test store',
     when: 'December 2026',
     title: 'Private Shopify app on a test store',
     text: 'A full run before any real shopper sees it.',
@@ -102,7 +142,7 @@ const road: Checkpoint[] = [
   },
   {
     state: 'next',
-    phase: 'Go-live, steps 13 to 15',
+    phase: 'First shop',
     when: 'January 2027',
     title: 'First shop live',
     text: 'Size advice on a real store.',
@@ -114,21 +154,21 @@ const road: Checkpoint[] = [
   },
   {
     state: 'later',
-    phase: 'Engine phases 1 to 3',
+    phase: '3D engine',
     when: 'March 2027',
     title: '3D at shops',
     text: 'The garment in 3D on the shopper’s own figure, in the size the advice chose.',
     items: [
       { state: 'open', text: 'The pipeline runs by itself for dresses and tops: 20 garments end to end, at least 80% passing the automatic check.' },
       { state: 'open', text: 'The approval screen: a shop approves or rejects each garment, and can move a waist or hem line.' },
-      { state: 'open', text: 'The realistic figure with base layer, skin and hair in the live view (in development, see the figure above).' },
+      { state: 'now', text: 'The realistic figure with base layer and skin in the live view: in test in “Try it yourself” on this page.' },
       { state: 'open', text: 'Budgets on a mid-range phone: at most 3 MB per garment, first frame within 2.5 s, 30 frames a second while turning.' },
       { state: 'open', text: 'Each garment approved by its shop before a shopper sees it, always labelled an estimate.' },
     ],
   },
   {
     state: 'later',
-    phase: 'Engine phase 4 · listings',
+    phase: 'More shops',
     when: 'April 2027',
     title: 'More garments, more shops',
     text: 'From the pilot to any Shopify or WooCommerce fashion shop.',
@@ -141,18 +181,17 @@ const road: Checkpoint[] = [
   },
   {
     state: 'horizon',
-    phase: 'Engine phase 5',
+    phase: 'Where it leads',
     when: 'Mid-May 2027',
     title: 'The dot on the horizon',
     text: 'A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.',
     items: [
       { state: 'open', text: 'A personal figure from the shopper’s own short video, made on the phone wherever the phone can.' },
-      { state: 'now', text: 'A photo-real avatar of the shopper from a face scan, for women and men, wearing the shop’s garment, checked for shape; in test on this page.' },
-      { state: 'open', text: 'The size difference visible in that photo, from the 3D drape.' },
+      { state: 'now', text: 'The shopper’s own avatar wearing the shop’s garment: in test, see December 2026.' },
+      { state: 'open', text: 'The size difference visible in that picture, from the 3D drape.' },
       { state: 'open', text: 'On the product page: the shopper’s avatar wearing the garment as one of the product photos, kept with their profile; the shop chooses its place in the row.' },
       { state: 'open', text: 'The aim: fewer returns for size, and less shipping back and forth.' },
     ],
-    pics: { src: ['/img/tryon/example-figure.webp', '/img/tryon/example-snapshot.webp', '/img/tryon/example-wear-1.webp'], note: 'In test now: the figure, the avatar and the shop’s dress on it. The last two are AI-made estimates.' },
   },
 ];
 
@@ -160,21 +199,37 @@ const STATE_LABEL: Record<StepState, string> = { done: 'Done', now: 'In progress
 const checkpoints = road.filter((c) => c.state !== 'horizon');
 const doneCount = road.filter((c) => c.state === 'done').length;
 
+const nowCount = road.filter((c) => c.state === 'now').length;
+const COUNT_WORD = ['none', 'one', 'two', 'three', 'four'];
+
+/** The road, a month named once: checkpoints that share a month sit under one heading (founder, 3 Dec 2026). */
 function roadmap(): SafeHtml {
+  const months: { when: string; cps: { c: Checkpoint; n: number }[] }[] = [];
+  road.forEach((c, i) => {
+    const last = months[months.length - 1];
+    if (last && last.when === c.when) last.cps.push({ c, n: i + 1 });
+    else months.push({ when: c.when, cps: [{ c, n: i + 1 }] });
+  });
   return html`<ol class="st-road">
-  ${road.map(
-    (c, i) => html`<li class="st-cp st-cp--${c.state}" data-reveal="fade">
-    <div class="st-cp__rail" aria-hidden="true"><span class="st-cp__dot">${c.state === 'done' ? '✓' : c.state === 'horizon' ? '' : String(i + 1)}</span></div>
-    <div class="st-cp__head">
-      <p class="st-cp__state">${c.phase}</p>
-      <p class="st-cp__when st-cp__when--${c.state === 'done' ? 'done' : 'est'}">${c.state === 'done' ? html`Done · ${c.when}` : c.state === 'now' ? html`Now · ${c.when}` : html`<span class="st-cp__est">${STATE_LABEL[c.state]} · estimate</span> ${c.when}`}</p>
-      <h3 class="st-cp__title">${c.title}</h3>
-      <p class="st-cp__text">${c.text}</p>
-      ${c.pics && c.pics.src.every(have) ? html`<p class="st-cp__pics">${c.pics.src.map((src) => html`<img src="${src}" alt="" width="96" height="144" loading="lazy" decoding="async">`)}<span>${c.pics.note}</span></p>` : ''}
-    </div>
-    <ul class="st-cp__items">
-      ${c.items.map((it) => html`<li class="st-item st-item--${it.state}"><span class="visually-hidden">${it.state === 'done' ? 'Done: ' : it.state === 'now' ? 'In progress: ' : 'To do: '}</span>${it.text}</li>`)}
-    </ul>
+  ${months.map(
+    (m) => html`<li class="st-month st-month--${m.cps[0]!.c.state}">
+    <h3 class="st-month__when">${m.when}</h3>
+    <ol class="st-month__cps">
+    ${m.cps.map(
+      ({ c, n }) => html`<li class="st-cp st-cp--${c.state}" data-reveal="fade">
+      <div class="st-cp__rail" aria-hidden="true"><span class="st-cp__dot">${c.state === 'done' ? '✓' : c.state === 'horizon' ? '' : String(n)}</span></div>
+      <div class="st-cp__head">
+        <p class="st-cp__state">${c.phase} · ${c.state === 'done' || c.state === 'now' ? STATE_LABEL[c.state] : html`<span class="st-cp__est">${STATE_LABEL[c.state]} · estimate</span>`}</p>
+        <h4 class="st-cp__title">${c.title}</h4>
+        <p class="st-cp__text">${c.text}</p>
+        ${c.pics && c.pics.src.every(have) ? html`<p class="st-cp__pics">${c.pics.src.map((src) => html`<img src="${src}" alt="" width="96" height="144" loading="lazy" decoding="async">`)}<span>${c.pics.note}</span></p>` : ''}
+      </div>
+      <ul class="st-cp__items">
+        ${c.items.map((it) => html`<li class="st-item st-item--${it.state}"><span class="visually-hidden">${it.state === 'done' ? 'Done: ' : it.state === 'now' ? 'In progress: ' : 'To do: '}</span>${it.text}</li>`)}
+      </ul>
+    </li>`,
+    )}
+    </ol>
   </li>`,
   )}
 </ol>`;
@@ -190,8 +245,8 @@ interface Stat {
 const stats: Stat[] = [
   { value: 2, label: 'platforms', note: 'Shopify (theme block) and WooCommerce (plugin), both built and tested.' },
   { value: 4, label: 'chart systems', note: 'AU, UK, EU and US size chart templates. The size always comes from the shop’s own chart.' },
-  { value: 5, suffix: ' / 5', label: 'real garments in 3D', note: 'Processed by the engine from product photos; 2 passed review.' },
-  { value: 0, label: 'shopper photos on our server', note: 'Measurements and the optional camera scan stay on the shopper’s phone.' },
+  { value: 2, suffix: ' of 5', label: 'real garments passed review', note: 'Five garments went through the 3D engine from product photos: two passed our review, two were rejected, one is running again.' },
+  { value: 0, label: 'shopper photos stored on our server', note: 'For the size advice, measurements and the optional body scan stay on the shopper’s phone. The avatar test on this page sends a cut-out of the head after a yes; it is not stored.' },
 ];
 
 function statGrid(): SafeHtml {
@@ -313,9 +368,9 @@ function figureStudio(): SafeHtml {
 
 /** Files of the worked example (apps/site/.tryon/, not in git): the founder's wife, shown with her permission (3 Dec 2026). */
 const exampleSteps: { file: string; step: string; text: string; ai: boolean }[] = [
-  { file: 'example-figure', step: '1', text: 'Measurements become a figure, for proportions only.', ai: false },
-  { file: 'example-snapshot', step: '2', text: 'Her avatar: one real photo with those proportions, from a face scan. Made once, kept on her phone.', ai: true },
-  { file: 'example-wear-1', step: '3', text: 'The shop’s garments on her avatar, print for print.', ai: true },
+  { file: 'example-figure', step: 'Measure', text: 'Measurements become a figure, for proportions only.', ai: false },
+  { file: 'example-snapshot', step: 'Scan and build', text: 'Her avatar: one photo-real estimate with those proportions, from a face scan. Made once, kept on her phone.', ai: true },
+  { file: 'example-wear-1', step: 'Put it on', text: 'The shop’s garments on her avatar, print for print.', ai: true },
   { file: 'example-wear-2', step: '', text: '', ai: true },
   { file: 'example-wear-3', step: '', text: '', ai: true },
 ];
@@ -328,12 +383,12 @@ function exampleStrip(): SafeHtml {
   <ol class="st-example__row">
     ${exampleSteps.map(
       (e) => html`<li${e.step ? '' : html` class="st-example__more"`}>
-      <span class="st-example__pic"><img src="/img/tryon/${e.file}.webp" alt="" width="512" height="768" loading="lazy" decoding="async">${e.ai ? html`<span class="tag tag--estimate">Estimate · AI</span>` : ''}${e.file === 'example-snapshot' ? html`<img class="st-example__face" src="/img/tryon/example-face.webp" alt="" width="160" height="160" loading="lazy" decoding="async">` : ''}</span>
-      ${e.step ? html`<span class="st-example__text"><b>${e.step}</b> ${e.text}</span>` : ''}
+      <span class="st-example__pic"><img src="/img/tryon/${e.file}.webp" alt="" width="512" height="768" loading="lazy" decoding="async"><span class="tag tag--estimate">${e.ai ? 'Estimate · AI' : 'Estimate · 3D'}</span>${e.file === 'example-snapshot' ? html`<img class="st-example__face" src="/img/tryon/example-face.webp" alt="" width="160" height="160" loading="lazy" decoding="async">` : ''}</span>
+      ${e.step ? html`<span class="st-example__text"><strong>${e.step}</strong> ${e.text}</span>` : ''}
     </li>`,
     )}
   </ol>
-  <p class="micro">A real shopper, shown with her permission. The photos are AI-made estimates: they show look and print; the size advice always comes from the measurements.</p>
+  <p class="micro">A volunteer, shown with her permission. The photos are AI-made estimates: they show look and print; the size advice always comes from the measurements.</p>
 </div>`;
 }
 
@@ -365,28 +420,51 @@ function peopleStrip(): SafeHtml {
 </div>`;
 }
 
-/** The progress of the picture itself, oldest first. Pictures from .tryon/ are left out where they are not there. */
-const progress: { src: string; when: string; text: string; tag: string }[] = [
-  { src: '/img/renders/engine-dress-M-col-660.webp', when: 'November', text: 'A grey mannequin, with the garment as a 3D estimate.', tag: 'Estimate · 3D' },
-  { src: '/img/renders/finish-l-3d-512.webp', when: '2 December', text: 'A lifelike figure, built from measurements.', tag: 'Estimate · 3D' },
-  { src: '/img/renders/finish-l-ai-512.webp', when: '2 December', text: 'The same view finished into a photo. A generated person, not the shopper.', tag: 'Estimate · AI' },
-  { src: '/img/tryon/example-snapshot.webp', when: '3 December', text: 'The shopper herself: an avatar from her measurements and a face scan.', tag: 'Estimate · AI' },
-  { src: '/img/tryon/example-wear-1.webp', when: '3 December', text: 'In the shop’s own dress, print for print.', tag: 'Estimate · AI' },
+/**
+ * The progress of the picture itself, oldest first, a month named once (founder, 3 Dec 2026). The first two are the
+ * phase without a mannequin: the prototype's drawn silhouette (drawn again from `Avatar.tsx` of commit a185c1a, 7 May
+ * 2026) and the drawn 2D figure of the first overlay (apps/web/src/render/body.ts, 4 Nov 2026). Pictures from .tryon/
+ * are left out where they are not there.
+ */
+const progress: { when: string; pics: { src: string; alt: string; text: string; tag: string }[] }[] = [
+  {
+    when: 'May 2026',
+    pics: [{ src: '/img/history/prototype-silhouette.webp', alt: 'A drawn body shape in a plain dress, with a circle for a face', text: 'A drawn silhouette with a circle for a face. No mannequin yet.', tag: 'Estimate · drawn' }],
+  },
+  {
+    when: 'November 2026',
+    pics: [
+      { src: '/img/history/figure-2d.webp', alt: 'A drawn 2D figure in a dress, with the fit marked at chest, waist and hips', text: 'A drawn 2D figure from the shopper’s answers, with the fit marked on it.', tag: 'Estimate · drawn' },
+      { src: '/img/renders/engine-dress-M-col-660.webp', alt: 'A grey 3D mannequin wearing a white dress', text: 'Our own mannequin, with the garment as a 3D estimate from product photos.', tag: 'Estimate · 3D' },
+    ],
+  },
+  {
+    when: 'December 2026',
+    pics: [
+      { src: '/img/renders/finish-l-3d-512.webp', alt: 'A lifelike 3D figure in a green dress', text: 'A lifelike figure, built from measurements.', tag: 'Estimate · 3D' },
+      { src: '/img/tryon/example-snapshot.webp', alt: 'A woman in a plain grey dress, standing with her arms a little away from her body', text: 'The shopper herself: an avatar from her measurements and a face scan.', tag: 'Estimate · AI' },
+      { src: '/img/tryon/example-wear-1.webp', alt: 'The same woman in a long coral print dress', text: 'In the shop’s own dress, print for print.', tag: 'Estimate · AI' },
+    ],
+  },
 ];
 
 function progressStrip(): SafeHtml {
-  const shown = progress.filter((p) => have(p.src));
-  return html`<div class="st-progress">
-  <h3 class="h3">How the picture got here</h3>
-  <ol class="st-example__row">
-    ${shown.map(
-      (p) => html`<li>
-      <span class="st-example__pic"><img src="${p.src}" alt="" width="512" height="768" loading="lazy" decoding="async"><span class="tag tag--estimate">${p.tag}</span></span>
-      <span class="st-example__text"><strong>${p.when}</strong> ${p.text}</span>
-    </li>`,
-    )}
-  </ol>
-</div>`;
+  const months = progress.map((m) => ({ ...m, pics: m.pics.filter((p) => have(p.src)) })).filter((m) => m.pics.length);
+  return html`<ol class="st-months">
+  ${months.map(
+    (m) => html`<li class="st-months__m st-months__m--n${m.pics.length}">
+    <p class="st-months__when">${m.when}</p>
+    <ol class="st-months__row">
+      ${m.pics.map(
+        (p) => html`<li>
+        <span class="st-example__pic"><img src="${p.src}" alt="${p.alt}" width="512" height="768" loading="lazy" decoding="async"><span class="tag tag--estimate">${p.tag}</span></span>
+        <span class="st-example__text">${p.text}</span>
+      </li>`,
+      )}
+    </ol>
+  </li>`,
+  )}
+</ol>`;
 }
 
 /** A fault the test of 3 Dec 2026 found, before and after the fix: shown because the page reports misses as well as hits. */
@@ -403,7 +481,7 @@ function caughtPair(): SafeHtml {
 }
 
 /**
- * Step 2, the face scan, and the button that builds the avatar: one real photo of the shopper, made from the 3D figure's
+ * Step 3, the face scan, and the button that builds the avatar: one photo-real estimate of the shopper, made from the 3D figure's
  * proportions with the scan as the reference (head only, sent once, after they scan here and press the button: D19, D31).
  * Kept on the device, and can be sent on. Shown only where the render endpoint answers; the page then walks through
  * measurements, scan and avatar one step at a time (`is-stepped`, wardrobe.ts), so the shopper meets the avatar at the end.
@@ -514,7 +592,7 @@ const workshop: Workshop[] = [
   { tag: 'Built · Shopify admin', title: 'A fabric form per product', text: 'Fibre content and stretch, typed once in the Curtain panel of the Shopify admin. Stretch decides whether a snug size still goes on.' },
   { tag: 'Built · off at shops for now', title: 'Skin tone as a slider', text: 'From light to deep, one smooth slider instead of a grid of swatches. The colour never leaves the phone.' },
   { tag: 'Built · off at shops for now', title: 'A hair picker', text: 'Ten hair types in four lengths, drawn by us, so the figure in the 3D view feels less like a mannequin.' },
-  { tag: 'In development', title: 'A more lifelike body', text: 'A softer, more natural figure for the 3D view, built on the shopper’s own measurements, with better skin and studio light.' },
+  { tag: 'In test · on this page', title: 'A more lifelike body', text: 'A softer, more natural figure for the 3D view, built on the shopper’s own measurements, with better skin and studio light.' },
   { tag: 'In development', title: 'Scan versus tape measure', text: 'A kit that checks the optional camera scan against a real tape measure, so the accuracy is measured, not guessed.' },
 ];
 
@@ -613,13 +691,13 @@ function returnsChart(): SafeHtml {
     <ul class="st-sources">
       <li>Without Curtain: 24.4 of 100 online apparel orders returned (<a href="https://coresight.com/research/the-true-cost-of-apparel-returns-alarming-return-rates-require-loss-minimization-solutions/" rel="noopener">Coresight Research, 2023</a>). Other studies range from about 19 of 100 for all online sales (<a href="https://nrf.com/research/2025-retail-returns-landscape" rel="noopener">NRF, 2025</a>) to half of all items at Europe’s largest fashion platform (<a href="https://corporate.zalando.com/en/about-us/what-we-do/returns-zalando" rel="noopener">Zalando</a>).</li>
       <li>Half of returns for size or fit: our assumption. Size and fit is the reason named most (53% of apparel sellers, Coresight).</li>
-      <li>The fall per step: each step removes about a sixth of the size returns still left. Zalando’s size advice prevented 8 to 9% of size-related returns (2025–2026); fit-tool case studies report about 20%, up to 47% (vendor-reported).</li>
+      <li>The fall per step: each step removes about a sixth of the size returns still left. Zalando’s size advice prevented 8 to 9% of size-related returns (2025 to 2026); fit-tool case studies report about 20%, up to 47% (vendor-reported).</li>
     </ul>
   </details>
 </figure>`;
 }
 
-/** What the avatar flow's checks measured on the worked example of section 05 (run ex10 of 3 Dec 2026, offline measure of spikes/realism-v3; docs/reports/claude/photo-real-finish-test.md). */
+/** What the avatar flow's checks measured on the worked example of “Try it yourself” (run ex10 of 3 Dec 2026, offline measure of spikes/realism-v3; docs/reports/claude/photo-real-finish-test.md). */
 const checkRows: { what: string; waist: string; hip: string; head: string; verdict: string }[] = [
   { what: 'Avatar', waist: '108%', hip: '95%', head: '1.11×', verdict: 'Kept' },
   { what: 'Coral bloom maxi on the avatar', waist: '101%', hip: '99%', head: 'as the avatar', verdict: 'Kept' },
@@ -630,12 +708,12 @@ const checkRows: { what: string; waist: string; hip: string; head: string; verdi
 function checksTable(): SafeHtml {
   return html`<div class="st-finish">
   <table class="st-finish__table">
-    <caption>What the checks measured on the example in section 05 (widths against the 3D figure; head size against the body)</caption>
+    <caption>What the checks measured on the example in “Try it yourself” (widths against the 3D figure; head size against the body)</caption>
     <thead><tr><th scope="col">Photo</th><th scope="col">Waist</th><th scope="col">Hips</th><th scope="col">Head</th><th scope="col">Result</th></tr></thead>
     <tbody>${checkRows.map((r) => html`<tr><th scope="row">${r.what}</th><td>${r.waist}</td><td>${r.hip}</td><td>${r.head}</td><td>${r.verdict}</td></tr>`)}</tbody>
   </table>
   <ul class="st-sources">
-    <li>Shape: the photo’s width at the waist and at the hips, measured from the neck down so hair cannot shift it. The avatar must be at least 92% of the figure at the waist and between 92% and 130% at the hips (it wears a loose dress, so it may be wider at the waist); a garment may be wider than the body but not under 92% of it. A photo outside these limits is made once more, and not shown if it fails again.</li>
+    <li>Shape: the photo’s width at the waist and at the hips, measured from the neck down so hair cannot shift it. The avatar must be at least 92% of the figure at the waist and between 92% and 130% at the hips (it wears a loose dress, so it may be wider at the waist); a garment may be wider than the body but not under 92% of it. A photo outside these limits is made again, up to two more times, and not shown if none passes.</li>
     <li>Head: pupils are about 6.3 cm apart in every adult, so their distance against the chin-to-floor length gives the head’s size. The image model draws heads a little large (1.09 to 1.17 in our runs); above 1.08 the head is set closer to size on the device.</li>
     <li>Face and body come from one photograph by one image model, so the light on face, neck and limbs is the same. In our comparison of seven image models on 3 Dec 2026 the ones that slimmed the body or changed the face were dropped; a try-on model that measured 89% at the hips was replaced.</li>
   </ul>
@@ -678,14 +756,15 @@ function finishSection(): SafeHtml {
 
 const chapters = [
   { id: 'glance', num: '01', label: 'At a glance' },
-  { id: 'road', num: '02', label: 'The road' },
-  { id: 'returns', num: '03', label: 'Fewer returns' },
-  { id: 'shopper', num: '04', label: 'The shopper' },
-  { id: 'figure', num: '05', label: 'Try it yourself' },
-  { id: 'engine', num: '06', label: 'The 3D engine' },
-  { id: 'finish', num: '07', label: 'Checked photos' },
-  { id: 'workshop', num: '08', label: 'New' },
-  { id: 'onboarding', num: '09', label: 'Shop setup' },
+  { id: 'picture', num: '02', label: 'The picture so far' },
+  { id: 'figure', num: '03', label: 'Try it yourself' },
+  { id: 'finish', num: '04', label: 'Checked photos' },
+  { id: 'road', num: '05', label: 'The road' },
+  { id: 'returns', num: '06', label: 'Fewer returns' },
+  { id: 'shopper', num: '07', label: 'The shopper' },
+  { id: 'engine', num: '08', label: 'The 3D engine' },
+  { id: 'workshop', num: '09', label: 'New' },
+  { id: 'onboarding', num: '10', label: 'Shop setup' },
 ];
 
 function chapterBar(): SafeHtml {
@@ -729,32 +808,17 @@ ${chapterBar()}
   ${statGrid()}
 </section>
 
-<section class="section wrap st-section" id="road" aria-labelledby="road-h">
-  <div class="section-head"><div><p class="kicker">02 · The road</p><h2 class="h2" id="road-h" data-reveal="lines">${em('From here to *the horizon.*')}</h2></div></div>
-  <p class="lead section-lead">${doneCount} of ${checkpoints.length} checkpoints done, one in progress. Between each checkpoint, the steps it takes; at the end, where it all leads. Dates ahead are targets, not promises.</p>
-  ${roadmap()}
-</section>
-
-<section class="section wrap st-section" id="returns" aria-labelledby="returns-h">
-  <div class="section-head"><div><p class="kicker">03 · Fewer returns</p><h2 class="h2" id="returns-h" data-reveal="lines">${em('Every step, *fewer parcels back.*')}</h2></div></div>
-  <p class="lead section-lead">About one in four fashion orders bought online comes back, and size or fit is the reason named most. Curtain only touches that part: each step removes about a sixth of the size returns still left, so they fall steeply at first and then level off toward the returns no size advice can prevent.</p>
-  ${returnsChart()}
-</section>
-
-<section class="band-sand st-section" id="shopper" aria-labelledby="shopper-h">
-  <div class="wrap section-head st-journey-head"><div><p class="kicker">04 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Three taps, *one size.*')}</h2></div></div>
-  <p class="wrap lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
-  ${lookbook('Shopper journey', [
-    { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
-    { id: 'product/mobile-04-about-you-filled', title: '2 · About you', text: 'Height and weight, or their own measurements. About 30 seconds.', device: 'phone' },
-    { id: 'product/mobile-05-size-result', title: '3 · Their size', text: 'A size from the shop’s chart, and how it fits at chest, waist and hips.', device: 'phone' },
-    { id: 'product/mobile-06-size-selected', title: '4 · Back in the shop', text: 'One tap selects the size. Add to cart is still the shop’s button.', device: 'phone' },
-  ])}
+<section class="night section-night st-section" id="picture" aria-labelledby="picture-h">
+  <div class="wrap">
+    <div class="section-head"><div><p class="kicker">02 · The picture so far</p><h2 class="h2" id="picture-h" data-reveal="lines">${em('From a drawn outline *to the shopper herself.*')}</h2></div></div>
+    <p class="lead section-lead">What a shopper sees of herself, month by month. Every picture here is an estimate: first drawn, then 3D, now AI-made from her measurements and a face scan.</p>
+    ${progressStrip()}
+  </div>
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
-  <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
-  <p class="lead section-lead">Four steps, one at a time, the way a shopper would take them. First who it is for, a woman or a man. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a real photo of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
+  <div class="section-head"><div><p class="kicker">03 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
+  <p class="lead section-lead">Four steps, one at a time, the way a shopper would take them. First who it is for, a woman or a man. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a photo-real estimate of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
   ${exampleStrip()}
   ${figureStudio()}
   ${peopleStrip()}
@@ -764,20 +828,14 @@ ${chapterBar()}
       <li><strong>Face scan:</strong> taken live with the camera, and needed only for the avatar (your face and hair). The size advice works without it; the 3D figure is for proportions and does not change with it.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
       <li><strong>Avatar and garments:</strong> AI-made estimates. They show look and print; the size advice comes from the measurements, never from a picture. The photo does not yet show the difference between two sizes.</li>
-      <li><strong>What is sent:</strong> nothing, unless you press “Build my avatar” or put a garment on your avatar: then the picture of the 3D figure and only your head from the scan, once, to our render service. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
+      <li><strong>What is sent:</strong> nothing, until you press a button. “Build my avatar” sends the picture of the 3D figure, only your head from the scan, and a few words on skin and eye colour to our render service. Putting a garment on sends your avatar and the shop’s product photo. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
     </ul>
   </aside>
-  ${assistantNote()}
-</section>
-
-<section class="section wrap st-section" id="engine" aria-labelledby="engine-h">
-  <div class="section-head"><div><p class="kicker">06 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
-  <p class="lead section-lead">The engine turns ordinary product photos into a 3D estimate of the garment. We ran it on five garments from a real shop’s rail and reviewed each result ourselves. 3D stays off at shops until the approval screen exists; the size advice never comes from the picture.</p>
-  ${engineTable()}
+  ${assistantNote({ figures: false })}
 </section>
 
 <section class="section wrap st-section" id="finish" aria-labelledby="finish-h">
-  <div class="section-head"><div><p class="kicker">07 · Checked photos · in development</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('A real photo, *measured before you see it.*')}</h2></div></div>
+  <div class="section-head"><div><p class="kicker">04 · Checked photos · in test</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('Every avatar, *measured before you see it.*')}</h2></div></div>
   <p class="lead section-lead">An image model left alone flatters and invents: a slimmer waist, a bigger head, a shorter hem. So every photo of the avatar is measured against the figure it was made from, and one that changed the shape is thrown away before anyone sees it.</p>
   ${checksTable()}
   ${caughtPair()}
@@ -786,10 +844,38 @@ ${chapterBar()}
   ${finishSection()}
 </section>
 
+<section class="section wrap st-section" id="road" aria-labelledby="road-h">
+  <div class="section-head"><div><p class="kicker">05 · The road</p><h2 class="h2" id="road-h" data-reveal="lines">${em('From the first idea *to the horizon.*')}</h2></div></div>
+  <p class="lead section-lead">${doneCount} of ${checkpoints.length} checkpoints done, ${COUNT_WORD[nowCount] ?? String(nowCount)} in progress. Each month is named once, with the checkpoints of that month under it; at the end, where it all leads. Dates ahead are targets, not promises.</p>
+  ${roadmap()}
+</section>
+
+<section class="section wrap st-section" id="returns" aria-labelledby="returns-h">
+  <div class="section-head"><div><p class="kicker">06 · Fewer returns</p><h2 class="h2" id="returns-h" data-reveal="lines">${em('Every step, *fewer parcels back.*')}</h2></div></div>
+  <p class="lead section-lead">About one in four fashion orders bought online comes back, and size or fit is the reason named most. Curtain only touches that part: each step removes about a sixth of the size returns still left, so they fall steeply at first and then level off toward the returns no size advice can prevent.</p>
+  ${returnsChart()}
+</section>
+
+<section class="band-sand st-section" id="shopper" aria-labelledby="shopper-h">
+  <div class="wrap section-head st-journey-head"><div><p class="kicker">07 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Four screens, *one size.*')}</h2></div></div>
+  <p class="wrap lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
+  ${lookbook('Shopper journey', [
+    { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
+    { id: 'product/mobile-04-about-you-filled', title: '2 · About you', text: 'Height and weight, or their own measurements. About 30 seconds.', device: 'phone' },
+    { id: 'product/mobile-05-size-result', title: '3 · Their size', text: 'A size from the shop’s chart, and how it fits at chest, waist and hips.', device: 'phone' },
+    { id: 'product/mobile-06-size-selected', title: '4 · Back in the shop', text: 'One tap selects the size. Add to cart is still the shop’s button.', device: 'phone' },
+  ])}
+</section>
+
+<section class="section wrap st-section" id="engine" aria-labelledby="engine-h">
+  <div class="section-head"><div><p class="kicker">08 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
+  <p class="lead section-lead">The engine turns ordinary product photos into a 3D estimate of the garment. We ran it on five garments from a real shop’s rail and reviewed each result ourselves. 3D stays off at shops until the approval screen exists; the size advice never comes from the picture. The six garments on the rail in “Try it yourself” are a different set: product photos that an image model puts on the avatar, without this engine.</p>
+  ${engineTable()}
+</section>
+
 <section class="night section-night st-section" id="workshop" aria-labelledby="workshop-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">08 · New since the last update</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
-    ${progressStrip()}
+    <div class="section-head"><div><p class="kicker">09 · New</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
     <ol class="st-work">
       ${workshop.map(
         (w, i) => html`<li class="st-work__card" data-reveal="fade">
@@ -806,7 +892,7 @@ ${chapterBar()}
 <section class="section wrap st-section st-asks-wrap" id="onboarding" aria-labelledby="onboarding-h">
   <div class="split split--4-8">
     <div class="split__text">
-      <p class="kicker">09 · Shop setup</p>
+      <p class="kicker">10 · Shop setup</p>
       <h2 class="h2" id="onboarding-h" data-reveal="lines">${em('What a shop does, *step by step.*')}</h2>
       <p>The first three steps are all the size advice needs. The rest is only for the 3D view, and only when a shop wants it.</p>
     </div>
@@ -818,7 +904,7 @@ ${chapterBar()}
   <div class="wrap st-close__inner">
     <p class="kicker">Status</p>
     <p class="st-close__line">${em('One size, *from the shop’s own chart.*')}</p>
-    <p class="micro">Status on ${STATUS_DATE}. Pilot stage: size advice is advice, and every 3D picture is an estimate. Questions: <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>.</p>
+    <p class="micro">Status on ${STATUS_DATE}. Pilot stage: size advice is advice, and every generated picture is an estimate. Questions: <a href="mailto:${site.contactEmail}">${site.contactEmail}</a>.</p>
   </div>
 </section>
 `,

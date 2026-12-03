@@ -23,7 +23,7 @@ declare(strict_types=1);
 // An avatar is 3 to 7 calls (the photo, its outline and the figure's; again on each retry), a garment 2 to 6. A full
 // run is 15 calls. People in one room share one address, so the hour cap is per room, not per person: 300 is a table
 // of about ten people each building an avatar and trying the rail. The day cap bounds the cost at roughly 55 USD a
-// day (about half the calls are photos at 0.08 USD). Set for the demo of 5 Dec 2026; lower both after it.
+// day (the photo calls cost 0.08 USD each, the outline calls nothing). Set for the demo of 5 Dec 2026; lower both after it.
 const CALL_DAY_CAP = 1200;
 const CALL_HOUR_CAP = 300;
 const GARMENTS = [
@@ -123,7 +123,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         : (!is_readable($keyFile) ? 'fal.key cannot be read (permissions)'
         : ($key === '' ? 'fal.key has no key line (still the placeholder?)'
         : (!function_exists('curl_init') ? 'PHP curl is off' : null))));
-    reply(200, $why === null ? ['ready' => true, 'v' => 4] : ['ready' => false, 'reason' => $why]);
+    // Today's count, numbers only (founder, 3 Dec 2026: "the credits seem to run down while nothing is generated"): per kind
+    // of call how many were asked and how many the provider delivered. Only delivered photos are paid (0.08 USD each at 1K
+    // on 3 Dec 2026; the outline calls are free). Asked far above delivered means calls that failed or were cut off.
+    $c = json_decode((string) @file_get_contents($private . '/render-caps.json'), true) ?: [];
+    $today = ($c['day'] ?? '') === gmdate('Y-m-d') ? ($c['ops'] ?? []) : [];
+    $photos = ($today['portrait'][1] ?? 0) + ($today['tryon'][1] ?? 0) + ($today['skin'][1] ?? 0);
+    reply(200, $why === null ? ['ready' => true, 'v' => 5, 'day' => gmdate('Y-m-d'), 'asked_delivered' => (object) $today, 'photos_paid' => $photos, 'about_usd' => round($photos * 0.08, 2)]
+        : ['ready' => false, 'reason' => $why]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, ['error' => 'method']);
 if ($key === '') reply(503, ['error' => 'not configured']);
@@ -188,6 +195,8 @@ if ($caps['n'] >= CALL_DAY_CAP || ($caps['who'][$who] ?? 0) >= CALL_HOUR_CAP) {
 }
 $caps['n']++;
 $caps['who'][$who] = ($caps['who'][$who] ?? 0) + 1;
+$caps['ops'][$op][0] = ($caps['ops'][$op][0] ?? 0) + 1;
+$caps['ops'][$op][1] = $caps['ops'][$op][1] ?? 0;
 ftruncate($fh, 0);
 rewind($fh);
 fwrite($fh, json_encode($caps));
@@ -278,5 +287,21 @@ if ($op === 'tryon') {
     $out = fal($key, 'fal-ai/birefnet/v2', ['image_url' => $image, 'model' => 'General Use (Light)', 'operating_resolution' => '1024x1024', 'output_format' => 'png', 'output_mask' => true, 'sync_mode' => true], 'mask_image');
 }
 unset($image, $face);
+if ($out !== null) {
+    // Delivered: counted for the day's tally that ?ping=1 shows.
+    $fh = fopen($private . '/render-caps.json', 'c+');
+    if ($fh) {
+        flock($fh, LOCK_EX);
+        $caps = json_decode((string) stream_get_contents($fh), true) ?: [];
+        if (($caps['day'] ?? '') === gmdate('Y-m-d')) {
+            $caps['ops'][$op][1] = ($caps['ops'][$op][1] ?? 0) + 1;
+            ftruncate($fh, 0);
+            rewind($fh);
+            fwrite($fh, json_encode($caps));
+        }
+        flock($fh, LOCK_UN);
+        fclose($fh);
+    }
+}
 if ($out === null) reply(502, ['error' => ($GLOBALS['falStatus'] ?? 0) === 403 ? 'balance' : 'render', 'status' => $GLOBALS['falStatus'] ?? 0, 'type' => $GLOBALS['falType'] ?? '']);
 reply(200, ['image' => $out]);

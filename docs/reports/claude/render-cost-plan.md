@@ -6,11 +6,14 @@ not a result.
 
 ## What a picture costs today
 
-- One photo call to the image model (Nano Banana 2 through fal.ai, 1K) costs about 0.08 USD by our count on 3 Dec 2026.
-  The founder's working figure is 0.15 per generate, because a generate is often more than one call.
+- One photo call to the image model (Nano Banana 2 through fal.ai, 1K) costs 0.08 USD (fal.ai's price page, read on
+  3 Dec 2026; 0.75 times that at 512 px, 1.5 times at 2K; "subject to change"). The founder's working figure is 0.15
+  per generate, because a generate is often more than one call.
+- fal.ai says it charges only for delivered pictures, not for server errors. It does not say what happens with a call
+  our side stopped waiting for.
 - An avatar is 1 to 3 photo calls: a photo that did not keep the figure's shape is thrown away and made again.
 - A garment on the avatar is 1 to 3 photo calls, for the same reason.
-- Each photo call comes with one or two outline calls (the shape check). Their price is small and not measured exactly.
+- Each photo call comes with one or two outline calls (the shape check). Those are free at fal.ai today.
 - Measured today, one run on the test page: the avatar took 1 photo call. The trousers took 3 photo calls and none
   passed the check, so the shopper saw nothing and we paid three times. Retries are the largest avoidable cost.
 
@@ -75,13 +78,31 @@ Worst case per shopper session without any limit: every tap is up to three paid 
   costs nothing per view, in every size. The generated photo is then only the finish, on request.
 - This is the engine roadmap already; it is named here because it is what ends the cost per picture.
 
-## What to decide
+## Decided by the founder (3 Dec 2026)
 
-1. Whether the 20 counts pictures shown (proposed) or every paid call.
-2. Whether a shopper may buy or earn more than 20, or the shop sets the number.
-3. Who pays: the plan of the shop includes a number of pictures a month, or the shop pays per picture. (No prices here;
-   that belongs in the pricing work.)
-4. Whether the fitting room list replaces the "Put it on" button or sits next to it.
+1. **The 20 counts pictures the shopper gets to see.** Our retries are not the shopper's; the server keeps its own hard
+   limit on calls next to it.
+2. **The shop sets the number per session;** 20 is the default.
+3. **The shop pays for products and for generations.** A product is prepared once and stored (its pictures on standard
+   figures, later its 3D estimate), so that only putting it on one shopper needs a generate. A plan includes a number
+   of products and a number of generations a month; more comes as packs, pay per use or a higher plan. An entry plan
+   without generated pictures can bring back the drawn 2D figure, which costs nothing per view. The amounts are not in
+   this repository (it is public); they are in the to-do list.
+4. **The fitting room button sits near "Add to cart".**
+
+## What the arithmetic says (list price of 3 Dec 2026, not a forecast)
+
+- Provider cost of a plan = generations shown × tries per shown picture × 0.08 USD.
+- Tries per shown picture were between 1 and 3 in our tests. At 1.3 tries, 1,500 generations are about 156 USD; at 3
+  tries, 360 USD. The retry rate decides the margin, which is why point 3 of the plan comes first.
+- Preparing a product on three standard figures is three pictures, once: 0.24 to 0.72 USD per product.
+
+## Seeing where the calls go
+
+`/api/render.php?ping=1` shows today's tally, numbers only: per kind of call how many were asked and how many the
+provider delivered, the delivered photos and their cost at the list price. Asked far above delivered points at calls
+that failed or were cut off on the way (for example a host that stops waiting before the picture is back; not tested on
+the live host).
 
 ## What is needed to know the real number
 

@@ -1707,8 +1707,12 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 /* The walk to the avatar (live route only): one step of the panel at a time, with where you are above it. */
 .st-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
 .st-steps[hidden] { display: none; }
-.st-steps li { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 0 0; border-top: 2px solid var(--stone); white-space: nowrap; }
+.st-steps li { flex: 1; display: flex; border-top: 2px solid var(--stone); white-space: nowrap; transition: border-color 0.3s var(--ease); }
 .st-steps li b { font-weight: 600; }
+/* each step is a button: any step can be opened from here */
+.st-steps button { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 0 6px; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left; cursor: pointer; }
+.st-steps li:hover { border-color: var(--ink-2); color: var(--ink); }
+.st-steps button:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .st-steps li.is-done { border-color: var(--ink-2); }
 .st-steps li.is-on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .st-pane { display: grid; gap: 14px; align-content: start; }
@@ -1725,6 +1729,7 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-stepname { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 20px; }
 .st-stepname b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--cream); font-family: var(--sans); font-size: 13px; font-weight: 600; }
 .st-example { display: grid; gap: 12px; margin-bottom: 40px; }
+.st-studio + .st-example { margin-top: 40px; }
 .st-example__row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; list-style: none; padding: 0; margin: 0; align-items: start; }
 .st-example__row li { display: grid; gap: 8px; }
 .st-example__pic { position: relative; display: block; border: 1px solid var(--stone); background: var(--cream); }

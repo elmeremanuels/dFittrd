@@ -263,10 +263,10 @@ function figureStudio(): SafeHtml {
   </div>
   <div class="st-studio__panel">
     <ol class="st-steps" data-steps hidden aria-label="Steps to your avatar">
-      <li data-step-dot="1"><b>1</b> You</li>
-      <li data-step-dot="2"><b>2</b> Measure</li>
-      <li data-step-dot="3"><b>3</b> Scan</li>
-      <li data-step-dot="4"><b>4</b> Avatar</li>
+      <li data-step-dot="1"><button type="button" data-step-go="1"><b>1</b> You</button></li>
+      <li data-step-dot="2"><button type="button" data-step-go="2"><b>2</b> Measure</button></li>
+      <li data-step-dot="3"><button type="button" data-step-go="3"><b>3</b> Scan</button></li>
+      <li data-step-dot="4"><button type="button" data-step-go="4"><b>4</b> Avatar</button></li>
     </ol>
     <div class="st-pane" data-pane="1" role="group" aria-label="Whose avatar">
     <p class="st-stepname"><b>1</b> Who is the avatar for?</p>
@@ -756,8 +756,8 @@ ${chapterBar()}
   <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
   <p class="lead section-lead">Four steps, one at a time, the way a shopper would take them. First who it is for, a woman or a man. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a real photo of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
   ${exampleStrip()}
-  ${peopleStrip()}
   ${figureStudio()}
+  ${peopleStrip()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
     <ul>

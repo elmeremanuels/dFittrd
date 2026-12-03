@@ -292,7 +292,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     const tone = skinTone();
     if (tone) return bubble('bot', toneLine(tone) + ' From this rail:', picks(colourPicks(tone, au(), garments)));
     const inSize = garments.filter((g) => fits(au(), g)).slice(0, 3);
-    return bubble('bot', 'For colours I need your face scan (step 2): it reads your skin’s undertone on your phone. Until then, these come in your size:', picks(inSize));
+    return bubble('bot', 'For colours I need your face scan (step 3): it reads your skin’s undertone on your phone. Until then, these come in your size:', picks(inSize));
   };
   const greet = (): void => {
     if (!assistLog) return;
@@ -391,12 +391,13 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     render.disabled = busy || !liveReady || !host.look()?.headJpeg;
   };
 
-  // With the live route the panel is a walk in three steps (founder, 3 Dec 2026: build first, then meet): measurements,
-  // the face scan, and only then the avatar with the garments. Steps 1 and 2 show the figure; step 3 the avatar.
+  // With the live route the panel is a walk in four steps (founder, 3 Dec 2026: build first, then meet; and woman or
+  // man is the very first choice): who it is for, measurements, the face scan, and only then the avatar with the
+  // garments. Steps 1 to 3 show the figure; step 4 the avatar.
   const dots = [...root.querySelectorAll<HTMLElement>('[data-step-dot]')];
   const avatarTitle = root.querySelector<HTMLElement>('[data-avatar-title]');
   const AVATAR_CAPTION = 'your avatar: a real photo with the proportions of your figure';
-  const goStep = (n: 1 | 2 | 3): void => {
+  const goStep = (n: 1 | 2 | 3 | 4): void => {
     root.dataset.step = String(n);
     for (const li of dots) {
       const k = Number(li.dataset.stepDot);
@@ -407,19 +408,19 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     }
     back();
     sayRail('');
-    if (n !== 3) return;
+    if (n !== 4) return;
     greet();
     if (avatarTitle) avatarTitle.textContent = snap ? 'Meet your avatar' : 'Your size';
     if (snap) {
       const other = snap.body !== bodyKey() ? ' (made with other measurements)' : '';
       show(snap.image, AVATAR_CAPTION + other, 'Your avatar, photo-real estimate');
       say('It is kept on this device. Tap a garment below to put it on.');
-    } else say('No avatar yet. Tap a garment for your size; to see it on you, scan your face first (step 2).');
+    } else say('No avatar yet. Tap a garment for your size; to see it on you, scan your face first (step 3).');
   };
   root.querySelectorAll<HTMLButtonElement>('[data-step-go]').forEach((btn) =>
     btn.addEventListener('click', () => {
       if (busy) return;
-      goStep(Number(btn.dataset.stepGo) as 1 | 2 | 3);
+      goStep(Number(btn.dataset.stepGo) as 1 | 2 | 3 | 4);
       // The next step starts at its top: on a phone the panel sits under the stage.
       root.querySelector<HTMLElement>(`[data-pane="${btn.dataset.stepGo}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }),
@@ -513,7 +514,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       if (!chosen) return;
       if (snap && liveReady) void wearOnSnapshot(chosen);
       // With the live route the stage shows only the figure or the shopper's own pictures: a garment needs the snapshot first.
-      else if (liveReady) sayRail('To see it on you, build your avatar first (steps 1 and 2).');
+      else if (liveReady) sayRail('To see it on you, build your avatar first (steps 1 to 3).');
       else showPreset(chosen);
     }),
   );
@@ -538,7 +539,9 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       if (steps) steps.hidden = false;
       root.classList.add('is-stepped');
       // Someone who built an avatar before meets it again at once; everyone else starts at the measurements.
-      goStep(snap ? 3 : 1);
+      // A man who comes back gets his own figure back too, so "Change measurements" does not start from a woman's.
+      if (snap?.family === 'male' && host.family() !== 'male') root.querySelector<HTMLButtonElement>('[data-family="male"]')?.click();
+      goStep(snap ? 4 : 1);
     })
     .catch(() => undefined);
 
@@ -621,7 +624,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       store.clearWear();
       snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description), family };
       store.set(SNAP_KEY, snap);
-      goStep(3);
+      goStep(4);
     } catch (e) {
       say(whyNot(e, 'Your avatar could not be built this time. Try again later.'));
     } finally {

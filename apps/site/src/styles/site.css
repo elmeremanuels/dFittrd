@@ -1713,7 +1713,10 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-steps li.is-on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .st-pane { display: grid; gap: 14px; align-content: start; }
 .st-studio.is-stepped .st-pane { display: none; }
-.st-studio.is-stepped[data-step='1'] [data-pane='1'], .st-studio.is-stepped[data-step='2'] [data-pane='2'], .st-studio.is-stepped[data-step='3'] [data-pane='3'] { display: grid; }
+.st-studio.is-stepped[data-step='1'] [data-pane='1'], .st-studio.is-stepped[data-step='2'] [data-pane='2'], .st-studio.is-stepped[data-step='3'] [data-pane='3'], .st-studio.is-stepped[data-step='4'] [data-pane='4'] { display: grid; }
+.st-family { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.st-family .st-face__btn { justify-self: stretch; justify-content: center; padding: 16px 20px; }
+.st-family .st-face__btn[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
 .st-studio.is-stepped .st-snap { padding-top: 0; border-top: 0; }
 .st-studio:not(.is-stepped) [data-stepped-only], .st-studio.is-stepped [data-rail-number] { display: none; }
 .st-avatar { display: grid; gap: 10px; }

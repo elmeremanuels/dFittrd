@@ -255,16 +255,21 @@ function figureStudio(): SafeHtml {
   </div>
   <div class="st-studio__panel">
     <ol class="st-steps" data-steps hidden aria-label="Steps to your avatar">
-      <li data-step-dot="1"><b>1</b> Measure</li>
-      <li data-step-dot="2"><b>2</b> Scan</li>
-      <li data-step-dot="3"><b>3</b> Avatar</li>
+      <li data-step-dot="1"><b>1</b> You</li>
+      <li data-step-dot="2"><b>2</b> Measure</li>
+      <li data-step-dot="3"><b>3</b> Scan</li>
+      <li data-step-dot="4"><b>4</b> Avatar</li>
     </ol>
-    <div class="st-pane" data-pane="1" role="group" aria-label="Body measurements">
-    <p class="st-stepname"><b>1</b> Your measurements</p>
-    <div class="st-presets" role="group" aria-label="Whose figure">
-      <button type="button" class="st-chip" data-family="female" aria-pressed="true">Woman</button>
-      <button type="button" class="st-chip" data-family="male" aria-pressed="false">Man</button>
+    <div class="st-pane" data-pane="1" role="group" aria-label="Whose avatar">
+    <p class="st-stepname"><b>1</b> Who is the avatar for?</p>
+    <div class="st-family">
+      <button type="button" class="st-face__btn st-face__btn--ghost" data-family="female" data-step-go="2" aria-pressed="false">Woman</button>
+      <button type="button" class="st-face__btn st-face__btn--ghost" data-family="male" data-step-go="2" aria-pressed="false">Man</button>
     </div>
+    <p class="micro">This sets the figure and the sizes you start from.</p>
+    </div>
+    <div class="st-pane" data-pane="2" role="group" aria-label="Body measurements">
+    <p class="st-stepname"><b>2</b> Your measurements</p>
     <div class="st-presets" role="group" aria-label="Start from a size" data-preset-for="female">
       ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}"${p.label === 'AU 12' ? html` data-preset-default` : ''} aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
     </div>
@@ -285,11 +290,12 @@ function figureStudio(): SafeHtml {
     </label>
     <p class="micro">The figure is for proportions only: drawn in your browser from these numbers, not a photo or a scan of anyone. Arm length is from the tip of the shoulder to the wrist bone, with the arm hanging.</p>
     <div class="st-face__actions" data-stepped-only>
-      <button type="button" class="st-face__btn" data-step-go="2">Next: scan your face</button>
+      <button type="button" class="st-face__btn" data-step-go="3">Next: scan your face</button>
+      <button type="button" class="st-tip__hide" data-step-go="1">Back: woman or man</button>
     </div>
     </div>
     ${snapshotBlock()}
-    <div class="st-pane" data-pane="3">
+    <div class="st-pane" data-pane="4">
     ${avatarBlock()}
     ${wardrobeRail()}
     </div>
@@ -330,8 +336,8 @@ function exampleStrip(): SafeHtml {
  * measurements, scan and avatar one step at a time (`is-stepped`, wardrobe.ts), so the shopper meets the avatar at the end.
  */
 function snapshotBlock(): SafeHtml {
-  return html`<div class="st-pane st-snap" data-pane="2" data-wear-live hidden>
-    <p class="st-stepname"><b>2</b> Scan your face</p>
+  return html`<div class="st-pane st-snap" data-pane="3" data-wear-live hidden>
+    <p class="st-stepname"><b>3</b> Scan your face</p>
     <p class="micro">Hold the phone at eye height and look into the camera. From the scan we take your face, hair and skin; with your measurements that becomes your avatar.</p>
     <div class="st-face" data-face-block hidden>
       <div class="st-face__actions">
@@ -343,22 +349,22 @@ function snapshotBlock(): SafeHtml {
     </div>
     <div class="st-face__actions">
       <button type="button" class="st-face__btn" data-wear-render disabled>Build my avatar</button>
-      <button type="button" class="st-tip__hide" data-step-go="1">Back to measurements</button>
+      <button type="button" class="st-tip__hide" data-step-go="2">Back to measurements</button>
     </div>
     <p class="st-face__status" aria-live="polite" data-wear-status></p>
     <p class="micro">Sent once to our render service to build it: a picture of the 3D figure and only your head from the scan. Nothing is stored there; the avatar is kept on this device. About 20 seconds.</p>
-    <p class="micro">No camera here, or rather not? <button type="button" class="st-tip__link" data-step-go="3">See the garments and your size without an avatar</button>.</p>
+    <p class="micro">No camera here, or rather not? <button type="button" class="st-tip__link" data-step-go="4">See the garments and your size without an avatar</button>.</p>
   </div>`;
 }
 
-/** Step 3, above the rail: what the shopper can do with the avatar once it is there. */
+/** Step 4, above the rail: what the shopper can do with the avatar once it is there. */
 function avatarBlock(): SafeHtml {
   return html`<div class="st-avatar" data-stepped-only>
-    <p class="st-stepname"><b>3</b> <span data-avatar-title>Your avatar</span></p>
+    <p class="st-stepname"><b>4</b> <span data-avatar-title>Your avatar</span></p>
     <p class="st-face__status" aria-live="polite" data-wear-status></p>
     <div class="st-face__actions">
       <button type="button" class="st-face__btn st-face__btn--ghost" data-snap-share hidden>Send or save</button>
-      <button type="button" class="st-tip__hide" data-step-go="1">Change measurements or face</button>
+      <button type="button" class="st-tip__hide" data-step-go="2">Change measurements or face</button>
       <button type="button" class="st-tip__hide" data-wear-forget hidden>Delete avatar</button>
     </div>
   </div>`;
@@ -675,7 +681,7 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
   <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
-  <p class="lead section-lead">Three steps, one at a time, the way a shopper would take them. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a real photo of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
+  <p class="lead section-lead">Four steps, one at a time, the way a shopper would take them. First who it is for, a woman or a man. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a real photo of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
   ${exampleStrip()}
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">

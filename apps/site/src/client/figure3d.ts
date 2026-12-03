@@ -169,15 +169,18 @@ export function initFigure3d(root: HTMLElement): void {
   );
   inputs.forEach((el) => el.addEventListener('input', () => root.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false'))));
   // Woman or man: another figure and other starting sizes. The avatar's photo follows (wardrobe.ts sends the family).
+  // It is the first step and a question: neither answer is marked until one is given.
   const familyButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-family]')];
+  let familyPicked = false;
   const showFamily = (): void => {
-    familyButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.family === family)));
+    familyButtons.forEach((b) => b.setAttribute('aria-pressed', String(familyPicked && b.dataset.family === family)));
     root.querySelectorAll<HTMLElement>('[data-preset-for]').forEach((el) => (el.hidden = el.dataset.presetFor !== family));
   };
   familyButtons.forEach((btn) =>
     btn.addEventListener('click', () => {
       const next = btn.dataset.family === 'male' ? 'male' : 'female';
-      if (next === family) return;
+      familyPicked = true;
+      if (next === family) return showFamily();
       family = next;
       showFamily();
       try {

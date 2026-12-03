@@ -58,6 +58,11 @@ export interface BodyShape {
   provenance: Readonly<Record<AnchorRing, 'table' | 'proportion'>>;
   /** Landmark levels that differ from the nominal ones (none for the female family). */
   levels?: Readonly<BodyLevels>;
+  /**
+   * Shoulder joint to wrist along the arm, cm, when it differs from the generator's own `NOMINAL_ARM_SHARE` × stature
+   * (a typed arm length, `BodyInput.armCm`). Upper arm and forearm keep their shares of it; the hand keeps its length.
+   */
+  armCm?: number;
 }
 
 export const FEMALE_ASPECT: Readonly<Record<AnchorRing, number>> = {

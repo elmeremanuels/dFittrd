@@ -31,6 +31,8 @@ export interface FigureBody {
   calf?: number;
   /** Upper-arm girth, relaxed (cm); absent: from the family's table at this chest. */
   upperArm?: number;
+  /** Arm length from the shoulder tip to the wrist, arm hanging (cm); absent: the generator's own arm. */
+  armCm?: number;
 }
 
 export interface FigureViewOptions {

@@ -2,11 +2,11 @@
 /**
  * Live "Render on my figure" for the status page (/status/), while the site is on Hostinger hosting (temporary,
  * docs/DEPLOY.md). A whitelisted proxy to fal.ai: the browser runs the steps and checks the result; this file only
- * holds the key, fixes the models and prompts, and counts calls. Pipeline v2 (docs/reports/claude/photo-real-finish-test.md):
- *   op "portrait" Nano Banana edit: the snapshot, a real photo of the shopper in the base layer, from the 3D figure (and the
- *                face crop, opt-in); the page keeps it on the device and puts each garment on it with "tryon".
- *   op "tryon"   FASHN try-on: the shop's garment (print 1:1) onto the visitor's 3D figure (a render from slider values).
- *   op "skin"    Nano Banana edit: real skin on arms, neck and legs, the same colour as the face; nothing else changes.
+ * holds the key, fixes the models and prompts, and counts calls. Avatar v3 (docs/reports/claude/photo-real-finish-test.md):
+ *   op "portrait" Nano Banana 2 edit: the avatar, one real photo of the shopper in a plain dress, from the 3D figure and the
+ *                head cut-out of the face scan; the page keeps it on the device and puts each garment on it with "tryon".
+ *   op "tryon"   Nano Banana 2 edit: the shop's garment, from its product photo, onto the avatar; her body stays as it is.
+ *   op "skin"    Nano Banana edit: real skin on arms, neck and legs (the earlier pipeline; the page no longer calls it).
  *   op "segment" BiRefNet: the person's outline, so the browser can check the body was not slimmed.
  * Never a photo of a body (AGENTS.md rule 1): "image" is the 3D figure or a result of these steps; "face" is checked to
  * be a small head crop. Requests go to fal with storage of inputs and outputs off (X-Fal-Store-IO: 0).
@@ -15,35 +15,53 @@
  *   <domain folder>/curtain-private/fal.key   (see infra/hostinger/fal.key.example)
  * Without it the endpoint answers {"ready": false, "reason": …} and the page keeps the button hidden.
  * Caps (cost), per call: CALL_DAY_CAP for the whole site per day, CALL_HOUR_CAP per visitor per hour.
- * A snapshot costs about 0.10 USD (two photos, three outlines), a garment on it about 0.08 USD; both are kept on the
+ * An avatar costs about 0.09 USD (one photo, two outlines), a garment on it about 0.08 USD; both are kept on the
  * visitor's device, so neither is made twice.
  */
 declare(strict_types=1);
 
-// A snapshot is 6 to 8 calls (two photos at once, their outlines), a garment 2 to 4. The day cap bounds the cost at
-// roughly 15 USD a day; the hour cap is one visitor's snapshot and a rail of garments, with retries.
-const CALL_DAY_CAP = 300;
-const CALL_HOUR_CAP = 45;
+// An avatar is 3 to 5 calls (the photo, its outline and the figure's; once more on a retry), a garment 2 to 4. The day
+// cap bounds the cost at roughly 20 USD a day; the hour cap is one visitor's avatar and a rail of garments four times over
+// (a full run is 15 calls; 45 an hour stopped the third garment of a third run in our own test, 3 Dec 2026).
+const CALL_DAY_CAP = 400;
+const CALL_HOUR_CAP = 90;
 const GARMENTS = [
-    'palm-babydoll' => 'one-pieces',
-    'coral-maxi' => 'one-pieces',
-    'paisley-tiered' => 'one-pieces',
-    'mirror-maxi' => 'one-pieces',
-    'wildflower-skirt' => 'bottoms',
-    'rose-palazzo' => 'bottoms',
+    'palm-babydoll' => 'dress',
+    'coral-maxi' => 'dress',
+    'paisley-tiered' => 'dress',
+    'mirror-maxi' => 'dress',
+    'wildflower-skirt' => 'skirt',
+    'rose-palazzo' => 'trousers',
 ];
-// The snapshot (op "portrait"): a real photo of the shopper in the base layer, from the 3D figure; garments go on it later.
+// The garment (op "tryon"), wording of 4 Dec 2026 (spikes/realism-v3): image 1 is the avatar, image 2 the shop's product
+// photo. The same model as the avatar keeps her body as it is; the try-on model used before enlarged the bust in one
+// dress and slimmed the body in another (hips 0.89 of the figure against 0.98 to 1.04 here).
+const WEAR_KEEP = 'Keep the woman of image 1 exactly as she is: her face, head, hair, skin, her body shape and width at the bust, waist and hips, '
+    . 'her pose with the arms slightly away from the body, bare feet, the plain cream backdrop, the framing and the light. The garment follows her '
+    . 'body as it is: do not slim her, do not enlarge or reshape her bust. Take nothing else from image 2: not the model, her pose, her jewellery, '
+    . 'bag, shoes or the background. One real photograph.';
+const WEAR_DRESS = 'Dress the woman in image 1 in the dress worn by the model in image 2: exactly that dress, with its exact print, colours, fabric, '
+    . 'cut, neckline, sleeves and length; it replaces her grey dress. ' . WEAR_KEEP;
+const WEAR_BOTTOM = 'Dress the woman in image 1 in the %s worn by the model in image 2: exactly that garment, with its exact print, colours, fabric, '
+    . 'cut and length, worn with a plain white fitted t-shirt tucked in; together they replace her grey dress. ' . WEAR_KEEP;
+// The avatar (op "portrait"): a real photo of the shopper in a plain dress, from the 3D figure; garments go on it later.
 // A covered base garment: with a real face, a fitted top and shorts were refused by the model's content check (3 Dec 2026);
 // a plain knee-length t-shirt dress passes and still shows the figure. The shop's garment replaces it in "tryon".
 const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
-// Wording of 3 Dec 2026: "use image 1 only for her face and hair" and the head's size, after the first snapshots came
-// out with the shopper's own collar and a head 15 to 25 % too large (measured: spikes/realism-v2/headratio.py).
-const PORTRAIT_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face and identity, her face shape and full cheeks, her smile, '
-    . 'her hair as in image 1 (%s); do not beautify or slim her face. Use image 1 only for her face and hair: ignore any clothing, hands or background in it. '
-    . 'Her head is upright, facing the camera, and small against her body like the head of the figure in image 2: her whole head is about one eighth of her height. '
-    . BASE . 'She stands exactly like the figure in image 2: same pose with arms slightly away from the body, same body shape and width, same proportions, '
-    . 'barefoot, plain cream studio backdrop with a soft floor, full body in frame from head to both feet. Real skin on her arms and legs with natural texture, '
-    . 'soft even light, one coherent photograph taken with one camera.';
+// Wording of 4 Dec 2026, from the bake-off of spikes/realism-v3 (docs/reports/claude/photo-real-finish-test.md): with
+// Nano Banana 2 the head cut-out and the figure give one coherent photograph, where the first Nano Banana copied the
+// cut-out in like a sticker. "Match the head of the figure" keeps the head from growing (measured 1.09 to 1.12 against
+// 1.10 to 1.17 without it); the page sets the rest to size.
+// The hair is pointed at, not described: the scan once read "chin-length wavy hair" for a bun, and the model followed the
+// words. %s is the scan's skin and eye words only.
+const PORTRAIT_FACE = 'A real full-length studio photograph of the woman in image 1: exactly her face, identity and skin (%s), not beautified, '
+    . 'and her hair exactly as in image 1: the same colour, the same fringe, the same length and worn the same way (hair tied up stays tied up). '
+    . 'Use image 1 only for her head. ' . BASE . 'She stands exactly like the figure in image 2: same pose with arms slightly away from the body, '
+    . 'the same body shape, width and proportions, the same framing with the full body in frame from head to both bare feet. '
+    . 'Her head is upright, facing the camera. Match the head of the figure in image 2 in size and position exactly: the same distance from chin to '
+    . 'crown, the same width; do not enlarge the head. Seamless plain cream studio backdrop: the wall and the floor are the same cream colour with no visible '
+    . 'line between them (do not copy the grey floor of image 2), only a soft shadow under her feet; soft even light. One coherent photograph taken '
+    . 'with one camera: the same light and skin on her face, neck, arms and legs, natural skin texture, do not slim her.';
 const PORTRAIT_TEXT = 'A real full-length studio photograph of a woman with %s. ' . BASE . 'She stands exactly like the figure in image 1: same pose with arms '
     . 'slightly away from the body, same body shape and width, same proportions, barefoot, plain cream studio backdrop with a soft floor, full body in frame '
     . 'from head to both feet. Natural skin texture, soft even light.';
@@ -83,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         : (!is_readable($keyFile) ? 'fal.key cannot be read (permissions)'
         : ($key === '' ? 'fal.key has no key line (still the placeholder?)'
         : (!function_exists('curl_init') ? 'PHP curl is off' : null))));
-    reply(200, $why === null ? ['ready' => true, 'v' => 2] : ['ready' => false, 'reason' => $why]);
+    reply(200, $why === null ? ['ready' => true, 'v' => 3] : ['ready' => false, 'reason' => $why]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405, ['error' => 'method']);
 if ($key === '') reply(503, ['error' => 'not configured']);
@@ -147,6 +165,17 @@ fclose($fh);
 
 @set_time_limit(120);
 
+/** The skin and eye words of the scan's description: everything before its first part about hair. */
+function skinWords(string $description): string
+{
+    $keep = [];
+    foreach (explode(', ', $description) as $part) {
+        if (str_contains($part, 'hair')) break;
+        $keep[] = $part;
+    }
+    return $keep ? implode(', ', $keep) : 'her natural skin tone';
+}
+
 /** One fal call; the first image (or mask) of the answer as a data URL, or null. */
 function fal(string $key, string $model, array $body, string $field = 'images'): ?string
 {
@@ -182,22 +211,25 @@ function fal(string $key, string $model, array $body, string $field = 'images'):
 if ($op === 'tryon') {
     $garmentFile = dirname(__DIR__) . '/img/tryon/' . $garment . '-garment.jpg';
     if (!is_readable($garmentFile)) reply(500, ['error' => 'garment file']);
-    $out = fal($key, 'fal-ai/fashn/tryon/v1.6', [
-        'model_image' => $image,
-        'garment_image' => 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($garmentFile)),
-        'category' => GARMENTS[$garment],
-        'mode' => 'quality',
-        'garment_photo_type' => 'model',
-        'num_samples' => 1,
+    $kind = GARMENTS[$garment];
+    $out = fal($key, 'fal-ai/nano-banana-2/edit', [
+        'prompt' => $kind === 'dress' ? WEAR_DRESS : sprintf(WEAR_BOTTOM, $kind),
+        'image_urls' => [$image, 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($garmentFile))],
+        'num_images' => 1,
+        'aspect_ratio' => '2:3',
+        'resolution' => '1K',
         'seed' => is_int($in['seed'] ?? null) && $in['seed'] >= 0 && $in['seed'] < 10000 ? $in['seed'] : 42,
         'output_format' => 'jpeg',
         'sync_mode' => true,
     ]);
+    if ($out === null && ($GLOBALS['falType'] ?? '') === 'content_policy_violation') reply(422, ['error' => 'refused']);
 } elseif ($op === 'portrait') {
-    $out = fal($key, 'fal-ai/nano-banana/edit', [
-        'prompt' => sprintf($face !== null ? PORTRAIT_FACE : PORTRAIT_TEXT, $description),
+    $out = fal($key, 'fal-ai/nano-banana-2/edit', [
+        'prompt' => $face !== null ? sprintf(PORTRAIT_FACE, skinWords($description)) : sprintf(PORTRAIT_TEXT, $description),
         'image_urls' => $face !== null ? [$face, $image] : [$image],
         'num_images' => 1,
+        'aspect_ratio' => '2:3',
+        'resolution' => '1K',
         'output_format' => 'jpeg',
         'sync_mode' => true,
     ]);

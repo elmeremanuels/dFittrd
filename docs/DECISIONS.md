@@ -262,3 +262,17 @@ Founder, 22 Nov 2026, answering the open questions on CUR-17.
    - Each garment type has its own default camera angle. For example, three-quarter for dresses and tops, and front or back where a garment's detail calls for it.
    - A merchant can override it per product later.
    - The shopper can always rotate.
+
+## D31 — The avatar: build first, then meet; a live face scan; arm length
+
+Founder, 3 Dec 2026, after the model comparison of `spikes/realism-v3` (report: `docs/reports/claude/photo-real-finish-test.md`, "Avatar v3").
+
+1. **Order: measurements, face scan, build, and only then the avatar.** The interface shows one step at a time. The 3D figure is the measuring tool for proportions; the shopper meets themselves at the end, and the garments come after that.
+2. **The face scan is required for the avatar, not for the size advice.** Without a camera or without a yes, the size advice and the figure work as before.
+3. **The scan is live, with the camera.** A file upload is not offered (it remains behind `?upload=1` for a demo on a device whose camera fails). A live scan also means nobody can send in a photo of someone else.
+4. **What leaves the device, and when:** after the shopper presses "Build my avatar", one picture of the 3D figure and one cut-out of the head (face and hair, everything else painted out). Terms of D19: not stored, not logged, not used for training. AGENTS.md rule 1 is unchanged: no body photo leaves the device.
+5. **One image model paints head and body in one photograph** (Nano Banana 2, Google, through fal.ai), and the same model puts the shop's garment on that photograph. The earlier route (a copied head, a separate try-on model) is replaced. Every result is still measured against the figure before it is shown.
+6. **Arm length is a typed measurement:** from the shoulder tip to the wrist, arm hanging (`BodyInput.armCm`). The default on the page is 0.34 × height; the figure's own arm was 0.355 × height, about 2.5 cm long at 168 cm, which the founder saw by eye.
+7. **Where this goes (founder's direction, not built):** the avatar is kept with the shopper's profile, and on a product page the shopper sees themselves in the garment as one of the product photos; the shop chooses its place in the row.
+
+For the lawyer, with the D19 text: the processor of the head cut-out is now Google (through fal.ai), fal publishes no data region, and BytePlus (ByteDance) was looked at and not used (no selectable EU region; 180 days of retention after a content-filter hit).

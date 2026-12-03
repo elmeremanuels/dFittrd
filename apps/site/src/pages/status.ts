@@ -141,8 +141,9 @@ const road: Checkpoint[] = [
     text: 'A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.',
     items: [
       { state: 'open', text: 'A personal figure from the shopper’s own short video, made on the phone wherever the phone can.' },
-      { state: 'now', text: 'A real photo of the shopper in the shop’s garment (snapshot, then try-on), checked for shape; in test on this page.' },
+      { state: 'now', text: 'A photo-real avatar of the shopper from a face scan, wearing the shop’s garment, checked for shape; in test on this page.' },
       { state: 'open', text: 'The size difference visible in that photo, from the 3D drape.' },
+      { state: 'open', text: 'On the product page: the shopper’s avatar wearing the garment as one of the product photos, kept with their profile; the shop chooses its place in the row.' },
       { state: 'open', text: 'The aim: fewer returns for size, and less shipping back and forth.' },
     ],
   },
@@ -205,7 +206,8 @@ interface Slider {
   value: number;
 }
 
-/** Defaults: AU 12 of the AU body chart (docs/research/au-size-chart.md), 168 cm, 39 cm shoulders. */
+/** Defaults: AU 12 of the AU body chart (docs/research/au-size-chart.md), 168 cm, 39 cm shoulders. Arm length: shoulder tip
+ * to wrist, 0.34 × height (the average for women; the figure's own arm was 0.355, about 2.5 cm longer at 168 cm). */
 const sliders: Slider[] = [
   { name: 'heightCm', label: 'Height', min: 150, max: 190, value: 168 },
   { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 46, value: 39 },
@@ -215,14 +217,16 @@ const sliders: Slider[] = [
   { name: 'thigh', label: 'Upper legs', min: 44, max: 80, value: 59.5 },
   { name: 'calf', label: 'Lower legs', min: 28, max: 48, value: 36 },
   { name: 'upperArm', label: 'Upper arms', min: 22, max: 44, value: 29 },
+  { name: 'armCm', label: 'Arm length', min: 48, max: 68, value: 57 },
 ];
 
 /** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders, and the
- * mannequin table's thigh and calf at that hip and upper arm at that chest (`shapeForBody` of @curtain/mannequin). */
+ * mannequin table's thigh and calf at that hip and upper arm at that chest (`shapeForBody` of @curtain/mannequin), and the
+ * arm length at that height. */
 const presets: { label: string; values: number[] }[] = [
-  { label: 'AU 8', values: [168, 39, 85, 67.5, 94, 53.5, 33.5, 26.5] },
-  { label: 'AU 12', values: [168, 39, 95, 77.5, 104, 59.5, 36, 29] },
-  { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38, 32.5] },
+  { label: 'AU 8', values: [168, 39, 85, 67.5, 94, 53.5, 33.5, 26.5, 57] },
+  { label: 'AU 12', values: [168, 39, 95, 77.5, 104, 59.5, 36, 29, 57] },
+  { label: 'AU 16', values: [168, 39, 105, 87.5, 114, 65.5, 38, 32.5, 57] },
 ];
 
 
@@ -236,10 +240,17 @@ function figureStudio(): SafeHtml {
       <figcaption><span class="tag tag--estimate">Photo-real estimate · AI</span> <span data-wear-caption></span></figcaption>
       <button type="button" class="st-chip st-studio__back" data-wear-back>Back to 3D</button>
     </figure>
+    <p class="st-studio__veil" aria-hidden="true" data-wear-veil>Building your avatar…</p>
     <p class="st-studio__fallback" data-figure-fallback hidden>This browser cannot draw the 3D figure (WebGL2 is off or missing). On a recent phone or computer it appears here.</p>
     <noscript><p class="st-studio__fallback">The 3D figure needs JavaScript.</p></noscript>
   </div>
-  <div class="st-studio__panel" role="group" aria-label="Body measurements">
+  <div class="st-studio__panel">
+    <ol class="st-steps" data-steps hidden aria-label="Steps to your avatar">
+      <li data-step-dot="1"><b>1</b> Measure</li>
+      <li data-step-dot="2"><b>2</b> Scan</li>
+      <li data-step-dot="3"><b>3</b> Avatar</li>
+    </ol>
+    <div class="st-pane" data-pane="1" role="group" aria-label="Body measurements">
     <p class="st-stepname"><b>1</b> Your measurements</p>
     <div class="st-presets" role="group" aria-label="Start from a size">
       ${presets.map((p) => html`<button type="button" class="st-chip" data-preset="${p.values.join(',')}" aria-pressed="${p.label === 'AU 12' ? 'true' : 'false'}">${p.label}</button>`)}
@@ -256,9 +267,16 @@ function figureStudio(): SafeHtml {
       <span class="st-range__head"><span class="st-range__label">Turn</span></span>
       <input type="range" name="turn" min="-180" max="180" step="1" value="0">
     </label>
-    <p class="micro">The figure is for proportions only: drawn in your browser from these numbers, not a photo or a scan of anyone.</p>
+    <p class="micro">The figure is for proportions only: drawn in your browser from these numbers, not a photo or a scan of anyone. Arm length is from the tip of the shoulder to the wrist bone, with the arm hanging.</p>
+    <div class="st-face__actions" data-stepped-only>
+      <button type="button" class="st-face__btn" data-step-go="2">Next: scan your face</button>
+    </div>
+    </div>
     ${snapshotBlock()}
+    <div class="st-pane" data-pane="3">
+    ${avatarBlock()}
     ${wardrobeRail()}
+    </div>
   </div>
 </div>`;
 }
@@ -266,8 +284,8 @@ function figureStudio(): SafeHtml {
 /** Files of the worked example (apps/site/.tryon/, not in git): the founder's wife, shown with her permission (3 Dec 2026). */
 const exampleSteps: { file: string; step: string; text: string; ai: boolean }[] = [
   { file: 'example-figure', step: '1', text: 'Measurements become a figure, for proportions only.', ai: false },
-  { file: 'example-snapshot', step: '2', text: 'One real photo with those proportions, from a face photo. Made once, kept on her phone.', ai: true },
-  { file: 'example-wear-1', step: '3', text: 'The shop’s garments on that photo, print for print.', ai: true },
+  { file: 'example-snapshot', step: '2', text: 'Her avatar: one real photo with those proportions, from a face scan. Made once, kept on her phone.', ai: true },
+  { file: 'example-wear-1', step: '3', text: 'The shop’s garments on her avatar, print for print.', ai: true },
   { file: 'example-wear-2', step: '', text: '', ai: true },
   { file: 'example-wear-3', step: '', text: '', ai: true },
 ];
@@ -290,53 +308,72 @@ function exampleStrip(): SafeHtml {
 }
 
 /**
- * "Your snapshot": one real photo of the shopper, made from the 3D figure's proportions with their face photo as the
- * reference (head only, sent once, after they add it here and press the button: D19). Kept on the device, and can be
- * sent on. Shown only where the render endpoint answers.
+ * Step 2, the face scan, and the button that builds the avatar: one real photo of the shopper, made from the 3D figure's
+ * proportions with the scan as the reference (head only, sent once, after they scan here and press the button: D19, D31).
+ * Kept on the device, and can be sent on. Shown only where the render endpoint answers; the page then walks through
+ * measurements, scan and avatar one step at a time (`is-stepped`, wardrobe.ts), so the shopper meets the avatar at the end.
  */
 function snapshotBlock(): SafeHtml {
-  return html`<div class="st-snap" data-wear-live hidden>
-    <p class="st-stepname"><b>2</b> Your snapshot</p>
-    <p class="micro">One real photo of you with the proportions of this figure, made once and kept on this device. Add a face photo as the reference, then make the snapshot.</p>
+  return html`<div class="st-pane st-snap" data-pane="2" data-wear-live hidden>
+    <p class="st-stepname"><b>2</b> Scan your face</p>
+    <p class="micro">Hold the phone at eye height and look into the camera. From the scan we take your face, hair and skin; with your measurements that becomes your avatar.</p>
     <div class="st-face" data-face-block hidden>
       <div class="st-face__actions">
-        <button type="button" class="st-face__btn st-face__btn--ghost" data-face-camera hidden>Take a photo</button>
-        <label class="st-face__btn st-face__btn--ghost"><input type="file" accept="image/*" data-face-input><span>Upload a photo</span></label>
-        <img class="st-face__preview" alt="Your face photo, on this device only" data-face-preview hidden>
+        <button type="button" class="st-face__btn st-face__btn--ghost" data-face-camera hidden>Scan my face</button>
+        <label class="st-face__btn st-face__btn--ghost" data-face-upload hidden><input type="file" accept="image/*" data-face-input><span>Upload a photo</span></label>
+        <img class="st-face__preview" alt="Your face scan, on this device only" data-face-preview hidden>
       </div>
       <p class="st-face__status" aria-live="polite" data-face-status></p>
     </div>
     <div class="st-face__actions">
-      <button type="button" class="st-face__btn" data-wear-render disabled>Make snapshot</button>
-      <button type="button" class="st-face__btn st-face__btn--ghost" data-snap-share hidden>Send or save</button>
-      <button type="button" class="st-tip__hide" data-wear-forget hidden>Delete snapshot</button>
+      <button type="button" class="st-face__btn" data-wear-render disabled>Build my avatar</button>
+      <button type="button" class="st-tip__hide" data-step-go="1">Back to measurements</button>
     </div>
     <p class="st-face__status" aria-live="polite" data-wear-status></p>
-    <p class="micro">Sent once to our render service to make the photo: a picture of the 3D figure and, if you added a face photo, only your head from it. Nothing is stored there; the snapshot is kept on this device. About 40 seconds, then a few seconds per garment.</p>
+    <p class="micro">Sent once to our render service to build it: a picture of the 3D figure and only your head from the scan. Nothing is stored there; the avatar is kept on this device. About 20 seconds.</p>
+    <p class="micro">No camera here, or rather not? <button type="button" class="st-tip__link" data-step-go="3">See the garments and your size without an avatar</button>.</p>
   </div>`;
 }
 
-/** "Put it on": a pilot shop's garments on the shopper's snapshot (live), or pre-made on the nearest size figure where there is no render endpoint. */
+/** Step 3, above the rail: what the shopper can do with the avatar once it is there. */
+function avatarBlock(): SafeHtml {
+  return html`<div class="st-avatar" data-stepped-only>
+    <p class="st-stepname"><b>3</b> <span data-avatar-title>Your avatar</span></p>
+    <p class="st-face__status" aria-live="polite" data-wear-status></p>
+    <div class="st-face__actions">
+      <button type="button" class="st-face__btn st-face__btn--ghost" data-snap-share hidden>Send or save</button>
+      <button type="button" class="st-tip__hide" data-step-go="1">Change measurements or face</button>
+      <button type="button" class="st-tip__hide" data-wear-forget hidden>Delete avatar</button>
+    </div>
+  </div>`;
+}
+
+/** "Put it on": a pilot shop's garments on the shopper's avatar (live), or pre-made on the nearest size figure where there is no render endpoint. */
 function wardrobeRail(): SafeHtml {
   return html`<div class="st-wear" data-wear data-sizes="${wardrobeSizes.join(',')}">
-    <p class="st-stepname"><b>3</b> Put it on</p>
-    <p class="micro">Six garments from a real shop’s rail. Tap one to put it on your snapshot; each is made once and kept on this device.</p>
+    <p class="st-stepname"><b data-rail-number>3</b> Put it on</p>
+    <div class="st-chat" data-assist>
+      <p class="st-tip__head"><span>Shopping assistant · example</span> <button type="button" class="st-tip__hide" data-assist-hide aria-expanded="true">Hide</button></p>
+      <div class="st-chat__body" data-assist-body>
+        <div class="st-chat__log" data-assist-log aria-live="polite"></div>
+        <div class="st-chat__asks" role="group" aria-label="Ask the assistant">
+          <button type="button" class="st-chip" data-assist-ask="size">What is my size?</button>
+          <button type="button" class="st-chip" data-assist-ask="colour">Which colours suit me?</button>
+          <button type="button" class="st-chip" data-assist-ask="more">Show me something else</button>
+        </div>
+      </div>
+    </div>
+    <p class="st-face__status" aria-live="polite" data-wear-note></p>
+    <p class="st-range__label">All six garments from a real shop’s rail</p>
     <div class="st-wear__grid" role="group" aria-label="Garments">
       ${wardrobe.map(
-        (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" data-sizes="${g.sizes.join('-')}" data-also="${g.alsoLike.id}" data-why="${g.alsoLike.why}" aria-pressed="false">
+        (g) => html`<button type="button" class="st-wear__item" data-wear-item="${g.id}" data-sizes="${g.sizes.join('-')}" data-also="${g.alsoLike.id}" data-why="${g.alsoLike.why}" data-colours="${g.colours}" data-suits="${g.suits.join(',')}" aria-pressed="false">
         <img src="/img/tryon/${g.id}-thumb.webp" alt="" width="240" height="360" loading="lazy" decoding="async">
         <span class="st-wear__name">${g.name}</span><span class="st-wear__kind">${g.kind}</span>
       </button>`,
       )}
     </div>
-    <p class="st-face__status" aria-live="polite" data-wear-note></p>
-    <div class="st-tip" data-wear-tip hidden>
-      <p class="st-tip__head"><span>Shopping assistant · example</span> <button type="button" class="st-tip__hide" data-tip-hide>Hide tips</button></p>
-      <div data-tip-body>
-        <p data-tip-size></p>
-        <p data-tip-also></p>
-      </div>
-    </div>
+    <p class="micro">Tap a garment to put it on your avatar; each is made once and kept on this device. The assistant is an example with fixed questions: it answers from your measurements, the shop’s size range and, after a face scan, your skin’s undertone. Nothing is sent for it.</p>
   </div>`;
 }
 
@@ -378,12 +415,12 @@ interface Workshop {
 }
 
 const workshop: Workshop[] = [
+  { tag: 'In test · on this page', title: 'An avatar from a face scan', text: 'Measurements, a short face scan, then one photo of you: face and body come from a single photograph, checked for shape before it is shown.' },
   { tag: 'Built · Shopify admin', title: 'A fabric form per product', text: 'Fibre content and stretch, typed once in the Curtain panel of the Shopify admin. Stretch decides whether a snug size still goes on.' },
   { tag: 'Built · off at shops for now', title: 'Skin tone as a slider', text: 'From light to deep, one smooth slider instead of a grid of swatches. The colour never leaves the phone.' },
   { tag: 'Built · off at shops for now', title: 'A hair picker', text: 'Ten hair types in four lengths, drawn by us, so the figure in the 3D view feels less like a mannequin.' },
   { tag: 'In development', title: 'A more lifelike body', text: 'A softer, more natural figure for the 3D view, built on the shopper’s own measurements, with better skin and studio light.' },
   { tag: 'In development', title: 'Scan versus tape measure', text: 'A kit that checks the optional camera scan against a real tape measure, so the accuracy is measured, not guessed.' },
-  { tag: 'Built · demo only', title: 'Each garment opens at its best angle', text: 'Each type of garment opens at the angle that shows it best. Small, but it is the first thing a shopper sees.' },
 ];
 
 interface Ask {
@@ -487,13 +524,12 @@ function returnsChart(): SafeHtml {
 </figure>`;
 }
 
-/** What the snapshot flow's checks measured on the worked example of section 05 (run of 3 Dec 2026; docs/reports/claude/photo-real-finish-test.md). */
+/** What the avatar flow's checks measured on the worked example of section 05 (run ex10 of 3 Dec 2026, offline measure of spikes/realism-v3; docs/reports/claude/photo-real-finish-test.md). */
 const checkRows: { what: string; waist: string; hip: string; head: string; verdict: string }[] = [
-  { what: 'Snapshot, first photo', waist: '119%', hip: '106%', head: '1.07×', verdict: 'Kept' },
-  { what: 'Snapshot, second photo', waist: '132%', hip: '113%', head: '1.33×', verdict: 'Not kept: head too large' },
-  { what: 'Coral bloom maxi on the snapshot', waist: '115%', hip: '137%', head: 'as the snapshot', verdict: 'Kept' },
-  { what: 'Mirror-work maxi on the snapshot', waist: '104%', hip: '100%', head: 'as the snapshot', verdict: 'Kept' },
-  { what: 'Palm print babydoll on the snapshot', waist: '104%', hip: '110%', head: 'as the snapshot', verdict: 'Kept' },
+  { what: 'Avatar', waist: '108%', hip: '95%', head: '1.11×', verdict: 'Kept' },
+  { what: 'Coral bloom maxi on the avatar', waist: '101%', hip: '99%', head: 'as the avatar', verdict: 'Kept' },
+  { what: 'Mirror-work maxi on the avatar', waist: '99%', hip: '98%', head: 'as the avatar', verdict: 'Kept' },
+  { what: 'Palm print babydoll on the avatar', waist: '102%', hip: '94%', head: 'as the avatar', verdict: 'Kept' },
 ];
 
 function checksTable(): SafeHtml {
@@ -504,9 +540,9 @@ function checksTable(): SafeHtml {
     <tbody>${checkRows.map((r) => html`<tr><th scope="row">${r.what}</th><td>${r.waist}</td><td>${r.hip}</td><td>${r.head}</td><td>${r.verdict}</td></tr>`)}</tbody>
   </table>
   <ul class="st-sources">
-    <li>Shape: the photo’s width at the waist and at the hips, measured from the neck down so hair cannot shift it. A snapshot must stay between 92% and 140% of the figure at the waist and 92% and 130% at the hips (it wears a loose dress); a garment may be wider than the body but not under 86% of it.</li>
-    <li>Head: pupils are about 6.3 cm apart in every adult, so their distance against the chin-to-floor length gives the head’s size. Two photos are made at once and the one closest to 1.0 is kept; if its head is still more than a tenth off, it is scaled to size on the device.</li>
-    <li>In an earlier comparison of image models, the ones that slimmed the body measured 64% to 76% at the hips; they were dropped.</li>
+    <li>Shape: the photo’s width at the waist and at the hips, measured from the neck down so hair cannot shift it. The avatar must be at least 92% of the figure at the waist and between 92% and 130% at the hips (it wears a loose dress, so it may be wider at the waist); a garment may be wider than the body but not under 92% of it. A photo outside these limits is made once more, and not shown if it fails again.</li>
+    <li>Head: pupils are about 6.3 cm apart in every adult, so their distance against the chin-to-floor length gives the head’s size. The image model draws heads a little large (1.09 to 1.17 in our runs); above 1.08 the head is set closer to size on the device.</li>
+    <li>Face and body come from one photograph by one image model, so the light on face, neck and limbs is the same. In our comparison of seven image models on 3 Dec 2026 the ones that slimmed the body or changed the face were dropped; a try-on model that measured 89% at the hips was replaced.</li>
   </ul>
 </div>`;
 }
@@ -622,17 +658,17 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
-  <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your photo, *their dress.*')}</h2></div></div>
-  <p class="lead section-lead">Three steps, the way a shopper would take them. Measurements make a figure, for proportions. One face photo turns that figure into a real photo of you, made once and kept on your phone. Then the shop’s garments go on that photo.</p>
+  <div class="section-head"><div><p class="kicker">05 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
+  <p class="lead section-lead">Three steps, one at a time, the way a shopper would take them. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a real photo of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
   ${exampleStrip()}
   ${figureStudio()}
   <aside class="st-info" aria-label="What this demo does and does not do yet">
     <p class="st-info__title">Where this demo stops, for now</p>
     <ul>
-      <li><strong>Face photo:</strong> only the reference for your snapshot (your face and hair); the 3D figure is for proportions and does not change with it.</li>
+      <li><strong>Face scan:</strong> taken live with the camera, and needed only for the avatar (your face and hair). The size advice works without it; the 3D figure is for proportions and does not change with it.</li>
       <li><strong>Your measurements:</strong> come from the sliders here; in the shop they come from the shopper’s answers or the optional camera scan.</li>
-      <li><strong>Snapshot and garments:</strong> AI-made estimates. They show look and print; the size advice comes from the measurements, never from a picture. The photo does not yet show the difference between two sizes.</li>
-      <li><strong>What is sent:</strong> nothing, unless you press “Make snapshot” or put a garment on your snapshot: then the picture of the 3D figure and only your head from the face photo, once, to our render service. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
+      <li><strong>Avatar and garments:</strong> AI-made estimates. They show look and print; the size advice comes from the measurements, never from a picture. The photo does not yet show the difference between two sizes.</li>
+      <li><strong>What is sent:</strong> nothing, unless you press “Build my avatar” or put a garment on your avatar: then the picture of the 3D figure and only your head from the scan, once, to our render service. Nothing is stored there; your pictures are kept on this device and you can delete them.</li>
     </ul>
   </aside>
   ${assistantNote()}
@@ -646,7 +682,7 @@ ${chapterBar()}
 
 <section class="section wrap st-section" id="finish" aria-labelledby="finish-h">
   <div class="section-head"><div><p class="kicker">07 · Checked photos · in development</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('A real photo, *measured before you see it.*')}</h2></div></div>
-  <p class="lead section-lead">An image model left alone flatters and invents: a slimmer waist, a bigger head, a shorter hem. So every photo in the snapshot flow is measured against the figure it was made from, and one that changed the shape is thrown away before anyone sees it.</p>
+  <p class="lead section-lead">An image model left alone flatters and invents: a slimmer waist, a bigger head, a shorter hem. So every photo of the avatar is measured against the figure it was made from, and one that changed the shape is thrown away before anyone sees it.</p>
   ${checksTable()}
   <h3 class="h3 st-finish__next">Next: the size itself in the photo</h3>
   <p class="lead section-lead">The try-on shows look and print, not yet the difference between a size 12 and a size 16; that comes from our 3D drape. In this test the same kind of checks keep that difference visible when the 3D view of a test dress is finished into a photo.</p>

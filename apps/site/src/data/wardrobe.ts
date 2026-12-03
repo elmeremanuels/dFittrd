@@ -15,15 +15,18 @@ export interface WardrobeItem {
   sizes: [number, number];
   /** The assistant example's "you may also like": another garment on this rail, and why (a plain fact, no sales talk). */
   alsoLike: { id: string; why: string };
+  /** For the assistant example: the garment's colours in plain words, and the skin undertones they tend to suit (a styling rule of thumb). */
+  colours: string;
+  suits: ('warm' | 'rosy' | 'olive')[];
 }
 
 export const wardrobe: WardrobeItem[] = [
-  { id: 'palm-babydoll', name: 'Palm print babydoll', kind: 'Dress', category: 'one-pieces', sizes: [8, 16], alsoLike: { id: 'paisley-tiered', why: 'the same short tiered shape, in a paisley print' } },
-  { id: 'coral-maxi', name: 'Coral bloom maxi', kind: 'Dress', category: 'one-pieces', sizes: [8, 14], alsoLike: { id: 'rose-palazzo', why: 'the same pinks, as wide trousers' } },
-  { id: 'paisley-tiered', name: 'Rose paisley tiered', kind: 'Dress', category: 'one-pieces', sizes: [8, 16], alsoLike: { id: 'palm-babydoll', why: 'the same short tiered shape, in a palm print' } },
-  { id: 'mirror-maxi', name: 'Mirror-work cotton maxi', kind: 'Dress', category: 'one-pieces', sizes: [8, 16], alsoLike: { id: 'coral-maxi', why: 'another long, light maxi' } },
-  { id: 'wildflower-skirt', name: 'Wildflower maxi skirt', kind: 'Skirt', category: 'bottoms', sizes: [8, 16], alsoLike: { id: 'coral-maxi', why: 'the same flowers, as a dress' } },
-  { id: 'rose-palazzo', name: 'Rose palazzo trousers', kind: 'Trousers', category: 'bottoms', sizes: [8, 16], alsoLike: { id: 'paisley-tiered', why: 'the same peach and rose tones, as a dress' } },
+  { id: 'palm-babydoll', name: 'Palm print babydoll', kind: 'Dress', category: 'one-pieces', sizes: [8, 16], alsoLike: { id: 'paisley-tiered', why: 'the same short tiered shape, in a paisley print' }, colours: 'aqua and soft green on cream', suits: ['rosy', 'olive'] },
+  { id: 'coral-maxi', name: 'Coral bloom maxi', kind: 'Dress', category: 'one-pieces', sizes: [8, 14], alsoLike: { id: 'rose-palazzo', why: 'the same pinks, as wide trousers' }, colours: 'coral and pink flowers', suits: ['warm'] },
+  { id: 'paisley-tiered', name: 'Rose paisley tiered', kind: 'Dress', category: 'one-pieces', sizes: [8, 16], alsoLike: { id: 'palm-babydoll', why: 'the same short tiered shape, in a palm print' }, colours: 'peach and cream paisley', suits: ['warm', 'olive'] },
+  { id: 'mirror-maxi', name: 'Mirror-work cotton maxi', kind: 'Dress', category: 'one-pieces', sizes: [8, 16], alsoLike: { id: 'coral-maxi', why: 'another long, light maxi' }, colours: 'white with soft blue', suits: ['rosy'] },
+  { id: 'wildflower-skirt', name: 'Wildflower maxi skirt', kind: 'Skirt', category: 'bottoms', sizes: [8, 16], alsoLike: { id: 'coral-maxi', why: 'the same flowers, as a dress' }, colours: 'deep red with pale flowers', suits: ['warm', 'olive'] },
+  { id: 'rose-palazzo', name: 'Rose palazzo trousers', kind: 'Trousers', category: 'bottoms', sizes: [8, 16], alsoLike: { id: 'paisley-tiered', why: 'the same peach and rose tones, as a dress' }, colours: 'blush and lavender', suits: ['rosy'] },
 ];
 
 /** The size figures the estimates were made on, in the order of the files' suffix (-0, -1, -2). */

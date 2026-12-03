@@ -40,7 +40,7 @@
  * - `upper_arm`: ANSUR measures the biceps flexed; the relaxed girth is an assumed 0.93 of it.
  */
 import { ellipseCircumference, ellipseFromCircumference, type AnchorRing } from '@curtain/anchors';
-import { buildMannequin, type BuildOptions, type Mannequin } from './model';
+import { buildMannequin, SHOULDER_TIP_ABOVE_JOINT, type BuildOptions, type Mannequin } from './model';
 import { BODY_SHAPES, BODY_SHAPE_IDS, FEMALE_ASPECT, type BodyFamily, type BodyLevels, type BodyShape, type BodyShapeId, type RingSpec } from './shapes';
 
 export const MALE_BODY_SHAPE_IDS = ['S', 'M', 'L', 'XL', 'XXL'] as const;
@@ -267,6 +267,12 @@ export interface BodyInput {
   calf?: number;
   /** Upper-arm girth, relaxed (cm). Absent: from the family's table at this chest girth. */
   upperArm?: number;
+  /**
+   * Arm length (cm): from the shoulder tip to the wrist bone, with the arm hanging. Absent: the generator's own arm
+   * (`NOMINAL_ARM_SHARE` of stature from the joint, which is about 0.355 × stature measured this way). Held within
+   * `BODY_INPUT_LIMITS.armShare` of stature.
+   */
+  armCm?: number;
 }
 
 const positive = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
@@ -291,9 +297,10 @@ const MIN_RATIO = 0.6;
  * typed chest, waist or hip girth is held between `girthRatio[0]` times the family's smallest size
  * and `girthRatio[1]` times its largest; a typed height between `heightCm`. Outside the table's
  * chest range the depth / width ratios, the stature (when no height is typed) and the crotch level
- * stay at the nearest table size: they are not extrapolated.
+ * stay at the nearest table size: they are not extrapolated. A typed arm length (shoulder tip to wrist) is held
+ * between `armShare` times the stature.
  */
-export const BODY_INPUT_LIMITS = { girthRatio: [0.7, 1.5], heightCm: [130, 220] } as const;
+export const BODY_INPUT_LIMITS = { girthRatio: [0.7, 1.5], heightCm: [130, 220], armShare: [0.29, 0.4] } as const;
 /** The arms stay at least this far (cm, along x) outside the torso at the chest, underbust and waist rings. */
 const ARM_CLEARANCE_CM = 0.5;
 const ARM_CLEARANCE_RINGS = ['chest', 'underbust', 'waist'] as const;
@@ -390,7 +397,10 @@ export function shapeForBody(input: BodyInput): BodyShape {
   const typedHeight = positive(input.heightCm);
   const statureCm = typedHeight === undefined ? byChestInTable(rows.map((s) => s.statureCm)) : clamp(typedHeight, BODY_INPUT_LIMITS.heightCm[0], BODY_INPUT_LIMITS.heightCm[1]);
   const levels: BodyLevels | undefined = base.levels && { ...base.levels, crotch: byChestInTable(rows.map((s) => s.levels?.crotch ?? 0.455)) };
-  const shape: BodyShape = { id: 'custom', family, statureCm, rings, provenance: base.provenance, ...(levels ? { levels } : {}) };
+  // A typed arm length is taped from the shoulder tip; the arm itself starts at its joint, a little lower.
+  const typedArmLength = positive(input.armCm);
+  const armCm = typedArmLength === undefined ? undefined : clamp(typedArmLength, BODY_INPUT_LIMITS.armShare[0] * statureCm, BODY_INPUT_LIMITS.armShare[1] * statureCm) - SHOULDER_TIP_ABOVE_JOINT * statureCm;
+  const shape: BodyShape = { id: 'custom', family, statureCm, rings, provenance: base.provenance, ...(levels ? { levels } : {}), ...(armCm === undefined ? {} : { armCm }) };
   // Arms: the shoulder joint moves 1 cm for every 2 cm of shoulder ring width and nothing else moves with it,
   // so a shoulder ring that is too narrow for this chest or waist is widened by exactly what the arms lack.
   const lack = ARM_CLEARANCE_CM - armClearanceCm(buildMannequin(shape));

@@ -480,6 +480,34 @@ describe('typed upper-arm girth', () => {
   });
 });
 
+describe('typed arm length', () => {
+  const body = { family: 'female', heightCm: 168, bust: 95, waist: 77.5, hip: 104 } as const;
+  const wristAlongArm = (m: ReturnType<typeof buildMannequin>): number => {
+    const { joint, axis } = m.arms.left;
+    const c = m.rings.find((r) => r.id === 'wrist')!.centre;
+    return (c[0] - joint[0]) * axis[0] + (c[1] - joint[1]) * axis[1] + (c[2] - joint[2]) * axis[2];
+  };
+
+  it('puts the wrist at the taped length from the shoulder tip, keeps the hand and leaves the rest of the body alone', () => {
+    const base = buildMannequin(shapeForBody(body));
+    expect(wristAlongArm(base)).toBeCloseTo(0.332 * 168, 6);
+    const short = buildMannequin(shapeForBody({ ...body, armCm: 57 }));
+    // shoulder tip to wrist 57 cm: the joint sits 0.023 × 168 cm below the tip
+    expect(wristAlongArm(short)).toBeCloseTo(57 - 0.023 * 168, 6);
+    expect(short.arms.left.upperArmCm / short.arms.left.forearmCm).toBeCloseTo(0.186 / 0.146, 9);
+    expect(short.arms.left.handCm).toBe(base.arms.left.handCm);
+    expect(short.arms.left.joint).toEqual(base.arms.left.joint);
+    for (const id of ['chest', 'waist', 'hip', 'thigh', 'upper_arm', 'wrist'] as const) expect(short.shape.rings[id]).toEqual(base.shape.rings[id]);
+    // no arm length typed: exactly as before
+    expect(shapeForBody(body).armCm).toBeUndefined();
+  });
+
+  it('is held inside the plausible range', () => {
+    expect(wristAlongArm(buildMannequin(shapeForBody({ ...body, armCm: 5 })))).toBeCloseTo((0.29 - 0.023) * 168, 6);
+    expect(wristAlongArm(buildMannequin(shapeForBody({ ...body, armCm: 500 })))).toBeCloseTo((0.4 - 0.023) * 168, 6);
+  });
+});
+
 describe('typed thigh and calf girths', () => {
   it('replace the table ring, move the knee between them, and leave the rest of the body alone', async () => {
     const { shapeForBody } = await import('./families');

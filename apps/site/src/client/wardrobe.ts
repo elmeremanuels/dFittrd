@@ -1,12 +1,13 @@
 /**
  * "Put it on" on the status page: a tap on a garment shows its photo-real estimate on the size figure nearest to the
  * sliders (pre-made pictures, /img/tryon/). Where the site runs its small render endpoint (Hostinger: /api/render.php,
- * infra/hostinger/), "Make snapshot" makes one real photo of the shopper from the 3D figure (base layer; with the head crop
+ * infra/hostinger/), "Build my avatar" makes one real photo of the shopper from the 3D figure (base layer; with the head crop
  * when "Use my face" is ticked, D19), checks the outline against the figure, and keeps it on this device; each garment is
  * then put on that photo by the shop's try-on and kept too, so nothing is made twice. The full face photo is never sent.
  * Without the endpoint the buttons stay hidden.
  */
 import type { FaceInPhoto } from './faceScan.ts';
+import { auOf, colourPicks, fits, greeting, morePicks, sizeLine, toneLine, toneOf, type AssistGarment, type Tone } from './assistant.ts';
 import { bandsOfMask, garmentKept, headScale, headWarpWeight, snapshotKept, type Bands } from './shape.ts';
 
 interface Body {
@@ -51,7 +52,7 @@ function whyNot(e: unknown, fallback: string): string {
   const m = String((e as Error)?.message);
   if (m === 'busy') return 'Many people are trying this right now. Try again in a little while.';
   if (m === 'balance') return 'The demo has used up its render budget for now. The example above shows what it makes.';
-  if (m === 'refused') return 'The photo service declined this picture. Try another face photo.';
+  if (m === 'refused') return 'The photo service declined this picture. Scan your face again.';
   return fallback;
 }
 
@@ -138,17 +139,25 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   const photo = root.querySelector<HTMLElement>('[data-wear-photo]');
   const img = root.querySelector<HTMLImageElement>('[data-wear-img]');
   const caption = root.querySelector<HTMLElement>('[data-wear-caption]');
-  const status = root.querySelector<HTMLElement>('[data-wear-status]');
+  // One status line per step (the face scan, the avatar): only the open step's line is on screen.
+  const statuses = [...root.querySelectorAll<HTMLElement>('[data-wear-status]')];
+  const veil = root.querySelector<HTMLElement>('[data-wear-veil]');
   const live = root.querySelector<HTMLElement>('[data-wear-live]');
   const render = root.querySelector<HTMLButtonElement>('[data-wear-render]');
   const share = root.querySelector<HTMLButtonElement>('[data-snap-share]');
-  if (!rail || !photo || !img || !caption || !status) return;
+  if (!rail || !photo || !img || !caption || statuses.length === 0) return;
   const sizes = (rail.dataset.sizes ?? '').split(',');
   const items = [...rail.querySelectorAll<HTMLButtonElement>('[data-wear-item]')];
   let chosen: string | null = null;
   let busy = false;
+  /** The skin's undertone, once the avatar's store is read (below). */
+  let skinTone: () => Tone | null = () => null;
   const say = (t: string): void => {
-    status.textContent = t;
+    for (const el of statuses) el.textContent = t;
+  };
+  /** What the stage says while the avatar is built (the figure is covered then: the shopper meets the avatar at the end). */
+  const sayVeil = (t: string): void => {
+    if (veil) veil.textContent = t;
   };
 
   const show = (src: string, text: string, alt: string): void => {
@@ -164,7 +173,6 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     photo.hidden = true;
     root.classList.remove('is-photo');
     if (share) share.hidden = true;
-    if (tip) tip.hidden = true;
     items.forEach((b) => b.setAttribute('aria-pressed', 'false'));
     chosen = null;
   };
@@ -177,11 +185,13 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     if (!keepStatus) say('');
   };
 
-  // The shopping assistant, as an example: plain sentences from the sliders and the shop's size range, and one
-  // "you may also like" from this rail with the reason. Text only; "Hide tips" is remembered on this device.
-  const tip = rail.querySelector<HTMLElement>('[data-wear-tip]');
-  const tipBody = tip?.querySelector<HTMLElement>('[data-tip-body]');
-  const tipHide = tip?.querySelector<HTMLButtonElement>('[data-tip-hide]');
+  // The shopping assistant, as an example (rules in assistant.ts): a small chat above the garments with three fixed
+  // questions. It keeps only the last exchange on screen, never opens by itself over anything, and "Hide" is remembered
+  // on this device. Its suggestions are buttons that put the garment on.
+  const assist = rail.querySelector<HTMLElement>('[data-assist]');
+  const assistBody = assist?.querySelector<HTMLElement>('[data-assist-body]');
+  const assistLog = assist?.querySelector<HTMLElement>('[data-assist-log]');
+  const assistHide = assist?.querySelector<HTMLButtonElement>('[data-assist-hide]');
   const TIP_KEY = 'curtain.site.tips.hidden';
   let tipsHidden = false;
   try {
@@ -189,14 +199,14 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   } catch {
     /* private mode */
   }
-  const syncTipToggle = (): void => {
-    if (tipBody) tipBody.hidden = tipsHidden;
-    if (tipHide) {
-      tipHide.textContent = tipsHidden ? 'Show tips' : 'Hide tips';
-      tipHide.setAttribute('aria-expanded', String(!tipsHidden));
+  const syncAssist = (): void => {
+    if (assistBody) assistBody.hidden = tipsHidden;
+    if (assistHide) {
+      assistHide.textContent = tipsHidden ? 'Show' : 'Hide';
+      assistHide.setAttribute('aria-expanded', String(!tipsHidden));
     }
   };
-  tipHide?.addEventListener('click', () => {
+  assistHide?.addEventListener('click', () => {
     tipsHidden = !tipsHidden;
     try {
       if (tipsHidden) localStorage.setItem(TIP_KEY, '1');
@@ -204,51 +214,108 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     } catch {
       /* private mode */
     }
-    syncTipToggle();
+    syncAssist();
   });
-  const showTip = (btn: HTMLButtonElement): void => {
-    if (!tip) return;
-    const [min, max] = (btn.dataset.sizes ?? '8-16').split('-').map(Number) as [number, number];
-    const b = host.read();
-    const steps = (((b.bust ?? 95) - 85) + ((b.waist ?? 77.5) - 67.5) + ((b.hip ?? 104) - 94)) / 3 / 5;
-    const au = Math.max(6, Math.min(26, 8 + 2 * Math.round(steps)));
-    const kind = (btn.querySelector('.st-wear__kind')?.textContent ?? 'item').toLowerCase();
-    const sizeLine = tip.querySelector<HTMLElement>('[data-tip-size]');
-    const alsoLine = tip.querySelector<HTMLElement>('[data-tip-also]');
-    const also = items.find((x) => x.dataset.wearItem === btn.dataset.also);
-    const alsoName = also?.querySelector('.st-wear__name')?.textContent ?? '';
-    if (sizeLine)
-      sizeLine.textContent =
-        au > max
-          ? `Your sliders are closest to AU ${au}. This ${kind} goes up to AU ${max}, so it would be tight on you; the shop’s other pieces go up to AU 16.`
-          : au < min
-            ? `Your sliders are closest to AU ${au}. This ${kind} starts at AU ${min}: pick ${min}, it will have some room.`
-            : `Your sliders are closest to AU ${au}. This ${kind} comes in AU ${min} to ${max}: pick ${au}.`;
-    if (alsoLine) {
-      alsoLine.textContent = '';
-      if (also && alsoName) {
-        const go = document.createElement('button');
-        go.type = 'button';
-        go.className = 'st-tip__link';
-        go.textContent = alsoName;
-        go.addEventListener('click', () => also.click());
-        alsoLine.append('You may also like the ', go, `: ${btn.dataset.why ?? ''}.`);
-      }
-    }
-    tip.hidden = false;
-    syncTipToggle();
+  const garments: AssistGarment[] = items.map((b) => {
+    const [min, max] = (b.dataset.sizes ?? '8-16').split('-').map(Number) as [number, number];
+    return {
+      id: b.dataset.wearItem ?? '',
+      name: b.querySelector('.st-wear__name')?.textContent ?? '',
+      kind: (b.querySelector('.st-wear__kind')?.textContent ?? 'item').toLowerCase(),
+      min,
+      max,
+      colours: b.dataset.colours ?? '',
+      suits: (b.dataset.suits ?? '').split(',').filter(Boolean) as Tone[],
+      also: b.dataset.also ?? '',
+      why: b.dataset.why ?? '',
+    };
+  });
+  /** Garments the shopper tapped in this visit: "Show me something else" leaves them out. */
+  const tried = new Set<string>();
+  const bubble = (who: 'bot' | 'me', ...parts: (string | Node)[]): HTMLElement => {
+    const el = document.createElement('div');
+    el.className = `st-chat__msg st-chat__msg--${who}`;
+    el.append(...parts);
+    return el;
   };
+  /** Suggestions as buttons: a tap puts the garment on (the same as its tile below). */
+  const picks = (list: AssistGarment[]): HTMLElement => {
+    const row = document.createElement('div');
+    row.className = 'st-chat__picks';
+    for (const g of list) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'st-chat__pick';
+      const im = document.createElement('img');
+      im.src = `/img/tryon/${g.id}-thumb.webp`;
+      im.alt = '';
+      im.width = 40;
+      im.height = 60;
+      b.append(im, g.name);
+      b.addEventListener('click', () => items.find((x) => x.dataset.wearItem === g.id)?.click());
+      row.append(b);
+    }
+    return row;
+  };
+  const answer = (question: string | null, ...replies: HTMLElement[]): void => {
+    assistLog?.replaceChildren(...(question ? [bubble('me', question)] : []), ...replies);
+  };
+  const au = (): number => auOf(host.read());
+  const colourReply = (): HTMLElement => {
+    const tone = skinTone();
+    if (tone) return bubble('bot', toneLine(tone) + ' From this rail:', picks(colourPicks(tone, au(), garments)));
+    const inSize = garments.filter((g) => fits(au(), g)).slice(0, 3);
+    return bubble('bot', 'For colours I need your face scan (step 2): it reads your skin’s undertone on your phone. Until then, these come in your size:', picks(inSize));
+  };
+  const greet = (): void => {
+    if (!assistLog) return;
+    answer(null, bubble('bot', greeting(au(), garments)), ...(skinTone() ? [colourReply()] : []));
+  };
+  assist?.querySelectorAll<HTMLButtonElement>('[data-assist-ask]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const q = btn.textContent ?? '';
+      const b = host.read();
+      if (btn.dataset.assistAsk === 'size') {
+        const mine = chosen ? garments.find((g) => g.id === chosen) : null;
+        const inIt = mine ? ` The ${mine.name}: ${sizeLine(au(), mine).replace(/^You are closest to AU \d+\. /, '')}` : ' Tap a garment for the size to pick in it.';
+        answer(q, bubble('bot', `Chest ${b.bust} cm, waist ${b.waist} cm and hips ${b.hip} cm sit closest to AU ${au()} on this shop’s chart.${inIt}`));
+      } else if (btn.dataset.assistAsk === 'colour') answer(q, colourReply());
+      else {
+        const more = morePicks(au(), garments, tried);
+        answer(q, more.length ? bubble('bot', 'In your size, and not tried yet:', picks(more)) : bubble('bot', 'You have tried everything on this rail that comes in your size.'));
+      }
+    }),
+  );
+  /** A garment was tapped: the size to pick in it, whether its colours suit, and one more like it. */
+  const adviseOn = (id: string): void => {
+    const g = garments.find((x) => x.id === id);
+    if (!g || !assistLog) return;
+    tried.add(id);
+    const tone = skinTone();
+    const also = garments.find((x) => x.id === g.also);
+    const suit = tone && g.suits.includes(tone) ? ` Its colours (${g.colours}) tend to suit your ${tone} undertone.` : '';
+    answer(null, bubble('bot', `The ${g.name}. ${sizeLine(au(), g)}${suit}`), ...(also ? [bubble('bot', `You may also like this: ${g.why}.`, picks([also]))] : []));
+  };
+  syncAssist();
 
   // The snapshot: one real photo of the shopper made from the 3D figure (and the face crop, opt-in), kept on this device,
   // so it is made once; each garment is then put on that photo (one try-on call) and kept too.
-  const SNAP_KEY = 'curtain.site.snapshot.v2';
-  const WEAR_KEY = 'curtain.site.snapwear.v1.';
+  const SNAP_KEY = 'curtain.site.avatar.v1';
+  const WEAR_KEY = 'curtain.site.avatarwear.v1.';
+  // Pictures of the earlier snapshot flow (before 4 Dec 2026) are not shown any more: removed from the device.
+  try {
+    for (const k of Object.keys(localStorage)) if (k === 'curtain.site.snapshot.v2' || k.startsWith('curtain.site.snapwear.v1.')) localStorage.removeItem(k);
+  } catch {
+    /* private mode */
+  }
   interface Snap {
     id: string;
     image: string;
     body: string;
     /** The 3D figure's waist and hip widths the snapshot was checked against; garments on it are checked against them too. */
     ref: Bands;
+    /** The skin's undertone from the scan the avatar was built from, for the assistant's colour tips. */
+    tone?: Tone | null;
   }
   const store = {
     get<T>(k: string): T | null {
@@ -275,6 +342,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     },
   };
   let snap = store.get<Snap>(SNAP_KEY);
+  skinTone = () => toneOf(host.look()?.description) ?? snap?.tone ?? null;
   let liveReady = false;
   const bodyKey = (): string => JSON.stringify(host.read());
   const nameOf = (id: string): string => items.find((b) => b.dataset.wearItem === id)?.querySelector('.st-wear__name')?.textContent ?? 'the garment';
@@ -287,10 +355,44 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   const syncSnap = (): void => {
     if (forget) forget.hidden = !snap;
     if (!render) return;
-    render.textContent = snap ? 'Make a new snapshot' : 'Make snapshot';
-    // The face photo is the snapshot's reference: no photo, no snapshot.
+    render.textContent = snap ? 'Build a new avatar' : 'Build my avatar';
+    // The face scan is the avatar's reference: no scan, no avatar.
     render.disabled = busy || !liveReady || !host.look()?.headJpeg;
   };
+
+  // With the live route the panel is a walk in three steps (founder, 3 Dec 2026: build first, then meet): measurements,
+  // the face scan, and only then the avatar with the garments. Steps 1 and 2 show the figure; step 3 the avatar.
+  const dots = [...root.querySelectorAll<HTMLElement>('[data-step-dot]')];
+  const avatarTitle = root.querySelector<HTMLElement>('[data-avatar-title]');
+  const AVATAR_CAPTION = 'your avatar: a real photo with the proportions of your figure';
+  const goStep = (n: 1 | 2 | 3): void => {
+    root.dataset.step = String(n);
+    for (const li of dots) {
+      const k = Number(li.dataset.stepDot);
+      li.classList.toggle('is-on', k === n);
+      li.classList.toggle('is-done', k < n);
+      if (k === n) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    }
+    back();
+    sayRail('');
+    if (n !== 3) return;
+    greet();
+    if (avatarTitle) avatarTitle.textContent = snap ? 'Meet your avatar' : 'Your size';
+    if (snap) {
+      const other = snap.body !== bodyKey() ? ' (made with other measurements)' : '';
+      show(snap.image, AVATAR_CAPTION + other, 'Your avatar, photo-real estimate');
+      say('It is kept on this device. Tap a garment below to put it on.');
+    } else say('No avatar yet. Tap a garment for your size; to see it on you, scan your face first (step 2).');
+  };
+  root.querySelectorAll<HTMLButtonElement>('[data-step-go]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      if (busy) return;
+      goStep(Number(btn.dataset.stepGo) as 1 | 2 | 3);
+      // The next step starts at its top: on a phone the panel sits under the stage.
+      root.querySelector<HTMLElement>(`[data-pane="${btn.dataset.stepGo}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }),
+  );
 
   // "Send or save": the picture on screen as a JPEG with a small "AI estimate" label burnt in (AGENTS.md rule 3), through
   // the phone's share sheet where there is one, else as a download.
@@ -313,10 +415,10 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.92));
     c.width = 0;
     if (!blob) return;
-    const file = new File([blob], 'curtain-snapshot.jpg', { type: 'image/jpeg' });
+    const file = new File([blob], 'curtain-avatar.jpg', { type: 'image/jpeg' });
     try {
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'My snapshot' });
+        await navigator.share({ files: [file], title: 'My avatar' });
         return;
       }
     } catch {
@@ -325,7 +427,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'curtain-snapshot.jpg';
+    a.download = 'curtain-avatar.jpg';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   });
@@ -334,8 +436,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     if (!snap) return;
     const mine = snap;
     const cached = store.get<string>(WEAR_KEY + mine.id + '.' + garment);
-    const other = mine.body !== bodyKey() ? ' (made with other measurements: make a new snapshot to follow the sliders)' : '';
-    const caption = `your snapshot in the ${nameOf(garment)}${other}`;
+    const other = mine.body !== bodyKey() ? ' (made with other measurements: build a new avatar to follow the sliders)' : '';
+    const caption = `your avatar in the ${nameOf(garment)}${other}`;
     if (cached) {
       show(cached, caption, `You in the ${nameOf(garment)}, photo-real estimate`);
       sayRail('');
@@ -344,7 +446,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     busy = true;
     syncSnap();
     root.classList.add('is-rendering');
-    sayRail(`Putting the ${nameOf(garment)} on your snapshot…`);
+    sayRail(`Putting the ${nameOf(garment)} on your avatar…`);
     try {
       // The try-on may not make the body narrower than the figure: one more try with another seed, else nothing is shown.
       let worn: string | null = null;
@@ -374,13 +476,13 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   items.forEach((btn) =>
     btn.addEventListener('click', () => {
       if (busy) return;
-      showTip(btn);
       chosen = btn.dataset.wearItem ?? null;
+      if (chosen) adviseOn(chosen);
       items.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       if (!chosen) return;
       if (snap && liveReady) void wearOnSnapshot(chosen);
       // With the live route the stage shows only the figure or the shopper's own pictures: a garment needs the snapshot first.
-      else if (liveReady) sayRail('Make your snapshot first (step 2), then tap a garment to put it on.');
+      else if (liveReady) sayRail('To see it on you, build your avatar first (steps 1 and 2).');
       else showPreset(chosen);
     }),
   );
@@ -391,6 +493,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     }),
   );
 
+  greet();
   if (!live || !render) return;
   // The live route exists only where the endpoint answers (Hostinger with a key in place).
   fetch(`${RENDER_URL}?ping=1`, { cache: 'no-store' })
@@ -400,6 +503,11 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       live.hidden = false;
       liveReady = true;
       syncSnap();
+      const steps = root.querySelector<HTMLElement>('[data-steps]');
+      if (steps) steps.hidden = false;
+      root.classList.add('is-stepped');
+      // Someone who built an avatar before meets it again at once; everyone else starts at the measurements.
+      goStep(snap ? 3 : 1);
     })
     .catch(() => undefined);
 
@@ -415,8 +523,8 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     store.clearWear();
     snap = null;
     syncSnap();
-    back();
-    say('Your snapshot and its pictures are deleted from this device.');
+    goStep(1);
+    say('Your avatar and its pictures are deleted from this device.');
   });
 
   render.addEventListener('click', async () => {
@@ -424,14 +532,18 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     if (busy || !face) return;
     busy = true;
     syncSnap();
-    root.classList.add('is-rendering');
+    sayVeil('Reading your measurements and your face…');
+    root.classList.add('is-rendering', 'is-building');
     const description = host.look()?.description ?? '';
     try {
       const figure = host.snapshot();
-      say('Making a real photo of you with the proportions of your figure… about 40 seconds.');
-      // Two photos at once and the figure's outline; the one closest to the figure is kept.
-      const attempt = (): Promise<string | Error> => step({ op: 'portrait', image: figure, description, face }).catch((e: Error) => e);
-      const [figureMask, ...first] = await Promise.all([step({ op: 'segment', image: figure }), attempt(), attempt()]);
+      say('Building your avatar: a real photo of you with the proportions of your figure… about 20 seconds.');
+      setTimeout(() => {
+        if (busy) sayVeil('Building your avatar…');
+      }, 1800);
+      // One photo and the figure's outline at the same time. The photo is shown only when it kept the figure's shape.
+      const attempt = (): Promise<string> => step({ op: 'portrait', image: figure, description, face });
+      const [figureMask, first] = await Promise.all([step({ op: 'segment', image: figure }), attempt().catch((e: Error) => e)]);
       const ref = await bandsOf(figureMask);
       if (!ref) throw new Error('figure');
       const stature = host.read().heightCm ?? 168;
@@ -442,50 +554,39 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
         im: HTMLImageElement;
         face: FaceInPhoto | null;
       }
-      /** The photos that kept the figure's shape, each with its head's size against the body (1 = in proportion). */
-      const judge = async (photos: (string | Error)[]): Promise<Scored[]> => {
-        const real = photos.filter((x): x is string => typeof x === 'string');
-        if (!real.length) throw photos[0] instanceof Error ? photos[0] : new Error('render');
+      /** The photo with its head's size against the body (1 = in proportion), or null when it did not keep the figure's shape. */
+      const judge = async (image: string): Promise<Scored | null> => {
         say('Checking your shape and proportions…');
-        const scored = await Promise.all(
-          real.map(async (image): Promise<Scored | null> => {
-            const b = await bandsOf(await step({ op: 'segment', image }));
-            if (!b || !snapshotKept(ref, b)) return null;
-            const im = await loadImage(image);
-            const f = await faceMetrics(im).catch(() => null);
-            return { image, im, face: f, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1.5 };
-          }),
-        );
-        return scored.filter((x): x is Scored => !!x);
+        sayVeil('Checking your shape and proportions…');
+        const b = await bandsOf(await step({ op: 'segment', image }));
+        if (!b || !snapshotKept(ref, b)) return null;
+        const im = await loadImage(image);
+        const f = await faceMetrics(im).catch(() => null);
+        return { image, im, face: f, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1 };
       };
-      // Kept: the photo whose head is closest to in proportion; if none kept the shape, one more try.
-      let kept = await judge(first);
-      if (!kept.length) {
-        say('One more try…');
-        kept = await judge([await attempt()]).catch(() => []);
-      }
-      const best = kept.sort((a, b) => Math.abs(a.head - 1) - Math.abs(b.head - 1))[0];
-      // Then the head is set to size: scaled about the chin when it is more than a tenth off (it usually is too large).
-      if (best?.face && (best.head > 1.1 || best.head < 0.9)) best.image = shrinkHead(best.im, best.face, Math.min(1.15, Math.max(0.7, 1.03 / best.head)));
+      let best = typeof first === 'string' ? await judge(first) : null;
       if (!best) {
-        say('The photos did not keep your shape, so none is shown. Press the button to try again.');
+        // Not kept (or the service failed once): one more try, then stop.
+        say('One more try…');
+        sayVeil('One more try…');
+        best = await judge(await attempt());
+      }
+      // The model draws the head a little large (measured 1.09 to 1.17 on 4 Dec 2026): set to size about the chin, gently.
+      if (best?.face && best.head > 1.08) best.image = shrinkHead(best.im, best.face, Math.max(0.86, 1.04 / best.head));
+      if (!best) {
+        say('The photo did not keep your shape, so it is not shown. Press the button to try again.');
         return;
       }
       store.clearWear();
-      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref };
+      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description) };
       store.set(SNAP_KEY, snap);
-      show(best.image, 'your snapshot: a real photo with the proportions of your figure', 'Your snapshot, photo-real estimate');
-      say('Your snapshot is ready and kept on this device. Tap a garment below to put it on.');
-      if (chosen) {
-        busy = false;
-        await wearOnSnapshot(chosen);
-      }
+      goStep(3);
     } catch (e) {
-      say(whyNot(e, 'The snapshot did not work this time. Try again later.'));
+      say(whyNot(e, 'Your avatar could not be built this time. Try again later.'));
     } finally {
       busy = false;
       syncSnap();
-      root.classList.remove('is-rendering');
+      root.classList.remove('is-rendering', 'is-building');
     }
   });
 }

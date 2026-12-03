@@ -116,3 +116,56 @@ prevents that, an upload does not). Cost: a snapshot about 0.10 USD, a garment a
   third of the change), with a slider on the page. The realistic body fits it within 0.01 cm.
 - The checks are unit-tested (`apps/site/src/client/shape.test.ts`); the site has a `test` script.
 - A checkout without `apps/site/.tryon/` builds (the link check skips those pictures and the example strip is left out).
+
+## Avatar v3: one photograph instead of a pasted head (3 Dec 2026)
+
+The founder's verdict on v17: the head still looked pasted on and did not quite match the body. Cause: the first Nano
+Banana copied the pixels of the head cut-out (phone light) onto a generated body. Harness: `spikes/realism-v3/`. Test
+person: the founder's wife (with her permission; pictures stay outside git), on the AU 16 figure.
+
+**What was compared** (all through fal.ai, reference-image editing, the head cut-out plus the 3D figure):
+- Nano Banana 2 (`fal-ai/nano-banana-2/edit`): one coherent photograph, face and hair kept, body kept. Four of four runs
+  coherent. **Chosen by the founder.** About 0.08 USD and 10 to 15 seconds per image at 1K.
+- Nano Banana Pro: the best studio portrait, also good; about twice the price.
+- Seedream 5 Pro and FLUX.2 pro: slimmed or beautified the face. Seedream 4.5 and FLUX.2: changed framing or pose.
+- Qwen Image Edit Plus: broken output with these settings.
+- Three head views (front and both sides) as input made it worse in both image orders: the figure was ignored or the
+  likeness was lost. The side views in this test were model-made, so real ones may differ; the page sends one front cut-out.
+- A hair description in words overrules the picture (the scan said "chin-length wavy hair" and the bun disappeared), so
+  the prompt takes the hair from the image and only the skin words from the scan.
+- Garments: FASHN enlarged the bust (coral dress) and slimmed the body (hips 0.89 of the figure). Nano Banana 2 with the
+  avatar and the shop's product photo keeps face and body; it once copied the product model's jewellery, so the prompt
+  now forbids that.
+
+**New measures** (`measure.py`): likeness (mean difference of facial landmark proportions against the scan) and skin
+seam (colour difference, ΔE on a and b, between cheeks, neck and lower legs). The seam between face and neck was about
+10 in v17 and 3.5 to 7 with the new route.
+
+**The run on the page** (ex10, in a real browser against the PHP proxy; waist / hip against the figure, head scale):
+avatar 1.08 / 0.95, head 1.11; coral 1.01 / 0.99; mirror 0.99 / 0.98; palm 1.02 / 0.94; paisley 1.03 / 0.97;
+wildflower skirt 0.96 / 0.91; palazzo 1.01 / 0.97. All seven were accepted on the first try by the checks on the device.
+The skirt measures 0.91 at the hips offline and passed the device's check (limit 0.92): the two measure on different
+mask sizes, so a garment that close to the limit can go either way.
+
+**Changes that followed**
+- Limits: the avatar must be at least 0.92 at the waist (no upper limit: a loose dress, or an arm against the body,
+  widens the outline) and 0.92 to 1.3 at the hips; a garment at least 0.92 at both.
+- Head: the model draws it 1.09 to 1.17; above 1.08 the device sets it towards 1.04 (`shrinkHead`). The offline measure
+  of the result stayed at 1.09 to 1.11, higher than the target; not yet looked into. The founder judged both sizes good.
+- Backdrop: one run copied the grey floor of the 3D figure; the prompt now asks for a seamless cream backdrop.
+- Arm length (D31): typed, shoulder tip to wrist. The figure's arm was 0.355 × height against an average of about
+  0.34 for women (ANSUR II, quoted from memory, not re-read at source).
+- The interface walks one step at a time (measurements, scan, avatar with garments); a returning shopper lands on the avatar.
+- The shopping assistant example is a small chat above the garments (`apps/site/src/client/assistant.ts`, unit-tested):
+  three fixed questions, answers from the measurements, the shop's size range and the scan's skin undertone; its
+  suggestions are buttons that put the garment on. No model call, nothing sent; "Hide" is remembered on the device.
+- Caps of the proxy: 400 calls a day, 90 per visitor per hour (a full run is 15 calls).
+
+**Not done from the plan:** head replacement on a Z-Image body (approach 2), a personal model per shopper (3), a video
+model for turning (4), the 3D head look test, the head-turn scan (three views did not help, see above). Not tested: the
+camera on a real phone, and the new version on curtain.fit.
+
+**BytePlus:** Seedream is also on fal; BytePlus adds Seedream 5.5 and about a third lower price, with no selectable EU
+region and 180 days of retention after a filter hit. Not used.
+
+Cost of this comparison: about 7 USD at fal.ai.

@@ -38,11 +38,12 @@ describe('shape check (waist and hips, anchored on the neck)', () => {
     expect(snapshotKept(bald, hair)).toBe(true);
   });
 
-  it('refuses a slimmed body and a bulked-up one, for the snapshot', () => {
+  it('refuses a slimmed body and bulked-up hips, for the avatar', () => {
     const ref = bands(figure())!;
     expect(snapshotKept(ref, bands(figure({ waist: 46, hip: 62 })))).toBe(false);
     expect(snapshotKept(ref, bands(figure({ waist: 92, hip: 120 })))).toBe(false);
     expect(snapshotKept(ref, bands(figure({ waist: 70, hip: 84 })))).toBe(true); // a loose dress
+    expect(snapshotKept(ref, bands(figure({ waist: 100, hip: 84 })))).toBe(true); // an arm against the body joins the waist's outline
     expect(snapshotKept(ref, null)).toBe(false);
   });
 
@@ -50,6 +51,7 @@ describe('shape check (waist and hips, anchored on the neck)', () => {
     const ref = bands(figure())!;
     expect(garmentKept(ref, bands(figure({ waist: 64, hip: 180 })))).toBe(true); // a full skirt
     expect(garmentKept(ref, bands(figure({ waist: 44, hip: 60 })))).toBe(false);
+    expect(garmentKept(ref, bands(figure({ waist: 58, hip: 71 })))).toBe(false); // hips at 0.89: reads slimmer than the avatar
     expect(garmentKept(ref, null)).toBe(false);
   });
 

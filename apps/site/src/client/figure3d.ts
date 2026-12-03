@@ -61,7 +61,9 @@ export function skinTFor(hex: string): number {
   return best;
 }
 
-const KEYS = ['heightCm', 'shoulderCm', 'bust', 'waist', 'hip', 'thigh', 'calf', 'upperArm'] as const;
+const KEYS = ['heightCm', 'shoulderCm', 'bust', 'waist', 'hip', 'thigh', 'calf', 'upperArm', 'armCm'] as const;
+/** Arm length (shoulder tip to wrist) as a share of height: the slider follows the height at this share until it is moved itself. */
+const ARM_SHARE = 0.34;
 type Key = (typeof KEYS)[number];
 
 /** The hair from `data-hair="type,length,colour"` on the figure's root (see `HAIR_TYPES`, `HAIR_LENGTHS`, `HAIR_COLOURS`). */
@@ -138,6 +140,13 @@ export function initFigure3d(root: HTMLElement): void {
       view.setBody(read());
     }, wait);
   };
+  // The arm length follows the height until the shopper sets it: a taller figure with the old arms would look wrong.
+  let armTyped = false;
+  inputs.get('armCm')?.addEventListener('input', () => (armTyped = true));
+  inputs.get('heightCm')?.addEventListener('input', () => {
+    const arm = inputs.get('armCm');
+    if (arm && !armTyped) arm.value = String(Math.round(ARM_SHARE * Number(inputs.get('heightCm')?.value) * 2) / 2);
+  });
   inputs.forEach((el) => el.addEventListener('input', rebuild));
   skin?.addEventListener('input', () => {
     showSkin();
@@ -151,6 +160,7 @@ export function initFigure3d(root: HTMLElement): void {
         const v = values[i];
         if (el && v !== undefined && Number.isFinite(v) && v > 0) el.value = String(v);
       });
+      armTyped = false;
       root.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       rebuild();
     }),
@@ -193,6 +203,10 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
   const preview = root.querySelector<HTMLImageElement>('[data-face-preview]');
   if (!input || !status) return;
   root.querySelector<HTMLElement>('[data-face-block]')?.removeAttribute('hidden');
+  // The avatar is built from a live scan with the camera (D31): a file upload is offered only with ?upload=1, for a demo
+  // on a device whose camera does not work.
+  const upload = root.querySelector<HTMLElement>('[data-face-upload]');
+  if (upload) upload.hidden = !new URLSearchParams(location.search).has('upload');
   const say = (t: string): void => {
     status.textContent = t;
   };
@@ -204,7 +218,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
       const look = await analyseFace(source);
       if (preview) preview.hidden = false;
       apply(look);
-      say(`Photo added as the reference for your snapshot. Nothing is sent until you press “Make snapshot”.${look.warnings.length ? ' ' + look.warnings.join(' ') + ' The camera gives a better result.' : ''}`);
+      say(`Face scanned, on this device. Nothing is sent until you press “Build my avatar”.${look.warnings.length ? ' ' + look.warnings.join(' ') : ''}`);
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
       say(
@@ -227,7 +241,9 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     img.src = url;
   });
   // The camera module (and MediaPipe) loads only when the button is pressed.
-  if (camera && 'mediaDevices' in navigator && typeof navigator.mediaDevices.getUserMedia === 'function') {
+  if (!(camera && 'mediaDevices' in navigator && typeof navigator.mediaDevices.getUserMedia === 'function')) {
+    say('The face scan needs a camera. Open this page on your phone to build your avatar.');
+  } else {
     camera.hidden = false;
     camera.addEventListener('click', async () => {
       try {
@@ -237,7 +253,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
         say('');
         if (shot) await run(shot, shot.toDataURL('image/jpeg', 0.8));
       } catch {
-        say('The camera could not be opened. Allow camera access, or upload a photo instead.');
+        say('The camera could not be opened. Allow camera access for this page and try again.');
       }
     });
   }

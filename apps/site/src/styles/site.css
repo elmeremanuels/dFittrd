@@ -1616,6 +1616,9 @@ html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; asp
 .st-studio__back { position: absolute; top: 12px; right: 12px; background: var(--cream); }
 .st-studio.is-rendering .st-studio__stage::after { content: ''; position: absolute; inset: 0; z-index: 4; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--cream) 55%, transparent) 50%, transparent 70%) 0 0 / 250% 100%; animation: st-shimmer 1.4s linear infinite; pointer-events: none; }
 @keyframes st-shimmer { to { background-position: -250% 0; } }
+/* "First build, then meet": while the avatar is built the figure steps aside and the stage says what happens. */
+.st-studio__veil { display: none; position: absolute; inset: 0; z-index: 3; margin: 0; place-items: center; background: var(--cream); font-family: var(--serif, Georgia, serif); font-size: clamp(20px, 3vw, 30px); color: var(--ink-2); text-align: center; padding: 24px; }
+.st-studio.is-building .st-studio__veil { display: grid; }
 @media (prefers-reduced-motion: reduce) { .st-studio.is-rendering .st-studio__stage::after { animation: none; } }
 
 .st-face__actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -1686,6 +1689,34 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-snap .st-face__btn { padding: 10px 16px; }
 
 /* The three steps of "Try it yourself", and the worked example above them. */
+/* The shopping assistant example: a small chat above the garments; its suggestions are buttons that put a garment on. */
+.st-chat { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--stone); border-left: 2px solid var(--coral); background: var(--cream); }
+.st-chat__body { display: grid; gap: 10px; }
+.st-chat__body[hidden] { display: none; }
+.st-chat__log { display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.st-chat__msg { max-width: 92%; padding: 8px 12px; border-radius: 14px; }
+.st-chat__msg--bot { justify-self: start; background: var(--paper); border: 1px solid var(--stone); border-bottom-left-radius: 4px; }
+.st-chat__msg--me { justify-self: end; background: var(--ink); color: var(--cream); border-bottom-right-radius: 4px; }
+.st-chat__picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.st-chat__pick { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border: 1px solid var(--ink); border-radius: 999px; background: var(--cream); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.st-chat__pick:hover { background: var(--sand); }
+.st-chat__pick img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+.st-chat__asks { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The walk to the avatar (live route only): one step of the panel at a time, with where you are above it. */
+.st-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.st-steps[hidden] { display: none; }
+.st-steps li { flex: 1; display: flex; align-items: center; gap: 6px; padding: 8px 0 0; border-top: 2px solid var(--stone); white-space: nowrap; }
+.st-steps li b { font-weight: 600; }
+.st-steps li.is-done { border-color: var(--ink-2); }
+.st-steps li.is-on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.st-pane { display: grid; gap: 14px; align-content: start; }
+.st-studio.is-stepped .st-pane { display: none; }
+.st-studio.is-stepped[data-step='1'] [data-pane='1'], .st-studio.is-stepped[data-step='2'] [data-pane='2'], .st-studio.is-stepped[data-step='3'] [data-pane='3'] { display: grid; }
+.st-studio.is-stepped .st-snap { padding-top: 0; border-top: 0; }
+.st-studio:not(.is-stepped) [data-stepped-only], .st-studio.is-stepped [data-rail-number] { display: none; }
+.st-avatar { display: grid; gap: 10px; }
+.st-avatar .st-face__btn { padding: 10px 16px; }
+.st-pane > .micro { font-size: 12px; }
 .st-stepname { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 20px; }
 .st-stepname b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--cream); font-family: var(--sans); font-size: 13px; font-weight: 600; }
 .st-example { display: grid; gap: 12px; margin-bottom: 40px; }

@@ -235,10 +235,10 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
   const preview = root.querySelector<HTMLImageElement>('[data-face-preview]');
   if (!input || !status) return;
   root.querySelector<HTMLElement>('[data-face-block]')?.removeAttribute('hidden');
-  // The avatar is built from a live scan with the camera (D31): a file upload is offered only with ?upload=1, for a demo
-  // on a device whose camera does not work.
+  // The live scan with the camera comes first (D31); "Upload a selfie" sits next to it at all times (founder, 4 Dec 2026:
+  // "put the upload selfie button there after all"). Until then it showed only when the camera could not be opened.
   const upload = root.querySelector<HTMLElement>('[data-face-upload]');
-  if (upload) upload.hidden = !new URLSearchParams(location.search).has('upload');
+  if (upload) upload.hidden = false;
   const say = (t: string): void => {
     status.textContent = t;
   };
@@ -273,14 +273,12 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     img.src = url;
   });
   // The camera module (and MediaPipe) loads only when the button is pressed.
-  // No camera, or one this browser will not open (no permission, an in-app browser): the photo button appears, so the
-  // shopper is never left without a way to go on. On a phone it offers the phone's own camera.
-  const fallBack = (text: string): void => {
-    if (upload) upload.hidden = false;
-    say(text);
-  };
-  if (!(camera && 'mediaDevices' in navigator && typeof navigator.mediaDevices.getUserMedia === 'function')) {
-    fallBack('This browser gives no camera to the page. Use “Choose a photo” to take or pick a face photo.');
+  // No camera, or one this browser will not open (no permission, an in-app browser): the page points at the upload
+  // button, so the shopper is never left without a way to go on. On a phone it offers the phone's own camera too.
+  const fallBack = (text: string): void => say(text);
+  // `mediaDevices` can be there and empty (an old or locked-down browser): asked for with care, so the page goes on.
+  if (!(camera && typeof (navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia === 'function')) {
+    fallBack('This browser gives no camera to the page. Use “Upload a selfie” to take or pick a face photo.');
   } else {
     camera.hidden = false;
     camera.addEventListener('click', async () => {
@@ -291,7 +289,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
         say('');
         if (shot) await run(shot, shot.toDataURL('image/jpeg', 0.8));
       } catch {
-        fallBack('The camera could not be opened. Allow camera access for this page and try again, or use “Choose a photo”.');
+        fallBack('The camera could not be opened. Allow camera access for this page and try again, or use “Upload a selfie”.');
       }
     });
   }

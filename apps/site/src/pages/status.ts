@@ -490,11 +490,11 @@ function caughtPair(): SafeHtml {
 function snapshotBlock(): SafeHtml {
   return html`<div class="st-pane st-snap" data-pane="3" data-wear-live hidden>
     <p class="st-stepname"><b>3</b> Scan your face</p>
-    <p class="micro">Hold the phone at eye height and look into the camera. From the scan we take your face, hair and skin; with your measurements that becomes your avatar.</p>
+    <p class="micro">Hold the phone at eye height and look into the camera, or upload a selfie taken that way. From it we take your face, hair and skin; with your measurements that becomes your avatar.</p>
     <div class="st-face" data-face-block hidden>
       <div class="st-face__actions">
         <button type="button" class="st-face__btn st-face__btn--ghost" data-face-camera hidden>Scan my face</button>
-        <label class="st-face__btn st-face__btn--ghost" data-face-upload hidden><input type="file" accept="image/*" data-face-input><span>Choose a photo</span></label>
+        <label class="st-face__btn st-face__btn--ghost" data-face-upload hidden><input type="file" accept="image/*" data-face-input><span>Upload a selfie</span></label>
         <img class="st-face__preview" alt="Your face scan, on this device only" data-face-preview hidden>
       </div>
       <p class="st-face__status" aria-live="polite" data-face-status></p>
@@ -506,7 +506,7 @@ function snapshotBlock(): SafeHtml {
     </div>
     <p class="st-face__status" aria-live="polite" data-wear-status></p>
     <p class="micro">Sent once to our render service to build it: a picture of the 3D figure and only your head from the scan. Nothing is stored there; the avatar is kept on this device. About 20 seconds.</p>
-    <p class="micro">No camera here, or rather not? <button type="button" class="st-tip__link" data-step-go="4">See the garments and your size without an avatar</button>.</p>
+    <p class="micro">Rather no photo at all? <button type="button" class="st-tip__link" data-step-go="4">See the garments and your size without an avatar</button>.</p>
   </div>`;
 }
 

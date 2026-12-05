@@ -102,10 +102,12 @@ function example(c: BrandContent, lang: Locale, t: Strings): SafeHtml | string {
 </section>`;
 }
 
-function how(t: Strings): SafeHtml {
+function how(c: BrandContent, lang: Locale, t: Strings): SafeHtml {
+  // The first step is about the shop's own platform: a shop without one of our plugins reads how it works for them.
+  const body = (i: number, text: string): string => (i === 0 && c.install ? c.install[lang] : text);
   return html`<section class="section wrap pp-how">
   ${head(t.howKicker, t.howTitle)}
-  <ol class="pp-steps">${t.how.map(([title, body], i) => html`<li><span class="pp-steps__n" aria-hidden="true">${i + 1}</span><h3 class="h3">${title}</h3><p>${body}</p></li>`)}</ol>
+  <ol class="pp-steps">${t.how.map(([title, text], i) => html`<li><span class="pp-steps__n" aria-hidden="true">${i + 1}</span><h3 class="h3">${title}</h3><p>${body(i, text ?? '')}</p></li>`)}</ol>
 </section>`;
 }
 
@@ -137,7 +139,8 @@ function calculator(c: BrandContent, lang: Locale, t: Strings): SafeHtml {
     </form>
     <div class="pp-roi__out" aria-live="polite">
       <dl class="pp-rows">${out('kept', t.roiKept)}${out('extra', t.roiExtra)}${out('margin', t.roiMarginOut, true)}${out('year', t.roiYear, true)}</dl>
-      <p class="micro">${t.roiFormula}</p>
+      <p class="micro">${t.roiFormula}</p>${c.roi.note ? html`
+      <p class="micro">${c.roi.note[lang]}</p>` : ''}
     </div>
   </div>
 </section>`;
@@ -160,7 +163,7 @@ function foot(c: ProspectContent, t: Strings): SafeHtml {
 
 export function brandLanding(c: BrandContent, lang: Locale): SafeHtml {
   const t = strings[lang];
-  return html`${hero(c, lang, t)}${why(c, lang, t)}${demo(c, lang, t)}${reported(c, lang, t)}${example(c, lang, t)}${how(t)}${privacy(t)}${calculator(c, lang, t)}${closing(c, lang, t, t.ctaTitle)}${foot(c, t)}`;
+  return html`${hero(c, lang, t)}${why(c, lang, t)}${demo(c, lang, t)}${reported(c, lang, t)}${example(c, lang, t)}${how(c, lang, t)}${privacy(t)}${calculator(c, lang, t)}${closing(c, lang, t, t.ctaTitle)}${foot(c, t)}`;
 }
 
 export function investorLanding(c: InvestorContent, lang: Locale): SafeHtml {

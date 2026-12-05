@@ -66,6 +66,16 @@ describe('problems', () => {
     expect(check(c)).toEqual(['roi.monthlyRevenue: needs an amount above 0', 'roi.returnRate: needs a fraction between 0 and 1']);
   });
 
+  it('takes an own text for the install step and a note under the calculator, in both languages', () => {
+    const c = brand();
+    c.install = { nl: 'Via een script.', en: 'Through a script.' };
+    Object.assign(c.roi as object, { note: { nl: 'Schatting.', en: 'Estimate.' } });
+    expect(check(c)).toEqual([]);
+    c.install = { nl: 'Via een script.', en: '' };
+    Object.assign(c.roi as object, { note: { nl: '', en: 'Estimate.' } });
+    expect(check(c)).toEqual(['roi.note.nl: empty', 'install.en: empty']);
+  });
+
   it('checks the deck of an investor page', () => {
     const c = investor();
     c.deck = { en: 'deck-en.pdf', nl: 'deck-nl.pdf' };

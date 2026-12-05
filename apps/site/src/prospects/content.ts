@@ -48,8 +48,10 @@ export interface BrandContent extends Common {
   example?: { shop: string; place: L; rows: Row[]; note: L };
   /** Pairs of a product photo and the try-on estimate made from it: file names in assets/<slug>/. */
   demo: { product: string; result: string; alt: L }[];
-  /** Starting values of the calculator. Rates are fractions (0.3 is 30%). */
-  roi: { monthlyRevenue: number; returnRate: number; margin: number; returnReduction: number; salesLift: number };
+  /** Replaces the text of the first step ("Install") for a shop that does not run on a platform we have a plugin for. */
+  install?: L;
+  /** Starting values of the calculator. Rates are fractions (0.3 is 30%). `note` says where the starting values come from. */
+  roi: { monthlyRevenue: number; returnRate: number; margin: number; returnReduction: number; salesLift: number; note?: L };
 }
 
 export interface InvestorContent extends Common {
@@ -162,6 +164,8 @@ export function problems(input: unknown, files: readonly string[] = []): string[
     const r = isBag(input.roi) ? input.roi : {};
     need(typeof r.monthlyRevenue === 'number' && r.monthlyRevenue > 0, 'roi.monthlyRevenue: needs an amount above 0');
     for (const k of ['returnRate', 'margin', 'returnReduction', 'salesLift']) need(typeof r[k] === 'number' && (r[k] as number) >= 0 && (r[k] as number) <= 1, `roi.${k}: needs a fraction between 0 and 1`);
+    if (r.note !== undefined) l(r.note, 'roi.note');
+    if (input.install !== undefined) l(input.install, 'install');
   } else if (input.type === 'investor') {
     const market = isBag(input.market) ? input.market : {};
     l(market.title, 'market.title');

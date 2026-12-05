@@ -421,6 +421,9 @@ initTabs();
 initFlips();
 initChecklist();
 initCharts();
+/* the calculator of a prospect page: its own small chunk, no other page fetches it */
+const roiRoot = document.querySelector<HTMLElement>('[data-roi]');
+if (roiRoot) void import('./roi.ts').then((m) => m.initRoi(roiRoot)).catch(() => undefined);
 /* the 3D figure (status page only): three.js arrives as a lazy chunk, after the page is usable */
 const figureRoot = document.querySelector<HTMLElement>('[data-figure3d]');
 if (figureRoot) {

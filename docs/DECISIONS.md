@@ -290,3 +290,41 @@ Founder, 3 Dec 2026, after a photo that drew a far larger bust than the 3D figur
 5. **The shop pays for products and for generations** (direction): a product is prepared once and stored, a plan includes a number of products and of generations a month, and an entry plan without generated pictures can show the drawn 2D figure. Amounts are kept out of this public repository.
 6. **Before go-live there is a plan so that not every picture is a paid generate:** `docs/reports/claude/render-cost-plan.md`.
 7. **The render endpoint keeps a daily tally** (asked and delivered per kind of call, numbers only), shown by `?ping=1`, so that spending can be traced.
+
+## D33 — Private pages per prospect, behind a password, in Dutch and English
+
+Founder, 5 Dec 2026. Each fashion brand and each investor we approach gets its own page on curtain.fit, at
+`/nl/<slug>` and `/en/<slug>`, behind its own password. The founder's handoff asked for a new Next.js site on Vercel;
+he chose otherwise in the same session, and where the handoff and this decision differ, this decision holds.
+
+1. **Built in the existing site, on the existing host.** No second web framework, no second hosting account (D2's
+   reasoning). Two templates (`apps/site/src/prospects/pages.ts`), one content file per prospect.
+2. **The content is not in this repository.** This repository is public; names, figures, the investment ask and the
+   pitch deck live in a private repository. The build reads them from `CURTAIN_PROSPECTS_DIR` and writes the pages
+   to `apps/site/dist-private/`, which goes next to the web root (`curtain-private/`), never into it. Two made-up
+   prospects in `apps/site/fixtures/` let the templates and the gate be tested from this repository alone.
+   `scripts/site-prospect-leak-check.mjs` fails when a slug or name shows up in the public build or in a tracked file.
+3. **No password is stored anywhere readable.** `infra/hostinger/tools/prospect-access.php` makes the passwords on a
+   computer and writes two files outside any git checkout: the hashes (to the server) and the passwords (to the
+   founder, once). The passwords listed in the handoff are not used: they have been in a document and in a chat.
+4. **The gate** (`infra/hostinger/api/gate.php`): a signed cookie per prospect, 30 days, ended by a new password;
+   the pictures and the deck sit behind the same cookie; an unknown name gets the same password screen as a known
+   one, at the same speed, so the list of prospects cannot be read from outside (hence no redirect from `/<slug>`);
+   five tries per connection per quarter of an hour and sixty in total per minute, no limit per prospect (it would
+   let a stranger lock a prospect out); anything missing on the server gives 503 and opens nothing. The connection
+   is counted as a keyed hash, never stored as an address.
+5. **Figures are shown as what they are.** A figure from another company's product stands under "what comparable
+   try-on apps report" with its source; the build refuses a figure without one. A sum on a shop's own numbers is
+   labelled an expectation, not measured. The calculator shows its formula and every assumption can be changed.
+   Every generated picture carries the estimate label (rule 3).
+6. **The privacy text matches D19:** no photo of a body leaves the phone; a face photo only after a clear yes, used
+   once and not stored. The handoff's "no photos, ever" is not written.
+7. **Dutch and English on these pages only.** D21 (English only) still holds for the app, the plugin and the public
+   site. A language switch (Dutch flag, EU flag) keeps the reader on the same prospect.
+8. **Counting:** the gate writes one line per unlock and per opened page (time, slug, event; no address) to a file
+   in `curtain-private/`. The page says that opening is counted. No third-party analytics.
+9. **Try-on on a brand page:** pictures made beforehand from that brand's products, shown at once, plus a link to
+   the real demo. No pretended waiting time. Their own products live in the demo is a later, separate step.
+10. **Not checked from here:** the rewrite rules on the real host, the visitor address the host reports, write
+    permission in `curtain-private/`, and whether the host caches gated files. The founder walks a short list of
+    addresses after each upload (docs/SITE.md).

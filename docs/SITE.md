@@ -67,6 +67,47 @@ Also generated: `sitemap.xml`, `robots.txt`, `og-card.html` (the source of `publ
 Content lives in `apps/site/src/pages/*.ts` and `src/data/content.ts` (FAQ, journal). The open founder
 decisions are all in `src/data/site.ts`.
 
+## Private prospect pages (D33)
+
+One page per prospect at `/nl/<slug>` and `/en/<slug>`, behind that prospect's password. Nothing of a prospect is in
+this repository or in the web root.
+
+| Where | What |
+|---|---|
+| `src/prospects/content.ts` | The content schema and `problems()`, which stops the build on a missing text, a figure without a source, a file that is not in the asset folder or a rate that is not a fraction |
+| `src/prospects/pages.ts`, `src/data/strings.ts` | The brand and investor templates, the password screen, and the fixed words in Dutch and English |
+| `src/client/roi.ts` | The calculator (also used at build time, so the page reads the same without script) |
+| `scripts/prospects.ts` | Called by the build: reads `CURTAIN_PROSPECTS_DIR` (else `fixtures/`), writes `dist-private/prospects/` and `dist/assets/current.json` |
+| `infra/hostinger/api/gate.php` | The gate: password, signed cookie, limits, files, the open counter |
+| `infra/hostinger/tools/prospect-access.php` | Makes the passwords (run by hand, writes outside any git checkout) |
+| `infra/hostinger/tools/local-router.php` | Stand-in for `.htaccess` under `php -S`, for the tests |
+
+```bash
+CURTAIN_PROSPECTS_DIR=/path/to/private-repo pnpm --filter @curtain/site build:release
+node scripts/site-gate-check.mjs           # the gate from the outside, with the made-up prospects (needs php)
+node scripts/site-prospect-leak-check.mjs  # nothing of a prospect in the public build (and, with the variable set, in git)
+php infra/hostinger/tools/prospect-access.php /path/to/private-repo /path/outside/git [--only slug,slug]
+```
+
+The private repository holds `prospects/<slug>.json` (one file per prospect, texts as `{ "nl": …, "en": … }`),
+`assets/<slug>/` (pictures up to 250 KB, a deck up to 15 MB; lower-case file names) and optionally `leak-allow.txt`.
+In a text, `*…*` marks the words set in the accent style.
+
+**Upload (Hostinger, by hand).** Two things, kept apart:
+
+1. the public site as before (`dist/`, `.htaccess`, `api/*.php`) into `public_html/`;
+2. the folder `dist-private/prospects/` and `prospect-access.json` into `curtain-private/`, next to `public_html/`
+   (where the render key already is). `curtain-private/` must be writable by PHP: the gate makes `gate.secret`,
+   `gate-limits.json` and `gate-opens.log` there. Never upload `passwords.txt`.
+
+A public upload does not break the private pages: the gate reads the current stylesheet and script names from
+`assets/current.json`. A private upload is needed when a prospect's content or the templates change.
+
+**After each upload, check on curtain.fit:** `/nl/<a real slug>` shows the password screen; `/nl/no-such-name` shows
+the same screen; a wrong password is refused; the right one opens the page and its pictures; `/p/<slug>/<picture>` in a
+private window gives the 404 page; `/api/gate.php` gives the 404 page; `/status/` and `/` are unchanged. A 503 names
+what is missing on the server. `curtain-private/gate-opens.log` then has one line per unlock and per opened page.
+
 ## Launch gates (the release build refuses until all are cleared)
 
 `build:release` fails while any of these is open in `apps/site/src/data/site.ts`:

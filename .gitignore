@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-private/
 build/
 coverage/
 .turbo/

@@ -1780,3 +1780,85 @@ button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-caught__pair figure { display: grid; gap: 8px; margin: 0; align-content: start; }
 .st-caught__pair .st-example__pic > img:first-child { aspect-ratio: 1; }
 .st-caught__pair figcaption { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+
+/* ---------- prospect pages (/nl/<slug>, /en/<slug>; private, behind the gate; decision D33) ---------- */
+.pp-header .site-header__inner { justify-content: space-between; }
+.lang ul { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.lang a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border: 1px solid transparent; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-decoration: none; color: var(--ink); }
+.lang a:hover { border-color: var(--stone); }
+.lang a[aria-current] { border-color: var(--ink); background: var(--paper); }
+.lang__flag { width: 21px; height: 14px; display: block; border: 1px solid var(--stone); }
+
+.pp-page main { padding-bottom: var(--section); }
+.pp-hero { padding-block: clamp(56px, 9vw, 136px) 0; }
+.pp-hero .display-l { margin-top: 16px; max-width: 18ch; }
+.pp-hero .standfirst { margin-top: 24px; max-width: 44ch; }
+.pp-head { display: grid; gap: 12px; margin-bottom: 40px; padding-top: 24px; border-top: 1px solid var(--ink); }
+.night .pp-head { border-color: var(--stone); }
+.pp-head .h2 { max-width: 22ch; }
+.pp-lead { max-width: 60ch; color: var(--ink-2); }
+.night .pp-lead { color: var(--sand); }
+
+.pp-why { display: grid; gap: 40px var(--gutter); }
+.pp-why__text { display: grid; gap: 20px; align-content: start; }
+.pp-why__text .lead { max-width: 56ch; }
+.pp-why__pains { display: grid; gap: 16px; align-content: start; }
+@media (min-width: 900px) { .pp-why { grid-template-columns: 1.2fr 1fr; } }
+.pp-list { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--stone); max-width: 70ch; }
+.pp-list li { padding: 14px 0 14px 28px; border-bottom: 1px solid var(--stone); position: relative; line-height: 1.5; }
+.pp-list li::before { content: ''; position: absolute; left: 4px; top: 23px; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); }
+
+.pp-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 32px var(--gutter); }
+@media (min-width: 760px) { .pp-pairs { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
+.pp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pp-pic { position: relative; margin: 0; display: grid; gap: 8px; align-content: start; }
+.pp-pic img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--stone); background: var(--cream); }
+.pp-pic .tag { position: absolute; left: 8px; top: 8px; }
+.pp-pic figcaption { font-size: 13px; color: var(--muted); }
+.pp-demo__live { display: grid; gap: 12px; justify-items: start; margin-top: 40px; }
+.pp-demo__live .micro { max-width: 56ch; }
+
+.pp-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gutter); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pp-tile { display: grid; gap: 8px; align-content: start; padding: 24px; border: 1px solid var(--ink); background: var(--paper); }
+.pp-tile__value { font-family: var(--serif); font-size: clamp(44px, 5vw, 72px); font-weight: 300; line-height: 1; letter-spacing: -0.03em; color: var(--coral-text); }
+.pp-tile__label { line-height: 1.4; }
+
+.pp-card { display: grid; gap: 20px; padding: clamp(20px, 3vw, 40px); border: 1px solid var(--ink); background: var(--paper); max-width: 860px; }
+.pp-card__top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 17px; }
+.pp-rows { display: grid; margin: 0; border-top: 1px solid var(--stone); max-width: 860px; }
+.pp-rows > div { display: grid; gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--stone); }
+@media (min-width: 640px) { .pp-rows > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: baseline; } }
+.pp-rows dt { color: var(--muted); font-size: 15px; }
+.pp-rows dd { margin: 0; font-weight: 500; }
+
+.pp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 32px var(--gutter); }
+@media (min-width: 900px) { .pp-steps { grid-template-columns: repeat(3, 1fr); } }
+.pp-steps li { display: grid; gap: 12px; align-content: start; padding-top: 20px; border-top: 1px solid var(--stone); }
+.pp-steps__n { font-family: var(--serif); font-size: 40px; font-weight: 300; line-height: 1; color: var(--coral-text); }
+.pp-steps p { color: var(--ink-2); max-width: 44ch; }
+.pp-privacy .pp-list { border-color: var(--muted); }
+.pp-privacy .pp-list li { border-color: var(--muted); }
+
+.pp-roi__grid { display: grid; gap: 40px var(--gutter); align-items: start; }
+@media (min-width: 900px) { .pp-roi__grid { grid-template-columns: 1fr 1fr; } }
+.pp-roi__in { display: grid; gap: 20px; max-width: 520px; }
+.pp-page .field > span { font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.pp-page .field input { width: 100%; min-height: 52px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--ink); border-radius: 0; font-size: 17px; }
+.pp-page .field input:disabled { opacity: 0.5; }
+.pp-roi__out { display: grid; gap: 20px; padding: clamp(20px, 3vw, 40px); border: 1px solid var(--ink); background: var(--paper); }
+.pp-roi__out .pp-rows > div { grid-template-columns: 1fr auto; }
+.pp-roi__out dd { font-variant-numeric: tabular-nums; }
+.pp-roi__big dd { font-family: var(--serif); font-size: clamp(26px, 2.6vw, 36px); font-weight: 350; color: var(--coral-text); }
+
+.pp-ask__amount { font-family: var(--serif); font-size: clamp(44px, 6vw, 88px); font-weight: 300; line-height: 1; letter-spacing: -0.03em; color: var(--coral); margin-bottom: 20px; }
+.pp-ask .lead { max-width: 56ch; }
+.pp-ask__use { margin: 40px 0 12px; }
+.pp-contact { margin-top: 28px; color: var(--ink-2); }
+.pp-foot { display: grid; gap: 12px; }
+.pp-sources { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.pp-sources a { overflow-wrap: anywhere; }
+.pp-footer .site-footer__mark { margin-bottom: 24px; }
+
+.pp-gate { padding-block: clamp(56px, 10vw, 144px) 0; display: grid; gap: 20px; max-width: 720px; margin-inline: 0; }
+.pp-gate .lead { max-width: 48ch; }
+.pp-gate__form { margin-top: 12px; max-width: 440px; }

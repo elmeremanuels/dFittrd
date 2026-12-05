@@ -13,11 +13,13 @@ import { layout, type Assets } from '../src/lib/layout.ts';
 import { resetFigures } from '../src/lib/components.ts';
 import { launchGates, openDecisions, site } from '../src/data/site.ts';
 import { images, ogFromPartner, partnerImagePrefixes } from '../src/data/images.ts';
+import { renderProspects } from './prospects.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 
 rmSync(dist, { recursive: true, force: true });
+rmSync(join(root, 'dist-private'), { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(join(root, 'public'), dist, { recursive: true });
 
@@ -159,9 +161,19 @@ if (problems.length) {
   process.exit(1);
 }
 
+/* the private prospect pages (D33): their own tree, dist-private/, which never goes into the web root */
+let prospects: { count: number; from: string };
+try {
+  prospects = renderProspects({ root, dist, assets });
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e));
+  process.exit(1);
+}
+
 const size = walk(dist).reduce((n, f) => n + statSync(f).size, 0);
 const hash = createHash('sha256').update(readFileSync(join(dist, 'index.html'))).digest('hex').slice(0, 8);
 console.log(`✓ curtain.fit: ${htmlFiles.length} pages, ${(size / 1024 / 1024).toFixed(1)} MB in dist/ (index ${hash})`);
+console.log(`  Prospect pages: ${prospects.count} in dist-private/, from ${prospects.from}`);
 const open = openDecisions();
 if (open.length) console.log(`  Still to decide before launch (src/data/site.ts): ${open.join('; ')}`);
 const gates = launchGates({ showsPartnerEstimates });
@@ -171,6 +183,7 @@ if (gates.length) {
     // Fail closed: leave nothing publishable behind, so `SITE_DIST=apps/site/dist scripts/deploy.sh` after a
     // refused release build cannot ship a site whose launch gates are open (docs/DEPLOY.md, "From a laptop").
     rmSync(dist, { recursive: true, force: true });
+    rmSync(join(root, 'dist-private'), { recursive: true, force: true });
     console.error(`✗ Release build refused. ${msg}`);
     process.exit(1);
   }

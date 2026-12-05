@@ -60,7 +60,8 @@ export interface InvestorContent extends Common {
   traction: { title: L; note: L; rows: Row[] };
   model: { title: L; rows: Row[] };
   team: { title: L; rows: Row[] };
-  ask: { title: L; amount: L; terms: L; use: L[] };
+  /** `useTitle` replaces the heading over the list when the ask is not money (the list is then what is asked, not how funds are used). */
+  ask: { title: L; amount: L; terms: L; use: L[]; useTitle?: L };
   /** The pitch deck per language: file names in assets/<slug>/. */
   deck?: Partial<Record<Locale, string>>;
 }
@@ -184,6 +185,7 @@ export function problems(input: unknown, files: readonly string[] = []): string[
     l(ask.amount, 'ask.amount');
     l(ask.terms, 'ask.terms');
     list(ask.use, 'ask.use').forEach((u, i) => l(u, `ask.use[${i}]`));
+    if (ask.useTitle !== undefined) l(ask.useTitle, 'ask.useTitle');
     if (input.deck !== undefined) {
       const d = isBag(input.deck) ? input.deck : {};
       for (const k of LOCALES) if (d[k] !== undefined) file(d[k], `deck.${k}`);

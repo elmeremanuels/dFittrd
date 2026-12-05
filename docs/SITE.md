@@ -91,7 +91,7 @@ php infra/hostinger/tools/prospect-access.php /path/to/private-repo /path/outsid
 
 The private repository holds `prospects/<slug>.json` (one file per prospect, texts as `{ "nl": …, "en": … }`),
 `assets/<slug>/` (pictures up to 250 KB, a deck up to 15 MB; lower-case file names) and optionally `leak-allow.txt`.
-In a text, `*…*` marks the words set in the accent style. Two optional fields for a brand: `install` replaces the text of the first step for a shop without one of our plugins, and `roi.note` says under the calculator where the starting values come from.
+In a text, `*…*` marks the words set in the accent style. Two optional fields for a brand: `install` replaces the text of the first step for a shop without one of our plugins, and `roi.note` says under the calculator where the starting values come from. For an investor page, `ask.useTitle` replaces the heading over the list when the ask is not money.
 
 **Upload (Hostinger, by hand).** Two things, kept apart:
 

@@ -76,6 +76,14 @@ describe('problems', () => {
     expect(check(c)).toEqual(['roi.note.nl: empty', 'install.en: empty']);
   });
 
+  it('takes an own heading over the list of an ask that is not money', () => {
+    const c = investor();
+    Object.assign(c.ask as object, { useTitle: { nl: 'Concreet', en: 'In concrete terms' } });
+    expect(check(c, 'example-fund')).toEqual([]);
+    Object.assign(c.ask as object, { useTitle: { nl: 'Concreet', en: '' } });
+    expect(check(c, 'example-fund')).toEqual(['ask.useTitle.en: empty']);
+  });
+
   it('checks the deck of an investor page', () => {
     const c = investor();
     c.deck = { en: 'deck-en.pdf', nl: 'deck-nl.pdf' };

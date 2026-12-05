@@ -197,7 +197,7 @@ ${why(c, lang, t)}
     ${head(t.askKicker, c.ask.title[lang])}
     <p class="pp-ask__amount">${c.ask.amount[lang]}</p>
     <p class="lead">${c.ask.terms[lang]}</p>
-    <p class="kicker pp-ask__use">${t.useOfFunds}</p>
+    <p class="kicker pp-ask__use">${c.ask.useTitle ? c.ask.useTitle[lang] : t.useOfFunds}</p>
     <ul class="pp-list">${c.ask.use.map((u) => html`<li>${u[lang]}</li>`)}</ul>
   </div>
 </section>

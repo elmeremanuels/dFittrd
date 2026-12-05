@@ -67,15 +67,17 @@ Also generated: `sitemap.xml`, `robots.txt`, `og-card.html` (the source of `publ
 Content lives in `apps/site/src/pages/*.ts` and `src/data/content.ts` (FAQ, journal). The open founder
 decisions are all in `src/data/site.ts`.
 
-## Private prospect pages (D33)
+## Private prospect pages (D33, D34)
 
-One page per prospect at `/nl/<slug>` and `/en/<slug>`, behind that prospect's password. Nothing of a prospect is in
-this repository or in the web root.
+One page per prospect at `/nl/<slug>` and `/en/<slug>`, behind that prospect's password, and one open page with the
+founding offer at `/nl/founding` and `/en/founding`. Nothing of a prospect, and no price, is in this repository or in
+the web root.
 
 | Where | What |
 |---|---|
 | `src/prospects/content.ts` | The content schema and `problems()`, which stops the build on a missing text, a figure without a source, a file that is not in the asset folder or a rate that is not a fraction |
-| `src/prospects/pages.ts`, `src/data/strings.ts` | The brand and investor templates, the password screen, and the fixed words in Dutch and English |
+| `src/prospects/shared.ts` | The three shared files (`pricing.json`, `founding.json`, `evidence.json`), their check, and the placeholders (`{price}`, `{termMonths}`, …) the build fills in texts |
+| `src/prospects/pages.ts`, `src/data/strings.ts` | The brand and investor templates, the founding page, the password screen, and the fixed words in Dutch and English. Dates, the projection and the road come from `src/pages/status.ts` |
 | `src/client/roi.ts` | The calculator (also used at build time, so the page reads the same without script) |
 | `scripts/prospects.ts` | Called by the build: reads `CURTAIN_PROSPECTS_DIR` (else `fixtures/`), writes `dist-private/prospects/` and `dist/assets/current.json` |
 | `infra/hostinger/api/gate.php` | The gate: password, signed cookie, limits, files, the open counter |
@@ -90,8 +92,19 @@ php infra/hostinger/tools/prospect-access.php /path/to/private-repo /path/outsid
 ```
 
 The private repository holds `prospects/<slug>.json` (one file per prospect, texts as `{ "nl": …, "en": … }`),
-`assets/<slug>/` (pictures up to 250 KB, a deck up to 15 MB; lower-case file names) and optionally `leak-allow.txt`.
-In a text, `*…*` marks the words set in the accent style. Two optional fields for a brand: `install` replaces the text of the first step for a shop without one of our plugins, and `roi.note` says under the calculator where the starting values come from. For an investor page, `ask.useTitle` replaces the heading over the list when the ask is not money.
+`assets/<slug>/` (a deck up to 15 MB; lower-case file names), the three shared files `pricing.json`, `founding.json`
+and `evidence.json`, and optionally `leak-allow.txt` and `leak-also.txt` (words besides the prospects' names that must
+not show up in public, one per line). In a text, `*…*` marks the words set in the accent style; in the shared files
+`[name](https://…)` makes a link and `{name}` is a placeholder (an unknown one stops the build).
+
+A brand file says the reader's `currency` (EUR or AUD), `pricing` (`plans`, or `custom` for a shop above the largest
+plan) and the starting values of the worked example (`roi`: revenue, return rate, margin; what size advice changes
+comes from `evidence.json`). Optional: `install` replaces the text of the first step for a shop on neither platform.
+An investor file has `market`, `team` and `ask` (`ask.useTitle` replaces "Use of funds" when the ask is not money);
+the problem, the comparison, the product, the state of affairs and the plans are the same on every investor page.
+
+To change a price, a term or the number of places left: edit `pricing.json` or `founding.json`, build, and upload the
+private tree. `founding.urgentResponseTime` stays `{ "nl": "", "en": "" }` until the response time is confirmed.
 
 **Upload (Hostinger, by hand).** Two things, kept apart:
 
@@ -104,8 +117,8 @@ A public upload does not break the private pages: the gate reads the current sty
 `assets/current.json`. A private upload is needed when a prospect's content or the templates change.
 
 **After each upload, check on curtain.fit:** `/nl/<a real slug>` shows the password screen; `/nl/no-such-name` shows
-the same screen; a wrong password is refused; the right one opens the page and its pictures; `/p/<slug>/<picture>` in a
-private window gives the 404 page; `/api/gate.php` gives the 404 page; `/status/` and `/` are unchanged. A 503 names
+the same screen; a wrong password is refused; the right one opens the page; `/nl/founding` and `/en/founding` open
+without a password; `/p/<slug>/<file>` in a private window gives the 404 page; `/api/gate.php` gives the 404 page; `/status/` and `/` are unchanged. A 503 names
 what is missing on the server. `curtain-private/gate-opens.log` then has one line per unlock and per opened page.
 
 ## Launch gates (the release build refuses until all are cleared)

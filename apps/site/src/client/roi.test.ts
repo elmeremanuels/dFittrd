@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { euro, roi } from './roi.ts';
+import { money, roi } from './roi.ts';
 
 describe('roi', () => {
   it('gives the outcome the page shows for the starting values', () => {
@@ -28,9 +28,15 @@ describe('roi', () => {
   });
 });
 
-describe('euro', () => {
+describe('money', () => {
+  const plain = (s: string): string => s.replace(/\s/g, ' ');
   it('writes whole euros in the language of the page', () => {
-    expect(euro(19_000.4, 'nl').replace(/\s/g, ' ')).toBe('€ 19.000');
-    expect(euro(19_000.4, 'en')).toBe('€19,000');
+    expect(plain(money(19_000.4, 'nl', 'EUR'))).toBe('€ 19.000');
+    expect(money(19_000.4, 'en', 'EUR')).toBe('€19,000');
+  });
+
+  it('writes another currency with its code, so a dollar sign is never the wrong dollar', () => {
+    expect(plain(money(19_000.4, 'nl', 'AUD'))).toBe('AUD 19.000');
+    expect(plain(money(19_000.4, 'en', 'AUD'))).toBe('AUD 19,000');
   });
 });

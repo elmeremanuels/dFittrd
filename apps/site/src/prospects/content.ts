@@ -42,23 +42,22 @@ interface Common {
 export interface BrandContent extends Common {
   type: 'brand';
   pains: L[];
-  /** What comparable try-on apps report. Each tile names its source (index into `sources`); none is our own result. */
-  reported: { value: string; label: L; source: number }[];
-  /** A sum on a named shop's own figures. Always shown as an expectation, never as a measured result. */
-  example?: { shop: string; place: L; rows: Row[]; note: L };
-  /** Pairs of a product photo and the try-on estimate made from it: file names in assets/<slug>/. */
-  demo: { product: string; result: string; alt: L }[];
   /** Replaces the text of the first step ("Install") for a shop that does not run on a platform we have a plugin for. */
   install?: L;
-  /** Starting values of the calculator. Rates are fractions (0.3 is 30%). `note` says where the starting values come from. */
-  roi: { monthlyRevenue: number; returnRate: number; margin: number; returnReduction: number; salesLift: number; note?: L };
+  /** The currency the calculator counts in: the reader's own. */
+  currency: Currency;
+  /** 'plans': the price table. 'custom': the shop's volume is above the largest plan, so the page says a price to measure. */
+  pricing: 'plans' | 'custom';
+  /**
+   * Starting values of the worked example, for the reader to replace with their own. Rates are fractions (0.3 is
+   * 30%). What size advice changes (fewer returns, more sales) is not set per prospect: it comes from evidence.json.
+   */
+  roi: { monthlyRevenue: number; returnRate: number; margin: number };
 }
 
 export interface InvestorContent extends Common {
   type: 'investor';
   market: { title: L; points: L[] };
-  traction: { title: L; note: L; rows: Row[] };
-  model: { title: L; rows: Row[] };
   team: { title: L; rows: Row[] };
   /** `useTitle` replaces the heading over the list when the ask is not money (the list is then what is asked, not how funds are used). */
   ask: { title: L; amount: L; terms: L; use: L[]; useTitle?: L };
@@ -67,6 +66,9 @@ export interface InvestorContent extends Common {
 }
 
 export type ProspectContent = BrandContent | InvestorContent;
+
+export const CURRENCIES = ['EUR', 'AUD'] as const;
+export type Currency = (typeof CURRENCIES)[number];
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 export const FILE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
@@ -140,46 +142,19 @@ export function problems(input: unknown, files: readonly string[] = []): string[
 
   if (input.type === 'brand') {
     list(input.pains, 'pains').forEach((p, i) => l(p, `pains[${i}]`));
-    (Array.isArray(input.reported) ? input.reported : []).forEach((r, i) => {
-      if (!isBag(r)) return void out.push(`reported[${i}]: not an object`);
-      need(text(r.value), `reported[${i}].value: empty`);
-      l(r.label, `reported[${i}].label`);
-      // A figure without a source is not shown: the page says where every number comes from.
-      need(Number.isInteger(r.source) && (r.source as number) >= 0 && (r.source as number) < sources.length, `reported[${i}].source: must point at an entry of sources`);
-    });
-    need(Array.isArray(input.reported), 'reported: needs a list (it may be empty)');
-    if (input.example !== undefined) {
-      const e = isBag(input.example) ? input.example : {};
-      need(text(e.shop), 'example.shop: empty');
-      l(e.place, 'example.place');
-      rows(e.rows, 'example.rows');
-      l(e.note, 'example.note');
-    }
-    need(Array.isArray(input.demo), 'demo: needs a list (it may be empty)');
-    (Array.isArray(input.demo) ? input.demo : []).forEach((d, i) => {
-      if (!isBag(d)) return void out.push(`demo[${i}]: not an object`);
-      file(d.product, `demo[${i}].product`);
-      file(d.result, `demo[${i}].result`);
-      l(d.alt, `demo[${i}].alt`);
-    });
+    need(CURRENCIES.includes(input.currency as Currency), `currency: must be one of ${CURRENCIES.join(', ')}`);
+    need(input.pricing === 'plans' || input.pricing === 'custom', 'pricing: must be "plans" or "custom"');
     const r = isBag(input.roi) ? input.roi : {};
     need(typeof r.monthlyRevenue === 'number' && r.monthlyRevenue > 0, 'roi.monthlyRevenue: needs an amount above 0');
-    for (const k of ['returnRate', 'margin', 'returnReduction', 'salesLift']) need(typeof r[k] === 'number' && (r[k] as number) >= 0 && (r[k] as number) <= 1, `roi.${k}: needs a fraction between 0 and 1`);
-    if (r.note !== undefined) l(r.note, 'roi.note');
+    for (const k of ['returnRate', 'margin']) need(typeof r[k] === 'number' && (r[k] as number) >= 0 && (r[k] as number) <= 1, `roi.${k}: needs a fraction between 0 and 1`);
     if (input.install !== undefined) l(input.install, 'install');
   } else if (input.type === 'investor') {
     const market = isBag(input.market) ? input.market : {};
     l(market.title, 'market.title');
     list(market.points, 'market.points').forEach((p, i) => l(p, `market.points[${i}]`));
-    const traction = isBag(input.traction) ? input.traction : {};
-    l(traction.title, 'traction.title');
-    l(traction.note, 'traction.note');
-    rows(traction.rows, 'traction.rows');
-    for (const k of ['model', 'team'] as const) {
-      const b = isBag(input[k]) ? (input[k] as Bag) : {};
-      l(b.title, `${k}.title`);
-      rows(b.rows, `${k}.rows`);
-    }
+    const team = isBag(input.team) ? input.team : {};
+    l(team.title, 'team.title');
+    rows(team.rows, 'team.rows');
     const ask = isBag(input.ask) ? input.ask : {};
     l(ask.title, 'ask.title');
     l(ask.amount, 'ask.amount');
@@ -196,6 +171,7 @@ export function problems(input: unknown, files: readonly string[] = []): string[
 
 /** Every file of the asset folder a page refers to: only these are served, and only behind the password. */
 export function filesOf(c: ProspectContent): string[] {
-  const names = c.type === 'brand' ? c.demo.flatMap((d) => [d.product, d.result]) : Object.values(c.deck ?? {});
+  // A brand page carries no files: no product photo is used until the brand has said yes to it.
+  const names = c.type === 'brand' ? [] : Object.values(c.deck ?? {});
   return [...new Set(names.filter((n): n is string => typeof n === 'string'))];
 }

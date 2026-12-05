@@ -328,3 +328,36 @@ he chose otherwise in the same session, and where the handoff and this decision 
 10. **Not checked from here:** the rewrite rules on the real host, the visitor address the host reports, write
     permission in `curtain-private/`, and whether the host caches gated files. The founder walks a short list of
     addresses after each upload (docs/SITE.md).
+
+## D34 — What the prospect pages claim, the founding offer and the plans
+
+Founder, 6 Dec 2026 (handoff "positioning, evidence and founding offer"). It changes points 5, 6 and 9 of D33; the
+gate, the passwords, the language switch and the design stay as they are.
+
+1. **One product description, the status page's.** Size advice on the shop's own size chart: three questions, a size
+   with fit notes; a Shopify theme block and a WooCommerce plugin, built and tested; chart templates per region. In
+   pilot. 3D is in the demo only. The templates take the dates, the projection and the road from
+   `apps/site/src/pages/status.ts` itself, so a prospect page cannot say another date than the status page.
+2. **Three kinds of claim, visibly labelled.** Built: no label. A goal: "goal" or "planned", with its date. A
+   projection or a market figure: its label and a link to the source. No result at a Curtain customer is shown until
+   a live shop has been measured; until then every block of market figures ends with "Curtain measures its own
+   results from the first live shop."
+3. **Evidence from a fixed list.** The returns figures as on the status page; another provider's published figures as
+   market figures; the comparison with that provider on investor pages only, always with where they are stronger and
+   what our own privacy choice costs. A brand page does not name the provider in its text. No pre-made try-on
+   pictures on a brand page any more (D33 point 9): a button to the working demo on the status page instead. No
+   product photo of a brand until that brand has said yes.
+4. **Three shared files, in the private content, not here.** `pricing.json` (the plans, on two meters: size-advice
+   users and generated pictures), `founding.json` (the offer to the first shops and the text about the dev team) and
+   `evidence.json` (the market figures, the comparison, the calculator's starting values). A text may carry
+   placeholders such as `{price}`; the build fills them, so a sentence cannot say another amount than the table. The
+   amounts are a proposal, so they stay out of this public repository; `apps/site/fixtures/` holds made-up ones.
+5. **The founding offer is one open page**, `/nl/founding` and `/en/founding`: no password, not indexed, not linked
+   from the public site. It is built into the private tree (`open/`) and served by the gate, because it shows prices.
+   Every brand page links to it. Without a filled-in response time no page shows one.
+6. **Privacy text.** The founder asked for "no photo leaves your phone". That holds for size advice, not for the
+   picture in the demo (D19: after a clear yes a cut-out of the face goes to the server). The pages say "for size
+   advice, no photo leaves the phone" and name the demo as the one exception.
+7. **The calculator** is a worked example with the reader's own figures, in the reader's currency (EUR or AUD); the
+   plans are priced in the currency of the Shopify App Store.
+8. **Not built by this decision:** the plans in the product itself. The plugin still bills the single plan of D17.

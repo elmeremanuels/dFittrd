@@ -29,46 +29,6 @@
       }
     ]
   },
-  "traction": {
-    "title": {
-      "nl": "Waar we *staan.*",
-      "en": "Where we *stand.*"
-    },
-    "note": {
-      "nl": "Verzonnen cijfers om de opmaak te testen.",
-      "en": "Made-up figures to test the layout."
-    },
-    "rows": [
-      {
-        "label": {
-          "nl": "Proefwinkels",
-          "en": "Pilot shops"
-        },
-        "value": {
-          "nl": "1",
-          "en": "1"
-        }
-      }
-    ]
-  },
-  "model": {
-    "title": {
-      "nl": "Hoe we *verdienen.*",
-      "en": "How we *earn.*"
-    },
-    "rows": [
-      {
-        "label": {
-          "nl": "Abonnement",
-          "en": "Subscription"
-        },
-        "value": {
-          "nl": "verzonnen bedrag",
-          "en": "made-up amount"
-        }
-      }
-    ]
-  },
   "why": {
     "title": {
       "nl": "Waarom Example Fund",

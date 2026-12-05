@@ -5,8 +5,8 @@
   "checked": "2026-12-05",
   "hero": {
     "headline": {
-      "nl": "Minder retouren. *Zonder foto van je klant.*",
-      "en": "Fewer returns. *Without a photo of your customer.*"
+      "nl": "Maatadvies op *je eigen maattabel.*",
+      "en": "Size advice on *your own size chart.*"
     },
     "sub": {
       "nl": "Verzonnen voorbeeldpagina: Fixture Brand bestaat niet.",
@@ -37,65 +37,10 @@
       "en": "A size chart alone does not convince"
     }
   ],
-  "reported": [
-    {
-      "value": "12%",
-      "label": {
-        "nl": "Verzonnen cijfer om de tegel te testen",
-        "en": "Made-up figure to test the tile"
-      },
-      "source": 0
-    }
-  ],
-  "example": {
-    "shop": "Fixture Brand",
-    "place": {
-      "nl": "nergens",
-      "en": "nowhere"
-    },
-    "rows": [
-      {
-        "label": {
-          "nl": "Omzet per maand",
-          "en": "Revenue per month"
-        },
-        "value": {
-          "nl": "€ 10.000",
-          "en": "€10,000"
-        }
-      },
-      {
-        "label": {
-          "nl": "Extra omzet bij 10% meer verkoop",
-          "en": "Extra revenue at 10% more sales"
-        },
-        "value": {
-          "nl": "€ 1.000 per maand",
-          "en": "€1,000 per month"
-        }
-      }
-    ],
-    "note": {
-      "nl": "Verzonnen rekenvoorbeeld.",
-      "en": "Made-up worked example."
-    }
-  },
-  "demo": [
-    {
-      "product": "product-01.png",
-      "result": "tryon-01.png",
-      "alt": {
-        "nl": "Testvlak in plaats van een productfoto",
-        "en": "Test swatch in place of a product photo"
-      }
-    }
-  ],
   "roi": {
     "monthlyRevenue": 100000,
     "returnRate": 0.3,
-    "margin": 0.5,
-    "returnReduction": 0.3,
-    "salesLift": 0.1
+    "margin": 0.5
   },
   "cta": {
     "primary": {
@@ -125,5 +70,7 @@
       "label": "example.com (fixture, not a real source)",
       "url": "https://example.com/"
     }
-  ]
+  ],
+  "currency": "EUR",
+  "pricing": "plans"
 }

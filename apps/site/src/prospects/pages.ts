@@ -1,22 +1,82 @@
 /**
- * The two templates of the prospect pages (decision D33) and the password screen in front of them. Generic on
- * purpose: every name, figure and picture comes from the content file, which is not in this repository.
+ * The templates of the prospect pages (decision D33), the founding offer and the password screen. Generic on
+ * purpose: every name, price and figure of another company comes from the content, which is not in this repository.
  *
- * Rules the templates hold to, whatever the content says:
- *  - every picture made by Curtain carries the estimate tag (AGENTS.md rule 3);
- *  - a figure from another company's product is shown with its source and under "what others report";
- *  - a sum on a shop's own figures is tagged an expectation, not a result.
+ * Rules the templates hold to, whatever the content says (founder, 6 Dec 2026):
+ *  - the product is described the way the status page describes it: size advice on the shop's own size chart, in
+ *    pilot; 3D in the demo only. Dates, the projection and the review come from the status page itself;
+ *  - a goal carries its date and the label goal or planned; a projection and a market figure carry their label and
+ *    a link to the source;
+ *  - under every block of market figures stands that Curtain measures its own results from the first live shop;
+ *  - the comparison with another provider is on investor pages only, with where they are stronger and what our own
+ *    privacy choice costs;
+ *  - no response time of the dev team is shown while it is not filled in.
  */
-import { attrs, em, html, type SafeHtml } from '../lib/html.ts';
+import { attrs, em, html, linked, type SafeHtml } from '../lib/html.ts';
 import { type PageMeta } from '../lib/layout.ts';
 import { strings, type Strings } from '../data/strings.ts';
-import { euro, roi } from '../client/roi.ts';
-import { type BrandContent, type Cta, type InvestorContent, type Locale, type ProspectContent, type Row } from './content.ts';
+import { milestones, returnsProjection } from '../pages/status.ts';
+import { money, roi } from '../client/roi.ts';
+import { type BrandContent, type Cta, type InvestorContent, type Locale, type ProspectContent, type Row, type Source } from './content.ts';
+import { fill, price, variables, whole, type Shared } from './shared.ts';
 
 /** Where the gate serves a prospect's files: only with that prospect's cookie. */
 const fileUrl = (slug: string, name: string): string => `/p/${slug}/${name}`;
-/** The public demo: the working fitting room of the status page. */
-const LIVE_DEMO = '/status/#figure';
+/** The working demo, the road and the projection: all on the public status page. */
+const DEMO = '/status/';
+const ROAD = '/status/#road';
+const RETURNS = '/status/#returns';
+const PROMISE = '/privacy-promise/';
+/** The open pages the gate serves without a password. A prospect cannot take one of these names. */
+export const OPEN_PAGES = ['founding'] as const;
+const foundingUrl = (lang: Locale): string => `/${lang}/founding`;
+
+/** The sources of the returns figures, as on the status page (section 06). A test holds them to that page. */
+export const STATUS_SOURCES: Record<string, Source> = {
+  coresight: { label: 'Coresight Research, 2023', url: 'https://coresight.com/research/the-true-cost-of-apparel-returns-alarming-return-rates-require-loss-minimization-solutions/' },
+  nrf: { label: 'NRF, 2025', url: 'https://nrf.com/research/2025-retail-returns-landscape' },
+  zalando: { label: 'Zalando', url: 'https://corporate.zalando.com/en/about-us/what-we-do/returns-zalando' },
+};
+
+const MONTHS_NL: Record<string, string> = {
+  January: 'januari', February: 'februari', March: 'maart', April: 'april', May: 'mei', June: 'juni',
+  July: 'juli', August: 'augustus', September: 'september', October: 'oktober', November: 'november', December: 'december',
+};
+/** A date of the status page ("January 2027", "Mid-May 2027", "Before May 2026") in the page's language, for inside a sentence. */
+export function when(text: string, lang: Locale): string {
+  if (lang === 'en') return text.replace(/^(Mid|Before)\b/, (m) => m.toLowerCase());
+  return text
+    .replace(/^Mid-/, 'medio ')
+    .replace(/^Before /, 'vóór ')
+    .replace(/[A-Z][a-z]+/g, (m) => MONTHS_NL[m] ?? m);
+}
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What a page is built with: its language, the fixed words, the shared files and a function that fills placeholders. */
+interface Ctx {
+  lang: Locale;
+  t: Strings;
+  shared: Shared;
+  say: (text: string) => string;
+}
+function context(lang: Locale, shared: Shared): Ctx {
+  const date = (title: string): string => {
+    const m = milestones.find((x) => x.title === title);
+    if (!m) throw new Error(`the status page has no step "${title}" any more: the prospect pages take its date from there`);
+    return when(m.when, lang);
+  };
+  const one = (n: number): string => new Intl.NumberFormat(lang === 'nl' ? 'nl-NL' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+  const vars = variables(shared, lang, {
+    firstShop: date('First shop live'),
+    threeD: date('3D at shops'),
+    from: one(returnsProjection.from),
+    to: one(returnsProjection.to),
+    when: when(returnsProjection.when, lang),
+    currency: shared.pricing.currency,
+    them: shared.evidence.comparison.them,
+  });
+  return { lang, t: strings[lang], shared, say: (text) => fill(text, vars) };
+}
 
 export function prospectMeta(c: ProspectContent, lang: Locale): PageMeta {
   return {
@@ -30,9 +90,25 @@ export function prospectMeta(c: ProspectContent, lang: Locale): PageMeta {
   };
 }
 
-function head(kicker: string, title: string, lead?: string): SafeHtml {
+export function foundingMeta(lang: Locale, shared: Shared): PageMeta {
+  const x = context(lang, shared);
+  return {
+    path: foundingUrl(lang),
+    title: `${x.t.foundingKicker} · Curtain`,
+    description: x.say(shared.founding.hero.sub[lang]),
+    lang,
+    chrome: 'prospect',
+    open: true,
+    alternate: { nl: foundingUrl('nl'), en: foundingUrl('en') },
+    bodyClass: 'pp-page',
+  };
+}
+
+function head(kicker: string, title: string, lead?: string | SafeHtml): SafeHtml {
   return html`<header class="pp-head"><p class="kicker">${kicker}</p><h2 class="h2">${em(title)}</h2>${lead ? html`<p class="lead pp-lead">${lead}</p>` : ''}</header>`;
 }
+
+const tag = (label: string): SafeHtml => html`<span class="tag tag--outline">${label}</span>`;
 
 function link(c: Cta, lang: Locale, variant: 'primary' | 'secondary'): SafeHtml {
   // A link out of the site opens in the same tab and sends no more than the site's own referrer policy allows.
@@ -43,154 +119,257 @@ function rows(list: Row[], lang: Locale): SafeHtml {
   return html`<dl class="pp-rows">${list.map((r) => html`<div><dt>${r.label[lang]}</dt><dd>${r.value[lang]}</dd></div>`)}</dl>`;
 }
 
-function hero(c: ProspectContent, lang: Locale, t: Strings, extra: SafeHtml | string = ''): SafeHtml {
+const cite = (x: Ctx, s: Source): SafeHtml => html`<p class="micro">${x.t.source}: <a href="${s.url}" rel="noopener">${s.label}</a></p>`;
+
+/** The line every page starts from: in pilot, and the goal for the first live shop with its date. */
+function status(x: Ctx, text: string = x.t.statusLine): SafeHtml {
+  return html`<p class="pp-status">${tag(x.t.labelPilot)}<span>${x.say(text)}</span></p>`;
+}
+
+function hero(c: ProspectContent, x: Ctx, extra: SafeHtml | string = ''): SafeHtml {
   return html`<section class="pp-hero wrap">
-  <p class="kicker">${t.forYou} ${c.name}</p>
-  <h1 class="display-l">${em(c.hero.headline[lang])}</h1>
-  <p class="standfirst">${c.hero.sub[lang]}</p>
-  <div class="btn-row">${link(c.cta.primary, lang, 'primary')}${link(c.cta.secondary, lang, 'secondary')}${extra}</div>
+  <p class="kicker">${x.t.forYou} ${c.name}</p>
+  <h1 class="display-l">${em(c.hero.headline[x.lang])}</h1>
+  <p class="standfirst">${c.hero.sub[x.lang]}</p>
+  ${status(x)}
+  <div class="btn-row">${link(c.cta.primary, x.lang, 'primary')}${link(c.cta.secondary, x.lang, 'secondary')}${extra}</div>
 </section>`;
 }
 
-function why(c: ProspectContent, lang: Locale, t: Strings): SafeHtml {
+function why(c: ProspectContent, x: Ctx): SafeHtml {
   const pains = c.type === 'brand' ? c.pains : [];
   return html`<section class="section wrap pp-why">
   <div class="pp-why__text">
-    <h2 class="h2">${em(c.why.title[lang])}</h2>
-    <p class="lead">${c.why.body[lang]}</p>
+    <h2 class="h2">${em(c.why.title[x.lang])}</h2>
+    <p class="lead">${c.why.body[x.lang]}</p>
   </div>
-  ${pains.length ? html`<div class="pp-why__pains"><p class="kicker">${t.painsTitle}</p><ul class="pp-list">${pains.map((p) => html`<li>${p[lang]}</li>`)}</ul></div>` : ''}
+  ${pains.length ? html`<div class="pp-why__pains"><p class="kicker">${x.t.painsTitle}</p><ul class="pp-list">${pains.map((p) => html`<li>${p[x.lang]}</li>`)}</ul></div>` : ''}
 </section>`;
 }
 
-function demo(c: BrandContent, lang: Locale, t: Strings): SafeHtml {
-  return html`<section class="section wrap pp-demo">
-  ${head(t.demoKicker, t.demoTitle, c.demo.length ? t.demoLead : t.demoNone)}
-  ${c.demo.length
-    ? html`<ul class="pp-pairs">${c.demo.map(
-        (d) => html`<li class="pp-pair">
-      <figure class="pp-pic"><img src="${fileUrl(c.slug, d.product)}" alt="${d.alt[lang]}" loading="lazy" decoding="async"><figcaption>${t.demoProduct}</figcaption></figure>
-      <figure class="pp-pic"><img src="${fileUrl(c.slug, d.result)}" alt="${d.alt[lang]} (${t.estimate.toLowerCase()})" loading="lazy" decoding="async"><span class="tag tag--estimate">${t.estimate}</span><figcaption>${t.demoResult}</figcaption></figure>
-    </li>`,
-      )}</ul>`
-    : ''}
-  <div class="pp-demo__live"><a class="btn btn--secondary" href="${LIVE_DEMO}"><span>${t.demoLive}</span></a>${c.demo.length ? html`<p class="micro">${t.demoLiveNote}</p>` : ''}</div>
-</section>`;
-}
-
-function reported(c: BrandContent, lang: Locale, t: Strings): SafeHtml | string {
-  if (!c.reported.length) return '';
-  return html`<section class="section wrap pp-reported">
-  ${head(t.reportedKicker, t.reportedTitle, t.reportedLead)}
-  <ul class="pp-tiles">${c.reported.map((r) => {
-    const s = c.sources[r.source];
-    return html`<li class="pp-tile"><p class="pp-tile__value">${r.value}</p><p class="pp-tile__label">${r.label[lang]}</p>${s ? html`<p class="micro">${t.source}: <a href="${s.url}" rel="noopener">${s.label}</a></p>` : ''}</li>`;
-  })}</ul>
-</section>`;
-}
-
-function example(c: BrandContent, lang: Locale, t: Strings): SafeHtml | string {
-  const e = c.example;
-  if (!e) return '';
-  return html`<section class="section wrap pp-example">
-  ${head(t.exampleKicker, t.exampleTitle)}
-  <div class="pp-card">
-    <p class="pp-card__top"><strong>${e.shop}</strong>, ${e.place[lang]} <span class="tag tag--outline">${t.exampleTag}</span></p>
-    ${rows(e.rows, lang)}
-    <p class="micro">${e.note[lang]}</p>
-  </div>
-</section>`;
-}
-
-function how(c: BrandContent, lang: Locale, t: Strings): SafeHtml {
-  // The first step is about the shop's own platform: a shop without one of our plugins reads how it works for them.
-  const body = (i: number, text: string): string => (i === 0 && c.install ? c.install[lang] : text);
+/** The product in three steps. `install` replaces the first step for a shop that runs on neither platform. */
+function product(x: Ctx, audience: 'shop' | 'investor', install?: string): SafeHtml {
+  const shop = audience === 'shop';
+  const steps = shop ? x.t.how : x.t.howInvestor;
   return html`<section class="section wrap pp-how">
-  ${head(t.howKicker, t.howTitle)}
-  <ol class="pp-steps">${t.how.map(([title, text], i) => html`<li><span class="pp-steps__n" aria-hidden="true">${i + 1}</span><h3 class="h3">${title}</h3><p>${body(i, text ?? '')}</p></li>`)}</ol>
+  ${head(x.t.productKicker, shop ? x.t.productTitle : x.t.productTitleInvestor, shop ? x.t.productLead : x.t.productLeadInvestor)}
+  <ol class="pp-steps">${steps.map(([title, text], i) => html`<li><span class="pp-steps__n" aria-hidden="true">${i + 1}</span><h3 class="h3">${title}</h3><p>${i === 0 && install ? install : (text ?? '')}</p></li>`)}</ol>
 </section>`;
 }
 
-function privacy(t: Strings): SafeHtml {
+/** Product proof: the working demo, the 3D review as it went, and the road with its labels. */
+function proof(x: Ctx): SafeHtml {
+  const { t, lang } = x;
+  const label = (state: string): string => (state === 'done' ? t.labelDone : state === 'now' ? t.labelNow : t.labelPlanned);
+  return html`<section class="section wrap pp-proof">
+  ${head(t.demoKicker, t.demoTitle, t.demoLead)}
+  <div class="btn-row pp-proof__demo"><a class="btn btn--primary" href="${DEMO}"><span>${t.demoLive}</span></a></div>
+  <div class="pp-card pp-proof__3d">
+    <p class="pp-card__top"><strong>${t.threeDTitle}</strong></p>
+    <p>${t.threeDText}</p>
+    <p class="pp-goal">${tag(t.labelGoal)}<span>${x.say(t.threeDGoal)}</span></p>
+  </div>
+  <h3 class="h3 pp-road__title">${t.roadTitle}</h3>
+  <ol class="pp-road">${milestones.map(
+    (m) => html`<li class="pp-road__step pp-road__step--${m.state === 'done' ? 'done' : m.state === 'now' ? 'now' : 'planned'}"><span class="pp-road__when">${capital(when(m.when, lang))}</span><span class="pp-road__what">${lang === 'nl' ? (t.milestones[m.title] ?? m.title) : m.title}</span>${tag(label(m.state))}</li>`,
+  )}</ol>
+  <p class="pp-more"><a href="${ROAD}">${t.roadMore}</a></p>
+</section>`;
+}
+
+const ownResults = (x: Ctx): SafeHtml => html`<p class="pp-own">${x.t.ownResults}</p>`;
+
+/** The problem: the returns figures of the status page, each a market figure with its source. */
+function problem(x: Ctx): SafeHtml {
+  const { t } = x;
+  return html`<section class="section wrap pp-reported">
+  ${head(t.problemKicker, t.problemTitle, t.problemLead)}
+  <ul class="pp-tiles">${t.problem.map(([value, label, source]) => {
+    const s = STATUS_SOURCES[source ?? ''];
+    if (!s) throw new Error(`no source "${source}" for a figure of the problem`);
+    return html`<li class="pp-tile">${tag(t.labelMarket)}<p class="pp-tile__value">${value}</p><p class="pp-tile__label">${label}</p>${cite(x, s)}</li>`;
+  })}</ul>
+  ${ownResults(x)}
+</section>`;
+}
+
+/** What size advice does elsewhere: another provider's published figures. A brand page does not name the provider in its text. */
+function marketFigures(x: Ctx, named: boolean): SafeHtml {
+  const { t, lang } = x;
+  const m = x.shared.evidence.market;
+  return html`<section class="section wrap pp-reported">
+  ${head(t.marketFiguresKicker, t.marketFiguresTitle, named ? x.say(m.named[lang]) : t.marketFiguresLead)}
+  <ul class="pp-tiles">${m.figures.map((f) => html`<li class="pp-tile">${tag(t.labelMarket)}<p class="pp-tile__value">${f.value[lang]}</p><p class="pp-tile__label">${f.label[lang]}</p>${cite(x, f.source)}</li>`)}</ul>
+  ${ownResults(x)}
+</section>`;
+}
+
+function projection(x: Ctx): SafeHtml {
+  const { t } = x;
+  return html`<section class="section wrap pp-projection">
+  ${head(t.labelProjection, x.say(t.projectionTitle), x.say(t.projectionLead))}
+  <p class="pp-goal">${tag(t.labelProjection)}<a href="${RETURNS}">${t.projectionLink}</a></p>
+</section>`;
+}
+
+function privacy(x: Ctx): SafeHtml {
+  const { t } = x;
   return html`<section class="night section-night pp-privacy">
   <div class="wrap">
     ${head(t.privacyKicker, t.privacyTitle)}
     <ul class="pp-list">${t.privacy.map((p) => html`<li>${p}</li>`)}</ul>
+    <p class="pp-more"><a href="${PROMISE}">${t.privacyLink}</a></p>
+    <p class="micro">${t.privacyReview}</p>
   </div>
 </section>`;
 }
 
-function calculator(c: BrandContent, lang: Locale, t: Strings): SafeHtml {
-  const r = roi(c.roi);
+function calculator(c: BrandContent, x: Ctx): SafeHtml {
+  const { t, lang } = x;
+  const start = { ...c.roi, returnReduction: x.shared.evidence.calculator.returnReduction, salesLift: x.shared.evidence.calculator.salesLift };
+  const r = roi(start);
   const pct = (v: number): string => String(Math.round(v * 1000) / 10);
   const field = (name: string, label: string, value: string, step: string): SafeHtml =>
     html`<label class="field"><span>${label}</span><input type="number" inputmode="decimal" min="0" step="${step}" value="${value}" data-roi-in="${name}"></label>`;
   const out = (name: 'kept' | 'extra' | 'margin' | 'year', label: string, big = false): SafeHtml =>
-    html`<div${attrs({ class: big ? 'pp-roi__big' : undefined })}><dt>${label}</dt><dd data-roi-out="${name}">${euro(r[name], lang)}</dd></div>`;
-  return html`<section class="section wrap pp-roi" data-roi>
+    html`<div${attrs({ class: big ? 'pp-roi__big' : undefined })}><dt>${label}</dt><dd data-roi-out="${name}">${money(r[name], lang, c.currency)}</dd></div>`;
+  return html`<section class="section wrap pp-roi" data-roi data-roi-currency="${c.currency}">
   ${head(t.roiKicker, t.roiTitle, t.roiLead)}
   <div class="pp-roi__grid">
     <form class="pp-roi__in" novalidate>
-      ${field('monthlyRevenue', t.roiRevenue, String(Math.round(c.roi.monthlyRevenue)), '1000')}
-      ${field('returnRate', t.roiReturnRate, pct(c.roi.returnRate), '1')}
-      ${field('margin', t.roiMargin, pct(c.roi.margin), '1')}
-      ${field('returnReduction', t.roiReduction, pct(c.roi.returnReduction), '1')}
-      ${field('salesLift', t.roiLift, pct(c.roi.salesLift), '1')}
+      ${field('monthlyRevenue', `${t.roiRevenue} (${c.currency})`, String(Math.round(start.monthlyRevenue)), '1000')}
+      ${field('returnRate', t.roiReturnRate, pct(start.returnRate), '0.1')}
+      ${field('margin', t.roiMargin, pct(start.margin), '1')}
+      ${field('returnReduction', t.roiReduction, pct(start.returnReduction), '1')}
+      ${field('salesLift', t.roiLift, pct(start.salesLift), '1')}
     </form>
     <div class="pp-roi__out" aria-live="polite">
       <dl class="pp-rows">${out('kept', t.roiKept)}${out('extra', t.roiExtra)}${out('margin', t.roiMarginOut, true)}${out('year', t.roiYear, true)}</dl>
-      <p class="micro">${t.roiFormula}</p>${c.roi.note ? html`
-      <p class="micro">${c.roi.note[lang]}</p>` : ''}
+      <p class="micro">${t.roiFormula}</p>
+      <p class="micro">${linked(x.say(x.shared.evidence.calculator.note[lang]))}</p>
     </div>
   </div>
 </section>`;
 }
 
-function closing(c: ProspectContent, lang: Locale, t: Strings, title: string, extra: SafeHtml | string = ''): SafeHtml {
+/** The plans, on two meters: size-advice users and generated pictures. The picture column says planned while it is off at shops. */
+function planTable(x: Ctx): SafeHtml {
+  const { t, lang } = x;
+  const p = x.shared.pricing;
+  const pictures = p.imagesLive ? t.imagesCol : `${t.imagesCol} (${t.labelPlanned.toLowerCase()})`;
+  const users = (i: number): string => {
+    const plan = p.plans[i];
+    if (plan && plan.users !== null) return `${t.upTo} ${whole(plan.users, lang)}`;
+    const before = p.plans.slice(0, i).reverse().find((q) => q.users !== null);
+    return before && before.users !== null ? `${t.above} ${whole(before.users, lang)}` : t.onRequest;
+  };
+  return html`<div class="pp-table"><table>
+    <thead><tr><th scope="col">${t.planCol}</th><th scope="col">${t.priceCol}</th><th scope="col">${t.usersCol}</th><th scope="col">${t.imagesCol}${p.imagesLive ? '' : html` ${tag(t.labelPlanned)}`}</th></tr></thead>
+    <tbody>${p.plans.map(
+      (plan, i) => html`<tr><th scope="row">${plan.name[lang]}</th><td data-label="${t.priceCol}">${plan.price === null ? t.onRequest : price(plan.price, p.currency, lang)}</td><td data-label="${t.usersCol}">${users(i)}</td><td data-label="${pictures}">${plan.images === null ? t.onRequest : whole(plan.images, lang)}</td></tr>`,
+    )}</tbody>
+  </table></div>
+  <p class="micro">${x.say(t.extraImages)}${p.imagesLive ? '' : ` ${t.imagesOff}`}</p>
+  <h3 class="h3 pp-rules__title">${t.imageRulesTitle}</h3>
+  <ol class="pp-list pp-rules">${p.imageRules.map((r) => html`<li>${x.say(r[lang])}</li>`)}</ol>`;
+}
+
+function pricing(x: Ctx, kind: 'plans' | 'custom', kicker: string = x.t.pricingKicker, title: string = x.t.pricingTitle, after: SafeHtml | string = ''): SafeHtml {
+  const { t } = x;
+  if (kind === 'custom') return html`<section class="section wrap pp-pricing">${head(kicker, t.customTitle, t.customLead)}</section>`;
+  return html`<section class="section wrap pp-pricing">
+  ${head(kicker, title, x.say(t.pricingLead))}
+  ${planTable(x)}${after}
+</section>`;
+}
+
+/** On every brand page: the offer to the first shops, in short, with the way to the founding page. */
+function foundingBlock(x: Ctx): SafeHtml {
+  const { t, lang } = x;
+  return html`<section class="section wrap pp-founding">
+  ${head(t.foundingKicker, t.foundingTitle, x.say(t.foundingLead))}
+  <p class="pp-goal">${tag(x.say(t.foundingPlaces))}</p>
+  <div class="btn-row"><a class="btn btn--secondary" href="${foundingUrl(lang)}"><span>${t.foundingLink}</span></a></div>
+</section>`;
+}
+
+/** The dev team for urgent issues. A response time is shown only when it is filled in. */
+function devTeam(x: Ctx): SafeHtml {
+  const f = x.shared.founding;
+  const time = f.urgentResponseTime[x.lang].trim();
+  return html`<p class="lead pp-dev__text">${linked(x.say(f.devTeam.text[x.lang]))}</p>${time ? html`
+  <p class="pp-dev__time"><strong>${x.t.devResponse}:</strong> ${x.say(time)}</p>` : ''}`;
+}
+const devSection = (x: Ctx): SafeHtml => html`<section class="section wrap pp-dev">
+  ${head(x.t.devKicker, x.t.devTitle)}
+  ${devTeam(x)}
+</section>`;
+
+function closing(cta: { primary: Cta; secondary: Cta }, contact: { name: string; role: Record<Locale, string> }, x: Ctx, title: string, extra: SafeHtml | string = ''): SafeHtml {
   return html`<section class="section wrap pp-cta">
-  ${head(t.ctaKicker, title)}
-  <div class="btn-row">${link(c.cta.primary, lang, 'primary')}${link(c.cta.secondary, lang, 'secondary')}${extra}</div>
-  <p class="pp-contact"><strong>${c.contact.name}</strong>, ${c.contact.role[lang]}</p>
+  ${head(x.t.ctaKicker, title)}
+  <div class="btn-row">${link(cta.primary, x.lang, 'primary')}${link(cta.secondary, x.lang, 'secondary')}${extra}</div>
+  <p class="pp-contact"><strong>${contact.name}</strong>, ${contact.role[x.lang]}</p>
 </section>`;
 }
 
-function foot(c: ProspectContent, t: Strings): SafeHtml {
+/** Every source a page leans on, once: the status page's, the shared evidence's and the prospect's own. */
+function foot(x: Ctx, lists: Source[][], checked?: string): SafeHtml {
+  const seen = new Set<string>();
+  const all = lists.flat().filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)));
   return html`<section class="section--tight wrap pp-foot">
-  ${c.sources.length ? html`<p class="kicker">${t.sources}</p><ol class="pp-sources">${c.sources.map((s) => html`<li><a href="${s.url}" rel="noopener">${s.label}</a></li>`)}</ol>` : ''}
-  <p class="micro">${t.checked} ${c.checked}.</p>
+  ${all.length ? html`<p class="kicker">${x.t.sources}</p><ol class="pp-sources">${all.map((s) => html`<li><a href="${s.url}" rel="noopener">${s.label}</a></li>`)}</ol>` : ''}
+  ${checked ? html`<p class="micro">${x.t.checked} ${checked}.</p>` : ''}
 </section>`;
 }
 
-export function brandLanding(c: BrandContent, lang: Locale): SafeHtml {
-  const t = strings[lang];
-  return html`${hero(c, lang, t)}${why(c, lang, t)}${demo(c, lang, t)}${reported(c, lang, t)}${example(c, lang, t)}${how(c, lang, t)}${privacy(t)}${calculator(c, lang, t)}${closing(c, lang, t, t.ctaTitle)}${foot(c, t)}`;
+const marketSources = (x: Ctx): Source[] => x.shared.evidence.market.figures.map((f) => f.source);
+
+export function brandLanding(c: BrandContent, lang: Locale, shared: Shared): SafeHtml {
+  const x = context(lang, shared);
+  return html`${hero(c, x)}${why(c, x)}${product(x, 'shop', c.install?.[lang])}${proof(x)}${problem(x)}${marketFigures(x, false)}${projection(x)}${privacy(x)}${calculator(c, x)}${pricing(x, c.pricing)}${foundingBlock(x)}${devSection(x)}${closing(c.cta, c.contact, x, x.t.ctaTitle)}${foot(x, [Object.values(STATUS_SOURCES), marketSources(x), c.sources], c.checked)}`;
 }
 
-export function investorLanding(c: InvestorContent, lang: Locale): SafeHtml {
-  const t = strings[lang];
+/** The comparison with the other provider: investor pages only. Under it, always: where they are stronger and what our privacy choice costs. */
+function comparison(x: Ctx): SafeHtml {
+  const { t, lang } = x;
+  const cmp = x.shared.evidence.comparison;
+  return html`<p class="lead pp-lead pp-compare__lead">${x.say(cmp.lead[lang])}</p>
+  <div class="pp-table pp-table--compare"><table>
+    <thead><tr><th scope="col">${t.compareAspect}</th><th scope="col">${cmp.them}</th><th scope="col">${t.compareUs}</th><th scope="col">${t.compareSource} ${cmp.them}</th></tr></thead>
+    <tbody>${cmp.rows.map(
+      (r) => html`<tr><th scope="row">${r.label[lang]}</th><td data-label="${cmp.them}">${x.say(r.them[lang])}</td><td data-label="${t.compareUs}">${x.say(r.us[lang])}</td><td data-label="${t.compareSource}">${r.sources.map((s, i) => html`${i ? ', ' : ''}<a href="${s.url}" rel="noopener">${s.label}</a>`)}</td></tr>`,
+    )}</tbody>
+  </table></div>
+  <div class="pp-honest">
+    <div><h3 class="h3">${x.say(t.strongerTitle)}</h3><p>${x.say(cmp.stronger[lang])}</p></div>
+    <div><h3 class="h3">${t.costTitle}</h3><p>${x.say(cmp.cost[lang])}</p></div>
+  </div>`;
+}
+
+export function investorLanding(c: InvestorContent, lang: Locale, shared: Shared): SafeHtml {
+  const x = context(lang, shared);
+  const { t } = x;
   const deckFile = c.deck?.[lang] ?? c.deck?.en ?? c.deck?.nl;
   const deck = deckFile ? html`<a class="btn btn--secondary" href="${fileUrl(c.slug, deckFile)}"><span>${t.deck}</span></a>` : '';
-  return html`${hero(c, lang, t, deck)}
+  const compareSources = shared.evidence.comparison.rows.flatMap((r) => r.sources);
+  return html`${hero(c, x, deck)}${why(c, x)}${problem(x)}
 <section class="section wrap pp-market">
   ${head(t.marketKicker, c.market.title[lang])}
   <ul class="pp-list">${c.market.points.map((p) => html`<li>${p[lang]}</li>`)}</ul>
+  ${comparison(x)}
 </section>
-<section class="section wrap pp-product">
-  ${head(t.productKicker, t.productTitle, t.productLead)}
-  <div class="btn-row"><a class="btn btn--primary" href="${LIVE_DEMO}"><span>${t.demoLive}</span></a></div>
-</section>
+${marketFigures(x, true)}${product(x, 'investor')}${proof(x)}
 <section class="section wrap pp-traction">
-  ${head(t.tractionKicker, c.traction.title[lang])}
-  <div class="pp-card">${rows(c.traction.rows, lang)}<p class="micro">${c.traction.note[lang]}</p></div>
+  ${head(t.tractionKicker, t.tractionTitle)}
+  <ul class="pp-list">${t.traction.map((p) => html`<li>${x.say(p)}</li>`)}</ul>
+  <p class="micro pp-traction__note">${t.tractionNote} ${t.ownResults}</p>
 </section>
-<section class="section wrap pp-model">
-  ${head(t.modelKicker, c.model.title[lang])}
-  ${rows(c.model.rows, lang)}
-</section>
-${why(c, lang, t)}
+${privacy(x)}${pricing(x, 'plans', t.modelKicker, t.modelTitle, html`<p class="pp-model__founding">${x.say(t.modelFounding)}</p>`)}
 <section class="section wrap pp-team">
   ${head(t.teamKicker, c.team.title[lang])}
   ${rows(c.team.rows, lang)}
+  <div class="pp-team__dev"><h3 class="h3">${em(t.devTitle)}</h3>${devTeam(x)}</div>
 </section>
 <section class="night section-night pp-ask">
   <div class="wrap">
@@ -201,7 +380,35 @@ ${why(c, lang, t)}
     <ul class="pp-list">${c.ask.use.map((u) => html`<li>${u[lang]}</li>`)}</ul>
   </div>
 </section>
-${closing(c, lang, t, t.ctaInvestorTitle, deck)}${foot(c, t)}`;
+${closing(c.cta, c.contact, x, t.ctaInvestorTitle, deck)}${foot(x, [Object.values(STATUS_SOURCES), marketSources(x), compareSources, c.sources], c.checked)}`;
+}
+
+/** The founding offer: one open page, everything on it read from founding.json and pricing.json. */
+export function foundingLanding(lang: Locale, shared: Shared): SafeHtml {
+  const x = context(lang, shared);
+  const { t } = x;
+  const f = shared.founding;
+  return html`<section class="pp-hero wrap">
+  ${status(x, f.status[lang])}
+  <p class="kicker">${t.foundingKicker}</p>
+  <h1 class="display-l">${em(x.say(f.hero.headline[lang]))}</h1>
+  <p class="standfirst">${x.say(f.hero.sub[lang])}</p>
+  <p class="pp-goal">${tag(x.say(t.foundingPlaces))}</p>
+  <div class="btn-row">${link(f.cta.primary, lang, 'primary')}${link(f.cta.secondary, lang, 'secondary')}</div>
+</section>
+<section class="section wrap pp-benefits">
+  ${head(t.benefitsKicker, t.benefitsTitle)}
+  <ol class="pp-steps pp-steps--many">${f.benefits.map((b, i) => html`<li><span class="pp-steps__n" aria-hidden="true">${i + 1}</span><h3 class="h3">${x.say(b.title[lang])}</h3><p>${x.say(b.body[lang])}</p></li>`)}</ol>
+</section>
+<section class="section wrap pp-commit">
+  ${head(t.commitKicker, x.say(t.commitTitle))}
+  <ul class="pp-list">${t.commit.map((line) => html`<li>${x.say(line)}</li>`)}</ul>
+</section>
+<section class="section wrap pp-asks">
+  ${head(t.asksKicker, t.asksTitle)}
+  <ol class="pp-list">${f.asks.map((a) => html`<li>${x.say(a[lang])}</li>`)}</ol>
+</section>
+${pricing(x, 'plans', t.plansKicker)}${devSection(x)}${proof(x)}${privacy(x)}${closing(f.cta, f.contact, x, x.say(t.foundingCtaTitle))}`;
 }
 
 /** The password screen. One per language and state; the gate fills in the two addresses of the language switch. */

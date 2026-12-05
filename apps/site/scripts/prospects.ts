@@ -2,15 +2,20 @@
  * Builds the private prospect pages (decision D33) into `dist-private/`, a tree that never goes into the web root:
  * on the host it is unpacked into `curtain-private/`, next to `public_html`, and only `api/gate.php` reads it.
  *
- * Content comes from CURTAIN_PROSPECTS_DIR (the private repository: `prospects/<slug>.json`, `assets/<slug>/…`);
- * without it, from `fixtures/` (two made-up prospects), so the templates and the gate can be tested from this
- * public repository alone.
+ * Content comes from CURTAIN_PROSPECTS_DIR (the private repository: `prospects/<slug>.json`, `assets/<slug>/…`, and
+ * the three shared files `pricing.json`, `founding.json` and `evidence.json`); without it, from `fixtures/` (two
+ * made-up prospects with made-up prices), so the templates and the gate can be tested from this public repository
+ * alone.
+ *
+ * Besides the pages per prospect it builds the founding offer: one page per language in `open/`, which the gate
+ * serves without a password.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { layout, type Assets } from '../src/lib/layout.ts';
 import { LOCALES, filesOf, problems, type ProspectContent } from '../src/prospects/content.ts';
-import { brandLanding, gateForm, gateMeta, investorLanding, prospectMeta, type GateState } from '../src/prospects/pages.ts';
+import { OPEN_PAGES, brandLanding, foundingLanding, foundingMeta, gateForm, gateMeta, investorLanding, prospectMeta, type GateState } from '../src/prospects/pages.ts';
+import { sharedProblems, type Shared } from '../src/prospects/shared.ts';
 
 /** What the gate may serve, by file extension. Anything else in an asset folder stops the build. */
 const SERVED = new Set(['webp', 'avif', 'jpg', 'jpeg', 'png', 'pdf']);
@@ -34,9 +39,36 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
   const dir = join(from, 'prospects');
   if (!existsSync(dir)) throw new Error(`no prospects/ folder in ${from}`);
   const base = join(out, 'prospects');
-  for (const d of ['pages', 'gate', 'files']) mkdirSync(join(base, d), { recursive: true });
+  for (const d of ['pages', 'gate', 'files', 'open']) mkdirSync(join(base, d), { recursive: true });
 
   const wrong: string[] = [];
+  // The three shared files: without them no page can say a price, an offer or a market figure.
+  const read = (name: string): unknown => {
+    try {
+      return JSON.parse(readFileSync(join(from, name), 'utf8'));
+    } catch (e) {
+      wrong.push(`${name}: missing or not valid JSON (${String(e).split('\n')[0]})`);
+      return undefined;
+    }
+  };
+  const loaded = { pricing: read('pricing.json'), founding: read('founding.json'), evidence: read('evidence.json') };
+  if (!wrong.length) wrong.push(...sharedProblems(loaded));
+  if (wrong.length) {
+    rmSync(out, { recursive: true, force: true });
+    throw new Error('Prospect pages, the shared files:\n  ' + wrong.join('\n  '));
+  }
+  const shared = loaded as Shared;
+  /** Every address on a private page must be one its reader can reach: a public page, an open page, or (per prospect) its own. */
+  const reachable = (url: string): boolean => OPEN_PAGES.some((o) => url === `/nl/${o}` || url === `/en/${o}`) || existsSync(join(dist, url.endsWith('/') ? join(url, 'index.html') : url));
+  const check = (page: string, where: string, own: (url: string) => boolean = () => false): void => {
+    const h1 = (page.match(/<h1[\s>]/g) ?? []).length;
+    if (h1 !== 1) wrong.push(`${where}: ${h1} <h1> elements`);
+    if (/\{[a-zA-Z]+\}/.test(page.replace(/<script[\s\S]*?<\/script>/g, ''))) wrong.push(`${where}: a placeholder was left unfilled`);
+    for (const m of page.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)) {
+      const url = (m[1] ?? '').split('#')[0] ?? '';
+      if (!own(url) && !reachable(url)) wrong.push(`${where}: broken link ${url}`);
+    }
+  };
   const manifest: Record<string, string[]> = {};
   const names = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
   for (const name of names) {
@@ -48,6 +80,10 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
       continue;
     }
     const slug = name.slice(0, -'.json'.length);
+    if ((OPEN_PAGES as readonly string[]).includes(slug)) {
+      wrong.push(`${name}: "${slug}" is the address of an open page, so no prospect can have it`);
+      continue;
+    }
     const assetDir = join(from, 'assets', slug);
     const have = existsSync(assetDir) ? readdirSync(assetDir).filter((f) => statSync(join(assetDir, f)).isFile()) : [];
     const found = problems(content, have);
@@ -70,20 +106,25 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
     }
     manifest[slug] = used;
     for (const lang of LOCALES) {
-      const body = c.type === 'brand' ? brandLanding(c, lang) : investorLanding(c, lang);
-      const page = layout(prospectMeta(c, lang), assets, body);
-      const h1 = (page.match(/<h1[\s>]/g) ?? []).length;
-      if (h1 !== 1) wrong.push(`${name} (${lang}): ${h1} <h1> elements`);
-      // Every address on the page must be one the reader can reach: a public page, a file of this prospect behind
-      // the gate, the other language, or a link out.
-      for (const m of page.matchAll(/\s(?:href|src)="(\/[^"]*)"/g)) {
-        const url = (m[1] ?? '').split('#')[0] ?? '';
-        const own = url.startsWith(`/p/${slug}/`) && used.includes(url.slice(`/p/${slug}/`.length));
-        const other = url === `/nl/${slug}` || url === `/en/${slug}`;
-        const pub = existsSync(join(dist, url.endsWith('/') ? join(url, 'index.html') : url));
-        if (!own && !other && !pub) wrong.push(`${name} (${lang}): broken link ${url}`);
+      let page: string;
+      try {
+        page = layout(prospectMeta(c, lang), assets, c.type === 'brand' ? brandLanding(c, lang, shared) : investorLanding(c, lang, shared));
+      } catch (e) {
+        wrong.push(`${name} (${lang}): ${String(e).split('\n')[0]}`);
+        continue;
       }
+      check(page, `${name} (${lang})`, (url) => url === `/nl/${slug}` || url === `/en/${slug}` || (url.startsWith(`/p/${slug}/`) && used.includes(url.slice(`/p/${slug}/`.length))));
       writeFileSync(join(base, 'pages', `${slug}.${lang}.html`), page);
+    }
+  }
+  // The founding offer: open, so in its own folder. The gate serves what is there without asking for a password.
+  for (const lang of LOCALES) {
+    try {
+      const page = layout(foundingMeta(lang, shared), assets, foundingLanding(lang, shared));
+      check(page, `founding (${lang})`);
+      writeFileSync(join(base, 'open', `founding.${lang}.html`), page);
+    } catch (e) {
+      wrong.push(`founding (${lang}): ${String(e).split('\n')[0]}`);
     }
   }
   for (const lang of LOCALES)

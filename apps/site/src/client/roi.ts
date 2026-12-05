@@ -35,13 +35,18 @@ export function roi(i: RoiInput): RoiResult {
   return { kept, extra, margin, year: margin * 12 };
 }
 
-/** Whole euros in the page's language (the same call at build time and in the browser). */
-export function euro(n: number, lang: string): string {
-  return new Intl.NumberFormat(lang === 'nl' ? 'nl-NL' : 'en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
+/**
+ * A whole amount in the page's language and the reader's currency (the same call at build time and in the browser).
+ * Euros carry their sign; any other currency its code, so that a dollar sign is never read as the wrong dollar.
+ */
+export function money(n: number, lang: string, currency: string): string {
+  const locale = lang === 'nl' ? 'nl-NL' : currency === 'AUD' ? 'en-AU' : 'en-IE';
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: currency === 'EUR' ? 'symbol' : 'code', maximumFractionDigits: 0 }).format(Math.round(n));
 }
 
 export function initRoi(root: HTMLElement): void {
   const lang = document.documentElement.lang;
+  const currency = /^[A-Z]{3}$/.test(root.dataset.roiCurrency ?? '') ? (root.dataset.roiCurrency as string) : 'EUR';
   const field = (name: string): HTMLInputElement | null => root.querySelector<HTMLInputElement>(`[data-roi-in="${name}"]`);
   const num = (name: string): number => Number((field(name)?.value ?? '').replace(',', '.'));
   const update = (): void => {
@@ -54,7 +59,7 @@ export function initRoi(root: HTMLElement): void {
     });
     for (const k of ['kept', 'extra', 'margin', 'year'] as const) {
       const out = root.querySelector<HTMLElement>(`[data-roi-out="${k}"]`);
-      if (out) out.textContent = euro(r[k], lang);
+      if (out) out.textContent = money(r[k], lang, currency);
     }
   };
   root.addEventListener('input', update);

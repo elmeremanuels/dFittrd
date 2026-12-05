@@ -4,6 +4,7 @@
  *
  *   /nl/<slug>, /en/<slug>     one page per prospect and language, behind that prospect's password
  *   /p/<slug>/<file>           that prospect's pictures and pitch deck, behind the same password
+ *   /nl/founding, /en/founding the founding offer: an open page, served to anyone (whatever is built into open/)
  *
  * infra/hostinger/.htaccess sends those addresses here. Nothing private is in the web root: the pages, the files,
  * the password hashes and the signing secret live in `curtain-private/`, next to `public_html` (the same place as
@@ -172,6 +173,19 @@ $isFile = !$isPage && preg_match('#^/p/([a-z0-9][a-z0-9-]{1,39})/([a-z0-9][a-z0-
 if (!$isPage && !$isFile) notFound();
 
 if (!is_dir($base)) unavailable('the private pages are not on the server');
+
+// An open page: built into open/ and served without a password. It is not in the web root because it shows prices,
+// which are kept with the rest of the private content; the name matched the pattern above, so it cannot be a path.
+if ($isPage && is_file($base . '/open/' . $m[2] . '.' . $m[1] . '.html')) {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        http_response_code(405);
+        header('Allow: GET, HEAD');
+        exit;
+    }
+    note($private, $m[2], 'open');
+    show($base . '/open/' . $m[2] . '.' . $m[1] . '.html', 200);
+}
 $access = json_decode((string) @file_get_contents($private . '/prospect-access.json'), true);
 if (!is_array($access)) unavailable('the password list is missing');
 $key = secret($private);

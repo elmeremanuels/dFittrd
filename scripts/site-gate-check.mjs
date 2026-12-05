@@ -153,12 +153,29 @@ try {
   res = await get(`/nl/${A}`, `__Host-curtain_${A}=1.${mac}`);
   check('a cookie that has ended is refused', isForm(await res.text()));
 
-  res = await get(`/p/${A}/product-01.png`);
-  check('a picture without the cookie: not found', res.status === 404);
-  res = await get(`/p/${A}/product-01.png`, cookieA);
-  check('a picture with the cookie', res.status === 200 && res.headers.get('content-type') === 'image/png' && (res.headers.get('cache-control') ?? '').includes('private'));
+  res = await get(`/p/${B}/deck-en.pdf`);
+  check('a file without the cookie: not found', res.status === 404);
   res = await get(`/p/${B}/deck-en.pdf`, cookieA);
   check("another prospect's deck with this cookie: not found", res.status === 404);
+  resetLimits();
+  const cookieB = cookieOf(await post(`/en/${B}`, passwords[B]));
+  res = await get(`/p/${B}/deck-en.pdf`, cookieB);
+  check('a file with its own cookie', res.status === 200 && res.headers.get('content-type') === 'application/pdf' && (res.headers.get('cache-control') ?? '').includes('private'));
+
+  /* the open page: the founding offer, without a password */
+  res = await get('/nl/founding');
+  text = await res.text();
+  check('the founding page opens without a password, in Dutch', res.status === 200 && !isForm(text) && text.includes('lang="nl"') && text.includes('pp-benefits') && !text.includes('%CSS%'));
+  check('the founding page is not indexed and not stored', (res.headers.get('cache-control') ?? '').includes('no-store') && (res.headers.get('x-robots-tag') ?? '').includes('noindex') && text.includes('noindex'));
+  res = await get('/en/founding');
+  text = await res.text();
+  check('the founding page in English', res.status === 200 && text.includes('lang="en"') && text.includes('href="/nl/founding"'));
+  res = await post('/nl/founding', 'anything');
+  check('the founding page takes no password', res.status === 405 && !res.headers.get('set-cookie'));
+  res = await get('/nl/founding/');
+  check('the founding page with a trailing slash redirects', res.status === 302 && res.headers.get('location') === '/nl/founding');
+  res = await get('/p/founding/manifest.json');
+  check('an open page has no files', res.status === 404);
   res = await get(`/p/${A}/manifest.json`, cookieA);
   check('a file that is not on the list: not found', res.status === 404);
   for (const path of [`/p/${A}/..%2f..%2fprospect-access.json`, `/p/${A}/../../prospect-access.json`, `/p/${A}/%2e%2e/%2e%2e/gate.secret`, '/p/../curtain-private/gate.secret']) {
@@ -275,11 +292,32 @@ try {
     await page.waitForSelector('.pp-ask');
     await overflow('investor page');
     await shot('investor-en');
+    await page.click('.lang a[hreflang="nl"]');
+    await page.waitForSelector('html[lang="nl"] .pp-ask');
+    await overflow('investor page (nl)');
+    await shot('investor-nl');
+    await page.click('.lang a[hreflang="en"]');
+    await page.waitForSelector('html[lang="en"] .pp-ask');
     const deck = await page.getAttribute('.pp-hero a[href^="/p/"]', 'href');
     // Asked for by the page itself, so with the browser's own cookie.
     const deckRes = await page.evaluate((u) => fetch(u).then((r) => ({ status: r.status, type: r.headers.get('content-type') })), deck);
     if (deckRes.status !== 200 || deckRes.type !== 'application/pdf') problems.push(`the deck link gave ${deckRes.status} (${deckRes.type})`);
-    check(`in the browser (${size.name}, ${size.viewport.width}px): gate, both pages, calculator, language switch, deck`, problems.length === 0, [...new Set(problems)].join('; '));
+    // The founding offer is open: a fresh browser without any cookie reads it.
+    const fresh = await browser.newContext({ viewport: size.viewport });
+    const open = await fresh.newPage();
+    open.on('pageerror', (e) => problems.push(`founding, uncaught: ${String(e)}`));
+    open.on('console', (m) => {
+      if (m.type() === 'error') problems.push(`founding, console: ${m.text()}`);
+    });
+    for (const lang of ['nl', 'en']) {
+      await open.goto(`${origin}/${lang}/founding`);
+      await open.waitForSelector('.pp-benefits');
+      const wide = await open.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (wide > 1) problems.push(`founding page (${lang}): scrolls sideways by ${wide}px`);
+      if (shots) await open.screenshot({ path: join(shots, `founding-${lang}-${size.name}.png`), fullPage: true });
+    }
+    await fresh.close();
+    check(`in the browser (${size.name}, ${size.viewport.width}px): gate, both pages, calculator, language switch, deck, founding page`, problems.length === 0, [...new Set(problems)].join('; '));
     await context.close();
     resetLimits();
   }

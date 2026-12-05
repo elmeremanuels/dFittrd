@@ -16,6 +16,9 @@
  * A name that is also an everyday word can be listed in <CURTAIN_PROSPECTS_DIR>/leak-allow.txt (one per line): it is
  * then only looked for as an address (/nl/<slug>, /en/<slug>, /p/<slug>/), not as a word.
  *
+ * Other words that must stay private (a partner's name that is not agreed yet, say) can be listed in
+ * <CURTAIN_PROSPECTS_DIR>/leak-also.txt, one per line: each is looked for like a prospect's name.
+ *
  * Prints what it found, without the surrounding text. Exit code 0 only when nothing was found.
  */
 import { spawnSync } from 'node:child_process';
@@ -52,6 +55,12 @@ for (const file of readdirSync(join(from, 'prospects')).filter((f) => f.endsWith
   const parts = [`/(?:nl|en|p)/${esc(slug)}(?![a-z0-9-])`];
   for (const word of new Set([slug, String(c.name ?? '').toLowerCase()])) if (word && !allow.has(word)) parts.push(`(?<![a-z0-9])${esc(word)}(?![a-z0-9])`);
   needles.push({ slug, re: new RegExp(parts.join('|'), 'i') });
+}
+
+if (existsSync(join(from, 'leak-also.txt'))) {
+  const words = readFileSync(join(from, 'leak-also.txt'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  // Named by its place in the list, not by the word itself: this script's output can end up in a public log.
+  words.forEach((word, i) => needles.push({ slug: `leak-also.txt, line ${i + 1}`, re: new RegExp(`(?<![a-z0-9])${esc(word)}(?![a-z0-9])`, 'i') }));
 }
 
 const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
@@ -94,4 +103,4 @@ if (found.length) {
   console.error(`site-prospect-leak-check: ${found.length} leak(s)\n  ` + found.join('\n  '));
   process.exit(1);
 }
-console.log(`site-prospect-leak-check: ${needles.length} prospect(s) from ${real ? 'CURTAIN_PROSPECTS_DIR' : 'the fixtures'}; nothing of them in ${publicFiles.length} public files${real ? ` or in ${tracked} tracked files` : ' (the repository itself is only checked with CURTAIN_PROSPECTS_DIR set)'}`);
+console.log(`site-prospect-leak-check: ${needles.length} name(s) from ${real ? 'CURTAIN_PROSPECTS_DIR' : 'the fixtures'}; nothing of them in ${publicFiles.length} public files${real ? ` or in ${tracked} tracked files` : ' (the repository itself is only checked with CURTAIN_PROSPECTS_DIR set)'}`);

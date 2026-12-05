@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import { FILE, SLUG, filesOf, problems, type ProspectContent } from './content.t
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
 const load = (slug: string): Record<string, unknown> => JSON.parse(readFileSync(join(fixtures, 'prospects', `${slug}.json`), 'utf8')) as Record<string, unknown>;
-const assets = (slug: string): string[] => readdirSync(join(fixtures, 'assets', slug));
+const assets = (slug: string): string[] => (existsSync(join(fixtures, 'assets', slug)) ? readdirSync(join(fixtures, 'assets', slug)) : []);
 const brand = (): Record<string, unknown> => load('fixture-brand');
 const investor = (): Record<string, unknown> => load('example-fund');
 const check = (c: unknown, slug = 'fixture-brand'): string[] => problems(c, assets(slug));
@@ -36,14 +36,6 @@ describe('problems', () => {
     expect(check({ ...brand(), slug: '../etc' })[0]).toMatch(/^slug:/);
   });
 
-  it('shows no figure without a source', () => {
-    const c = brand();
-    (c.reported as { source: number }[])[0]!.source = 1;
-    expect(check(c)).toEqual(['reported[0].source: must point at an entry of sources']);
-    const none = { ...brand(), sources: [] };
-    expect(check(none)).toEqual(['reported[0].source: must point at an entry of sources']);
-  });
-
   it('takes only https sources and https, mailto or own-site buttons', () => {
     const c = brand();
     (c.sources as { url: string }[])[0]!.url = 'http://example.com/';
@@ -53,11 +45,17 @@ describe('problems', () => {
 
   it('takes only plain file names that exist in the asset folder', () => {
     for (const name of ['../fal.key', 'a/b.png', '.htaccess', 'Photo.PNG', '']) expect(FILE.test(name), name).toBe(false);
+    const c = investor();
+    c.deck = { en: '../../fal.key', nl: 'missing.pdf' };
+    expect(check(c, 'example-fund')).toEqual(["deck.nl: missing.pdf is not in the prospect's asset folder", 'deck.en: not a plain file name (lower case, no folders)']);
+  });
+
+  it('wants to know the reader\'s currency and whether the plans fit the shop', () => {
     const c = brand();
-    const demo = c.demo as { product: string; result: string }[];
-    demo[0]!.product = '../../fal.key';
-    demo[0]!.result = 'missing.png';
-    expect(check(c)).toEqual(['demo[0].product: not a plain file name (lower case, no folders)', "demo[0].result: missing.png is not in the prospect's asset folder"]);
+    c.currency = 'USD';
+    c.pricing = 'free';
+    expect(check(c)).toEqual(['currency: must be one of EUR, AUD', 'pricing: must be "plans" or "custom"']);
+    expect(check({ ...brand(), currency: 'AUD', pricing: 'custom' })).toEqual([]);
   });
 
   it('wants the calculator rates as fractions', () => {
@@ -66,14 +64,12 @@ describe('problems', () => {
     expect(check(c)).toEqual(['roi.monthlyRevenue: needs an amount above 0', 'roi.returnRate: needs a fraction between 0 and 1']);
   });
 
-  it('takes an own text for the install step and a note under the calculator, in both languages', () => {
+  it('takes an own text for the install step, in both languages', () => {
     const c = brand();
     c.install = { nl: 'Via een script.', en: 'Through a script.' };
-    Object.assign(c.roi as object, { note: { nl: 'Schatting.', en: 'Estimate.' } });
     expect(check(c)).toEqual([]);
     c.install = { nl: 'Via een script.', en: '' };
-    Object.assign(c.roi as object, { note: { nl: '', en: 'Estimate.' } });
-    expect(check(c)).toEqual(['roi.note.nl: empty', 'install.en: empty']);
+    expect(check(c)).toEqual(['install.en: empty']);
   });
 
   it('takes an own heading over the list of an ask that is not money', () => {
@@ -93,7 +89,8 @@ describe('problems', () => {
 
 describe('filesOf', () => {
   it('lists each file a page refers to once', () => {
-    expect(filesOf(brand() as unknown as ProspectContent)).toEqual(['product-01.png', 'tryon-01.png']);
+    // A brand page carries no files: no product photo is used until the brand has said yes to it.
+    expect(filesOf(brand() as unknown as ProspectContent)).toEqual([]);
     expect(filesOf(investor() as unknown as ProspectContent)).toEqual(['deck-en.pdf']);
   });
 });

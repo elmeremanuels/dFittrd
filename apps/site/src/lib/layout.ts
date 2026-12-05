@@ -20,6 +20,8 @@ export interface PageMeta {
    * switch, no canonical or share tags, and is never indexed.
    */
   chrome?: 'prospect';
+  /** With chrome 'prospect': a page without a password (the founding offer). Its footer does not call it private. */
+  open?: boolean;
   /** The same page in each language, for the language switch. */
   alternate?: Record<Locale, string>;
 }
@@ -123,14 +125,14 @@ function prospectHeader(meta: PageMeta): SafeHtml {
 </header>`;
 }
 
-function prospectFooter(lang: Locale): SafeHtml {
+function prospectFooter(lang: Locale, open = false): SafeHtml {
   const t = strings[lang];
   return html`<footer class="site-footer night pp-footer">
   <div class="wrap">
     <p class="site-footer__mark" aria-hidden="true"><span>curtain</span><span class="wordmark__tld">.fit</span></p>
     <div class="site-footer__small">
       <p>© 2026 ${site.legalName ?? 'curtain.fit'}. ${t.pilot}</p>
-      <p>${t.counted}</p>
+      <p>${open ? t.countedOpen : t.counted}</p>
     </div>
   </div>
 </footer>`;
@@ -178,7 +180,7 @@ ${prospect ? prospectHeader(meta) : header(meta.path)}
 <main id="main" tabindex="-1">
 ${body}
 </main>
-${prospect ? prospectFooter(lang) : footer()}
+${prospect ? prospectFooter(lang, meta.open) : footer()}
 </body>
 </html>
 `;

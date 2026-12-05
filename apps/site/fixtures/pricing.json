@@ -1,0 +1,57 @@
+{
+  "currency": "USD",
+  "plans": [
+    {
+      "id": "small",
+      "name": {
+        "nl": "Klein",
+        "en": "Small"
+      },
+      "price": 11,
+      "users": 100,
+      "images": 10
+    },
+    {
+      "id": "medium",
+      "name": {
+        "nl": "Midden",
+        "en": "Medium"
+      },
+      "price": 22,
+      "users": 400,
+      "images": 30
+    },
+    {
+      "id": "large",
+      "name": {
+        "nl": "Groot",
+        "en": "Large"
+      },
+      "price": 44,
+      "users": 900,
+      "images": 80
+    },
+    {
+      "id": "custom",
+      "name": {
+        "nl": "Op maat",
+        "en": "Custom"
+      },
+      "price": null,
+      "users": null,
+      "images": null
+    }
+  ],
+  "extraImagePrice": 0.5,
+  "imageRules": [
+    {
+      "nl": "Verzonnen regel één: de shop stelt een maandlimiet in.",
+      "en": "Made-up rule one: the shop sets a monthly limit."
+    },
+    {
+      "nl": "Verzonnen regel twee: extra beelden kosten {extraImagePrice}.",
+      "en": "Made-up rule two: extra pictures cost {extraImagePrice}."
+    }
+  ],
+  "imagesLive": false
+}

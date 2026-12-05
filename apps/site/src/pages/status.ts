@@ -195,6 +195,9 @@ const road: Checkpoint[] = [
   },
 ];
 
+/** The road in short, for the private prospect pages (D33): they repeat these steps and must not drift from this page. */
+export const milestones: readonly { state: StepState; when: string; title: string }[] = road.map(({ state, when, title }) => ({ state, when, title }));
+
 const STATE_LABEL: Record<StepState, string> = { done: 'Done', now: 'In progress', next: 'Next', later: 'Later', horizon: 'Horizon' };
 const checkpoints = road.filter((c) => c.state !== 'horizon');
 const doneCount = road.filter((c) => c.state === 'done').length;
@@ -567,6 +570,13 @@ const engineRuns: Garment[] = [
   { kind: 'Knit cardigan', state: 'bench', verdict: 'Rejected in review: the shape did not match the photos.', gaps: 'Knits with an open front need a newer engine version.' },
 ];
 
+/** The review in numbers, for the private prospect pages (D33). */
+export const garmentReview = {
+  total: engineRuns.length,
+  passed: engineRuns.filter((g) => g.state === 'ready').length,
+  rejected: engineRuns.filter((g) => g.state === 'bench').length,
+  rerun: engineRuns.filter((g) => g.state === 'redo').length,
+};
 const GARMENT_LABEL: Record<Garment['state'], string> = { ready: 'Passed review', redo: 'Running again', bench: 'Rejected' };
 
 function engineTable(): SafeHtml {
@@ -656,6 +666,8 @@ const returnStages = [
   const size = BASE_RETURNS * SIZE_SHARE * STEP_FACTOR ** i;
   return { ...st, other, size, total: other + size };
 });
+/** The two ends of the projection, for the private prospect pages (D33): the same figures, labelled a projection there too. */
+export const returnsProjection = { from: returnStages[0]!.total, to: returnStages[returnStages.length - 1]!.total, when: returnStages[returnStages.length - 1]!.when };
 const fmt = (n: number): string => n.toFixed(1);
 
 function returnsChart(): SafeHtml {

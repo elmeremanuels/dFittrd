@@ -1,0 +1,101 @@
+{
+  "status": {
+    "nl": "Verzonnen statusregel. Doel voor de eerste live shop is {firstShop}.",
+    "en": "Made-up status line. Goal for the first live shop is {firstShop}."
+  },
+  "hero": {
+    "headline": {
+      "nl": "De eerste {maxPlaces} shops, *verzonnen aanbod.*",
+      "en": "The first {maxPlaces} shops, *a made-up offer.*"
+    },
+    "sub": {
+      "nl": "Verzonnen voorbeeldpagina: dit aanbod bestaat niet. Alle bedragen en termijnen zijn bedacht om de opmaak te testen.",
+      "en": "Made-up example page: this offer does not exist. Every amount and term is invented to test the layout."
+    }
+  },
+  "maxPlaces": 8,
+  "placesLeft": 6,
+  "plan": "medium",
+  "priceOf": "small",
+  "termMonths": 10,
+  "exitAfterMonths": 2,
+  "priceLockMonths": 10,
+  "discountAfterLock": 0.2,
+  "callWeeks": 9,
+  "callMinutes": 20,
+  "benefits": [
+    {
+      "title": {
+        "nl": "Het {plan}-plan voor de prijs van {pricePlan}",
+        "en": "The {plan} plan for the price of {pricePlan}"
+      },
+      "body": {
+        "nl": "Tot {planUsers} gebruikers en {planImages} beelden per maand voor {price} per maand, in plaats van {listPrice}. {termMonths} maanden vooruit betaald: {yearPrice}. Daarna {discount} korting.",
+        "en": "Up to {planUsers} users and {planImages} pictures a month for {price} a month, instead of {listPrice}. {termMonths} months paid ahead: {yearPrice}. After that {discount} off."
+      }
+    },
+    {
+      "title": {
+        "nl": "Verzonnen voordeel twee",
+        "en": "Made-up benefit two"
+      },
+      "body": {
+        "nl": "De eerste {callWeeks} weken elke week {callMinutes} minuten.",
+        "en": "The first {callWeeks} weeks, {callMinutes} minutes every week."
+      }
+    },
+    {
+      "title": {
+        "nl": "Verzonnen voordeel drie",
+        "en": "Made-up benefit three"
+      },
+      "body": {
+        "nl": "Deze tekst staat op de plek van een voordeel.",
+        "en": "This text stands where a benefit goes."
+      }
+    }
+  ],
+  "asks": [
+    {
+      "nl": "{termMonths} maanden meedoen; stoppen mag na {exitAfterMonths}.",
+      "en": "Take part for {termMonths} months; stopping is allowed after {exitAfterMonths}."
+    },
+    {
+      "nl": "Verzonnen vraag twee.",
+      "en": "Made-up ask two."
+    }
+  ],
+  "devTeam": {
+    "text": {
+      "nl": "Verzonnen tekst over een dev-team, samen met [Example Software](https://example.com/software), een bedrijf dat niet bestaat.",
+      "en": "Made-up text about a dev team, together with [Example Software](https://example.com/software), a company that does not exist."
+    }
+  },
+  "urgentResponseTime": {
+    "nl": "",
+    "en": ""
+  },
+  "cta": {
+    "primary": {
+      "label": {
+        "nl": "Plan een gesprek",
+        "en": "Book a call"
+      },
+      "url": "https://example.com/call"
+    },
+    "secondary": {
+      "label": {
+        "nl": "Mail ons",
+        "en": "Mail us"
+      },
+      "url": "mailto:hello@example.com"
+    }
+  },
+  "contact": {
+    "name": "Alex Example",
+    "role": {
+      "nl": "oprichter (verzonnen)",
+      "en": "founder (made up)"
+    }
+  }
+}

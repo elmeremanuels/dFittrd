@@ -69,7 +69,7 @@ describe('variables and fill', () => {
 
   it('writes amounts and shares in the language of the page', () => {
     expect(price(1499, 'USD', 'nl')).toBe('USD 1.499');
-    expect(price(0.35, 'USD', 'en')).toBe('USD 0.35');
+    expect(price(0.75, 'USD', 'en')).toBe('USD 0.75');
     expect(percent(0.25, 'nl')).toBe('25%');
     expect(percent(0.125, 'nl')).toBe('12,5%');
   });

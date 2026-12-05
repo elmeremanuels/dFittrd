@@ -202,7 +202,7 @@ export function sharedProblems(input: { pricing: unknown; founding: unknown; evi
 
 const number = (n: number, lang: Locale, digits = 0): string => new Intl.NumberFormat(lang === 'nl' ? 'nl-NL' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 
-/** An amount in the plans' currency, written with its code: "USD 59", "USD 0,35". */
+/** An amount in the plans' currency, written with its code: "USD 12", "USD 0,75". */
 export function price(n: number, currency: string, lang: Locale): string {
   return `${currency} ${number(n, lang, Number.isInteger(n) ? 0 : 2)}`;
 }

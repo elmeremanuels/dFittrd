@@ -140,6 +140,14 @@ export const EnvSchema = z.object({
   AI_REALISM_MAX_COST_USD: z.coerce.number().nonnegative().default(0.08),
   /** POST /v1/renders/realism per client IP per minute. */
   AI_REALISM_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(6),
+  /**
+   * Images per shop per billing period, the default cap before the picture provider goes on (STATUS.md
+   * engineering prerequisite). Each successful AI image — the realism estimate and the hero render both
+   * count — is one unit; once the shop reaches the cap in its billing period the picture is refused
+   * (402 `monthly_image_cap`) while size advice keeps working. A per-shop override lives in
+   * `shops.settings.monthlyImageCap`; the exact per-plan numbers stay a founder decision (D34).
+   */
+  AI_REALISM_MONTHLY_CAP_PER_SHOP: z.coerce.number().int().min(1).default(50),
 
   // ---- Shopify -------------------------------------------------------------------------
   SHOPIFY_API_KEY: optionalSecret,

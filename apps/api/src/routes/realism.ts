@@ -14,12 +14,14 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { AI_ENHANCED_LABEL, ESTIMATE_DISCLAIMER, RealismRequestSchema, RealismResponseSchema, RENDER_CONSENT_TIER, type RealismMetrics, type RealismRefusalReason } from '@curtain/schema';
 import { checkRenderPasses, decodePasses, isTryOnError, realismPrompt, runRealism, type FidelityReport, type RenderPassMeta } from '@curtain/tryon-providers';
+import { randomUUID } from 'node:crypto';
 import { requireDevice } from '../auth/device.js';
 import { forbidden, HttpError, notFound, unprocessable } from '../lib/errors.js';
 import { writeLedger } from '../services/ledger.js';
 import { asGarment, findProduct } from '../services/products.js';
 import { menComingSoon, shopperReadiness } from '../services/readiness.js';
 import { findShopById } from '../services/shops.js';
+import { checkImageCap, recordUsage } from '../services/usage.js';
 
 const REALISM_CATEGORIES = new Set(['top', 'bottom', 'dress', 'outerwear']);
 
@@ -31,7 +33,7 @@ function metricsOf(r: FidelityReport): RealismMetrics | null {
 }
 
 export const realismRoutes: FastifyPluginAsyncZod = async (app) => {
-  const { db, env } = app.ctx;
+  const { db, env, now } = app.ctx;
   if (!env.AI_REALISM) return;
 
   app.post(
@@ -76,6 +78,12 @@ export const realismRoutes: FastifyPluginAsyncZod = async (app) => {
       const issues = checkRenderPasses(passes);
       if (issues.length) throw new HttpError(422, 'not_a_render', 'only the 3D view’s render passes are accepted', { issues });
 
+      // The picture cap (STATUS.md prerequisite): once the shop reached its images for this billing
+      // period the estimate picture is refused, while size advice (the fit engine, on-device) keeps
+      // working. Checked before the provider call; the image is counted only on success below.
+      const gate = await checkImageCap(db, env, shop, now());
+      if (!gate.allowed) throw new HttpError(402, 'monthly_image_cap', 'this shop has reached its AI-image limit for the period', { cap: gate.cap, used: gate.used, periodEnd: gate.period.end });
+
       const provider = app.ctx.realism();
       const base = { label: AI_ENHANCED_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
       let outcome;
@@ -108,6 +116,16 @@ export const realismRoutes: FastifyPluginAsyncZod = async (app) => {
         if (outcome.stage === 'passes') throw new HttpError(422, 'not_a_render', 'only the 3D view’s render passes are accepted', { issues: outcome.issues });
         return { status: 'refused' as const, reasons: outcome.report.reasons, metrics: metricsOf(outcome.report), ...base };
       }
+      // One AI image was produced: count it against the shop's cap (same `hero_render` kind as the
+      // hero render job, so both picture paths share one limit). Idempotent on a fresh key.
+      await recordUsage(db, {
+        shopId: shop.id,
+        deviceId: req.device!.id,
+        productId: product.id,
+        kind: 'hero_render',
+        costUsd: outcome.costUsd,
+        idempotencyKey: `realism:${randomUUID()}`,
+      });
       return {
         status: 'ok' as const,
         mimeType: 'image/png' as const,

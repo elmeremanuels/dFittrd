@@ -102,6 +102,13 @@ export interface ShopSettings {
   setupPhoneConfirmed?: boolean;
   /** D25 point 7: `false` hides the "Fit by Curtain" wordmark in the popup. Absent: shown. Never the estimate label. */
   showFitByCurtain?: boolean;
+  /**
+   * Operator-only override of the per-billing-period AI-image cap (realism estimate + hero render).
+   * Absent: the server default `AI_REALISM_MONTHLY_CAP_PER_SHOP`. Not a billing quota and not part of
+   * the merchant update DTO; a knob for a pilot, like `includedSessions`. The exact per-plan numbers
+   * (D34: 50/150/400) stay a founder decision.
+   */
+  monthlyImageCap?: number;
 }
 
 export const shops = pgTable(

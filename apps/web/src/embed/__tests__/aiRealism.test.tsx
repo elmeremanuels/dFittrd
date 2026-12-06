@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeFit } from '@curtain/fit-engine';
 import { AI_ENHANCED_LABEL, ESTIMATE_DISCLAIMER, MOCK_GARMENTS_BY_ID, RealismRequestSchema, type GarmentAssetRef, type RealismRequest, type RealismResponse } from '@curtain/schema';
+import { ApiError } from '@/api/client';
 import { AiRealismPanel } from '../AiRealism';
 import { Garment3D } from '../Garment3D';
 import { realismRequest, type ExportedPasses } from '../realism';
@@ -62,6 +63,20 @@ describe('AiRealismPanel: always labelled an AI-enhanced estimate', () => {
     fireEvent.click(screen.getByTestId('ai-realism-start'));
     const refused = await screen.findByTestId('ai-realism-refused');
     expect(refused).toHaveTextContent('The length moved. The colour changed.');
+    expect(screen.queryByTestId('ai-realism-image')).toBeNull();
+    expect(screen.getByTestId('ai-estimate-label')).toBeInTheDocument();
+  });
+
+  it('when the shop is at its picture cap (402), says the picture is off and the advice is unchanged — not a failure', async () => {
+    const request = vi.fn(async (): Promise<RealismResponse> => {
+      throw new ApiError(402, 'monthly_image_cap', 'this shop has reached its AI-image limit for the period');
+    });
+    render(<AiRealismPanel garmentName="Wrap dress" size="M" ids={ids} exportPasses={() => passes} request={request} encode={encode} />);
+    fireEvent.click(screen.getByTestId('ai-realism-consent'));
+    fireEvent.click(screen.getByTestId('ai-realism-start'));
+    const capped = await screen.findByTestId('ai-realism-capped');
+    expect(capped).toHaveTextContent('size advice above is unchanged');
+    expect(capped).toHaveAttribute('role', 'status');
     expect(screen.queryByTestId('ai-realism-image')).toBeNull();
     expect(screen.getByTestId('ai-estimate-label')).toBeInTheDocument();
   });

@@ -361,3 +361,33 @@ gate, the passwords, the language switch and the design stay as they are.
 7. **The calculator** is a worked example with the reader's own figures, in the reader's currency (EUR or AUD); the
    plans are priced in the currency of the Shopify App Store.
 8. **Not built by this decision:** the plans in the product itself. The plugin still bills the single plan of D17.
+
+## D35 — A per-shop picture cap, so the image provider can be switched on
+
+Engineering, 6 Dec 2026 (the STATUS.md prerequisite "a per-shop monthly cap before `AI_REALISM` goes on"). The
+realism provider and the garment-unchanged checks already existed; this is the cost guardrail that was missing
+before a paid provider could answer real shoppers.
+
+1. **One cap over both picture paths.** The realism estimate (`POST /v1/renders/realism`) and the hero render
+   (`POST /v1/renders/hero`) both make one AI image and both now record a `hero_render` usage event, so a single
+   per-shop cap counts both. No new usage kind, no new table, no migration.
+2. **Counted per billing period, successes only.** The count is the shop's `hero_render` events in its current
+   billing period (`periodFor(shop.periodStart)`), so the allowance resets with the billing cycle. An image is
+   counted only when it is produced; a refused or failed picture never fills the cap. The realism route recorded
+   nothing before this decision — that gap is closed.
+3. **A guardrail, not an exact quota.** The check reads the count before the provider call and does not hold a lock
+   across it (the call takes seconds), so concurrent requests can overshoot by a handful — bounded by the per-IP
+   rate limit (`AI_REALISM_RATE_LIMIT_PER_MIN`, 6/min). This matches the fit-session daily cap's own philosophy
+   (`checkDailyCap`): it stops runaway cost, it is not a billing meter.
+4. **The number is a default with an operator override.** `AI_REALISM_MONTHLY_CAP_PER_SHOP` (env, default 50) is the
+   cap unless `shops.settings.monthlyImageCap` sets one for a pilot shop (operator-only, like `includedSessions`;
+   not in the merchant update DTO). The per-plan numbers of D34 (50/150/400) stay a founder decision and are not
+   wired into billing here.
+5. **The shopper sees the advice, not an error.** At the cap the picture is refused with `402 monthly_image_cap`;
+   the embed shows a calm "the picture is not available right now, the size advice is unchanged" line (its own
+   state, not the generic failure), and the on-device fit advice is untouched. This is the marketing promise of
+   D34: size advice always works, the picture is the metered extra.
+6. **Still waits on the founder:** a fal.ai key and one live paid test on a real export to confirm the real provider
+   passes the fidelity checks end-to-end (the strength-0.5 fidelity proof of 2 Dec was on a real export with the
+   adapter; the end-to-end route with the cap has been run only against the fake provider). Budget for that test is
+   set at ~$3.

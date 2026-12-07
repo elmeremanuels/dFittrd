@@ -210,3 +210,33 @@ side or back, more than one person building at the same moment. In one man's ava
 straight down instead of slightly away from the body; it was accepted (the check reads waist and hips) and did not
 return in the second run.
 
+
+## First live run via the TypeScript adapter (7 Dec 2026)
+
+Until now every live fal call was the Python spike (`spikes/realism-v3/fal.py`), which bypasses the shipped adapter.
+This is the first live call through `FalZImageRealismProvider` + `runRealism` + the fidelity checks exactly as the
+API route uses them. Script: `spikes/realism-v3/live-fal-smoke.mjs` (key-free; the proxy injects the fal.run secret).
+Input: the committed real export `packages/tryon-providers/fixtures/realism-pom-v2-rest-10/` (pilot skirt, size 10,
+neighbour 12, 512×768). Route: `fal-ai/z-image/turbo/image-to-image`, strength 0.5. Cost: $0.0065, ~2.1 s.
+
+**Garment fidelity: passed comfortably.** silhouette IoU 0.988, garment IoU 0.99, colour ΔE00 1.24, hem shift
+0.25 cm, waist shift 0, waist-width Δ 0.74 cm, hip-width Δ 0.35 cm — all inside the garment-unchanged thresholds.
+The model kept the terracotta A-line skirt, the hem, the outline and the colour. So the core promise ("the picture
+agrees with the garment") holds on a real export, live.
+
+**Refused on `size_difference` (size separation).** The render must stay within 50 % of the 3D gap between the
+shown size and its neighbour (`sizeSeparationShare 0.5`, `minVisibleGapCm 0.5`). The 10→12 grade on this skirt is only
+~0.5–0.74 cm at waist/hip, and the render drifted about a full grade off the shown size: waist gapCm 0.74 / offCm 0.74
+(fail), hip gapCm 0.69 / offCm 0.35 (fail by a hair), hem gapCm ~0.5 / offCm 0.25 (ok). The tension is real and
+important for the northstar ("switch S/M/L and the picture agrees"): the garment-unchanged waist tolerance (1.5 cm)
+is *wider* than this garment's grading step (~0.7 cm), so a render can be "faithful enough" yet not "visibly this
+size". Two engineering options to weigh: (a) tie the realism width tolerance to the actual grading step per garment,
+or (b) accept that finely-graded garments cannot show a per-size picture and gate the picture to garments whose grade
+is above `minVisibleGapCm`. Not a provider failure.
+
+**The body is a grey mannequin, not a person.** The fixture's colour pass is the bare grey 3D body with no skin tint
+/ D30 base layer, so the saved image shows a grey figure in the skirt. The 2 Dec finding stands: the passes must carry
+the skin-toned base layer before "sees themselves" is true. This fixture was frozen to exercise the garment checks,
+not the person.
+
+Saved output (grey-mannequin estimate, labelled): handed to the founder in chat, not committed.

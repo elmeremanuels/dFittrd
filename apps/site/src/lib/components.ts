@@ -145,7 +145,7 @@ export function textLink(href: string, label: string): SafeHtml {
 }
 
 export function marquee(items: string[]): SafeHtml {
-  const line = items.map((t) => html`<span>${t}</span><span class="marquee__star" aria-hidden="true">✶</span>`);
+  const line = items.map((t) => html`<span>${t}</span><span class="marquee__star" aria-hidden="true"></span>`);
   return html`<section class="marquee" aria-label="In short" data-marquee>
   <p class="visually-hidden">${items.join('. ')}.</p>
   <div class="marquee__track" aria-hidden="true"><div class="marquee__row">${line}</div><div class="marquee__row">${line}</div></div>

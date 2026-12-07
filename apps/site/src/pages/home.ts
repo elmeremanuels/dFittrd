@@ -1,9 +1,25 @@
 import { em, html } from '../lib/html.ts';
-import { button, chapter, DEMO_NOTE, device, ESTIMATE_CAPTION, ESTIMATE_CAPTION_VIEWER, faqList, figure, marquee, picture, textLink } from '../lib/components.ts';
+import { button, chapter, creditLine, DEMO_NOTE, device, ESTIMATE_CAPTION, ESTIMATE_CAPTION_VIEWER, faqList, figure, marquee, picture, textLink } from '../lib/components.ts';
 import { closingCta, journalTeaser, ledger } from '../lib/blocks.ts';
 import { faq } from '../data/content.ts';
+import { img } from '../data/images.ts';
 import { site } from '../data/site.ts';
 import { type Page } from './types.ts';
+
+/* The photos of this page, in one place. A caption says what is in the picture and never puts words in a model's mouth. */
+const HERO_PHOTO = 'photos/dress-rack';
+const HERO_SIZES = '(min-width: 1024px) 30vw, 78vw';
+const HERO_CAPTION = 'A rail of summer dresses. Every one of them has a size table.';
+interface Shot { id: string; caption: string; pos?: string }
+const INDEX_PHOTOS: [Shot, Shot] = [
+  { id: 'photos/striped-dress', caption: 'One dress, six sizes on the label.' },
+  { id: 'photos/minimal-rail', caption: 'A rail in a shop: every piece can be tried on.' },
+];
+const PROBLEM_PHOTOS: [Shot, Shot] = [
+  { id: 'photos/fitting-rooms', caption: 'A shop has fitting rooms: try two sizes, keep the one that fits. Online there is only the size table.', pos: '38% 55%' },
+  { id: 'photos/knits-pampas-rail', caption: 'Knits, linen, soft shapes: where a size table says least.', pos: '62% 50%' },
+];
+const TEAM_PHOTO: Shot = { id: 'photos/pattern-scissors', caption: 'Your size chart is the source of truth. We read it; we never invent one.' };
 
 export const home: Page = {
   meta: {
@@ -11,59 +27,72 @@ export const home: Page = {
     title: 'Curtain — your private fitting room for fashion shops',
     description:
       'Curtain gives your shoppers a size they can trust, right on your product page. Size advice from your own charts, measurements kept on their device. For Shopify and WooCommerce.',
-    preload: { id: 'photos/dress-rack', widths: [800, 1200], sizes: '(min-width: 1024px) 40vw, 100vw' },
+    preload: { id: HERO_PHOTO, widths: [800, 1200], sizes: HERO_SIZES },
     bodyClass: 'is-home',
   },
   body: () => html`
 <section class="hero" aria-labelledby="hero-h">
-  <div class="hero__grid wrap">
-    <p class="kicker hero__kicker"><span class="hero__tagline">Your private fitting room</span><span class="hero__issue">${site.issue}</span></p>
-    <h1 class="display-xxl hero__title" id="hero-h" data-reveal="lines"><span class="line">The right size,</span> <span class="line"><em>behind the curtain.</em></span></h1>
-    <div class="hero__media" data-reveal="img">
-      <div class="hero__photo ratio-23">${picture('photos/dress-rack', { eager: true, sizes: '(min-width: 1024px) 40vw, 100vw', pos: '50% 45%' })}</div>
-      <p class="hero__photo-cap">A rail of summer dresses. Every one of them has a size table. Photo: <a href="/credits/#photos-dress-rack">Alina Kakshapati</a>, CC0.</p>
-      <div class="hero__phone">
-        <div class="phone"><div class="phone__screen">${picture('product/mobile-05-size-result', { sizes: '(min-width: 1024px) 220px, 120px', eager: true, alt: 'The Curtain result on a phone: We recommend L, fit score 69%.' })}</div></div>
-        <span class="tag tag--estimate">Estimate</span>
-      </div>
+  <div class="hero__top wrap">
+    <div class="hero__lede">
+      <p class="kicker">Your private fitting room</p>
+      <h1 class="hero__title" id="hero-h" data-reveal="lines">The right size, <em>behind the curtain.</em></h1>
     </div>
     <div class="hero__copy">
-      <p class="standfirst">Curtain adds a <em>Try it on</em> button to your product pages. Shoppers answer three quick questions and get a size from your own size chart, with the fit at chest, waist and hips. Their measurements never leave their phone.</p>
+      <p class="standfirst">Curtain adds a <em>Try it on</em> button to your product pages. Shoppers answer three quick questions and get a size from your own size chart, with the fit at chest, waist and hips. <em>Their measurements never leave their phone.</em></p>
       <div class="btn-row">${button('/waitlist/', 'Join the waitlist')}${button('/how-it-works/', 'See how it works', 'secondary')}</div>
       <p class="micro">For Shopify and WooCommerce · Now in pilot</p>
-      <nav class="hero__index" aria-label="In this issue">
-        <p class="kicker">In this issue</p>
-        <ol>
-          <li><a href="#how-h"><span>01</span> How it works</a></li>
-          <li><a href="#threed-h"><span>02</span> The 3D estimate</a></li>
-          <li><a href="#merchants-h"><span>03</span> For your team</a></li>
-          <li><a href="#privacy-h"><span>04</span> Privacy &amp; trust</a></li>
-          <li><a href="#faq-h"><span>05</span> Questions</a></li>
-        </ol>
-      </nav>
     </div>
   </div>
-  <div class="caption-strip"><div class="wrap"><span>${site.issue}</span><span>Pilot stage</span><span>Shopify &amp; WooCommerce</span><span>Size advice on the device</span></div></div>
-</section>
-
-<section class="wrap triad" aria-label="Curtain in three lines">
-  <ol>
-    <li><span class="triad__n" aria-hidden="true">01</span><h2 class="triad__h">A size, not homework.</h2><p>No grid to decode. One answer, with the reasons.</p></li>
-    <li><span class="triad__n" aria-hidden="true">02</span><h2 class="triad__h">From your charts.</h2><p>AU, UK, EU or US, in cm or inches.</p></li>
-    <li><span class="triad__n" aria-hidden="true">03</span><h2 class="triad__h">Private by design.</h2><p>Measurements stay on the shopper's device.</p></li>
-  </ol>
-</section>
-
-<section class="section wrap asym" aria-labelledby="intro-h">
-  <div class="asym__big">${figure('photos/fitting-rooms', { ratio: '45', caption: 'A shop has fitting rooms: try two sizes, keep the one that fits. Online there is only the size table.', sizes: '(min-width: 1024px) 55vw, 100vw', pos: '38% 55%' })}</div>
-  <div class="asym__text">
-    <p class="kicker">The problem</p>
-    <h2 class="h2" id="intro-h" data-reveal="lines">${em('Shopping for clothes online is a *guess.*')}</h2>
-    <p class="lead dropcap">Every clothes shop has a fitting room. You pull the curtain, try two sizes and walk out with the one that fits. Online, your customers stand in front of a size table, guess, and sometimes order two sizes to be safe.</p>
-    <p>Curtain brings the fitting room back to your product page, quietly, in a few taps.</p>
-    ${textLink('/why/', 'Read why we started')}
+  <div class="wrap">
+    <div class="hero__stage">
+      <p class="hero__word" aria-hidden="true">Curtain</p>
+      <div class="hero__photo" data-reveal="img">${picture(HERO_PHOTO, { eager: true, sizes: HERO_SIZES, pos: '50% 30%' })}<span class="hero__tab" aria-hidden="true">Try it on</span></div>
+      <p class="hero__note"><strong>Three questions, one size.</strong> No grid to decode: an answer from your own chart, with the reasons.</p>
+      <figure class="hero__result">
+        <div class="phone phone--sm"><div class="phone__screen">${picture('product/mobile-05-size-result', { sizes: '(min-width: 1024px) 170px, 120px', eager: true, alt: 'The Curtain result on a phone: We recommend L, fit score 69%.' })}</div></div>
+        <figcaption><span class="tag tag--estimate">Estimate</span><strong>A size and a fit score.</strong> The result screen in our demo shop. Advice, not a guarantee.</figcaption>
+      </figure>
+    </div>
+    <p class="hero__photo-cap">${HERO_CAPTION} ${creditLine(img(HERO_PHOTO))}</p>
+    <ul class="hero__labels" aria-label="In short"><li>${site.issue}</li><li>Pilot stage</li><li>Shopify &amp; WooCommerce</li><li>Size advice on the device</li></ul>
   </div>
-  <div class="asym__small">${figure('photos/knits-pampas-rail', { ratio: '11', caption: 'Knits, linen, soft shapes: where a size table says least.', sizes: '(min-width: 1024px) 30vw, 80vw', pos: '62% 50%' })}</div>
+</section>
+
+<section class="section wrap index" aria-label="In this issue">
+  <div class="index__photo index__photo--a">${figure(INDEX_PHOTOS[0].id, { ratio: '34', caption: INDEX_PHOTOS[0].caption, sizes: '(min-width: 1024px) 22vw, 45vw', pos: INDEX_PHOTOS[0].pos })}</div>
+  <nav class="index__nav" aria-label="In this issue">
+    <p class="kicker">In this issue</p>
+    <ol class="index__list">
+      <li><a href="#how-h"><span>How it works</span><span class="badge" aria-hidden="true">01</span></a></li>
+      <li><a href="#threed-h"><span>The 3D estimate</span><span class="badge" aria-hidden="true">02</span></a></li>
+      <li><a href="#merchants-h"><span>For your team</span><span class="badge" aria-hidden="true">03</span></a></li>
+      <li><a href="#privacy-h"><span>Privacy &amp; trust</span><span class="badge" aria-hidden="true">04</span></a></li>
+      <li><a href="#faq-h"><span>Questions</span><span class="badge" aria-hidden="true">05</span></a></li>
+    </ol>
+  </nav>
+  <div class="index__photo index__photo--b">${figure(INDEX_PHOTOS[1].id, { ratio: '34', caption: INDEX_PHOTOS[1].caption, sizes: '(min-width: 1024px) 22vw, 45vw', pos: INDEX_PHOTOS[1].pos })}</div>
+</section>
+
+<section class="section wrap problem" aria-labelledby="intro-h">
+  <p class="kicker">The problem</p>
+  <h2 class="display-xxl problem__title" id="intro-h" data-reveal="lines">${em('Shopping for clothes online is a *guess.*')}</h2>
+  <div class="problem__grid">
+    <div class="problem__big">${figure(PROBLEM_PHOTOS[0].id, { ratio: '32', caption: PROBLEM_PHOTOS[0].caption, sizes: '(min-width: 1024px) 55vw, 100vw', pos: PROBLEM_PHOTOS[0].pos })}</div>
+    <div class="problem__text">
+      <p class="lead">Every clothes shop has a fitting room. You pull the curtain, try two sizes and walk out with the one that fits. Online, your customers stand in front of a size table, guess, and sometimes order two sizes to be safe.</p>
+      <p>Curtain brings the fitting room back to your product page, quietly, in a few taps.</p>
+      ${textLink('/why/', 'Read why we started')}
+    </div>
+    <div class="problem__small">${figure(PROBLEM_PHOTOS[1].id, { ratio: '45', caption: PROBLEM_PHOTOS[1].caption, sizes: '(min-width: 1024px) 26vw, 70vw', pos: PROBLEM_PHOTOS[1].pos })}</div>
+  </div>
+</section>
+
+<section class="section wrap triad" aria-label="Curtain in three lines">
+  <ol>
+    <li><span class="badge" aria-hidden="true">01</span><h2 class="triad__h">A size, not homework.</h2><p>No grid to decode. One answer, with the reasons.</p></li>
+    <li><span class="badge" aria-hidden="true">02</span><h2 class="triad__h">From your charts.</h2><p>AU, UK, EU or US, in cm or inches.</p></li>
+    <li><span class="badge" aria-hidden="true">03</span><h2 class="triad__h">Private by design.</h2><p>Measurements stay on the shopper's device.</p></li>
+  </ol>
 </section>
 
 ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an estimate, always labelled', 'Your charts, your sizes', 'Shopify & WooCommerce'])}
@@ -74,17 +103,17 @@ ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an e
   <ol class="steps">
     <li class="step">
       ${device('product/mobile-02-product-page', { device: 'phone', caption: 'The button sits under your size picker.', pos: '50% 0%' })}
-      <p class="step__n" aria-hidden="true">i.</p><h3 class="h3">Try it on</h3>
+      <p class="step__n" aria-hidden="true"><span class="badge">01</span></p><h3 class="h3">Try it on</h3>
       <p>Your shopper taps the button. An overlay opens on your page, with nothing to install.</p>
     </li>
     <li class="step step--down">
       ${device('product/mobile-04-about-you-filled', { device: 'phone', caption: 'Height, weight, how they like things to fit.' })}
-      <p class="step__n" aria-hidden="true">ii.</p><h3 class="h3">Get a size</h3>
+      <p class="step__n" aria-hidden="true"><span class="badge">02</span></p><h3 class="h3">Get a size</h3>
       <p>Or their own measurements. Curtain answers with a size, the fit at each point and how confident it is.</p>
     </li>
     <li class="step">
       ${device('product/mobile-06-size-selected', { device: 'phone', caption: 'One tap selects the size in your product form.', pos: '50% 0%' })}
-      <p class="step__n" aria-hidden="true">iii.</p><h3 class="h3">Choose it</h3>
+      <p class="step__n" aria-hidden="true"><span class="badge">03</span></p><h3 class="h3">Choose it</h3>
       <p>The size is set in your form. Add to cart is still your button, your checkout, your customer.</p>
     </li>
   </ol>
@@ -108,7 +137,7 @@ ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an e
 </section>
 
 <section class="section wrap asym asym--mirror" aria-labelledby="merchants-h">
-  <div class="asym__big">${figure('photos/pattern-scissors', { ratio: '32', caption: 'Your size chart is the source of truth. We read it; we never invent one.', sizes: '(min-width: 1024px) 55vw, 100vw' })}</div>
+  <div class="asym__big">${figure(TEAM_PHOTO.id, { ratio: '32', caption: TEAM_PHOTO.caption, sizes: '(min-width: 1024px) 55vw, 100vw', pos: TEAM_PHOTO.pos })}</div>
   <div class="asym__text">
     ${chapter({ num: '03', kicker: 'For your team', title: 'Install, add your *charts*, done.', id: 'merchants-h' })}
     <ol class="mini-steps">

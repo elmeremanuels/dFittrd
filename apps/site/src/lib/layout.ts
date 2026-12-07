@@ -73,10 +73,7 @@ function footer(): SafeHtml {
   return html`<footer class="site-footer night" id="site-contents">
   <div class="wrap">
     <div class="site-footer__top">
-      <div class="site-footer__brand">
-        <p class="site-footer__mark" aria-hidden="true"><span>curtain</span><span class="wordmark__tld">.fit</span></p>
-        <p class="site-footer__line">Your private fitting room. <a href="/waitlist/">Join the waitlist<span aria-hidden="true"> →</span></a></p>
-      </div>
+      <p class="site-footer__line">Your private fitting room. <a href="/waitlist/">Join the waitlist<span aria-hidden="true"> →</span></a></p>
       <nav class="site-footer__cols" aria-label="Footer">
         <div><p class="kicker">Product</p><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/3d/">The 3D estimate</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
         <div><p class="kicker">Company</p><ul><li><a href="/about/">Who we are</a></li><li><a href="/why/">Why we do this</a></li><li><a href="/journal/">Journal</a></li></ul></div>
@@ -84,6 +81,7 @@ function footer(): SafeHtml {
         <div><p class="kicker">Contact</p><ul><li><a href="/waitlist/">Waitlist</a></li><li><a href="mailto:${site.contactEmail}">E-mail us</a></li><li><a href="/legal/#cookies">Cookies</a></li><li><a href="/credits/">Image credits</a></li></ul></div>
       </nav>
     </div>
+    <p class="site-footer__mark" aria-hidden="true"><span>curtain</span><span class="wordmark__tld">.fit</span></p>
     ${tapeDivider()}
     <div class="site-footer__small">
       <p>© ${year} ${site.legalName ?? 'curtain.fit'}. Curtain is in pilot. Size advice is advice, and 3D renders are estimates.</p>
@@ -153,9 +151,9 @@ export function layout(meta: PageMeta, assets: Assets, body: SafeHtml): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${meta.title}</title>
 <meta name="description" content="${meta.description}">
-${prospect ? raw('<meta name="robots" content="noindex, nofollow">\n<meta name="color-scheme" content="light">\n<meta name="theme-color" content="#F6EDE4">') : html`<link rel="canonical" href="${canonical}">
+${prospect ? raw('<meta name="robots" content="noindex, nofollow">\n<meta name="color-scheme" content="light">\n<meta name="theme-color" content="#FAF7F2">') : html`<link rel="canonical" href="${canonical}">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#F6EDE4">
+<meta name="theme-color" content="#FAF7F2">
 ${meta.noindex ? raw('<meta name="robots" content="noindex">') : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Curtain">

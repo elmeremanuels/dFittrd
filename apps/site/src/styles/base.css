@@ -1,0 +1,194 @@
+/* curtain.fit: bold fashion editorial (founder, 7 Dec 2026; docs/DECISIONS.md D35). Tall condensed capitals, warm
+ * off-white paper, near-black ink, one orange-red accent, photos with large round corners. */
+
+/* ---------- fonts (self-hosted, Latin subset) ---------- */
+@font-face {
+  font-family: 'Bebas Neue';
+  src: url('/fonts/bebas-neue-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('/fonts/poppins-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('/fonts/poppins-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('/fonts/poppins-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+/* metric-adjusted fallbacks limit layout shift while the fonts load */
+@font-face {
+  font-family: 'Bebas Fallback';
+  src: local('Arial Narrow'), local('Impact'), local('Arial');
+  size-adjust: 78%;
+  ascent-override: 100%;
+  descent-override: 0%;
+}
+@font-face {
+  font-family: 'Poppins Fallback';
+  src: local('Arial'), local('Helvetica');
+  size-adjust: 112%;
+  ascent-override: 92%;
+  descent-override: 28%;
+}
+
+:root {
+  color-scheme: light;
+  /* Contrast, measured: ink on paper 13.7:1; muted on paper 5.2:1 and on shade 4.7:1; white on accent 4.6:1;
+   * accent on paper 4.3:1 (large type and shapes only); accent-text on paper 5.4:1 and on shade 4.9:1;
+   * night-text on black 7.9:1; accent-night on black 6.2:1; ink on lilac 9.7:1 and on mint 11.8:1.
+   * "ghost" is decoration (1.8:1): never the only carrier of a text. */
+  --paper: #faf7f2;
+  --shade: #f1ece4;
+  --ink: #2a2920;
+  --ink-2: #4a483d;
+  --muted: #6b6960;
+  --ghost: #bdbab2;
+  --rule: #d9d4ca;
+  --black: #0f0f0f;
+  --night-text: #a9a69e;
+  --accent: #dd340b;
+  --accent-text: #c22c08;
+  --accent-night: #ff5a3c;
+  --lilac: #d9ccf2;
+  --mint: #c9efe4;
+  --white: #fff;
+
+  --display: 'Bebas Neue', 'Bebas Fallback', 'Arial Narrow', Impact, sans-serif;
+  --sans: 'Poppins', 'Poppins Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* type scale: the display sizes are capitals in a condensed face, so they run large */
+  --fs-mega: clamp(104px, 24.5vw, 420px);
+  --fs-xxl: clamp(68px, 13vw, 220px);
+  --fs-xl: clamp(56px, 9vw, 152px);
+  --fs-l: clamp(46px, 6.4vw, 108px);
+  --fs-h2: clamp(40px, 5vw, 84px);
+  --fs-h3: clamp(26px, 2.3vw, 36px);
+  --fs-label: clamp(16px, 1.25vw, 20px);
+
+  --r-s: 12px;
+  --r-m: clamp(16px, 2vw, 24px);
+  --r-l: clamp(22px, 3vw, 44px);
+  --r-pill: 999px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --gutter: 16px;
+  --margin: clamp(16px, 4vw, 64px);
+  --section: clamp(88px, 11vw, 176px);
+  --maxw: 1520px;
+  --header-h: 68px;
+
+  /* the dashed grid of the page (a data: image; the CSP allows data: for images) */
+  --grid-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176'%3E%3Cpath d='M0 .5H176M.5 0V176' fill='none' stroke='%232a2920' stroke-opacity='.11' stroke-dasharray='3 4'/%3E%3C/svg%3E");
+  --grid-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176'%3E%3Cpath d='M0 .5H176M.5 0V176' fill='none' stroke='%23faf7f2' stroke-opacity='.14' stroke-dasharray='3 4'/%3E%3C/svg%3E");
+  --hatch-light: repeating-linear-gradient(135deg, rgb(42 41 32 / 9%) 0 1px, transparent 1px 9px);
+  --hatch-dark: repeating-linear-gradient(135deg, rgb(250 247 242 / 10%) 0 1px, transparent 1px 9px);
+  /* the arrow of links and round buttons, used as a mask so it takes the text colour */
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 12 12 4M5.5 4H12v6.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* Names of the earlier palettes, kept while parts of the stylesheet still use them. New rules use the names above. */
+  --cream: var(--paper);
+  --sand: var(--shade);
+  --stone: var(--rule);
+  --coral: var(--accent);
+  --coral-text: var(--accent-text);
+  --tan: #b5835c;
+  --serif: var(--display);
+}
+@media (min-width: 640px) {
+  :root { --gutter: 24px; }
+}
+@media (min-width: 1024px) {
+  :root { --gutter: 32px; --header-h: 84px; }
+}
+
+/* ---------- base ---------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+body {
+  margin: 0;
+  background: var(--paper) var(--grid-light) 50% 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+@media (min-width: 1024px) {
+  body { font-size: 17px; }
+}
+img,
+svg,
+picture { display: block; max-width: 100%; }
+img { height: auto; }
+h1, h2, h3, h4, p, ol, ul, dl, dd, figure, blockquote { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+p { text-wrap: pretty; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+strong { font-weight: 600; }
+/* no italic is loaded: emphasis is weight in running text, and the accent colour in a heading (see components.css) */
+em { font-style: normal; font-weight: 600; }
+button, input, textarea, select { font: inherit; color: inherit; }
+::selection { background: var(--accent); color: var(--white); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+.night :focus-visible,
+.closing :focus-visible { outline-color: var(--accent-night); }
+main:focus { outline: none; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -100px;
+  z-index: 100;
+  padding: 12px 20px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+  text-decoration: none;
+}
+.skip-link:focus { top: 12px; }
+
+.wrap {
+  width: 100%;
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--margin);
+}

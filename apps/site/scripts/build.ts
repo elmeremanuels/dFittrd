@@ -23,8 +23,13 @@ rmSync(join(root, 'dist-private'), { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(join(root, 'public'), dist, { recursive: true });
 
-/* fonts: the two variable families, Latin subset only (Fraunces upright + italic carry opsz/wght/SOFT/WONK) */
+/* fonts: Bebas Neue (headings) and Poppins 400/500/600 (text), Latin subset only. The two families of the earlier
+ * design still ship: private pages built before 7 Dec 2026 name them in a preload (docs/DECISIONS.md D35). */
 const fontFiles: [string, string][] = [
+  ['@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2', 'bebas-neue-latin-400-normal.woff2'],
+  ['@fontsource/poppins/files/poppins-latin-400-normal.woff2', 'poppins-latin-400-normal.woff2'],
+  ['@fontsource/poppins/files/poppins-latin-500-normal.woff2', 'poppins-latin-500-normal.woff2'],
+  ['@fontsource/poppins/files/poppins-latin-600-normal.woff2', 'poppins-latin-600-normal.woff2'],
   ['@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2', 'fraunces-latin-full-normal.woff2'],
   ['@fontsource-variable/fraunces/files/fraunces-latin-full-italic.woff2', 'fraunces-latin-full-italic.woff2'],
   ['@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'inter-latin-wght-normal.woff2'],
@@ -77,7 +82,7 @@ const css = outputs.find((p) => p.endsWith('.css'));
 const js = outputs.find((p) => /\/assets\/site-[^/]+\.js$/.test(p));
 if (!css || !js) throw new Error('esbuild produced no css/js');
 // Preload only the upright Fraunces and Inter (the italic loads on demand).
-const assets: Assets = { css, js, fonts: ['/fonts/fraunces-latin-full-normal.woff2', '/fonts/inter-latin-wght-normal.woff2'] };
+const assets: Assets = { css, js, fonts: ['/fonts/bebas-neue-latin-400-normal.woff2', '/fonts/poppins-latin-400-normal.woff2'] };
 
 /* pages */
 for (const page of pages) {

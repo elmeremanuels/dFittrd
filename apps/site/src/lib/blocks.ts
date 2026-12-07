@@ -1,8 +1,7 @@
 import { em, html, type SafeHtml } from './html.ts';
-import { button, curtainSvg, picture, textLink } from './components.ts';
+import { button, picture, textLink } from './components.ts';
 import { stories } from '../data/content.ts';
 import { img } from '../data/images.ts';
-import { site } from '../data/site.ts';
 
 export function journalCards(headingLevel: 2 | 3 = 3): SafeHtml {
   return html`<ol class="journal-grid">${stories.map((s) => {
@@ -31,15 +30,20 @@ export function journalTeaser(): SafeHtml {
 </section>`;
 }
 
+/** The closing invitation. The big switch is the way to the waitlist; it is a plain link that looks like a switch. */
 export function closingCta(title: string): SafeHtml {
   return html`<section class="closing" aria-labelledby="closing-h">
-  ${curtainSvg('closing__svg')}
   <div class="closing__inner wrap">
-    <p class="kicker">Waitlist · Pilot stage</p>
-    <h2 class="display-l" id="closing-h" data-reveal="lines">${em(title)}</h2>
-    <p class="closing__text">We're onboarding a small number of Shopify and WooCommerce brands after the pilot. Leave your details and we'll be in touch.</p>
-    <div class="btn-row">${button('/waitlist/', 'Join the waitlist')}${button('/how-it-works/', 'See how it works', 'secondary')}</div>
-    <p class="closing__issue" aria-hidden="true"><span>Issue</span> <em>01</em><small>${site.issue.replace('Issue 01 — ', '')} · Pilot</small></p>
+    <div class="closing__copy">
+      <p class="kicker">Waitlist · Pilot stage</p>
+      <h2 class="display-l" id="closing-h" data-reveal="lines">${em(title)}</h2>
+      <p class="closing__text">We're onboarding a small number of Shopify and WooCommerce brands after the pilot. Leave your details and we'll be in touch.</p>
+      <div class="btn-row">${button('/how-it-works/', 'See how it works', 'secondary')}</div>
+    </div>
+    <a class="yes" href="/waitlist/" aria-label="Yes, join the waitlist">
+      <span class="yes__q" aria-hidden="true">Join the waitlist?</span>
+      <span class="yes__pill" aria-hidden="true"><span class="yes__word">Yes</span><span class="yes__knob"></span></span>
+    </a>
   </div>
 </section>`;
 }
@@ -68,9 +72,9 @@ export const ledgerRows = {
 
 export function ledger(compact = false): SafeHtml {
   const cols: [string, string, string[]][] = [
-    ['i', "Stays on the shopper's device", ledgerRows.device],
-    ['ii', 'Reaches our server', ledgerRows.server],
-    ['iii', 'What the shop sees', ledgerRows.shop],
+    ['01', "Stays on the shopper's device", ledgerRows.device],
+    ['02', 'Reaches our server', ledgerRows.server],
+    ['03', 'What the shop sees', ledgerRows.shop],
   ];
   return html`<div class="ledger${compact ? ' ledger--compact' : ''}">${cols.map(
     ([n, h, rows]) => html`<section class="ledger__col"><p class="ledger__n" aria-hidden="true">${n}</p><h3 class="ledger__h">${h}</h3><ul>${(compact ? rows.slice(0, 3) : rows).map((r) => html`<li>${r}</li>`)}</ul></section>`,

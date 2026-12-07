@@ -19,6 +19,10 @@ Read `docs/HANDOFF.md` (product truth) and `docs/DECISIONS.md` (architecture dec
 - Commit messages: conventional (`feat:`, `fix:`, `docs:`, `chore:`), scope = package name.
 - The repo at `/home/user/CV-Builder-Bold` and its Next.js notes are unrelated to this project.
 
+- The marketing site (apps/site) is in English and Dutch (D39): every visible text as `L(en, nl)`; the English
+  output must not change when only Dutch is added. Prospects' names, logos, founders and quotes appear only on the
+  private pages behind the gate, never in this repository or the public build; a quote is verbatim, with its source.
+
 - Never write a literal in real token format (`sk_live_…`, `sk_test_…`, `pk_live_…`, `shpat_…`, `shpss_…`, `whsec_…`, `xai-…`, `AIza…`) anywhere in the repo, tests included. GitHub push protection rejects the push. Build fake keys by concatenation, e.g. `'sk_' + 'test_abc…'`.
 
 ## Builders and work orders

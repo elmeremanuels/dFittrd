@@ -487,3 +487,35 @@ like a fashion site only"; and "why does the 3D page not use the latest renders?
    screen; the approval screen is shown with one version set to waiting, and its caption says so. The console's
    totals are not shown: a demo shop has no real month of figures, and made-up numbers on the site would read as
    ours. D37's look stays.
+
+## D39 — The site in two languages, and brand pages written to one person
+
+Founder, 7 Dec 2026: "make the rest of the site bilingual too"; "on the pages there may be a concrete offer"; "you
+researched every company including their pain: personalise the pages even more, with their logo, their pain, their
+founders' names or quotes about the pain we solve, so that it really becomes an offer made to measure"; the offer is
+"the highest plan for 2 years (commitment, building together) at −10%", and apart from it "picture packs that never
+expire, one-off packs, in 3 tiers".
+
+1. **The public site is in English and Dutch.** English stays on the root (`/how-it-works/`), Dutch lives under `/nl/`
+   (`/nl/how-it-works/`). Each page is drawn once per language (`apps/site/src/lib/i18n.ts`: `setLang`, `L(en, nl)`);
+   links are written as English paths and moved under `/nl/` on Dutch pages by the builder. A language switch in the
+   header, `hreflang` alternates and a sitemap with both. The 404 carries both languages. Dutch legal texts say they
+   are a translation and that the English text prevails, until a lawyer has seen them.
+2. **`/nl/<page>/` and the prospect gate do not collide.** In `.htaccess` a real folder wins over `api/gate.php`, and
+   the build refuses a prospect whose slug is the name of a Dutch page. Dutch private pages link to Dutch public pages.
+3. **On the private brand pages a person may be named** (until now no names of individual people at brands): their
+   founder or owner by name, their own logo, and their own public words about the problem. A quote is verbatim, in
+   the language it was said in, with source and date, and a translation on the page in the other language; it is
+   never made up, merged or reworded, and none is shown where none was found. The page says the words are about the
+   problem and not about Curtain, and that the brand has not recommended us. The logo is served only behind the
+   brand's password (`/p/<slug>/…`), as png, webp or jpg (no SVG). On public pages nothing changes: no names, logos
+   or quotes of prospects (`scripts/site-prospect-leak-check.mjs`).
+4. **The offer replaces the founding block on brand pages.** It comes from a new private file, `offer.json`: the
+   offered plan (the largest with a price) for a fixed term at a discount, the monthly price worked out from
+   `pricing.json` and rounded to a whole amount, what building it together means, and picture packs bought once that
+   never expire, each bigger pack cheaper per picture. A shop above the largest plan gets the same terms on a price
+   made to measure. While picture generation is off at shops a pack counts from the day it is switched on; a pack that
+   was sold keeps its price. Investor pages get no price of this offer; the open founding page stays as it was.
+5. **The packs run on a thin margin on purpose.** A shown picture costs us about USD 0.15 today
+   (`docs/reports/claude/render-cost-plan.md`); the largest pack is priced near that and earns its margin once the
+   cheaper route is live. Prices may go up or down later, for new packs only.

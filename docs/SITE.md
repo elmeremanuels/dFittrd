@@ -55,6 +55,12 @@ still open (see below). The site is part of `pnpm check` through the normal `bui
 
 ## Pages
 
+Every page below is built twice (D39): in English at its path, and in Dutch under `/nl/` (`/nl/how-it-works/` …).
+Write texts as `L('English', 'Nederlands')` from `src/lib/i18n.ts`, inside `meta()`/`body()` (never in a module-level
+constant), and links as English paths: the builder moves them under `/nl/` on a Dutch page. Image alt texts have a
+Dutch twin (`altNl` in `src/data/images.ts`). Scripts on the page read `<html lang>`. The 404 and the OG card are
+built once.
+
 | Path | What |
 |---|---|
 | `/` | Home: hero (with the real size result on a phone), contents, intro, three-line strip, marquee, 01 how it works, 02 the fitting room (the photo-real finish of our test dress next to an example conversation with the shopping assistant whose answers come from `client/assistant.ts`; D38), 03 for your team (console screens and the install path), 04 privacy, 05 FAQ, journal, waitlist CTA |
@@ -101,18 +107,21 @@ php infra/hostinger/tools/prospect-access.php /path/to/private-repo /path/outsid
 ```
 
 The private repository holds `prospects/<slug>.json` (one file per prospect, texts as `{ "nl": …, "en": … }`),
-`assets/<slug>/` (a deck up to 15 MB; lower-case file names), the three shared files `pricing.json`, `founding.json`
-and `evidence.json`, and optionally `leak-allow.txt` and `leak-also.txt` (words besides the prospects' names that must
+`assets/<slug>/` (a deck up to 15 MB, a brand's logo; lower-case file names), the four shared files `pricing.json`,
+`founding.json`, `evidence.json` and `offer.json` (the offer on brand pages, D39), and optionally `leak-allow.txt` and `leak-also.txt` (words besides the prospects' names that must
 not show up in public, one per line). In a text, `*…*` marks the words set in the accent style; in the shared files
 `[name](https://…)` makes a link and `{name}` is a placeholder (an unknown one stops the build).
 
 A brand file says the reader's `currency` (EUR, AUD, GBP or USD), `pricing` (`plans`, or `custom` for a shop above the largest
 plan) and the starting values of the worked example (`roi`: revenue, return rate, margin; what size advice changes
-comes from `evidence.json`). Optional: `install` replaces the text of the first step for a shop on neither platform.
+comes from `evidence.json`). Optional: `install` replaces the text of the first step for a shop on neither platform;
+`logo` (a png, webp or jpg in `assets/<slug>/`), `founder` (`name`, `role`) and `quotes` (their own public words
+about the problem: `text` verbatim, `lang`, `translation`, `who`, `source`, `date`) write the page to one person
+(D39). Never put a quote on a page that was not checked word for word against its source.
 An investor file has `market`, `team` and `ask` (`ask.useTitle` replaces "Use of funds" when the ask is not money);
 the problem, the comparison, the product, the state of affairs and the plans are the same on every investor page.
 
-To change a price, a term or the number of places left: edit `pricing.json` or `founding.json`, build, and upload the
+To change a price, a term or the number of places left: edit `pricing.json`, `offer.json` or `founding.json`, build, and upload the
 private tree. `founding.urgentResponseTime` stays `{ "nl": "", "en": "" }` until the response time is confirmed.
 
 **Upload (Hostinger, by hand).** Two things, kept apart:

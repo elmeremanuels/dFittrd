@@ -185,10 +185,15 @@ try {
   }
   res = await get('/api/gate.php');
   check('the script itself, asked for directly: not found', res.status === 404);
-  for (const path of ['/', '/status/', '/faq/']) {
+  // The Dutch public site lives under /nl/ (D39): a real folder wins over the gate, with or without the slash.
+  for (const path of ['/', '/status/', '/faq/', '/nl/', '/nl/how-it-works/', '/nl/status/']) {
     res = await get(path);
     check(`the public page ${path} is still there`, res.status === 200 && !isForm(await res.text()));
   }
+  res = await get('/nl/how-it-works');
+  check('a Dutch public page without its slash goes to its folder, not to the gate', res.status === 301 && (res.headers.get('location') ?? '').endsWith('/nl/how-it-works/'));
+  res = await get('/nl/fixture-brand');
+  check('next to them, /nl/<slug> still asks for the password', res.status === 200 && isForm(await res.text()));
 
   /* limits */
   resetLimits();

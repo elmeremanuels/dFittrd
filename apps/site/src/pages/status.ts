@@ -740,7 +740,7 @@ function finishSection(): SafeHtml {
   </div>
   <table class="st-finish__table">
     <caption>${L('What our checks measured on these four images (the image is refused if any one is off)', 'Wat onze controles maten op deze vier beelden (het beeld wordt geweigerd als er één niet klopt)')}</caption>
-    <thead><tr><th scope="col">${L('Size', 'Maat')}</th><th scope="col">${L('Outline match', 'Overeenkomst in omtrek')}</th><th scope="col">${L('Colour change (ΔE)', 'Kleurverschil (ΔE)')}</th><th scope="col">${L('Hem moved', 'Zoom verschoven')}</th><th scope="col">${L('Waistline moved', 'Taillelijn verschoven')}</th><th scope="col">${L('Waist / hip width', 'Breedte taille / heup')}</th></tr></thead>
+    <thead><tr><th scope="col">${L('Size', 'Maat')}</th><th scope="col">${L('Outline match', 'Over\u00adeen\u00adkomst in omtrek')}</th><th scope="col">${L('Colour change (ΔE)', 'Kleur\u00adverschil (ΔE)')}</th><th scope="col">${L('Hem moved', 'Zoom ver\u00adschoven')}</th><th scope="col">${L('Waistline moved', 'Taille\u00adlijn ver\u00adschoven')}</th><th scope="col">${L('Waist / hip width', 'Breedte taille / heup')}</th></tr></thead>
     <tbody>${finishRows.map((r) => html`<tr><th scope="row">${r.size}</th><td>${r.outline}</td><td>${r.colour}</td><td>${r.hem}</td><td>${r.waist}</td><td>${r.widths}</td></tr>`)}</tbody>
   </table>
   <ul class="st-sources">

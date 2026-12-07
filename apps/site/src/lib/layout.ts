@@ -59,7 +59,7 @@ function header(meta: PageMeta): SafeHtml {
     </nav>
     <div class="site-header__actions">
       ${langSwitch(meta)}
-      ${plain ? '' : html`<a class="btn btn--primary btn--sm header-cta" href="/waitlist/"><span>${L('Join the waitlist', 'Wachtlijst')}</span></a>`}
+      ${plain ? '' : html`<a class="btn btn--primary btn--sm header-cta" href="/waitlist/"><span class="header-cta__long">${L('Join the waitlist', 'Wachtlijst')}</span><span class="header-cta__short">${L('Waitlist', 'Wachtlijst')}</span></a>`}
       <a class="menu-toggle" href="#site-contents" data-menu-link><span class="menu-toggle__lines" aria-hidden="true"></span><span class="menu-toggle__label">${L('Menu', 'Menu')}</span></a>
       <button type="button" class="menu-toggle" data-menu-toggle aria-controls="menu-overlay" aria-expanded="false" hidden><span class="menu-toggle__lines" aria-hidden="true"></span><span class="menu-toggle__label">${L('Menu', 'Menu')}</span></button>
     </div>

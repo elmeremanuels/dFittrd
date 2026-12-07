@@ -409,6 +409,7 @@ button.st-face__btn:disabled:hover { background: var(--accent); }
 .st-finish__table thead th { border-bottom: 1.5px solid var(--ink); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); vertical-align: bottom; }
 .st-finish__table tbody th { font-weight: 600; color: var(--ink); }
 .st-finish__table td { color: var(--ink-2); }
+/* soft hyphens (U+00AD) in the Dutch headings let the long words break on a phone */
 .st-finish__table th:last-child,
 .st-finish__table td:last-child { padding-right: 0; }
 @media (max-width: 639px) {

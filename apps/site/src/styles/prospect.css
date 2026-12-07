@@ -1,5 +1,5 @@
 /* ---------- prospect pages (/nl/<slug>, /en/<slug>; private, behind the gate; decision D33) ----------
- * Styled from here alone: the pages were built earlier and are served with the stylesheet of the day (D34, D35),
+ * Styled from here alone: the pages were built earlier and are served with the stylesheet of the day (D34, D37),
  * so nothing in this part may count on markup that an older page does not have. */
 .pp-header .site-header__inner { justify-content: space-between; }
 .lang ul { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
@@ -34,9 +34,8 @@
   margin-top: 40px;
   aspect-ratio: 4 / 3;
   border-radius: var(--r-l);
-  background: var(--shade) var(--hatch-light);
-  background-size: cover;
-  background-position: 50% 30%;
+  /* a curtain in warm light: decoration, set from here because the page's own markup has no picture */
+  background: var(--shade) image-set(url('/img/photos/orange-curtain-1200.avif') type('image/avif'), url('/img/photos/orange-curtain-1200.webp') type('image/webp')) 50% 50% / cover no-repeat;
 }
 @media (min-width: 1024px) {
   .pp-hero { grid-template-columns: 7fr 4fr; column-gap: calc(var(--gutter) * 3); }

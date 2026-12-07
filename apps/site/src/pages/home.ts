@@ -7,19 +7,19 @@ import { site } from '../data/site.ts';
 import { type Page } from './types.ts';
 
 /* The photos of this page, in one place. A caption says what is in the picture and never puts words in a model's mouth. */
-const HERO_PHOTO = 'photos/dress-rack';
+const HERO_PHOTO = 'photos/street-cream-coat';
 const HERO_SIZES = '(min-width: 1024px) 30vw, 78vw';
-const HERO_CAPTION = 'A rail of summer dresses. Every one of them has a size table.';
+const HERO_CAPTION = 'A long coat, wide jeans. On a size table that is two guesses.';
 interface Shot { id: string; caption: string; pos?: string }
 const INDEX_PHOTOS: [Shot, Shot] = [
-  { id: 'photos/striped-dress', caption: 'One dress, six sizes on the label.' },
-  { id: 'photos/minimal-rail', caption: 'A rail in a shop: every piece can be tried on.' },
+  { id: 'photos/green-jacket', caption: 'A belted jacket: the size on the label says little about the waist.', pos: '50% 35%' },
+  { id: 'photos/rust-knit', caption: 'A loose knit over a long skirt. Loose is a size too.', pos: '50% 30%' },
 ];
 const PROBLEM_PHOTOS: [Shot, Shot] = [
-  { id: 'photos/fitting-rooms', caption: 'A shop has fitting rooms: try two sizes, keep the one that fits. Online there is only the size table.', pos: '38% 55%' },
-  { id: 'photos/knits-pampas-rail', caption: 'Knits, linen, soft shapes: where a size table says least.', pos: '62% 50%' },
+  { id: 'photos/showroom-rail', caption: 'A shop has a rail and a mirror: try two sizes, keep the one that fits. Online there is only the size table.', pos: '60% 50%' },
+  { id: 'photos/knit-hanger', caption: 'Knits, linen, soft shapes: where a size table says least.', pos: '40% 50%' },
 ];
-const TEAM_PHOTO: Shot = { id: 'photos/pattern-scissors', caption: 'Your size chart is the source of truth. We read it; we never invent one.' };
+const TEAM_PHOTO: Shot = { id: 'photos/tape-measure', caption: 'Your size chart is the source of truth. We read it; we never invent one.', pos: '50% 30%' };
 
 export const home: Page = {
   meta: {
@@ -46,7 +46,7 @@ export const home: Page = {
   <div class="wrap">
     <div class="hero__stage">
       <p class="hero__word" aria-hidden="true">Curtain</p>
-      <div class="hero__photo" data-reveal="img">${picture(HERO_PHOTO, { eager: true, sizes: HERO_SIZES, pos: '50% 30%' })}<span class="hero__tab" aria-hidden="true">Try it on</span></div>
+      <div class="hero__photo" data-reveal="img">${picture(HERO_PHOTO, { eager: true, sizes: HERO_SIZES, pos: '50% 22%' })}<span class="hero__tab" aria-hidden="true">Try it on</span></div>
       <p class="hero__note"><strong>Three questions, one size.</strong> No grid to decode: an answer from your own chart, with the reasons.</p>
       <figure class="hero__result">
         <div class="phone phone--sm"><div class="phone__screen">${picture('product/mobile-05-size-result', { sizes: '(min-width: 1024px) 170px, 120px', eager: true, alt: 'The Curtain result on a phone: We recommend L, fit score 69%.' })}</div></div>

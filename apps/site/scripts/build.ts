@@ -24,7 +24,7 @@ mkdirSync(dist, { recursive: true });
 cpSync(join(root, 'public'), dist, { recursive: true });
 
 /* fonts: Bebas Neue (headings) and Poppins 400/500/600 (text), Latin subset only. The two families of the earlier
- * design still ship: private pages built before 7 Dec 2026 name them in a preload (docs/DECISIONS.md D35). */
+ * design still ship: private pages built before 7 Dec 2026 name them in a preload (docs/DECISIONS.md D37). */
 const fontFiles: [string, string][] = [
   ['@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2', 'bebas-neue-latin-400-normal.woff2'],
   ['@fontsource/poppins/files/poppins-latin-400-normal.woff2', 'poppins-latin-400-normal.woff2'],

@@ -46,10 +46,10 @@ export function estimateTag(label = 'Estimate'): SafeHtml {
   return html`<span class="tag tag--estimate">${label}</span>`;
 }
 
-/** The short credit under a figure: CC0 photographer, or Bohohippychic's permission (photos and estimates made from them). */
+/** The short credit under a figure: the photographer (the licence is on /credits/), or Bohohippychic's permission (photos and estimates made from them). */
 export function creditLine(i: ImageInfo): SafeHtml | string {
   if (i.kind === 'photo') {
-    return html`<span class="fig__credit">Photo: <a href="/credits/#${i.anchor}">${i.credit}</a>, CC0</span>`;
+    return html`<span class="fig__credit">Photo: <a href="/credits/#${i.anchor}">${i.credit}</a></span>`;
   }
   if (i.kind === 'partner') {
     return html`<span class="fig__credit">Photo: <a href="/credits/#${i.anchor}">Bohohippychic</a>, used with permission</span>`;

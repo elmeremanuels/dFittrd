@@ -38,6 +38,18 @@ export const partnerProducts: Record<string, { title: string; url: string }> = {
 export const PARTNER_CREDIT = 'Courtesy of Bohohippychic, used with permission';
 
 const alts: Record<string, { alt: string; estimate?: boolean }> = {
+  'photos/street-cream-coat': { alt: "A woman in a long cream coat, a black top and wide blue jeans walks across a city street, one hand in her pocket." },
+  'photos/green-jacket': { alt: "A woman in a dark green belted jacket, cream wide trousers and a cap leans against a stone wall, holding a green clutch." },
+  'photos/rust-knit': { alt: "A woman in a rust cable-knit sweater and a white skirt stands in a field, one arm raised against the sun." },
+  'photos/floral-dress': { alt: "A laughing woman in a white dress with a small blue flower print leans on a harbour railing, with yellow cranes behind her." },
+  'photos/showroom-rail': { alt: "A bright showroom with a long rail of jackets and coats along the wall and a tall mirror leaning in the corner." },
+  'photos/rail-coats': { alt: "Coats, knits and shirts in cream, camel and dark red, close together on hangers." },
+  'photos/knit-hanger': { alt: "The shoulder of a fine open-knit sweater on a white hanger, in warm side light." },
+  'photos/wool-folds': { alt: "Close-up of wool jackets hanging side by side, their weaves lit from the side." },
+  'photos/tape-measure': { alt: "A woman in a white top looks down at her work, a yellow tape measure around her neck." },
+  'photos/orange-wall': { alt: "A woman in a dark playsuit stands against a bright orange wall, her head bowed and one hand at her hair." },
+  'photos/white-curtain': { alt: "A white curtain hanging in soft folds, with a strip of olive wall beside it." },
+  'photos/orange-curtain': { alt: "A curtain in warm orange light, with the shadow of a window grid across its folds." },
   'photos/knits-pampas-rail': { alt: 'Cream and camel knitwear on hangers along a white wall, with dried pampas grass in front.' },
   'photos/minimal-rail': { alt: 'A brass clothes rail against a white wall with grey trousers, a navy top and a striped tee.' },
   'photos/draped-fabric': { alt: 'Soft folds of draped fabric in coral and lilac, gathered with a beaded trim.' },
@@ -115,7 +127,7 @@ for (const [id, s] of Object.entries(sizeMap)) {
     partnerDerived,
     credit,
     creditUrl: c?.source_url ?? (partnerDerived ? product?.url : undefined),
-    license: c ? `${c.license} via ${c.provider}` : partnerDerived ? PARTNER_CREDIT : 'Our own work',
+    license: c ? (c.license.startsWith(c.provider) ? c.license : `${c.license} via ${c.provider}`) : partnerDerived ? PARTNER_CREDIT : 'Our own work',
     licenseUrl: c?.license_url,
     sourceTitle: c?.title ?? (partnerDerived ? product?.title : undefined),
     anchor: id.replace('/', '-'),

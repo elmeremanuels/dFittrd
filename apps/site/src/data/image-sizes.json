@@ -195,5 +195,101 @@
     "widths": [
       512
     ]
+  },
+  "photos/street-cream-coat": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/green-jacket": {
+    "w": 2400,
+    "h": 3000,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/rust-knit": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/floral-dress": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/showroom-rail": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/rail-coats": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/knit-hanger": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/wool-folds": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/tape-measure": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/orange-wall": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/white-curtain": {
+    "w": 2400,
+    "h": 2590,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/orange-curtain": {
+    "w": 2400,
+    "h": 2400,
+    "widths": [
+      800,
+      1200
+    ]
   }
 }

@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { fill, percent, price, sharedProblems, variables, type Shared } from './shared.ts';
+import { fill, offerTerms, perPicture, percent, price, sharedProblems, variables, type Shared } from './shared.ts';
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures');
 const load = (name: string): Record<string, unknown> => JSON.parse(readFileSync(join(fixtures, `${name}.json`), 'utf8')) as Record<string, unknown>;
-const files = (): { pricing: Record<string, unknown>; founding: Record<string, unknown>; evidence: Record<string, unknown> } => ({ pricing: load('pricing'), founding: load('founding'), evidence: load('evidence') });
+const files = (): { pricing: Record<string, unknown>; founding: Record<string, unknown>; evidence: Record<string, unknown>; offer: Record<string, unknown> } => ({ pricing: load('pricing'), founding: load('founding'), evidence: load('evidence'), offer: load('offer') });
 const shared = (): Shared => files() as unknown as Shared;
 
 describe('sharedProblems', () => {
@@ -46,6 +46,40 @@ describe('sharedProblems', () => {
     (f.evidence.market as { figures: { source: unknown }[] }).figures[0]!.source = { label: 'A blog', url: 'http://example.com/' };
     (f.evidence.comparison as { rows: { sources: unknown[] }[] }).rows[0]!.sources = [];
     expect(sharedProblems(f)).toEqual(['evidence.market.figures[0].source.url: needs an https: address', 'evidence.comparison.rows[0].sources: needs a list of at least 1']);
+  });
+});
+
+describe('the offer (D39)', () => {
+  it('wants a plan with a price, a term, a discount, and packs that grow and get cheaper per picture', () => {
+    const f = files();
+    Object.assign(f.offer, { plan: 'custom', termMonths: 0, discount: 10 });
+    (f.offer.packs as { images: number; price: number }[])[2] = { images: 900, price: 900 };
+    expect(sharedProblems(f)).toEqual([
+      'offer.plan: must be the id of a plan with a price',
+      'offer.termMonths: needs a whole number above 0',
+      'offer.discount: needs a fraction between 0 and 1',
+      'offer.packs[2]: must be cheaper per picture than the pack before it',
+    ]);
+    const g = files();
+    (g.offer.packs as { images: number; price: number }[])[1] = { images: 50, price: 10 };
+    expect(sharedProblems(g)).toContain('offer.packs[1]: must hold more pictures than the pack before it');
+  });
+
+  it('works out the monthly price, the term and the saving from the plan, rounded to a whole amount', () => {
+    // fixtures: plan "large" at USD 44, 20% off for 18 months
+    expect(offerTerms(shared())).toEqual({ list: 44, monthly: 35, total: 630, saving: 162 });
+    const s = shared();
+    s.offer.discount = 0.1;
+    s.pricing.plans[2]!.price = 279;
+    expect(offerTerms(s).monthly).toBe(251);
+    const v = variables(shared(), 'nl');
+    expect([v.offerPlan, v.offerMonthly, v.offerList, v.offerTerm, v.offerDiscount, v.offerTotal, v.offerSaving]).toEqual(['Groot', 'USD 35', 'USD 44', '18', '20%', 'USD 630', 'USD 162']);
+  });
+
+  it('prices a picture in a pack to the cent', () => {
+    expect(perPicture({ images: 1000, price: 250 })).toBe(0.25);
+    expect(perPicture({ images: 15000, price: 2250 })).toBe(0.15);
+    expect(perPicture({ images: 400, price: 100 })).toBe(0.25);
   });
 });
 

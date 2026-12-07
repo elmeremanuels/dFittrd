@@ -39,9 +39,32 @@ interface Common {
   sources: Source[];
 }
 
+/**
+ * A sentence the brand or its founder said in public, about the problem Curtain works on (founder, 7 Dec 2026, D39).
+ * Verbatim, in the language it was said in, with where and when: a quote is never made up, shortened into other
+ * words or merged. The page shows it as their words about the problem, never as a word about Curtain.
+ */
+export interface Quote {
+  text: string;
+  /** The language it was said in. The page in the other language shows `translation` under it. */
+  lang: Locale;
+  translation: string;
+  /** Who said it, as the source names them ("Jane Doe, founder"). */
+  who: string;
+  source: Source;
+  /** When it was said or published: YYYY-MM or YYYY-MM-DD. */
+  date: string;
+}
+
 export interface BrandContent extends Common {
   type: 'brand';
   pains: L[];
+  /** Their own logo, from their own site: a file in assets/<slug>/ (png, webp or jpg), served only behind the password. */
+  logo?: string;
+  /** The person the page is written to: their founder or owner, by name (private pages only, D39). */
+  founder?: { name: string; role: L };
+  /** Their own public words about the problem; none when none were found. */
+  quotes?: Quote[];
   /** Replaces the text of the first step ("Install") for a shop that does not run on a platform we have a plugin for. */
   install?: L;
   /** The currency the calculator counts in: the reader's own. */
@@ -73,6 +96,9 @@ export type Currency = (typeof CURRENCIES)[number];
 export const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 export const FILE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_OR_DATE = /^\d{4}-\d{2}(-\d{2})?$/;
+/** A logo is shown as an image: no SVG, which can carry a script. */
+const LOGO = /\.(png|webp|jpe?g)$/;
 const URL_OK = /^(https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|\/[^\s"<>]*)$/;
 
 type Bag = Record<string, unknown>;
@@ -148,6 +174,30 @@ export function problems(input: unknown, files: readonly string[] = []): string[
     need(typeof r.monthlyRevenue === 'number' && r.monthlyRevenue > 0, 'roi.monthlyRevenue: needs an amount above 0');
     for (const k of ['returnRate', 'margin']) need(typeof r[k] === 'number' && (r[k] as number) >= 0 && (r[k] as number) <= 1, `roi.${k}: needs a fraction between 0 and 1`);
     if (input.install !== undefined) l(input.install, 'install');
+    if (input.logo !== undefined) {
+      file(input.logo, 'logo');
+      need(typeof input.logo === 'string' && LOGO.test(input.logo), 'logo: needs a png, webp or jpg');
+    }
+    if (input.founder !== undefined) {
+      const fo = isBag(input.founder) ? input.founder : {};
+      need(text(fo.name), 'founder.name: empty');
+      l(fo.role, 'founder.role');
+    }
+    if (input.quotes !== undefined) {
+      const quotes = Array.isArray(input.quotes) ? input.quotes : [];
+      need(Array.isArray(input.quotes), 'quotes: needs a list (it may be empty)');
+      quotes.forEach((q, i) => {
+        if (!isBag(q)) return void out.push(`quotes[${i}]: not an object`);
+        need(text(q.text) && q.text.length <= 400, `quotes[${i}].text: empty, or longer than 400 characters`);
+        need(LOCALES.includes(q.lang as Locale), `quotes[${i}].lang: must be nl or en`);
+        need(text(q.translation), `quotes[${i}].translation: empty`);
+        need(text(q.who), `quotes[${i}].who: empty`);
+        need(text(q.date) && MONTH_OR_DATE.test(q.date), `quotes[${i}].date: needs YYYY-MM or YYYY-MM-DD`);
+        const src = isBag(q.source) ? q.source : {};
+        need(text(src.label), `quotes[${i}].source.label: empty`);
+        need(text(src.url) && /^https:\/\//.test(src.url), `quotes[${i}].source.url: needs an https: address`);
+      });
+    }
   } else if (input.type === 'investor') {
     const market = isBag(input.market) ? input.market : {};
     l(market.title, 'market.title');
@@ -171,7 +221,7 @@ export function problems(input: unknown, files: readonly string[] = []): string[
 
 /** Every file of the asset folder a page refers to: only these are served, and only behind the password. */
 export function filesOf(c: ProspectContent): string[] {
-  // A brand page carries no files: no product photo is used until the brand has said yes to it.
-  const names = c.type === 'brand' ? [] : Object.values(c.deck ?? {});
+  // A brand page carries no product photo until the brand has said yes to it; only its own logo (D39).
+  const names = c.type === 'brand' ? (c.logo ? [c.logo] : []) : Object.values(c.deck ?? {});
   return [...new Set(names.filter((n): n is string => typeof n === 'string'))];
 }

@@ -37,6 +37,38 @@
       "en": "A size chart alone does not convince"
     }
   ],
+  "logo": "logo.png",
+  "founder": {
+    "name": "Fixture Founder",
+    "role": {
+      "nl": "oprichter (verzonnen)",
+      "en": "founder (made up)"
+    }
+  },
+  "quotes": [
+    {
+      "text": "Een verzonnen zin over twijfel tussen twee maten, om de opmaak te testen.",
+      "lang": "nl",
+      "translation": "A made-up sentence about doubt between two sizes, to test the layout.",
+      "who": "Fixture Founder, oprichter (verzonnen)",
+      "source": {
+        "label": "Verzonnen interview",
+        "url": "https://example.com/made-up-interview"
+      },
+      "date": "2026-11"
+    },
+    {
+      "text": "A made-up sentence about returns, to test the layout.",
+      "lang": "en",
+      "translation": "Een verzonnen zin over retouren, om de opmaak te testen.",
+      "who": "Fixture Founder (made up)",
+      "source": {
+        "label": "Made-up podcast",
+        "url": "https://example.com/made-up-podcast"
+      },
+      "date": "2026-10-02"
+    }
+  ],
   "roi": {
     "monthlyRevenue": 100000,
     "returnRate": 0.3,

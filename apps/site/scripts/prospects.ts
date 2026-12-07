@@ -3,7 +3,7 @@
  * on the host it is unpacked into `curtain-private/`, next to `public_html`, and only `api/gate.php` reads it.
  *
  * Content comes from CURTAIN_PROSPECTS_DIR (the private repository: `prospects/<slug>.json`, `assets/<slug>/…`, and
- * the three shared files `pricing.json`, `founding.json` and `evidence.json`); without it, from `fixtures/` (two
+ * the four shared files `pricing.json`, `founding.json`, `evidence.json` and `offer.json`); without it, from `fixtures/` (two
  * made-up prospects with made-up prices), so the templates and the gate can be tested from this public repository
  * alone.
  *
@@ -46,7 +46,7 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
   for (const d of ['pages', 'gate', 'files', 'open']) mkdirSync(join(base, d), { recursive: true });
 
   const wrong: string[] = [];
-  // The three shared files: without them no page can say a price, an offer or a market figure.
+  // The four shared files: without them no page can say a price, an offer or a market figure.
   const read = (name: string): unknown => {
     try {
       return JSON.parse(readFileSync(join(from, name), 'utf8'));
@@ -55,7 +55,7 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
       return undefined;
     }
   };
-  const loaded = { pricing: read('pricing.json'), founding: read('founding.json'), evidence: read('evidence.json') };
+  const loaded = { pricing: read('pricing.json'), founding: read('founding.json'), evidence: read('evidence.json'), offer: read('offer.json') };
   if (!wrong.length) wrong.push(...sharedProblems(loaded));
   if (wrong.length) {
     rmSync(out, { recursive: true, force: true });

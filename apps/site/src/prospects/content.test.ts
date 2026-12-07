@@ -82,6 +82,28 @@ describe('problems', () => {
     expect(check(c, 'example-fund')).toEqual(['ask.useTitle.en: empty']);
   });
 
+  it('takes a brand\'s own logo as a picture, never as SVG', () => {
+    const c = brand();
+    c.logo = 'logo.svg';
+    expect(check(c)).toEqual(["logo: logo.svg is not in the prospect's asset folder", 'logo: needs a png, webp or jpg']);
+    c.logo = 'missing.png';
+    expect(check(c)).toEqual(["logo: missing.png is not in the prospect's asset folder"]);
+  });
+
+  it('wants every quote verbatim with who, a source and a date, and a translation', () => {
+    const c = brand();
+    const q = (c.quotes as Record<string, unknown>[])[0]!;
+    Object.assign(q, { lang: 'de', translation: '', date: 'last year', source: { label: 'Blog', url: 'http://example.com/' } });
+    expect(check(c)).toEqual([
+      'quotes[0].lang: must be nl or en',
+      'quotes[0].translation: empty',
+      'quotes[0].date: needs YYYY-MM or YYYY-MM-DD',
+      'quotes[0].source.url: needs an https: address',
+    ]);
+    expect(check({ ...brand(), quotes: [] })).toEqual([]);
+    expect(check({ ...brand(), founder: { name: '', role: { nl: 'oprichter', en: 'founder' } } })).toEqual(['founder.name: empty']);
+  });
+
   it('checks the deck of an investor page', () => {
     const c = investor();
     c.deck = { en: 'deck-en.pdf', nl: 'deck-nl.pdf' };
@@ -91,8 +113,9 @@ describe('problems', () => {
 
 describe('filesOf', () => {
   it('lists each file a page refers to once', () => {
-    // A brand page carries no files: no product photo is used until the brand has said yes to it.
-    expect(filesOf(brand() as unknown as ProspectContent)).toEqual([]);
+    // A brand page carries no product photo until the brand has said yes to it: only its own logo (D39).
+    expect(filesOf(brand() as unknown as ProspectContent)).toEqual(['logo.png']);
+    expect(filesOf({ ...brand(), logo: undefined } as unknown as ProspectContent)).toEqual([]);
     expect(filesOf(investor() as unknown as ProspectContent)).toEqual(['deck-en.pdf']);
   });
 });

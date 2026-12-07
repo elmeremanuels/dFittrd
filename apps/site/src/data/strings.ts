@@ -1,8 +1,8 @@
 import { type Locale } from '../prospects/content.ts';
 
 /**
- * The fixed words of the prospect pages (decision D33), in Dutch and English. The public site stays English only;
- * these are the first Dutch strings on curtain.fit. Nothing here names a prospect, a price or another company: that
+ * The fixed words of the prospect pages (decision D33), in Dutch and English. The public site has its own Dutch since 7 Dec 2026
+ * (D39, `lib/i18n.ts`). Nothing here names a prospect, a price or another company: that
  * is the content, which lives outside this repository.
  *
  * The product is described here once, the way the status page describes it: size advice on the shop's own size
@@ -123,12 +123,31 @@ const en = {
   imageRulesTitle: 'The rules of the picture meter',
   customTitle: 'A price *made to measure.*',
   customLead: 'Your volume is above our largest plan. That asks for a price made to measure, which we set together in a conversation.',
-  // the founding offer, on a brand page
+  // the founding offer (its own open page; on brand pages until 7 Dec 2026)
   foundingKicker: 'Founding partner',
-  foundingTitle: 'Become a *founding partner.*',
-  foundingLead: 'The first {maxPlaces} shops build the proof with us. A founding partner gets the {plan} plan for {price} a month, installation by the founder and a vote in the roadmap.',
   foundingPlaces: '{placesLeft} of {maxPlaces} places open',
-  foundingLink: 'Read the founding offer',
+  // the offer on a brand page (7 Dec 2026, D39): it replaced the founding offer there
+  offerKicker: 'Your offer',
+  offerTitle: '{offerPlan} for {offerTerm} months, *{offerDiscount} off.*',
+  offerLead: 'We build it with you: the {offerPlan} plan, committed for {offerTerm} months, for {offerMonthly} a month instead of {offerList}.',
+  offerPerMonth: 'a month',
+  offerTermLine: '{offerTerm} months: {offerTotal} in all, {offerSaving} less than at the list price.',
+  offerCustomTitle: 'A price made to measure, *{offerDiscount} off.*',
+  offerCustomLead: 'Your volume is above our largest plan, so we set the price together in a conversation. Committed for {offerTerm} months, you get {offerDiscount} off that price, and we build it with you.',
+  perksTitle: 'Building it together means',
+  packsKicker: 'Picture packs',
+  packsTitle: 'Pictures bought once. *They never expire.*',
+  packsLead: 'Besides your plan you can buy pictures in a pack: once, without a subscription. The bigger the pack, the less a picture costs.',
+  packImagesCol: 'Pictures',
+  packPriceCol: 'Price, once',
+  packPerCol: 'Per picture',
+  packsOff: 'Picture generation is off at shops until we switch it on: a pack counts from the day it is on at your shop.',
+  // the brand's own words and logo (private pages only, D39)
+  logo: 'logo',
+  quotesKicker: 'In your own words',
+  quotesTitle: 'What you *said yourselves.*',
+  quotesNote: 'From public interviews and your own channels, word for word, with the source. About the problem, not about Curtain: you have not recommended us.',
+  quoteTranslation: 'Our translation',
   // the dev team
   devKicker: 'Support',
   devTitle: 'A dev team *for urgent issues.*',
@@ -295,10 +314,27 @@ const nl: typeof en = {
   customTitle: 'Een prijs *op maat.*',
   customLead: 'Je volume ligt boven ons grootste plan. Dat vraagt om een prijs op maat, die we samen in een gesprek bepalen.',
   foundingKicker: 'Founding partner',
-  foundingTitle: 'Founding partner *worden.*',
-  foundingLead: 'De eerste {maxPlaces} shops bouwen het bewijs met ons op. Een founding partner krijgt het {plan}-plan voor {price} per maand, installatie door de oprichter en een stem in de roadmap.',
   foundingPlaces: 'Nog {placesLeft} van de {maxPlaces} plekken',
-  foundingLink: 'Bekijk het founding-aanbod',
+  offerKicker: 'Jullie aanbod',
+  offerTitle: '{offerPlan} voor {offerTerm} maanden, *{offerDiscount} korting.*',
+  offerLead: 'We bouwen het samen met jullie: het {offerPlan}-plan, {offerTerm} maanden vast, voor {offerMonthly} per maand in plaats van {offerList}.',
+  offerPerMonth: 'per maand',
+  offerTermLine: '{offerTerm} maanden: {offerTotal} in totaal, {offerSaving} minder dan tegen de lijstprijs.',
+  offerCustomTitle: 'Een prijs op maat, *{offerDiscount} korting.*',
+  offerCustomLead: 'Jullie volume ligt boven ons grootste plan, dus de prijs bepalen we samen in een gesprek. Met {offerTerm} maanden vast krijgen jullie {offerDiscount} korting op die prijs, en bouwen we het samen.',
+  perksTitle: 'Samen bouwen betekent',
+  packsKicker: 'Beeldpakketten',
+  packsTitle: 'Beelden eenmalig gekocht. *Ze verlopen nooit.*',
+  packsLead: 'Naast jullie plan koop je beelden in een pakket: eenmalig, zonder abonnement. Hoe groter het pakket, hoe minder een beeld kost.',
+  packImagesCol: 'Beelden',
+  packPriceCol: 'Prijs, eenmalig',
+  packPerCol: 'Per beeld',
+  packsOff: 'Beeldgeneratie staat bij shops uit tot wij hem aanzetten: een pakket telt vanaf de dag dat hij in jullie shop aan staat.',
+  logo: 'logo',
+  quotesKicker: 'In jullie eigen woorden',
+  quotesTitle: 'Wat jullie *zelf zeiden.*',
+  quotesNote: 'Uit openbare interviews en jullie eigen kanalen, letterlijk, met de bron. Over het probleem, niet over Curtain: jullie hebben ons niet aanbevolen.',
+  quoteTranslation: 'Onze vertaling',
   devKicker: 'Ondersteuning',
   devTitle: 'Een dev-team *voor urgente zaken.*',
   devResponse: 'Reactietijd',

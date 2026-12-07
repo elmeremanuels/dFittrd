@@ -17,8 +17,8 @@ import { type PageMeta } from '../lib/layout.ts';
 import { strings, type Strings } from '../data/strings.ts';
 import { milestones, returnsProjection } from '../pages/status.ts';
 import { money, roi } from '../client/roi.ts';
-import { type BrandContent, type Cta, type InvestorContent, type Locale, type ProspectContent, type Row, type Source } from './content.ts';
-import { fill, price, variables, whole, type Shared } from './shared.ts';
+import { type BrandContent, type Cta, type InvestorContent, type Locale, type ProspectContent, type Quote, type Row, type Source } from './content.ts';
+import { fill, perPicture, price, variables, whole, type Shared } from './shared.ts';
 
 /** Where the gate serves a prospect's files: only with that prospect's cookie. */
 const fileUrl = (slug: string, name: string): string => `/p/${slug}/${name}`;
@@ -126,9 +126,16 @@ function status(x: Ctx, text: string = x.t.statusLine): SafeHtml {
   return html`<p class="pp-status">${tag(x.t.labelPilot)}<span>${x.say(text)}</span></p>`;
 }
 
+/** "For Jane Doe, Brand" with their logo beside ours, on a brand page that has them (D39); "For Brand" otherwise. */
+function heroFor(c: ProspectContent, x: Ctx): SafeHtml {
+  const founder = c.type === 'brand' ? c.founder : undefined;
+  const logo = c.type === 'brand' && c.logo ? html`<span class="pp-hero__logo"><img src="${fileUrl(c.slug, c.logo)}" alt="${c.name} ${x.t.logo}" loading="eager" decoding="async"></span>` : '';
+  return html`${logo}<p class="kicker">${x.t.forYou} ${founder ? `${founder.name}, ${c.name}` : c.name}</p>`;
+}
+
 function hero(c: ProspectContent, x: Ctx, extra: SafeHtml | string = ''): SafeHtml {
   return html`<section class="pp-hero wrap">
-  <p class="kicker">${x.t.forYou} ${c.name}</p>
+  ${heroFor(c, x)}
   <h1 class="display-l">${em(c.hero.headline[x.lang])}</h1>
   <p class="standfirst">${c.hero.sub[x.lang]}</p>
   ${status(x)}
@@ -283,13 +290,57 @@ function pricing(x: Ctx, kind: 'plans' | 'custom', kicker: string = x.t.pricingK
 </section>`;
 }
 
-/** On every brand page: the offer to the first shops, in short, with the way to the founding page. */
-function foundingBlock(x: Ctx): SafeHtml {
+/**
+ * The brand's own public words about the problem (D39). Verbatim in the language they were said in, with our
+ * translation on the page in the other language, the source and the date. Never presented as a word about Curtain.
+ */
+function quotes(c: BrandContent, x: Ctx): SafeHtml {
+  const list = c.quotes ?? [];
+  if (!list.length) return html``;
   const { t, lang } = x;
-  return html`<section class="section wrap pp-founding">
-  ${head(t.foundingKicker, t.foundingTitle, x.say(t.foundingLead))}
-  <p class="pp-goal">${tag(x.say(t.foundingPlaces))}</p>
-  <div class="btn-row"><a class="btn btn--secondary" href="${foundingUrl(lang)}"><span>${t.foundingLink}</span></a></div>
+  const one = (q: Quote): SafeHtml => html`<figure class="pp-quote">
+    <blockquote${attrs({ lang: q.lang })}><p>“${q.text}”</p></blockquote>
+    ${q.lang !== lang ? html`<p class="pp-quote__tr"><span class="micro">${t.quoteTranslation}:</span> “${q.translation}”</p>` : ''}
+    <figcaption><strong>${q.who}</strong> · <a href="${q.source.url}" rel="noopener">${q.source.label}</a>, <time datetime="${q.date}">${q.date}</time></figcaption>
+  </figure>`;
+  return html`<section class="section wrap pp-quotes">
+  ${head(t.quotesKicker, t.quotesTitle)}
+  <div class="pp-quotes__list">${list.map(one)}</div>
+  <p class="micro pp-quotes__note">${t.quotesNote}</p>
+</section>`;
+}
+
+/**
+ * On every brand page: the offer of 7 Dec 2026 (D39), which replaced the founding offer here. The offered plan for a
+ * fixed term at a discount, what building it together means, and the picture packs. Every amount is worked out from
+ * pricing.json and offer.json; a shop above the largest plan gets the same terms on a price made to measure.
+ */
+function offerBlock(c: BrandContent, x: Ctx): SafeHtml {
+  const { t, lang } = x;
+  const o = x.shared.offer;
+  const cur = x.shared.pricing.currency;
+  const custom = c.pricing === 'custom';
+  const plan = x.shared.pricing.plans.find((p) => p.id === o.plan);
+  return html`<section class="section wrap pp-offer">
+  ${head(t.offerKicker, x.say(custom ? t.offerCustomTitle : t.offerTitle), x.say(custom ? t.offerCustomLead : t.offerLead))}
+  ${custom || !plan || plan.price === null
+    ? ''
+    : html`<div class="pp-offer__price">
+    <p class="pp-offer__now"><span class="pp-offer__amount">${x.say('{offerMonthly}')}</span> <span>${t.offerPerMonth}</span></p>
+    <p class="pp-offer__was"><s>${x.say('{offerList}')}</s> ${tag(x.say('−{offerDiscount}'))}</p>
+    <p class="micro">${x.say(t.offerTermLine)}</p>
+  </div>`}
+  <h3 class="h3 pp-offer__perks-title">${t.perksTitle}</h3>
+  <ol class="pp-steps pp-steps--many">${o.perks.map((b, i) => html`<li><span class="pp-steps__n" aria-hidden="true">${i + 1}</span><h4 class="h3">${x.say(b.title[lang])}</h4><p>${x.say(b.body[lang])}</p></li>`)}</ol>
+  <div class="pp-packs">
+    ${head(t.packsKicker, t.packsTitle, t.packsLead)}
+    <div class="pp-table"><table>
+      <thead><tr><th scope="col">${t.packImagesCol}</th><th scope="col">${t.packPriceCol}</th><th scope="col">${t.packPerCol}</th></tr></thead>
+      <tbody>${o.packs.map((p) => html`<tr><th scope="row">${whole(p.images, lang)}</th><td data-label="${t.packPriceCol}">${price(p.price, cur, lang)}</td><td data-label="${t.packPerCol}">${price(perPicture(p), cur, lang)}</td></tr>`)}</tbody>
+    </table></div>
+    <ul class="pp-list pp-rules">${o.packRules.map((r) => html`<li>${x.say(r[lang])}</li>`)}</ul>
+    ${x.shared.pricing.imagesLive ? '' : html`<p class="micro">${t.packsOff}</p>`}
+  </div>
 </section>`;
 }
 
@@ -327,7 +378,8 @@ const marketSources = (x: Ctx): Source[] => x.shared.evidence.market.figures.map
 
 export function brandLanding(c: BrandContent, lang: Locale, shared: Shared): SafeHtml {
   const x = context(lang, shared);
-  return html`${hero(c, x)}${why(c, x)}${product(x, 'shop', c.install?.[lang])}${proof(x)}${problem(x)}${marketFigures(x, false)}${projection(x)}${privacy(x)}${calculator(c, x)}${pricing(x, c.pricing)}${foundingBlock(x)}${devSection(x)}${closing(c.cta, c.contact, x, x.t.ctaTitle)}${foot(x, [Object.values(STATUS_SOURCES), marketSources(x), c.sources], c.checked)}`;
+  const quoteSources = (c.quotes ?? []).map((q) => q.source);
+  return html`${hero(c, x)}${why(c, x)}${quotes(c, x)}${product(x, 'shop', c.install?.[lang])}${proof(x)}${problem(x)}${marketFigures(x, false)}${projection(x)}${privacy(x)}${calculator(c, x)}${pricing(x, c.pricing)}${offerBlock(c, x)}${devSection(x)}${closing(c.cta, c.contact, x, x.t.ctaTitle)}${foot(x, [Object.values(STATUS_SOURCES), marketSources(x), quoteSources, c.sources], c.checked)}`;
 }
 
 /** The comparison with the other provider: investor pages only. Under it, always: where they are stronger and what our privacy choice costs. */

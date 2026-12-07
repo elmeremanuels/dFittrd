@@ -6,6 +6,8 @@
  *   pricing.json    the plans, with two meters: size-advice users and generated pictures
  *   founding.json   the offer to the first shops, and the text about the dev team
  *   evidence.json   published market figures, the comparison with another provider, the calculator's starting values
+ *   offer.json      the offer on the brand pages (7 Dec 2026, D39): a plan for a fixed term at a discount, built
+ *                   together, and picture packs bought once that never expire
  *
  * Like the prospects themselves they are NOT in this repository (it is public); `fixtures/` holds made-up ones.
  * A text may carry placeholders such as `{price}`: the build fills them from these files (see `variables`), so a
@@ -81,10 +83,32 @@ export interface Evidence {
   calculator: { returnReduction: number; salesLift: number; note: L };
 }
 
+/** A picture pack: bought once, never expires. Its price per picture is worked out, never typed. */
+export interface Pack {
+  images: number;
+  price: number;
+}
+
+/** The offer on every brand page (founder, 7 Dec 2026, D39). It replaced the founding offer there. */
+export interface Offer {
+  /** The plan offered (an id of `Pricing.plans`, with a price), for a fixed term at a discount. */
+  plan: string;
+  termMonths: number;
+  /** Off the plan's list price, as a fraction (0.1 is 10%). The monthly price is rounded to a whole amount. */
+  discount: number;
+  /** What building it together means: what the shop gets besides the plan. */
+  perks: { title: L; body: L }[];
+  /** The picture packs, smallest first, each cheaper per picture than the one before. */
+  packs: Pack[];
+  /** The rules of the packs, shown under them. */
+  packRules: L[];
+}
+
 export interface Shared {
   pricing: Pricing;
   founding: Founding;
   evidence: Evidence;
+  offer: Offer;
 }
 
 type Bag = Record<string, unknown>;
@@ -97,7 +121,7 @@ const HTTPS = /^https:\/\/[^\s"<>]+$/;
 const URL_OK = /^(https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|\/[^\s"<>]*)$/;
 
 /** Everything wrong with the three shared files, in words; empty when they can be built. */
-export function sharedProblems(input: { pricing: unknown; founding: unknown; evidence: unknown }): string[] {
+export function sharedProblems(input: { pricing: unknown; founding: unknown; evidence: unknown; offer: unknown }): string[] {
   const out: string[] = [];
   const need = (ok: boolean, what: string): void => {
     if (!ok) out.push(what);
@@ -197,8 +221,46 @@ export function sharedProblems(input: { pricing: unknown; founding: unknown; evi
   const calc = isBag(e.calculator) ? e.calculator : {};
   for (const k of ['returnReduction', 'salesLift'] as const) need(fraction(calc[k]), `evidence.calculator.${k}: needs a fraction between 0 and 1`);
   l(calc.note, 'evidence.calculator.note');
+
+  const o = isBag(input.offer) ? input.offer : {};
+  need(isBag(input.offer), 'offer.json: not an object');
+  const offered = (Array.isArray(p.plans) ? p.plans : []).find((x) => isBag(x) && x.id === o.plan);
+  need(isBag(offered) && amount(offered.price), 'offer.plan: must be the id of a plan with a price');
+  need(count(o.termMonths) && o.termMonths > 0, 'offer.termMonths: needs a whole number above 0');
+  need(fraction(o.discount) && o.discount < 1, 'offer.discount: needs a fraction between 0 and 1');
+  list(o.perks, 'offer.perks').forEach((b, i) => {
+    if (!isBag(b)) return void out.push(`offer.perks[${i}]: not an object`);
+    l(b.title, `offer.perks[${i}].title`);
+    l(b.body, `offer.perks[${i}].body`);
+  });
+  let lastPer = Infinity;
+  let lastImages = 0;
+  list(o.packs, 'offer.packs').forEach((pk, i) => {
+    if (!isBag(pk)) return void out.push(`offer.packs[${i}]: not an object`);
+    need(count(pk.images) && pk.images > 0, `offer.packs[${i}].images: needs a whole number above 0`);
+    need(amount(pk.price), `offer.packs[${i}].price: needs an amount`);
+    if (count(pk.images) && amount(pk.price)) {
+      // A bigger pack must be bigger and cheaper per picture: otherwise the table says something odd.
+      need(pk.images > lastImages, `offer.packs[${i}]: must hold more pictures than the pack before it`);
+      need(pk.price / pk.images < lastPer, `offer.packs[${i}]: must be cheaper per picture than the pack before it`);
+      lastPer = pk.price / pk.images;
+      lastImages = pk.images;
+    }
+  });
+  list(o.packRules, 'offer.packRules').forEach((r, i) => l(r, `offer.packRules[${i}]`));
   return out;
 }
+
+/** The offer's amounts, worked out once: the monthly price, the list price, and what the term costs and saves. */
+export function offerTerms(s: Shared): { list: number; monthly: number; total: number; saving: number } {
+  const plan = s.pricing.plans.find((x) => x.id === s.offer.plan);
+  if (!plan || plan.price === null) throw new Error('offer.plan must be a plan with a price');
+  const monthly = Math.round(plan.price * (1 - s.offer.discount));
+  return { list: plan.price, monthly, total: monthly * s.offer.termMonths, saving: (plan.price - monthly) * s.offer.termMonths };
+}
+
+/** The price of one picture in a pack, to the cent. */
+export const perPicture = (pack: Pack): number => Math.round((pack.price / pack.images) * 100) / 100;
 
 const number = (n: number, lang: Locale, digits = 0): string => new Intl.NumberFormat(lang === 'nl' ? 'nl-NL' : 'en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 
@@ -239,7 +301,24 @@ export function variables(s: Shared, lang: Locale, extra: Record<string, string>
     placesLeft: String(f.placesLeft),
     callWeeks: String(f.callWeeks),
     callMinutes: String(f.callMinutes),
+    ...offerVariables(s, lang),
     ...extra,
+  };
+}
+
+/** The placeholders of the offer: `{offerPlan}`, `{offerMonthly}`, `{offerList}`, `{offerTerm}`, `{offerDiscount}`, `{offerTotal}`, `{offerSaving}`. */
+function offerVariables(s: Shared, lang: Locale): Record<string, string> {
+  const t = offerTerms(s);
+  const plan = s.pricing.plans.find((x) => x.id === s.offer.plan);
+  const c = s.pricing.currency;
+  return {
+    offerPlan: plan?.name[lang] ?? '',
+    offerMonthly: price(t.monthly, c, lang),
+    offerList: price(t.list, c, lang),
+    offerTerm: String(s.offer.termMonths),
+    offerDiscount: percent(s.offer.discount, lang),
+    offerTotal: price(t.total, c, lang),
+    offerSaving: price(t.saving, c, lang),
   };
 }
 

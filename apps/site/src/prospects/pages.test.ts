@@ -12,7 +12,7 @@ import { type Shared } from './shared.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, '..', '..', 'fixtures');
 const load = <T>(path: string): T => JSON.parse(readFileSync(join(fixtures, path), 'utf8')) as T;
-const shared = (): Shared => ({ pricing: load('pricing.json'), founding: load('founding.json'), evidence: load('evidence.json') });
+const shared = (): Shared => ({ pricing: load('pricing.json'), founding: load('founding.json'), evidence: load('evidence.json'), offer: load('offer.json') });
 const brand = (): BrandContent => load('prospects/fixture-brand.json');
 const investor = (): InvestorContent => load('prospects/example-fund.json');
 const statusPage = readFileSync(join(here, '..', 'pages', 'status.ts'), 'utf8');
@@ -69,10 +69,57 @@ describe('a brand page', () => {
     expect(nl.replace(/<a [^>]*>.*?<\/a>/g, '')).not.toContain('Example Sizing Co');
   });
 
-  it('links the demo button to the status page and the founding block to the founding page', () => {
+  it('links the demo button to the status page, and no longer to the founding page (D39)', () => {
     expect(page('nl')).toContain('<a class="btn btn--primary" href="/status/"><span>Probeer de demo</span></a>');
-    expect(page('nl')).toContain('href="/nl/founding"');
-    expect(page('en')).toContain('href="/en/founding"');
+    expect(page('nl')).not.toContain('/founding');
+    expect(page('en')).not.toContain('/founding');
+  });
+
+  it('is written to the founder by name, with their logo behind the password', () => {
+    expect(page('nl')).toContain('<p class="kicker">Voor Fixture Founder, Fixture Brand</p>');
+    expect(page('en')).toContain('<p class="kicker">For Fixture Founder, Fixture Brand</p>');
+    expect(page('nl')).toContain('<img src="/p/fixture-brand/logo.png" alt="Fixture Brand logo"');
+    const plain = page('nl', shared(), { ...brand(), founder: undefined, logo: undefined });
+    expect(plain).toContain('<p class="kicker">Voor Fixture Brand</p>');
+    expect(plain).not.toContain('pp-hero__logo');
+  });
+
+  it('shows their own words verbatim, with source and date, a translation in the other language, and never as an endorsement', () => {
+    const nl = page('nl');
+    const en = page('en');
+    const [q1, q2] = brand().quotes ?? [];
+    if (!q1 || !q2) throw new Error('the fixture brand needs two quotes');
+    // The Dutch quote stands as said on both pages; the English page adds our translation, and the other way round.
+    for (const p of [nl, en]) {
+      expect(p).toContain(`<blockquote lang="nl"><p>“${q1.text}”</p></blockquote>`);
+      expect(p).toContain(`<blockquote lang="en"><p>“${q2.text}”</p></blockquote>`);
+      expect(p).toContain(`<a href="${q1.source.url}" rel="noopener">${q1.source.label}</a>, <time datetime="${q1.date}">${q1.date}</time>`);
+    }
+    expect(en).toContain(`“${q1.translation}”`);
+    expect(en).not.toContain(`“${q2.translation}”`);
+    expect(nl).toContain(`“${q2.translation}”`);
+    expect(nl).toContain('Over het probleem, niet over Curtain: jullie hebben ons niet aanbevolen.');
+    expect(en).toContain('About the problem, not about Curtain: you have not recommended us.');
+    // Every quote's source is in the list at the foot of the page.
+    expect(nl).toMatch(new RegExp(`pp-sources.*${q2.source.url}`, 's'));
+    expect(page('nl', shared(), { ...brand(), quotes: [] })).not.toContain('pp-quotes');
+  });
+
+  it('makes the offer from the shared files: the plan for the term at a discount, and the picture packs', () => {
+    const nl = page('nl');
+    // fixtures: Groot at USD 44, 20% off for 18 months: USD 35 a month, USD 630 in all, USD 162 saved
+    expect(nl).toContain('Groot voor 18 maanden, <em>20% korting.</em>');
+    expect(nl).toContain('<span class="pp-offer__amount">USD 35</span>');
+    expect(nl).toContain('<s>USD 44</s>');
+    expect(nl).toContain('18 maanden: USD 630 in totaal, USD 162 minder dan tegen de lijstprijs.');
+    expect(nl).toContain('<th scope="row">900</th><td data-label="Prijs, eenmalig">USD 180</td><td data-label="Per beeld">USD 0,20</td>');
+    expect(nl).toContain('Beeldgeneratie staat bij shops uit tot wij hem aanzetten');
+    expect(page('en')).toContain('<th scope="row">400</th><td data-label="Price, once">USD 100</td><td data-label="Per picture">USD 0.25</td>');
+    // Above the largest plan: the same terms on a price made to measure, and no monthly amount.
+    const custom = page('nl', shared(), { ...brand(), pricing: 'custom' });
+    expect(custom).toContain('Een prijs op maat, <em>20% korting.</em>');
+    expect(custom).not.toContain('pp-offer__amount');
+    expect(custom).toContain('Per beeld');
   });
 
   it('counts in the reader\'s currency and starts from the shared values', () => {

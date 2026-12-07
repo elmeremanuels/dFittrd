@@ -379,10 +379,14 @@ before a paid provider could answer real shoppers.
    across it (the call takes seconds), so concurrent requests can overshoot by a handful — bounded by the per-IP
    rate limit (`AI_REALISM_RATE_LIMIT_PER_MIN`, 6/min). This matches the fit-session daily cap's own philosophy
    (`checkDailyCap`): it stops runaway cost, it is not a billing meter.
-4. **The number is a default with an operator override.** `AI_REALISM_MONTHLY_CAP_PER_SHOP` (env, default 50) is the
-   cap unless `shops.settings.monthlyImageCap` sets one for a pilot shop (operator-only, like `includedSessions`;
-   not in the merchant update DTO). The per-plan numbers of D34 (50/150/400) stay a founder decision and are not
-   wired into billing here.
+4. **The number is a default with an operator override, now plan-aware.** `imageCap()` (services/usage.ts) reads,
+   in order: the per-shop operator override `shops.settings.monthlyImageCap` (operator-only, like `includedSessions`;
+   not in the merchant update DTO), else the plan's `PlanSpec.includedImages`, else the server default
+   `AI_REALISM_MONTHLY_CAP_PER_SHOP` (env, default 50). `includedImages` is **undefined** in `PLAN_SPECS` today —
+   the deliberate "not decided yet" signal — so the cap still falls through to the server default: identical
+   behaviour, with the plan hook in place. The per-plan numbers of D34 (50/150/400) stay a founder decision; once
+   decided they slot into `PLAN_SPECS.includedImages` and the enforcement already works, with only the Shopify
+   billing line left to add (tracked in docs/NORTHSTAR-BLOCKERS.md, B3).
 5. **The shopper sees the advice, not an error.** At the cap the picture is refused with `402 monthly_image_cap`;
    the embed shows a calm "the picture is not available right now, the size advice is unchanged" line (its own
    state, not the generic failure), and the on-device fit advice is untouched. This is the marketing promise of

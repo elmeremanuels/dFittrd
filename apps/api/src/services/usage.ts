@@ -75,10 +75,18 @@ export async function fitSessionsBetween(db: Db, shopId: string, fromDay: string
 
 type ImageCapEnv = Pick<Env, 'AI_REALISM_MONTHLY_CAP_PER_SHOP'>;
 
-/** AI images this shop may make per billing period: its operator override, else the server default. */
+/**
+ * AI images this shop may make per billing period, in order of precedence: the per-shop operator override
+ * (`shops.settings.monthlyImageCap`), else the plan's `includedImages` once the founder sets the D34
+ * numbers, else the server default (`AI_REALISM_MONTHLY_CAP_PER_SHOP`). `includedImages` is undefined
+ * today, so this falls through to the server default — same behaviour as before, with the plan hook ready.
+ */
 export function imageCap(env: ImageCapEnv, shop: ShopRow): number {
   const override = shop.settings.monthlyImageCap;
-  return typeof override === 'number' && override > 0 ? override : env.AI_REALISM_MONTHLY_CAP_PER_SHOP;
+  if (typeof override === 'number' && override > 0) return override;
+  const fromPlan = planInfo(shop).includedImages;
+  if (typeof fromPlan === 'number' && fromPlan > 0) return fromPlan;
+  return env.AI_REALISM_MONTHLY_CAP_PER_SHOP;
 }
 
 /** Count of AI images (`hero_render` events) for the shop between two UTC days, `to` inclusive. */

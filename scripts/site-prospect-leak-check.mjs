@@ -8,7 +8,8 @@
  * apps/site/dist-private/, which goes next to the web root, never into it. This script reads the slug and the name
  * of every prospect (from CURTAIN_PROSPECTS_DIR, or from apps/site/fixtures when that is not set) and fails when
  *
- *   1. the public build (apps/site/dist) holds a slug, a name or a prospect address, in any file;
+ *   1. the public build (apps/site/dist) holds a slug, a name (the prospect's, or its founder's) or a prospect
+ *      address, in any file;
  *   2. the public build holds anything of the private tree (a page, a manifest, a password list);
  *   3. with CURTAIN_PROSPECTS_DIR set: a file tracked in this repository holds a slug or a name. This repository is
  *      public, so a real name in a commit is a leak even when the site never shows it.
@@ -49,11 +50,14 @@ const allow = new Set(
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** One search per prospect: its addresses always, its slug and name as whole words unless allowed. */
 const needles = [];
+const slugs = new Set();
 for (const file of readdirSync(join(from, 'prospects')).filter((f) => f.endsWith('.json'))) {
   const c = JSON.parse(readFileSync(join(from, 'prospects', file), 'utf8'));
   const slug = file.slice(0, -'.json'.length);
+  slugs.add(slug);
   const parts = [`/(?:nl|en|p)/${esc(slug)}(?![a-z0-9-])`];
-  for (const word of new Set([slug, String(c.name ?? '').toLowerCase()])) if (word && !allow.has(word)) parts.push(`(?<![a-z0-9])${esc(word)}(?![a-z0-9])`);
+  // A brand page may name its founder (D39): that name is private too.
+  for (const word of new Set([slug, String(c.name ?? '').toLowerCase(), String(c.founder?.name ?? '').toLowerCase()])) if (word && !allow.has(word)) parts.push(`(?<![a-z0-9])${esc(word)}(?![a-z0-9])`);
   needles.push({ slug, re: new RegExp(parts.join('|'), 'i') });
 }
 
@@ -75,7 +79,10 @@ const publicFiles = walk(dist);
 for (const f of publicFiles) scan(f, 'public build');
 for (const f of publicFiles) {
   const rel = relative(dist, f);
-  if (/^(nl|en|p|prospects|dist-private)\//.test(rel) || /(^|\/)(manifest\.json|prospect-access\.json|passwords\.txt|gate\.secret)$/.test(rel)) found.push(`public build: ${rel} belongs to the private tree`);
+  // The Dutch public site lives under nl/ (D39): only its pages, nl/index.html and nl/<page>/index.html, and never a
+  // folder named like a prospect.
+  const dutchPage = /^nl\/(?:index\.html|[a-z0-9-]+\/index\.html)$/.test(rel) && !slugs.has(rel.split('/')[1] ?? '');
+  if ((/^nl\//.test(rel) && !dutchPage) || /^(en|p|prospects|dist-private)\//.test(rel) || /(^|\/)(manifest\.json|prospect-access\.json|passwords\.txt|gate\.secret)$/.test(rel)) found.push(`public build: ${rel} belongs to the private tree`);
 }
 // The one file the private pages need from the public build: the names of the current stylesheet and script.
 const current = join(dist, 'assets', 'current.json');

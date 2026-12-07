@@ -116,7 +116,7 @@ export const home: Page = {
   <ol>
     <li><span class="badge" aria-hidden="true">01</span><h2 class="triad__h">${L('A size, not homework.', 'Een maat, geen huiswerk.')}</h2><p>${L('No grid to decode. One answer, with the reasons.', 'Geen tabel om te ontcijferen. Eén antwoord, met de redenen erbij.')}</p></li>
     <li><span class="badge" aria-hidden="true">02</span><h2 class="triad__h">${L('From your charts.', 'Uit jouw maattabellen.')}</h2><p>${L('AU, UK, EU or US, in cm or inches.', 'AU, UK, EU of US, in cm of inches.')}</p></li>
-    <li><span class="badge" aria-hidden="true">03</span><h2 class="triad__h">${L('Private by design.', 'Privé vanaf de basis.')}</h2><p>${L("Measurements stay on the shopper's device.", 'Maten blijven op het toestel van de klant.')}</p></li>
+    <li><span class="badge" aria-hidden="true">03</span><h2 class="triad__h">${L('Private by design.', 'Privé vanaf het ontwerp.')}</h2><p>${L("Measurements stay on the shopper's device.", 'Maten blijven op het toestel van de klant.')}</p></li>
   </ol>
 </section>
 

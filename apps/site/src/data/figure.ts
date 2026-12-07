@@ -3,7 +3,29 @@
  * avatar, garments) and /3d/ (the figure and its sliders only). The figure is drawn in the browser by
  * `client/figure3d.ts` from the slider values; the order of `sliders` is the order of a preset's `values` and of its
  * `KEYS`.
+ *
+ * Labels and numbers with a decimal point are getters: they pick the language of the page being drawn (`L()` of
+ * lib/i18n.ts), so the exports keep their shapes for both pages.
  */
+import { L } from '../lib/i18n.ts';
+
+/** A number written with a decimal comma on a Dutch page: `0.3 cm` → `0,3 cm`. */
+function dec(s: string): string {
+  return L(s, s.replace(/(\d)\.(\d)/g, '$1,$2'));
+}
+
+/** A slider whose label is read in the language of the page. */
+function slider(name: string, en: string, nl: string, min: number, max: number, value: number): Slider {
+  return {
+    name,
+    get label() {
+      return L(en, nl);
+    },
+    min,
+    max,
+    value,
+  };
+}
 
 export interface Slider {
   name: string;
@@ -21,15 +43,15 @@ export interface Preset {
 /** Defaults: AU 12 of the AU body chart (docs/research/au-size-chart.md), 168 cm, 39 cm shoulders. Arm length: shoulder tip
  * to wrist, 0.34 × height (the average for women; the figure's own arm was 0.355, about 2.5 cm longer at 168 cm). */
 export const sliders: Slider[] = [
-  { name: 'heightCm', label: 'Height', min: 150, max: 205, value: 168 },
-  { name: 'shoulderCm', label: 'Shoulders', min: 34, max: 50, value: 39 },
-  { name: 'bust', label: 'Chest', min: 76, max: 130, value: 95 },
-  { name: 'waist', label: 'Waist', min: 58, max: 120, value: 77.5 },
-  { name: 'hip', label: 'Hips', min: 84, max: 136, value: 104 },
-  { name: 'thigh', label: 'Upper legs', min: 44, max: 80, value: 59.5 },
-  { name: 'calf', label: 'Lower legs', min: 28, max: 48, value: 36 },
-  { name: 'upperArm', label: 'Upper arms', min: 22, max: 44, value: 29 },
-  { name: 'armCm', label: 'Arm length', min: 48, max: 72, value: 57 },
+  slider('heightCm', 'Height', 'Lengte', 150, 205, 168),
+  slider('shoulderCm', 'Shoulders', 'Schouders', 34, 50, 39),
+  slider('bust', 'Chest', 'Borst', 76, 130, 95),
+  slider('waist', 'Waist', 'Taille', 58, 120, 77.5),
+  slider('hip', 'Hips', 'Heupen', 84, 136, 104),
+  slider('thigh', 'Upper legs', 'Bovenbenen', 44, 80, 59.5),
+  slider('calf', 'Lower legs', 'Onderbenen', 28, 48, 36),
+  slider('upperArm', 'Upper arms', 'Bovenarmen', 22, 44, 29),
+  slider('armCm', 'Arm length', 'Armlengte', 48, 72, 57),
 ];
 
 /** AU body chart rows (bust, waist, hip; docs/research/au-size-chart.md), with the default height and shoulders, and the
@@ -66,10 +88,33 @@ export interface FinishRow {
   waist: string;
   widths: string;
 }
+/** A row of the check report; the measured values are written with a decimal comma on a Dutch page. */
+function finishRow(size: string, outline: string, colour: string, hem: string, waist: string, widths: string): FinishRow {
+  return {
+    size,
+    outline,
+    get colour() {
+      return dec(colour);
+    },
+    get hem() {
+      return dec(hem);
+    },
+    get waist() {
+      return dec(waist);
+    },
+    get widths() {
+      return dec(widths);
+    },
+  };
+}
 export const finishRows: FinishRow[] = [
-  { size: 'M', outline: '95%', colour: '2.1', hem: '0.3 cm', waist: '1.5 cm', widths: '0.5 / 0.3 cm' },
-  { size: 'L', outline: '96%', colour: '1.6', hem: '0.3 cm', waist: '1.7 cm', widths: '0.4 / 0.5 cm' },
+  finishRow('M', '95%', '2.1', '0.3 cm', '1.5 cm', '0.5 / 0.3 cm'),
+  finishRow('L', '96%', '1.6', '0.3 cm', '1.7 cm', '0.4 / 0.5 cm'),
 ];
-/** The pass marks of those checks (an image is refused if any one is off). */
-export const FINISH_LIMITS =
-  'Limits: at least 90% outline match, colour change under 5, hem under 1.5 cm, waistline under 2 cm, widths under 1.5 cm, and the step to the next size must stay visible.';
+/** The pass marks of those checks (an image is refused if any one is off), in the language of the page. */
+export function finishLimits(): string {
+  return L(
+    'Limits: at least 90% outline match, colour change under 5, hem under 1.5 cm, waistline under 2 cm, widths under 1.5 cm, and the step to the next size must stay visible.',
+    'Grenzen: minstens 90% overeenkomst in omtrek, kleurverschil onder 5, zoom onder 1,5 cm, taillelijn onder 2 cm, breedtes onder 1,5 cm, en de stap naar de volgende maat moet zichtbaar blijven.',
+  );
+}

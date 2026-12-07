@@ -63,7 +63,7 @@ export function ledgerRows(): { device: string[]; server: string[]; shop: string
         'Lengte, gewicht en gewenste pasvorm',
         'Lichaamsmaten die de klant intypt',
         'De camerascan: beelden worden in de browser verwerkt, nooit bewaard, nooit geüpload',
-        'Het bewaarde profiel (“Onthoud mij”), apart per winkel',
+        'Het bewaarde profiel (‘Remember me’), apart per winkel',
       ],
     ),
     server: L(

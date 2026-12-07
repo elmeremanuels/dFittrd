@@ -395,6 +395,7 @@ export interface EmbedCatalogue {
     refused: string;
     reason: (code: string) => string;
     capped: string;
+    notSizeSpecific: string;
     failed: string;
   };
   view3d: {
@@ -835,6 +836,7 @@ export const EN: EmbedCatalogue = {
         provider: 'The image partner did not answer.',
       })[code] ?? 'It did not pass our checks.',
     capped: 'The picture is not available in this shop right now. The size advice above is unchanged.',
+    notSizeSpecific: 'For this item the sizes are too close to show apart in a picture — go by the size advice above for your size.',
     failed: 'The picture could not be made. The 3D estimate above is unchanged.',
   },
   view3d: {

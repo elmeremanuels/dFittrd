@@ -29,7 +29,7 @@ function metricsOf(r: FidelityReport): RealismMetrics | null {
   if (!r.metrics) return null;
   const { pxPerCm: _px, ...m } = r.metrics;
   void _px;
-  return { ...m, sizeSeparation: r.sizeSeparation ? { neighbour: r.sizeSeparation.neighbour, visible: r.sizeSeparation.visible, ok: r.sizeSeparation.ok } : null };
+  return { ...m, sizeSeparation: r.sizeSeparation ? { neighbour: r.sizeSeparation.neighbour, visible: r.sizeSeparation.visible, separable: r.sizeSeparation.separable, ok: r.sizeSeparation.ok } : null };
 }
 
 export const realismRoutes: FastifyPluginAsyncZod = async (app) => {

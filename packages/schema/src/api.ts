@@ -1043,7 +1043,7 @@ export const RealismMetricsSchema = z.object({
   waistShiftCm: z.number(),
   waistWidthDeltaCm: z.number(),
   hipWidthDeltaCm: z.number(),
-  sizeSeparation: z.object({ neighbour: z.string(), visible: z.boolean(), ok: z.boolean() }).nullable(),
+  sizeSeparation: z.object({ neighbour: z.string(), visible: z.boolean(), separable: z.boolean(), ok: z.boolean() }).nullable(),
 });
 export type RealismMetrics = z.infer<typeof RealismMetricsSchema>;
 

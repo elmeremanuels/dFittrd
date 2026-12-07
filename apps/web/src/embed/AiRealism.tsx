@@ -74,6 +74,11 @@ export function AiRealismPanel({ garmentName, size, ids, exportPasses, request, 
           <AiEstimateLabel className="pointer-events-none absolute top-2 left-2 text-[10px]" />
           <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">
             {t.caption} {ESTIMATE_DISCLAIMER}
+            {state.res.metrics.sizeSeparation && state.res.metrics.sizeSeparation.separable === false ? (
+              <span className="mt-1 block" data-testid="ai-realism-not-size-specific">
+                {t.notSizeSpecific}
+              </span>
+            ) : null}
           </figcaption>
         </figure>
       ) : (

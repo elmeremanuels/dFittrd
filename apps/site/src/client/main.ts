@@ -4,6 +4,9 @@
  */
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** The page's language (D39): the few words this script writes follow it. */
+const NL = document.documentElement.lang === 'nl';
+const t = (en: string, nl: string): string => (NL ? nl : en);
 
 /* ---------- header: hide on scroll down, show on scroll up ---------- */
 function initHeader(): void {
@@ -45,7 +48,7 @@ function initMenu(): void {
   const setOpen = (open: boolean): void => {
     menu.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
-    if (label) label.textContent = open ? 'Close' : 'Menu';
+    if (label) label.textContent = open ? t('Close', 'Sluiten') : 'Menu';
     document.documentElement.classList.toggle('menu-open', open);
     behind.forEach((el) => {
       el.inert = open;
@@ -74,7 +77,7 @@ function initMarquee(): void {
       const paused = btn.getAttribute('aria-pressed') !== 'true';
       btn.setAttribute('aria-pressed', String(paused));
       root.classList.toggle('is-paused', paused);
-      text.textContent = paused ? 'Play' : 'Pause';
+      text.textContent = paused ? t('Play', 'Afspelen') : t('Pause', 'Pauze');
     });
   });
 }
@@ -153,12 +156,12 @@ function initWaitlist(): void {
   const to = form.dataset.email ?? '';
 
   const messages: Record<string, string> = {
-    name: 'Please tell us your name.',
-    email: 'Please enter a work e-mail address, like name@brand.com.',
-    brand: 'Please tell us your brand name.',
-    shop: 'Please enter your shop address, starting with https://.',
-    platform: 'Please choose a platform.',
-    consent: 'Please agree so we can e-mail you about the waitlist.',
+    name: t('Please tell us your name.', 'Vul je naam in.'),
+    email: t('Please enter a work e-mail address, like name@brand.com.', 'Vul een zakelijk e-mailadres in, zoals naam@merk.nl.'),
+    brand: t('Please tell us your brand name.', 'Vul de naam van je merk in.'),
+    shop: t('Please enter your shop address, starting with https://.', 'Vul het adres van je webshop in, beginnend met https://.'),
+    platform: t('Please choose a platform.', 'Kies een platform.'),
+    consent: t('Please agree so we can e-mail you about the waitlist.', 'Geef toestemming, dan kunnen we je mailen over de wachtlijst.'),
   };
 
   const setError = (name: string, msg: string): void => {
@@ -195,7 +198,7 @@ function initWaitlist(): void {
       const first = form.elements.namedItem(bad[0] ?? '');
       const el = first instanceof RadioNodeList ? (first[0] as HTMLElement | undefined) : (first as HTMLElement | null);
       el?.focus();
-      if (status) status.textContent = `Please check ${bad.length === 1 ? 'one field' : `${bad.length} fields`}.`;
+      if (status) status.textContent = NL ? `Kijk ${bad.length === 1 ? 'één veld' : `${bad.length} velden`} na.` : `Please check ${bad.length === 1 ? 'one field' : `${bad.length} fields`}.`;
       return;
     }
     const d = new FormData(form);
@@ -210,10 +213,10 @@ function initWaitlist(): void {
       '',
       get('message'),
       '',
-      'I agree that Curtain may e-mail me about the waitlist.',
+      t('I agree that Curtain may e-mail me about the waitlist.', 'Curtain mag mij mailen over de wachtlijst.'),
     ].join('\n');
     const href = `mailto:${to}?subject=${encodeURIComponent(`Waitlist: ${get('brand')}`)}&body=${encodeURIComponent(body)}`;
-    if (status) status.textContent = 'Your e-mail app should open with your details. Press send and we will reply.';
+    if (status) status.textContent = t('Your e-mail app should open with your details. Press send and we will reply.', 'Je mailprogramma opent nu met je gegevens. Druk op verzenden, dan reageren we.');
     window.location.href = href;
   });
 

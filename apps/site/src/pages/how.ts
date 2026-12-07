@@ -39,11 +39,11 @@ function sizeChartCard(): SafeHtml {
 }
 
 export const how: Page = {
-  meta: {
+  meta: () => ({
     path: '/how-it-works/',
     title: 'How it works — Curtain',
     description: 'Two sides, one fitting room: your shopper gets a size from your own chart in a few taps, you add one block to your theme.',
-  },
+  }),
   body: () => html`
 <section class="page-hero wrap split split--7-5">
   ${chapter({ level: 1, kicker: 'How it works', title: 'How Curtain *works.*', standfirst: 'Two sides, one fitting room: your shopper gets a size, you get fewer guesses on your product page.' })}
@@ -56,7 +56,7 @@ export const how: Page = {
 
 <section class="section wrap" id="shoppers" aria-labelledby="shoppers-h">
   ${chapter({ num: '01', kicker: 'Part one', title: 'For your *shoppers.*', id: 'shoppers-h' })}
-  <p class="micro section-note">${DEMO_NOTE}</p>
+  <p class="micro section-note">${DEMO_NOTE()}</p>
   <ol class="walks">
     ${row(
       '01',
@@ -96,7 +96,7 @@ export const how: Page = {
     <div class="note-band__text">
       <p class="kicker">Optional · In development · demo only</p>
       <p class="h3">${em('See it in 3D — an *estimate*.')}</p>
-      <p>In our demo shop, shoppers can open a 3D estimate at their recommended size. At real shops it comes once the approval screen is finished, and only for pieces you approve. ${ESTIMATE_CAPTION_VIEWER}</p>
+      <p>In our demo shop, shoppers can open a 3D estimate at their recommended size. At real shops it comes once the approval screen is finished, and only for pieces you approve. ${ESTIMATE_CAPTION_VIEWER()}</p>
       ${textLink('/3d/', 'The 3D estimate')}
     </div>
   </aside>

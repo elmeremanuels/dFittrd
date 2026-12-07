@@ -264,6 +264,9 @@ button.menu-toggle { background: none; color: inherit; }
 .menu-toggle[hidden] { display: none; }
 @media (max-width: 379px) { .header-cta { display: none; } }
 .btn.header-cta { white-space: nowrap; }
+/* the language switch of the public header (D39): one link to this page in the other language */
+.lang--switch a { gap: 6px; padding: 0 12px; border-color: var(--rule); }
+@media (max-width: 479px) { .lang--switch a { padding: 0 9px; } .lang--switch .lang__flag { display: none; } }
 @media (max-width: 479px) { .btn.header-cta { padding: 0 16px; } .wordmark { font-size: 26px; } .wordmark::before { width: 24px; height: 24px; margin-right: 8px; border-radius: 7px; background-position: -2px 5px; background-size: 100% 14px; } }
 .menu-toggle {
   display: inline-flex;

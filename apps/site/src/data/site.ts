@@ -1,3 +1,5 @@
+import { L } from '../lib/i18n.ts';
+
 /**
  * Everything the founder still has to decide lives here. `null` means "not decided yet":
  * the pages then fall back to honest neutral copy and the build prints a reminder (see docs/SITE.md).
@@ -92,22 +94,29 @@ export interface NavItem {
   num: string;
 }
 
-/** The contents index: header overlay, footer and sitemap use this order. */
-export const contents: NavItem[] = [
-  { href: '/how-it-works/', label: 'How it works', num: '01' },
-  { href: '/3d/', label: 'The 3D estimate', num: '02' },
-  { href: '/why/', label: 'Why we do this', num: '03' },
-  { href: '/privacy-promise/', label: 'Privacy & trust', num: '04' },
-  { href: '/faq/', label: 'FAQ', num: '05' },
-  { href: '/about/', label: 'Who we are', num: '06' },
-  { href: '/journal/', label: 'Journal', num: '07' },
-  { href: '/waitlist/', label: 'Join the waitlist', num: '08' },
-];
+/** The contents index: header overlay, footer and sitemap use this order. Drawn per language (lib/i18n.ts). */
+export function contents(): NavItem[] {
+  return [
+    { href: '/how-it-works/', label: L('How it works', 'Hoe het werkt'), num: '01' },
+    { href: '/3d/', label: L('The 3D estimate', 'De 3D-inschatting'), num: '02' },
+    { href: '/why/', label: L('Why we do this', 'Waarom we dit doen'), num: '03' },
+    { href: '/privacy-promise/', label: L('Privacy & trust', 'Privacy & vertrouwen'), num: '04' },
+    { href: '/faq/', label: L('FAQ', 'Vragen'), num: '05' },
+    { href: '/about/', label: L('Who we are', 'Wie we zijn'), num: '06' },
+    { href: '/journal/', label: L('Journal', 'Journal'), num: '07' },
+    { href: '/waitlist/', label: L('Join the waitlist', 'Op de wachtlijst'), num: '08' },
+  ];
+}
 
-export const primaryNav: { href: string; label: string }[] = [
-  { href: '/how-it-works/', label: 'How it works' },
-  { href: '/3d/', label: '3D estimate' },
-  { href: '/why/', label: 'Why' },
-  { href: '/journal/', label: 'Journal' },
-  { href: '/about/', label: 'About' },
-];
+export function primaryNav(): { href: string; label: string }[] {
+  return [
+    { href: '/how-it-works/', label: L('How it works', 'Hoe het werkt') },
+    { href: '/3d/', label: L('3D estimate', '3D-inschatting') },
+    { href: '/why/', label: L('Why', 'Waarom') },
+    { href: '/journal/', label: L('Journal', 'Journal') },
+    { href: '/about/', label: L('About', 'Over ons') },
+  ];
+}
+
+/** The issue line of the masthead. */
+export const issue = (): string => L(site.issue, 'Nummer 01 — Herfst 2026');

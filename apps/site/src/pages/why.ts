@@ -22,11 +22,11 @@ function reason(n: string, title: string, body: SafeHtml, media: SafeHtml, flip:
 const TITLES = ['Sizes are a *guess.*', 'The wrong size is the return *nobody wanted.*', 'Less shipping, *less waste.*', 'Privacy shouldn’t be the price of a *good fit.*'] as const;
 
 export const why: Page = {
-  meta: {
+  meta: () => ({
     path: '/why/',
     title: 'Why we do this — Curtain',
     description: 'Sizes are a guess, returns for fit help nobody, shipping twice costs the planet, and privacy should not be the price of a good fit.',
-  },
+  }),
   body: () => html`
 <section class="page-hero wrap split split--7-5">
   ${chapter({ level: 1, kicker: 'Why we do this', title: 'Why *Curtain.*', standfirst: 'Four reasons, in order of how often we hear them.', cls: 'chapter--xxl' })}

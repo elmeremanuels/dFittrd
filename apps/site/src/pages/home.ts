@@ -22,14 +22,14 @@ const PROBLEM_PHOTOS: [Shot, Shot] = [
 ];
 
 export const home: Page = {
-  meta: {
+  meta: () => ({
     path: '/',
     title: 'Curtain — your private fitting room for fashion shops',
     description:
       'Curtain gives your shoppers a size they can trust, right on your product page. Size advice from your own charts, measurements kept on their device. For Shopify and WooCommerce.',
     preload: { id: HERO_PHOTO, widths: [800, 1200], sizes: HERO_SIZES },
     bodyClass: 'is-home',
-  },
+  }),
   body: () => html`
 <section class="hero" aria-labelledby="hero-h">
   <div class="hero__top wrap">
@@ -99,7 +99,7 @@ ${marquee(['Size advice on the device', 'See it on, ask about it', 'No body phot
 
 <section class="section wrap" aria-labelledby="how-h">
   ${chapter({ num: '01', kicker: 'How it works', title: 'Three taps, one *size.*', standfirst: 'For your shopper it takes a few taps. For you it is a block in your theme.', id: 'how-h' })}
-  <p class="micro section-note">${DEMO_NOTE}</p>
+  <p class="micro section-note">${DEMO_NOTE()}</p>
   <ol class="steps">
     <li class="step">
       ${device('product/mobile-10-product-page', { device: 'phone', caption: 'The button sits under your size picker.', pos: '50% 100%' })}
@@ -154,7 +154,7 @@ ${fittingRoom()}
     ${chapter({ num: '05', kicker: 'FAQ', title: 'Good *questions.*', id: 'faq-h' })}
     ${textLink('/faq/', 'All questions')}
   </div>
-  <div>${faqList(faq.slice(0, 6))}</div>
+  <div>${faqList(faq().slice(0, 6))}</div>
 </section>
 
 ${journalTeaser()}

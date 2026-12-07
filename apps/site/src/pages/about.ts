@@ -4,11 +4,11 @@ import { closingCta } from '../lib/blocks.ts';
 import { type Page } from './types.ts';
 
 export const about: Page = {
-  meta: {
+  meta: () => ({
     path: '/about/',
     title: 'Who we are — Curtain',
     description: 'Curtain is a small, founder-led studio building a private fitting room for online fashion. We say what is true: what works, what is in pilot, what is not finished.',
-  },
+  }),
   body: () => html`
 <section class="page-hero wrap split split--7-5">
   ${chapter({ level: 1, kicker: 'Who we are', title: 'A small studio *behind the curtain.*' })}

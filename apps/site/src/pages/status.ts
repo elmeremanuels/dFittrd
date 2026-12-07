@@ -746,13 +746,13 @@ function chapterBar(): SafeHtml {
 }
 
 export const status: Page = {
-  meta: {
+  meta: () => ({
     path: '/status/',
     title: 'Status — Curtain',
     description: `Where Curtain stands on ${STATUS_DATE}: the size advice plugin, the 3D engine, what is new and what comes next.`,
     noindex: true,
     bodyClass: 'status-page',
-  },
+  }),
   hidden: true,
   body: () => html`
 <section class="st-hero wrap">

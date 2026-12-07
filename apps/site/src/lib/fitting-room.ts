@@ -1,6 +1,7 @@
 import { html, type SafeHtml } from './html.ts';
 import { chapter, ESTIMATE_CAPTION_VIEWER, figure, textLink } from './components.ts';
 import { auOf, sizeLine, toneLine, type AssistGarment, type Tone } from '../client/assistant.ts';
+import { L, lang } from './i18n.ts';
 
 /**
  * The fitting room on the home page: the render and the shopping assistant side by side (founder, 7 Dec 2026, D38).
@@ -27,23 +28,23 @@ export const EXAMPLE_TONE: Tone = 'olive';
 export function exampleConversation(): { who: 'shopper' | 'assistant'; text: string }[] {
   const au = auOf(EXAMPLE_BODY);
   return [
-    { who: 'shopper', text: 'What is my size?' },
-    { who: 'assistant', text: sizeLine(au, EXAMPLE_DRESS) },
-    { who: 'shopper', text: 'Which colours suit me?' },
-    { who: 'assistant', text: toneLine(EXAMPLE_TONE) },
+    { who: 'shopper', text: L('What is my size?', 'Wat is mijn maat?') },
+    { who: 'assistant', text: sizeLine(au, EXAMPLE_DRESS, lang()) },
+    { who: 'shopper', text: L('Which colours suit me?', 'Welke kleuren staan mij?') },
+    { who: 'assistant', text: toneLine(EXAMPLE_TONE, lang()) },
   ];
 }
 
 function chatCard(): SafeHtml {
-  return html`<div class="chat" role="group" aria-label="An example conversation with the shopping assistant">
-  <p class="chat__head"><span class="chat__title">Shopping assistant</span><span class="chat__badge">Example</span></p>
+  return html`<div class="chat" role="group" aria-label="${L('An example conversation with the shopping assistant', 'Een voorbeeldgesprek met de winkelassistent')}">
+  <p class="chat__head"><span class="chat__title">${L('Shopping assistant', 'Winkelassistent')}</span><span class="chat__badge">${L('Example', 'Voorbeeld')}</span></p>
   <ol class="chat__log">
     ${exampleConversation().map(
-      (m) => html`<li class="chat__msg chat__msg--${m.who}"><span class="visually-hidden">${m.who === 'shopper' ? 'Shopper: ' : 'Assistant: '}</span>${m.text}</li>`,
+      (m) => html`<li class="chat__msg chat__msg--${m.who}"><span class="visually-hidden">${m.who === 'shopper' ? L('Shopper: ', 'Klant: ') : L('Assistant: ', 'Assistent: ')}</span>${m.text}</li>`,
     )}
   </ol>
-  <p class="chat__asks" aria-hidden="true"><span>What is my size?</span><span>Which colours suit me?</span><span>Show me something else</span></p>
-  <p class="chat__foot">Fixed questions, answered from the size result and, after a face scan, the skin’s undertone. No AI model; nothing is sent for it.</p>
+  <p class="chat__asks" aria-hidden="true"><span>${L('What is my size?', 'Wat is mijn maat?')}</span><span>${L('Which colours suit me?', 'Welke kleuren staan mij?')}</span><span>${L('Show me something else', 'Laat iets anders zien')}</span></p>
+  <p class="chat__foot">${L('Fixed questions, answered from the size result and, after a face scan, the skin’s undertone. No AI model; nothing is sent for it.', 'Vaste vragen, beantwoord uit het maatresultaat en, na een gezichtsscan, de ondertoon van de huid. Geen AI-model; er wordt niets voor verstuurd.')}</p>
 </div>`;
 }
 
@@ -52,27 +53,48 @@ export function fittingRoom(): SafeHtml {
   <div class="wrap">
     <div class="fitting__grid">
       <div class="fitting__copy">
-        ${chapter({ num: '02', kicker: 'The fitting room · in development', title: 'See it on. *Ask about it.*', standfirst: 'Your shopper sees the garment on themselves, at the size we picked, and asks an assistant that already knows that size. *A picture and an answer, in one place.*', id: 'fitting-h' })}
+        ${chapter({
+          num: '02',
+          kicker: L('The fitting room · in development', 'De paskamer · in ontwikkeling'),
+          title: L('See it on. *Ask about it.*', 'Zie het aan. *Vraag ernaar.*'),
+          standfirst: L(
+            'Your shopper sees the garment on themselves, at the size we picked, and asks an assistant that already knows that size. *A picture and an answer, in one place.*',
+            'Je klant ziet het kledingstuk aan zichzelf, in de maat die wij kozen, en vraagt het aan een assistent die die maat al kent. *Een beeld en een antwoord, op één plek.*',
+          ),
+          id: 'fitting-h',
+        })}
         <ol class="fitting__steps">
-          <li><span class="badge" aria-hidden="true">01</span><p><strong>Measurements make the figure.</strong> The numbers of the size advice draw a 3D figure on the phone.</p></li>
-          <li><span class="badge" aria-hidden="true">02</span><p><strong>A face scan makes the avatar.</strong> Only if the shopper says yes: a photo-real estimate of them, in your garment. Made once, kept on the phone.</p></li>
-          <li><span class="badge" aria-hidden="true">03</span><p><strong>The assistant knows both.</strong> Which size to pick, which colours tend to suit them, what else comes in their size.</p></li>
+          <li><span class="badge" aria-hidden="true">01</span><p>${L(html`<strong>Measurements make the figure.</strong> The numbers of the size advice draw a 3D figure on the phone.`, html`<strong>Maten maken het figuur.</strong> De getallen van het maatadvies tekenen een 3D-figuur op de telefoon.`)}</p></li>
+          <li><span class="badge" aria-hidden="true">02</span><p>${L(html`<strong>A face scan makes the avatar.</strong> Only if the shopper says yes: a photo-real estimate of them, in your garment. Made once, kept on the phone.`, html`<strong>Een gezichtsscan maakt de avatar.</strong> Alleen als de klant ja zegt: een fotorealistische inschatting van henzelf, in jouw kledingstuk. Eén keer gemaakt, bewaard op de telefoon.`)}</p></li>
+          <li><span class="badge" aria-hidden="true">03</span><p>${L(html`<strong>The assistant knows both.</strong> Which size to pick, which colours tend to suit them, what else comes in their size.`, html`<strong>De assistent kent allebei.</strong> Welke maat ze nemen, welke kleuren ze vaak goed staan, wat er nog meer in hun maat is.`)}</p></li>
         </ol>
       </div>
       <div class="fitting__render">
-        ${figure('renders/finish-m-ai', { ratio: '23', caption: 'Size M with the photo-real finish: an AI-enhanced estimate. Our synthetic test dress; the woman is generated from our 3D figure, not a real person. Not a photo, not a guarantee of fit.', sizes: '(min-width: 1024px) 26vw, 80vw', figCls: 'fitting__ai' })}
-        ${figure('renders/finish-m-3d', { ratio: '23', caption: `From this: the same dress on our 3D figure. ${ESTIMATE_CAPTION_VIEWER}`, sizes: '(min-width: 1024px) 12vw, 36vw', figCls: 'fitting__3d' })}
+        ${figure('renders/finish-m-ai', { ratio: '23', caption: L(
+            'Size M with the photo-real finish: an AI-enhanced estimate. Our synthetic test dress; the woman is generated from our 3D figure, not a real person. Not a photo, not a guarantee of fit.',
+            'Maat M met de fotorealistische afwerking: een met AI verfijnde inschatting. Onze verzonnen testjurk; de vrouw is gemaakt van ons 3D-figuur, geen echt persoon. Geen foto, geen garantie op pasvorm.',
+          ), sizes: '(min-width: 1024px) 26vw, 80vw', figCls: 'fitting__ai' })}
+        ${figure('renders/finish-m-3d', { ratio: '23', caption: `${L('From this: the same dress on our 3D figure.', 'Hiervan: dezelfde jurk op ons 3D-figuur.')} ${ESTIMATE_CAPTION_VIEWER()}`, sizes: '(min-width: 1024px) 12vw, 36vw', figCls: 'fitting__3d' })}
       </div>
       <div class="fitting__side">
         ${chatCard()}
       </div>
     </div>
     <ul class="fitting__notes">
-      <li><strong>Built, in our own test:</strong> the 3D figure, the avatar and the assistant’s fixed questions. <strong>Next:</strong> questions in plain words, answered by an AI model that knows only your catalogue, about four to eight weeks.</li>
-      <li><strong>At real shops it stays off</strong> until the approval screen is finished: you approve every piece first. The size always comes from the size advice, never from the picture.</li>
-      <li><strong>Size advice needs no photo.</strong> For the avatar, after a yes, one cut-out of the head is sent once to build it, and not stored. Measurements stay on the phone.</li>
+      <li>${L(
+        html`<strong>Built, in our own test:</strong> the 3D figure, the avatar and the assistant’s fixed questions. <strong>Next:</strong> questions in plain words, answered by an AI model that knows only your catalogue, about four to eight weeks.`,
+        html`<strong>Gebouwd, in onze eigen test:</strong> het 3D-figuur, de avatar en de vaste vragen van de assistent. <strong>Hierna:</strong> vragen in gewone woorden, beantwoord door een AI-model dat alleen jouw catalogus kent, over ongeveer vier tot acht weken.`,
+      )}</li>
+      <li>${L(
+        html`<strong>At real shops it stays off</strong> until the approval screen is finished: you approve every piece first. The size always comes from the size advice, never from the picture.`,
+        html`<strong>Bij echte winkels blijft het uit</strong> tot het goedkeuringsscherm af is: jij keurt eerst elk stuk goed. De maat komt altijd uit het maatadvies, nooit uit het beeld.`,
+      )}</li>
+      <li>${L(
+        html`<strong>Size advice needs no photo.</strong> For the avatar, after a yes, one cut-out of the head is sent once to build it, and not stored. Measurements stay on the phone.`,
+        html`<strong>Maatadvies heeft geen foto nodig.</strong> Voor de avatar wordt, na een ja, één uitsnede van het hoofd één keer verstuurd om hem te maken, en niet bewaard. Maten blijven op de telefoon.`,
+      )}</li>
     </ul>
-    <p class="night__link fitting__links">${textLink('/3d/', 'How the 3D estimate is made')} ${textLink('/how-it-works/', 'How it works')}</p>
+    <p class="night__link fitting__links">${textLink('/3d/', L('How the 3D estimate is made', 'Hoe de 3D-inschatting gemaakt wordt'))} ${textLink('/how-it-works/', L('How it works', 'Hoe het werkt'))}</p>
   </div>
 </section>`;
 }

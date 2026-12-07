@@ -4,11 +4,11 @@ import { images } from '../data/images.ts';
 import { type Page } from './types.ts';
 
 export const credits: Page = {
-  meta: {
+  meta: () => ({
     path: '/credits/',
     title: 'Image credits — Curtain',
     description: 'Every image on curtain.fit with its source: Unsplash photography, our demo-shop screens and our 3D renders.',
-  },
+  }),
   body: () => {
     const all = Object.values(images);
     const photos = all.filter((i) => i.kind === 'photo');

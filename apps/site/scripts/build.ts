@@ -14,6 +14,7 @@ import { resetFigures } from '../src/lib/components.ts';
 import { launchGates, openDecisions, site } from '../src/data/site.ts';
 import { images, ogFromPartner, partnerImagePrefixes } from '../src/data/images.ts';
 import { renderProspects } from './prospects.ts';
+import { LANGS, href, localizeLinks, setLang, type Lang } from '../src/lib/i18n.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -84,20 +85,32 @@ if (!css || !js) throw new Error('esbuild produced no css/js');
 // Preload only the upright Fraunces and Inter (the italic loads on demand).
 const assets: Assets = { css, js, fonts: ['/fonts/bebas-neue-latin-400-normal.woff2', '/fonts/poppins-latin-400-normal.woff2'] };
 
-/* pages */
+/* pages: each in English on the root and in Dutch under /nl/ (D39); the 404 and the OG card once */
+setLang('en');
+const pagePaths: ReadonlySet<string> = new Set(pages.filter((p) => !p.single).map((p) => p.meta().path));
+const listed: { path: string; langs: readonly Lang[] }[] = [];
 for (const page of pages) {
-  resetFigures();
-  const out = layout(page.meta, assets, page.body());
-  const file = page.file ?? join(page.meta.path, 'index.html');
-  const dest = join(dist, file);
-  mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, out);
+  for (const l of page.single ? (['en'] as const) : LANGS) {
+    setLang(l);
+    resetFigures();
+    const meta = page.meta();
+    let out = layout({ ...meta, lang: l, ...(page.single ? {} : { alternate: { en: meta.path, nl: href(meta.path, 'nl') } }) }, assets, page.body());
+    if (l === 'nl') out = localizeLinks(out, pagePaths);
+    const file = page.file ?? join(href(meta.path, l), 'index.html');
+    const dest = join(dist, file);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, out);
+    if (l === 'en' && !page.hidden && !meta.noindex) listed.push({ path: meta.path, langs: page.single ? ['en'] : LANGS });
+  }
 }
+setLang('en');
 
-/* sitemap + robots */
+/* sitemap (both languages, each with its alternates) + robots */
 const today = new Date().toISOString().slice(0, 10);
-const urls = pages.filter((p) => !p.hidden && !p.meta.noindex).map((p) => `  <url><loc>${site.url}${p.meta.path}</loc><lastmod>${today}</lastmod></url>`);
-writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
+const alternates = (p: { path: string; langs: readonly Lang[] }): string =>
+  p.langs.length > 1 ? p.langs.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${site.url}${href(p.path, l)}"/>`).join('') + `<xhtml:link rel="alternate" hreflang="x-default" href="${site.url}${p.path}"/>` : '';
+const urls = listed.flatMap((p) => p.langs.map((l) => `  <url><loc>${site.url}${href(p.path, l)}</loc><lastmod>${today}</lastmod>${alternates(p)}</url>`));
+writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`);
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /og-card.html\n\nSitemap: ${site.url}/sitemap.xml\n`);
 
 /* checks: internal links/assets resolve, one h1 per page, every estimate image tagged */
@@ -169,7 +182,7 @@ if (problems.length) {
 /* the private prospect pages (D33): their own tree, dist-private/, which never goes into the web root */
 let prospects: { count: number; from: string };
 try {
-  prospects = renderProspects({ root, dist, assets });
+  prospects = renderProspects({ root, dist, assets, pagePaths });
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
   process.exit(1);

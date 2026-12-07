@@ -4,11 +4,11 @@ import { site } from '../data/site.ts';
 import { type Page } from './types.ts';
 
 export const legal: Page = {
-  meta: {
+  meta: () => ({
     path: '/legal/',
     title: 'Legal — Curtain',
     description: 'Privacy policy, terms, imprint and cookies for curtain.fit. The product policies are under legal review.',
-  },
+  }),
   body: () => {
     const privacyEmail = site.privacyEmail ?? site.contactEmail;
     const controller = site.legalName && site.company.address

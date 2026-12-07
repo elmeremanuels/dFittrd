@@ -16,19 +16,23 @@ import { layout, type Assets } from '../src/lib/layout.ts';
 import { LOCALES, filesOf, problems, type ProspectContent } from '../src/prospects/content.ts';
 import { OPEN_PAGES, brandLanding, foundingLanding, foundingMeta, gateForm, gateMeta, investorLanding, prospectMeta, type GateState } from '../src/prospects/pages.ts';
 import { sharedProblems, type Shared } from '../src/prospects/shared.ts';
+import { localizeLinks } from '../src/lib/i18n.ts';
 
 /** What the gate may serve, by file extension. Anything else in an asset folder stops the build. */
 const SERVED = new Set(['webp', 'avif', 'jpg', 'jpeg', 'png', 'pdf']);
 const IMAGE_KB = 250;
 const PDF_MB = 15;
 
-export function renderProspects(opts: { root: string; dist: string; assets: Assets }): { count: number; from: string } {
+export function renderProspects(opts: { root: string; dist: string; assets: Assets; pagePaths: ReadonlySet<string> }): { count: number; from: string } {
   const { root, dist } = opts;
   const out = join(root, 'dist-private');
   rmSync(out, { recursive: true, force: true });
 
-  // The gate answers /nl/…, /en/… and /p/…: the public site must leave those names free.
-  for (const name of ['nl', 'en', 'p']) if (existsSync(join(dist, name))) throw new Error(`dist/${name} exists: that address belongs to the prospect pages`);
+  // The gate answers /nl/<slug>, /en/<slug> and /p/…. The Dutch public site lives under /nl/ (D39): a real folder
+  // wins over the gate there, so a prospect slug may never be the name of a Dutch page (checked per slug below).
+  for (const name of ['en', 'p']) if (existsSync(join(dist, name))) throw new Error(`dist/${name} exists: that address belongs to the prospect pages`);
+  // Dutch private pages link to the Dutch public pages.
+  const localize = (page: string, lang: string): string => (lang === 'nl' ? localizeLinks(page, opts.pagePaths) : page);
 
   // The gate puts the current names of the hashed bundles into each private page, so that a new public release
   // does not break the private pages that were uploaded before it.
@@ -84,6 +88,10 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
       wrong.push(`${name}: "${slug}" is the address of an open page, so no prospect can have it`);
       continue;
     }
+    if (existsSync(join(dist, 'nl', slug))) {
+      wrong.push(`${name}: "${slug}" is the name of a Dutch public page (/nl/${slug}/), so no prospect can have it`);
+      continue;
+    }
     const assetDir = join(from, 'assets', slug);
     const have = existsSync(assetDir) ? readdirSync(assetDir).filter((f) => statSync(join(assetDir, f)).isFile()) : [];
     const found = problems(content, have);
@@ -108,7 +116,7 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
     for (const lang of LOCALES) {
       let page: string;
       try {
-        page = layout(prospectMeta(c, lang), assets, c.type === 'brand' ? brandLanding(c, lang, shared) : investorLanding(c, lang, shared));
+        page = localize(layout(prospectMeta(c, lang), assets, c.type === 'brand' ? brandLanding(c, lang, shared) : investorLanding(c, lang, shared)), lang);
       } catch (e) {
         wrong.push(`${name} (${lang}): ${String(e).split('\n')[0]}`);
         continue;
@@ -120,7 +128,7 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
   // The founding offer: open, so in its own folder. The gate serves what is there without asking for a password.
   for (const lang of LOCALES) {
     try {
-      const page = layout(foundingMeta(lang, shared), assets, foundingLanding(lang, shared));
+      const page = localize(layout(foundingMeta(lang, shared), assets, foundingLanding(lang, shared)), lang);
       check(page, `founding (${lang})`);
       writeFileSync(join(base, 'open', `founding.${lang}.html`), page);
     } catch (e) {
@@ -128,7 +136,7 @@ export function renderProspects(opts: { root: string; dist: string; assets: Asse
     }
   }
   for (const lang of LOCALES)
-    for (const state of ['form', 'wrong', 'wait'] as GateState[]) writeFileSync(join(base, 'gate', `${state}.${lang}.html`), layout(gateMeta(lang), assets, gateForm(lang, state)));
+    for (const state of ['form', 'wrong', 'wait'] as GateState[]) writeFileSync(join(base, 'gate', `${state}.${lang}.html`), localize(layout(gateMeta(lang), assets, gateForm(lang, state)), lang));
   writeFileSync(join(base, 'manifest.json'), JSON.stringify(manifest));
 
   if (wrong.length) {

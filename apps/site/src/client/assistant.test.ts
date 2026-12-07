@@ -42,4 +42,11 @@ describe('shopping assistant example', () => {
     expect(greeting(16, rail)).toContain('4 of the 5');
     expect(greeting(22, rail)).toContain('Nothing on this rail');
   });
+
+  it('answers in Dutch on the Dutch pages', () => {
+    expect(sizeLine(12, rail[0]!, 'nl')).toBe('Je zit het dichtst bij AU 12. Deze jurk is er in AU 8 tot 16: neem 12.');
+    expect(sizeLine(16, rail[1]!, 'nl')).toContain('gaat tot AU 14');
+    expect(toneLine('olive', 'nl')).toContain('olijfkleurige ondertoon');
+    expect(greeting(16, rail, 'nl')).toContain('4 van de 5');
+  });
 });

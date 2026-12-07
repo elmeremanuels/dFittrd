@@ -3,8 +3,9 @@ import { button } from '../lib/components.ts';
 import { type Page } from './types.ts';
 
 export const notFound: Page = {
-  meta: { path: '/404.html', title: 'Wrong size — Curtain', description: 'This page does not fit.', noindex: true },
+  meta: () => ({ path: '/404.html', title: 'Wrong size — Curtain', description: 'This page does not fit.', noindex: true }),
   hidden: true,
+  single: true,
   file: '404.html',
   body: () => html`
 <section class="nf">

@@ -25,7 +25,7 @@ function sizeLineup(): SafeHtml {
       <tr><th scope="row">Hip</th>${cols.map((c) => html`<td>${c[5]}</td>`)}</tr>
     </tbody>
   </table>
-  <figcaption class="fig__cap"><span class="fig__no">Fig. ${nextFig()}</span> One synthetic test dress, graded to S, M and L from the same numbers as the size advice. ${ESTIMATE_CAPTION}</figcaption>
+  <figcaption class="fig__cap"><span class="fig__no">Fig. ${nextFig()}</span> One synthetic test dress, graded to S, M and L from the same numbers as the size advice. ${ESTIMATE_CAPTION()}</figcaption>
   </div>
 </figure>`;
 }
@@ -111,11 +111,11 @@ function finishCompare(): SafeHtml {
 }
 
 export const threed: Page = {
-  meta: {
+  meta: () => ({
     path: '/3d/',
     title: 'The 3D estimate — Curtain',
     description: 'How our garment engine turns your front and back product photos into a 3D estimate at the recommended size. Always labelled an estimate.',
-  },
+  }),
   body: () => html`
 <section class="page-hero wrap split threed-hero">
   ${chapter({ level: 1, kicker: 'In development · demo only', title: 'Your product photos, *in three dimensions.*', standfirst: 'Product photos become a 3D garment, draped on a figure from the shopper’s own numbers, and then a photo-real finish of it. An honest preview at the size Curtain recommended. *We call it an estimate, every time.*' })}
@@ -178,7 +178,7 @@ export const threed: Page = {
       <p class="lead">A 3D view depends on your photos, your size chart and our modelling, and modelling can't be exact. So the label stays on: “3D estimate · size L”.</p>
       <p>The size itself always comes from the size advice, never from the picture.</p>
     </div>
-    <div class="split__media">${device('product/desktop-13-3d-estimate', { device: 'bare', caption: `The label is part of the viewer, not an afterthought. ${ESTIMATE_CAPTION_VIEWER}`, sizes: '(min-width: 1024px) 36vw, 100vw' })}</div>
+    <div class="split__media">${device('product/desktop-13-3d-estimate', { device: 'bare', caption: `The label is part of the viewer, not an afterthought. ${ESTIMATE_CAPTION_VIEWER()}`, sizes: '(min-width: 1024px) 36vw, 100vw' })}</div>
   </div>
 </section>
 

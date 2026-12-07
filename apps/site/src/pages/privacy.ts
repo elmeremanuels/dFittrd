@@ -4,11 +4,11 @@ import { closingCta, ledger } from '../lib/blocks.ts';
 import { type Page } from './types.ts';
 
 export const privacy: Page = {
-  meta: {
+  meta: () => ({
     path: '/privacy-promise/',
     title: 'Privacy & trust — Curtain',
     description: "Private by design: sizing runs on the shopper's device, no photos or measurements leave it, shops see totals only, and 3D is opt-in.",
-  },
+  }),
   body: () => html`
 <section class="night night--hero">
   <div class="wrap">

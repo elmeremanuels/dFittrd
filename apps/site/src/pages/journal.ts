@@ -5,11 +5,11 @@ import { site } from '../data/site.ts';
 import { type Page } from './types.ts';
 
 export const journal: Page = {
-  meta: {
+  meta: () => ({
     path: '/journal/',
     title: 'The Journal — Curtain',
     description: 'Notes on fit, fabric and building a fitting room for the internet. First stories coming soon.',
-  },
+  }),
   body: () => html`
 <section class="page-hero wrap split split--7-5">
   ${chapter({ level: 1, kicker: 'The Journal', title: 'Notes on fit, fabric and a fitting room for the *internet.*', cls: 'chapter--long' })}

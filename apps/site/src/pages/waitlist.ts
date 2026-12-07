@@ -13,11 +13,11 @@ function field(id: string, label: string, input: ReturnType<typeof html>, hint?:
 }
 
 export const waitlist: Page = {
-  meta: {
+  meta: () => ({
     path: '/waitlist/',
     title: 'Join the waitlist — Curtain',
     description: "We're onboarding a small group of Shopify and WooCommerce fashion brands after the pilot. Tell us about your shop.",
-  },
+  }),
   body: () => {
     const email = site.contactEmail;
     const privacyEmail = site.privacyEmail ?? site.contactEmail;

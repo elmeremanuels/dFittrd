@@ -327,6 +327,78 @@
 .lineup__table th:first-child { font-family: var(--display); font-size: 17px; letter-spacing: 0.06em; text-align: left; text-transform: uppercase; }
 .lineup__table thead th { border-bottom: 1.5px solid var(--ink); font-family: var(--display); font-size: 26px; line-height: 1; }
 .lineup__table thead th:first-child { font-size: 17px; color: var(--muted); }
+/* on /3d/ the grey mannequin is the proof of grading further down: three small crops beside their table */
+@media (min-width: 1024px) {
+  .lineup--small .lineup__cols { grid-column: 1 / span 6; }
+  .lineup--small .lineup__side { grid-column: 8 / span 5; }
+}
+.lineup--small .lineup__cols { max-width: 560px; }
+.lineup--small .lineup__size { font-size: clamp(30px, 3vw, 44px); }
+
+/* a lead under a chapter title on /3d/ */
+.threed-lead { max-width: 62ch; margin: calc(clamp(32px, 4vw, 56px) * -0.5) 0 clamp(28px, 3.5vw, 44px); color: var(--ink-2); }
+
+/* the hero: the photo-real finish large, the 3D view it was made from on a lilac mat, stepping in from the right */
+@media (min-width: 1024px) {
+  .threed-hero > :first-child { grid-column: 1 / span 6; align-self: center; }
+  .threed-hero > :last-child { grid-column: 7 / span 6; }
+}
+.threed-duo { display: grid; grid-template-columns: repeat(12, 1fr); align-items: start; max-width: 640px; margin-left: auto; }
+.threed-duo__big { grid-column: 1 / span 9; grid-row: 1; }
+.threed-duo__big .fig__frame,
+.threed-duo__small .fig__frame { background: var(--white); }
+.threed-duo__big .fig__frame { border: 1px solid var(--rule); }
+.threed-duo :is(.fig__frame img) { object-fit: contain; }
+/* its caption stops where the small card begins */
+.threed-duo__big .fig__cap { max-width: calc(100% * 6.5 / 9); }
+.threed-duo__small {
+  position: relative;
+  z-index: 2;
+  grid-column: 8 / span 5;
+  grid-row: 1;
+  margin-top: 42%;
+  padding: clamp(8px, 1.1vw, 14px);
+  border-radius: var(--r-l);
+  background: var(--lilac);
+}
+.threed-duo__small .fig__frame { border-radius: var(--r-m); }
+.threed-duo__small .fig__cap { margin-top: 10px; padding-inline: 4px; font-size: 12px; color: var(--ink-2); }
+.threed-duo__small .fig__frame .tag--estimate { top: 10px; left: 10px; }
+
+/* "Try the figure": the studio of /status/ with the figure and its sliders only */
+.threed-studio .st-studio__stage { top: calc(var(--header-h, 64px) + 12px); }
+.threed-studio .st-pane { gap: 16px; }
+.threed-studio__label { color: var(--ink); }
+
+/* M and L side by side: the 3D views on lilac, the photo-real finish on mint, the checks beside them */
+.finish-cmp { display: grid; gap: clamp(24px, 3vw, 40px) var(--gutter); }
+@media (min-width: 1024px) {
+  .finish-cmp__side { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--gutter); align-items: end; }
+  .finish-cmp__table { grid-column: 1 / span 6; }
+  .finish-cmp__notes { grid-column: 8 / span 5; margin-top: 0; }
+}
+.finish-cmp__rows { display: grid; gap: var(--gutter); }
+@media (min-width: 640px) { .finish-cmp__rows { grid-template-columns: 1fr 1fr; } }
+.finish-cmp__row { display: grid; gap: 14px; align-content: start; padding: clamp(12px, 1.6vw, 20px); border-radius: var(--r-l); background: var(--lilac); }
+.finish-cmp__row--ai { background: var(--mint); }
+.finish-cmp__label { padding: 4px 6px 0; }
+.finish-cmp__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.finish-cmp__fig .fig__frame { border-radius: var(--r-m); background: var(--white); }
+.finish-cmp__fig .fig__frame img { object-fit: contain; }
+.finish-cmp__fig .fig__frame .tag--estimate { top: 10px; left: 10px; }
+.finish-cmp__fig .fig__cap { margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.finish-cmp__table { width: 100%; border: 1px solid var(--rule); border-collapse: separate; border-spacing: 0; border-radius: var(--r-m); background: var(--white); font-variant-numeric: tabular-nums; }
+.finish-cmp__table caption { caption-side: top; padding-bottom: 12px; text-align: left; font-family: var(--display); font-size: var(--fs-label); letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; }
+.finish-cmp__table caption::before { content: '[ '; color: var(--accent); }
+.finish-cmp__table caption::after { content: ' ]'; color: var(--accent); }
+.finish-cmp__table th,
+.finish-cmp__table td { padding: 11px 14px; border-bottom: 1px solid var(--rule); font-size: 14px; font-weight: 400; text-align: right; }
+.finish-cmp__table td { white-space: nowrap; }
+.finish-cmp__table tbody tr:last-child > * { border-bottom: 0; }
+.finish-cmp__table th:first-child { text-align: left; color: var(--ink-2); }
+.finish-cmp__table thead th { border-bottom: 1.5px solid var(--ink); font-family: var(--display); font-size: 26px; line-height: 1; }
+.finish-cmp__table thead th:first-child { font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.finish-cmp__notes { display: grid; gap: 10px; margin-top: 16px; padding: 18px 20px; border-radius: var(--r-m); background: var(--shade) var(--hatch-light); font-size: 13px; line-height: 1.55; color: var(--ink-2); }
 
 /* why "estimate": the statement of the page, on a black card */
 .statement .lead { color: var(--paper); }

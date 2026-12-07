@@ -1,5 +1,6 @@
 import { em, html } from '../lib/html.ts';
-import { button, chapter, creditLine, DEMO_NOTE, device, ESTIMATE_CAPTION, ESTIMATE_CAPTION_VIEWER, faqList, figure, marquee, picture, textLink } from '../lib/components.ts';
+import { button, chapter, creditLine, DEMO_NOTE, device, faqList, figure, marquee, picture, textLink } from '../lib/components.ts';
+import { fittingRoom } from '../lib/fitting-room.ts';
 import { closingCta, journalTeaser, ledger } from '../lib/blocks.ts';
 import { faq } from '../data/content.ts';
 import { img } from '../data/images.ts';
@@ -64,7 +65,7 @@ export const home: Page = {
     <p class="kicker">In this issue</p>
     <ol class="index__list">
       <li><a href="#how-h"><span>How it works</span><span class="badge" aria-hidden="true">01</span></a></li>
-      <li><a href="#threed-h"><span>The 3D estimate</span><span class="badge" aria-hidden="true">02</span></a></li>
+      <li><a href="#fitting-h"><span>The fitting room</span><span class="badge" aria-hidden="true">02</span></a></li>
       <li><a href="#merchants-h"><span>For your team</span><span class="badge" aria-hidden="true">03</span></a></li>
       <li><a href="#privacy-h"><span>Privacy &amp; trust</span><span class="badge" aria-hidden="true">04</span></a></li>
       <li><a href="#faq-h"><span>Questions</span><span class="badge" aria-hidden="true">05</span></a></li>
@@ -95,7 +96,7 @@ export const home: Page = {
   </ol>
 </section>
 
-${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an estimate, always labelled', 'Your charts, your sizes', 'Shopify & WooCommerce'])}
+${marquee(['Size advice on the device', 'See it on, ask about it', 'No body photo leaves the phone', '3D is an estimate, always labelled', 'Your charts, your sizes', 'Shopify & WooCommerce'])}
 
 <section class="section wrap" aria-labelledby="how-h">
   ${chapter({ num: '01', kicker: 'How it works', title: 'Three taps, one *size.*', standfirst: 'For your shopper it takes a few taps. For you it is a block in your theme.', id: 'how-h' })}
@@ -120,21 +121,7 @@ ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an e
   <p class="center-link">${textLink('/how-it-works/', 'The full walkthrough')}</p>
 </section>
 
-<section class="section band-sand" aria-labelledby="threed-h">
-  <div class="wrap split split--5-7">
-    <div class="split__text">
-      ${chapter({ num: '02', kicker: 'In development · demo only', title: 'See the dress *drape*, at the size we picked.', id: 'threed-h' })}
-      <p>In our demo shop, Curtain already shows a 3D estimate of a garment on a figure shaped by the shopper's own measurements, draped right on their phone. Our garment engine builds it from ordinary product photos.</p>
-      <p>At real shops it stays switched off until the approval screen is finished: you'll approve every piece first.</p>
-      <p><strong>Always labelled an estimate, because it is one.</strong> The size itself comes from the size advice, never from the picture.</p>
-      ${textLink('/3d/', 'How the 3D estimate is made')}
-    </div>
-    <div class="split__media threed">
-      ${figure('renders/engine-dress-M-col', { ratio: '23', caption: `A synthetic test dress in size M from our garment engine. ${ESTIMATE_CAPTION}`, sizes: '(min-width: 1024px) 34vw, 100vw', figCls: 'threed__figure' })}
-      ${device('product/desktop-09-3d-estimate-viewer', { device: 'bare', caption: `The viewer in our demo shop. ${ESTIMATE_CAPTION_VIEWER}`, sizes: '(min-width: 1024px) 22vw, 60vw', cls: 'threed__viewer' })}
-    </div>
-  </div>
-</section>
+${fittingRoom()}
 
 <section class="section wrap asym asym--mirror" aria-labelledby="merchants-h">
   <div class="asym__big">${figure(TEAM_PHOTO.id, { ratio: '32', caption: TEAM_PHOTO.caption, sizes: '(min-width: 1024px) 55vw, 100vw', pos: TEAM_PHOTO.pos })}</div>
@@ -145,13 +132,17 @@ ${marquee(['Size advice on the device', 'No photos leave the phone', '3D is an e
       <li><strong>Your size charts.</strong> Start from an AU, UK, EU or US template and assign it to whole collections at once.</li>
       <li><strong>Approve 3D (optional, coming).</strong> Nothing goes live until you approve it. The approval screen is being built, so 3D stays off at real shops for now.</li>
     </ol>
+    <div class="install" role="group" aria-label="Where Curtain is installed">
+      <p class="install__row"><span class="install__label">Shopify</span><code>Theme editor › Product › Add block › Apps › <b>Try it on</b></code></p>
+      <p class="install__row"><span class="install__label">WooCommerce</span><code>Plugins › Add new › Upload <b>Curtain for WooCommerce</b> › Connect</code></p>
+    </div>
     ${textLink('/how-it-works/#team', 'For your team, step by step')}
   </div>
 </section>
 
 <section class="night section-night" aria-labelledby="privacy-h">
   <div class="wrap">
-    ${chapter({ num: '04', kicker: 'Privacy & trust', title: 'What happens behind the curtain *stays there.*', standfirst: "Measurements and photos stay on your shopper's device. We don't ask their name or e-mail. You see totals, never a person.", id: 'privacy-h' })}
+    ${chapter({ num: '04', kicker: 'Privacy & trust', title: 'What happens behind the curtain *stays there.*', standfirst: "Measurements and body photos stay on your shopper's device. We don't ask their name or e-mail. You see totals, never a person.", id: 'privacy-h' })}
     ${ledger(true)}
     <p class="night__link">${textLink('/privacy-promise/', 'Exactly what we store')}</p>
   </div>

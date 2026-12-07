@@ -456,3 +456,31 @@ public pages, `/status/`, the prospect pages and the login screen. The widget an
 7. **Not done here.** New product screenshots and better 3D renders (work in the app and the engine); the engine's
    renders are shown small, in a card, with their label.
 
+
+## D38 — The fitting room and the software up front
+
+Founder, 7 Dec 2026, after D37: "the combination of assistant and render is what makes it a strong and exclusive
+product"; "the look and feel is exactly right, but the software may come forward a little more, so it does not look
+like a fashion site only"; and "why does the 3D page not use the latest renders?".
+
+1. **The home page has a chapter for the render and the shopping assistant together** ("The fitting room", 02,
+   `apps/site/src/lib/fitting-room.ts`). It replaces the 3D teaser of the home page.
+2. **The photo-real finish may be shown on public pages, as a demo with its label**, until now only on `/status/`.
+   Only with our synthetic test garment and a generated person (`renders/finish-*`): never a pilot shop's garment
+   (2 Dec 2026) and never a real person. Each picture says "AI-enhanced estimate", that the person is generated, and
+   "not a photo, not a guarantee of fit" (AGENTS.md rule 3).
+3. **The assistant is shown as built.** The example conversation is produced at build time by the functions of the
+   status page's assistant (`client/assistant.ts`, step 1: fixed questions, no AI model, nothing sent); a test keeps
+   the page and the code the same. Step 2 (questions in plain words, answered by an AI model that knows only the
+   shop's catalogue) is named as next, with its estimate of four to eight weeks, and is not drawn as working.
+4. **Privacy wording follows the avatar.** Where a page shows the avatar it says that size advice needs no photo and
+   that, for the avatar, after a yes, one cut-out of the head is sent once and not stored (D19, D31). "No photos leave
+   the phone" becomes "no body photo leaves the phone" on the home page. `/privacy-promise/` and
+   `docs/legal/privacy.md` describe the product as it runs at shops, where the avatar is off; both must name the head
+   cut-out before the avatar is switched on anywhere but our own test.
+5. **`/3d/` shows the newest renders**: the lifelike figure and the photo-real finish first, the live 3D figure with
+   its sliders (no face scan, no render service there), and the grey mannequin's S/M/L further down as the proof of
+   grading.
+6. **The software is shown as software.** Fresh screens of the widget and of the shop's console (setup, the approval
+   screen, settings, totals), shot from `pnpm demo` with the synthetic garment `aalter-studio-2` only
+   (`apps/site/scripts/product-shots.mjs`), and the install path as a line of interface text. D37's look stays.

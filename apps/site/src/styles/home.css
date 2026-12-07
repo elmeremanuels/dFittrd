@@ -243,6 +243,53 @@
 }
 .threed .bare { max-width: 300px; }
 
+/* ---------- the fitting room: the render and the assistant side by side, on black (D38) ---------- */
+.fitting__grid { display: grid; gap: 48px var(--gutter); }
+.fitting__steps { display: grid; gap: 0; margin-top: 32px; border-top: 1px solid rgb(250 247 242 / 18%); }
+.fitting__steps li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; padding: 16px 0; border-bottom: 1px solid rgb(250 247 242 / 18%); color: var(--night-text); font-size: 15px; line-height: 1.55; }
+.fitting__steps strong { color: var(--paper); font-weight: 600; }
+.fitting__render { display: grid; gap: 18px; }
+.fitting__ai .fig__frame { background: var(--paper); }
+/* the 3D figure it was made from: small, on a lilac mat, its caption beside it */
+.fitting__3d { display: grid; grid-template-columns: 38% 1fr; gap: 16px; align-items: end; }
+.fitting__3d .fig__frame { background: var(--lilac); }
+.fitting__3d .fig__cap { margin-top: 0; }
+.fitting__side { display: flex; flex-direction: column; justify-content: center; }
+
+.chat { background: var(--white); color: var(--ink); border-radius: var(--r-m); padding: clamp(18px, 2vw, 26px); box-shadow: 0 24px 60px rgb(0 0 0 / 35%); }
+.chat__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+.chat__title { font-family: var(--display); font-size: 26px; line-height: 1; text-transform: uppercase; }
+.chat__title::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--accent); vertical-align: 3px; }
+.chat__badge { padding: 4px 12px; border-radius: var(--r-pill); background: var(--lilac); color: var(--ink); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.chat__log { display: grid; gap: 10px; padding: 18px 0; }
+.chat__msg { max-width: 88%; padding: 11px 15px; border-radius: 18px 18px 18px 6px; background: var(--shade); font-size: 15px; line-height: 1.5; }
+.chat__msg--shopper { justify-self: end; border-radius: 18px 18px 6px 18px; background: var(--ink); color: var(--paper); font-weight: 500; }
+.chat__asks { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat__asks span { padding: 7px 14px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); font-size: 13px; font-weight: 500; }
+.chat__foot { margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+
+.fitting__notes { display: grid; gap: 16px var(--gutter); margin-top: clamp(48px, 6vw, 80px); padding-top: 24px; border-top: 1px dashed rgb(250 247 242 / 30%); }
+.fitting__notes li { font-size: 14px; line-height: 1.55; color: var(--night-text); }
+.fitting__notes strong { color: var(--paper); }
+.fitting__links { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 32px; }
+
+@media (min-width: 700px) and (max-width: 1023px) {
+  .fitting__grid { grid-template-columns: 1fr 1fr; }
+  .fitting__copy { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .fitting__grid { grid-template-columns: 5fr 4fr 4fr; align-items: center; }
+  .fitting__notes { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* where it is installed, as the screens say it: the one place the site shows a line of software */
+.install { display: grid; gap: 0; margin: 28px 0 32px; border-radius: var(--r-m); background: var(--black); color: var(--paper); overflow: hidden; }
+.install__row { display: grid; gap: 6px; padding: 16px 20px; border-top: 1px solid rgb(250 247 242 / 14%); }
+.install__row:first-child { border-top: 0; }
+.install__label { font-family: var(--display); font-size: 18px; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; color: var(--accent-night); }
+.install code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 14px; line-height: 1.6; color: var(--night-text); }
+.install code b { color: var(--paper); font-weight: 600; }
+
 .mini-steps { counter-reset: s; display: grid; gap: 0; border-top: 1px solid var(--ink); }
 .mini-steps li { counter-increment: s; padding: 18px 0 18px 52px; border-bottom: 1px solid var(--rule); position: relative; font-size: 16px; }
 .mini-steps li::before {

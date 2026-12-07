@@ -156,7 +156,6 @@
 .fine .link-arrow { font-weight: 500; }
 
 /* the lead under a section title (also used on the status page) */
-.section-lead { max-width: 60ch; margin: -8px 0 40px; }
 
 /* ---------- how it works ---------- */
 .walks { display: grid; gap: clamp(56px, 8vw, 120px); }

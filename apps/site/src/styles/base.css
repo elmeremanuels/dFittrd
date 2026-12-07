@@ -99,15 +99,6 @@
   --hatch-dark: repeating-linear-gradient(135deg, rgb(250 247 242 / 10%) 0 1px, transparent 1px 9px);
   /* the arrow of links and round buttons, used as a mask so it takes the text colour */
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 12 12 4M5.5 4H12v6.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-
-  /* Names of the earlier palettes, kept while parts of the stylesheet still use them. New rules use the names above. */
-  --cream: var(--paper);
-  --sand: var(--shade);
-  --stone: var(--rule);
-  --coral: var(--accent);
-  --coral-text: var(--accent-text);
-  --tan: #b5835c;
-  --serif: var(--display);
 }
 @media (min-width: 640px) {
   :root { --gutter: 24px; }

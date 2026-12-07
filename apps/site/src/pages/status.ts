@@ -223,7 +223,7 @@ function roadmap(): SafeHtml {
       ({ c, n }) => html`<li class="st-cp st-cp--${c.state}" data-reveal="fade">
       <div class="st-cp__rail" aria-hidden="true"><span class="st-cp__dot">${c.state === 'done' ? '✓' : c.state === 'horizon' ? '' : String(n)}</span></div>
       <div class="st-cp__head">
-        <p class="st-cp__state">${c.phase} · ${c.state === 'done' || c.state === 'now' ? STATE_LABEL[c.state] : html`<span class="st-cp__est">${STATE_LABEL[c.state]} · estimate</span>`}</p>
+        <p class="st-cp__state"><span class="st-cp__phase">${c.phase}</span><span class="visually-hidden"> · </span>${c.state === 'done' || c.state === 'now' ? html`<span class="tag st-tag st-tag--${c.state}">${STATE_LABEL[c.state]}</span>` : html`<span class="tag tag--outline st-tag st-tag--plan">${STATE_LABEL[c.state]} · estimate</span>`}</p>
         <h4 class="st-cp__title">${c.title}</h4>
         <p class="st-cp__text">${c.text}</p>
         ${c.pics && c.pics.src.every(have) ? html`<p class="st-cp__pics">${c.pics.src.map((src) => html`<img src="${src}" alt="" width="96" height="144" loading="lazy" decoding="async">`)}<span>${c.pics.note}</span></p>` : ''}
@@ -769,6 +769,11 @@ function finishSection(): SafeHtml {
 </div>`;
 }
 
+/** A section opener as on the home page: the number as a round count, the label between brackets, then the title. */
+function sectionHead(num: string, label: string, title: string, id: string): SafeHtml {
+  return html`<header class="chapter st-head"><span class="chapter__num">${num}</span><div class="chapter__text"><p class="kicker">${label}</p><h2 class="chapter__title" id="${id}" data-reveal="lines">${em(title)}</h2></div></header>`;
+}
+
 const chapters = [
   { id: 'glance', num: '01', label: 'At a glance' },
   { id: 'picture', num: '02', label: 'The picture so far' },
@@ -803,11 +808,14 @@ export const status: Page = {
   body: () => html`
 <section class="st-hero wrap">
   <div class="st-hero__text">
-    ${chapter({ level: 1, kicker: `Status · ${STATUS_DATE}`, title: 'Where Curtain *stands.*', standfirst: 'Size advice for fashion shops on Shopify and WooCommerce, and the 3D engine behind it: what is built, what is tested, and what comes next.' })}
-    <p class="st-hero__scroll"><a href="#glance">Scroll to start<span aria-hidden="true"> ↓</span></a></p>
+    ${chapter({ level: 1, kicker: `Status · ${STATUS_DATE}`, title: 'Where Curtain *stands.*' })}
+  </div>
+  <div class="st-hero__copy">
+    <p class="standfirst">Size advice for fashion shops on Shopify and WooCommerce, and the 3D engine behind it: what is built, what is tested, and what comes next.</p>
+    <p class="st-hero__scroll"><a class="btn btn--primary" href="#glance">Scroll to start<span aria-hidden="true"> ↓</span></a></p>
   </div>
   <div class="st-hero__media">
-    ${figure('photos/fitting-rooms', { ratio: '23', caption: 'Size advice, as if there were a fitting room.', pos: '80% 50%', eager: true, sizes: '(min-width: 1024px) 30vw, 60vw', reveal: false, figCls: 'st-hero__fig' })}
+    ${figure('photos/camel-coat-door', { ratio: '23', caption: 'Size advice, as if there were a fitting room.', pos: '50% 50%', eager: true, sizes: '(min-width: 1024px) 30vw, 60vw', reveal: false, figCls: 'st-hero__fig' })}
     <div class="st-hero__card" aria-hidden="true">
       <p class="kicker">Overall</p>
       <p class="st-hero__big">${doneCount}<span>/${checkpoints.length}</span></p>
@@ -819,20 +827,20 @@ export const status: Page = {
 ${chapterBar()}
 
 <section class="section wrap st-section" id="glance" aria-labelledby="glance-h">
-  <div class="section-head"><div><p class="kicker">01 · At a glance</p><h2 class="h2" id="glance-h" data-reveal="lines">${em('Built, tested, *nearly live.*')}</h2></div></div>
+  ${sectionHead('01', 'At a glance', 'Built, tested, *nearly live.*', 'glance-h')}
   ${statGrid()}
 </section>
 
 <section class="night section-night st-section" id="picture" aria-labelledby="picture-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">02 · The picture so far</p><h2 class="h2" id="picture-h" data-reveal="lines">${em('From a drawn outline *to the shopper herself.*')}</h2></div></div>
+    ${sectionHead('02', 'The picture so far', 'From a drawn outline *to the shopper herself.*', 'picture-h')}
     <p class="lead section-lead">What a shopper sees of herself, month by month. Every picture here is an estimate: first drawn, then 3D, now AI-made from her measurements and a face scan.</p>
     ${progressStrip()}
   </div>
 </section>
 
 <section class="section wrap st-section" id="figure" aria-labelledby="figure-h">
-  <div class="section-head"><div><p class="kicker">03 · Try it yourself</p><h2 class="h2" id="figure-h" data-reveal="lines">${em('Your size, your avatar, *their dress.*')}</h2></div></div>
+  ${sectionHead('03', 'Try it yourself', 'Your size, your avatar, *their dress.*', 'figure-h')}
   <p class="lead section-lead">Four steps, one at a time, the way a shopper would take them. First who it is for, a woman or a man. Measurements make a figure, for proportions. A short face scan with the camera turns that figure into your avatar: a photo-real estimate of you, built once and kept on your phone. Then the shop’s garments go on it.</p>
   ${exampleStrip()}
   ${figureStudio()}
@@ -850,7 +858,7 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="finish" aria-labelledby="finish-h">
-  <div class="section-head"><div><p class="kicker">04 · Checked photos · in test</p><h2 class="h2" id="finish-h" data-reveal="lines">${em('Every avatar, *measured before you see it.*')}</h2></div></div>
+  ${sectionHead('04', 'Checked photos · in test', 'Every avatar, *measured before you see it.*', 'finish-h')}
   <p class="lead section-lead">An image model left alone flatters and invents: a slimmer waist, a bigger head, a shorter hem. So every photo of the avatar is measured against the figure it was made from, and one that changed the shape is thrown away before anyone sees it.</p>
   ${checksTable()}
   ${caughtPair()}
@@ -860,20 +868,22 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="road" aria-labelledby="road-h">
-  <div class="section-head"><div><p class="kicker">05 · The road</p><h2 class="h2" id="road-h" data-reveal="lines">${em('From the first idea *to the horizon.*')}</h2></div></div>
+  ${sectionHead('05', 'The road', 'From the first idea *to the horizon.*', 'road-h')}
   <p class="lead section-lead">${doneCount} of ${checkpoints.length} checkpoints done, ${COUNT_WORD[nowCount] ?? String(nowCount)} in progress. Each month is named once, with the checkpoints of that month under it; at the end, where it all leads. Dates ahead are targets, not promises.</p>
   ${roadmap()}
 </section>
 
 <section class="section wrap st-section" id="returns" aria-labelledby="returns-h">
-  <div class="section-head"><div><p class="kicker">06 · Fewer returns</p><h2 class="h2" id="returns-h" data-reveal="lines">${em('Every step, *fewer parcels back.*')}</h2></div></div>
+  ${sectionHead('06', 'Fewer returns', 'Every step, *fewer parcels back.*', 'returns-h')}
   <p class="lead section-lead">About one in four fashion orders bought online comes back, and size or fit is the reason named most. Curtain only touches that part: each step removes about a sixth of the size returns still left, so they fall steeply at first and then level off toward the returns no size advice can prevent.</p>
   ${returnsChart()}
 </section>
 
 <section class="band-sand st-section" id="shopper" aria-labelledby="shopper-h">
-  <div class="wrap section-head st-journey-head"><div><p class="kicker">07 · The shopper</p><h2 class="h2" id="shopper-h" data-reveal="lines">${em('Four screens, *one size.*')}</h2></div></div>
-  <p class="wrap lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
+  <div class="wrap">
+    ${sectionHead('07', 'The shopper', 'Four screens, *one size.*', 'shopper-h')}
+    <p class="lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
+  </div>
   ${lookbook('Shopper journey', [
     { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
     { id: 'product/mobile-04-about-you-filled', title: '2 · About you', text: 'Height and weight, or their own measurements. About 30 seconds.', device: 'phone' },
@@ -883,14 +893,14 @@ ${chapterBar()}
 </section>
 
 <section class="section wrap st-section" id="engine" aria-labelledby="engine-h">
-  <div class="section-head"><div><p class="kicker">08 · The 3D engine · demo only</p><h2 class="h2" id="engine-h" data-reveal="lines">${em('Five real garments, *honestly scored.*')}</h2></div></div>
+  ${sectionHead('08', 'The 3D engine · demo only', 'Five real garments, *honestly scored.*', 'engine-h')}
   <p class="lead section-lead">The engine turns ordinary product photos into a 3D estimate of the garment. We ran it on five garments from a real shop’s rail and reviewed each result ourselves. 3D stays off at shops until the approval screen exists; the size advice never comes from the picture. The six garments on the rail in “Try it yourself” are a different set: product photos that an image model puts on the avatar, without this engine.</p>
   ${engineTable()}
 </section>
 
 <section class="night section-night st-section" id="workshop" aria-labelledby="workshop-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">09 · New</p><h2 class="h2" id="workshop-h" data-reveal="lines">${em('Fresh from *the workshop.*')}</h2></div></div>
+    ${sectionHead('09', 'New', 'Fresh from *the workshop.*', 'workshop-h')}
     <ol class="st-work">
       ${workshop.map(
         (w, i) => html`<li class="st-work__card" data-reveal="fade">
@@ -907,8 +917,7 @@ ${chapterBar()}
 <section class="section wrap st-section st-asks-wrap" id="onboarding" aria-labelledby="onboarding-h">
   <div class="split split--4-8">
     <div class="split__text">
-      <p class="kicker">10 · Shop setup</p>
-      <h2 class="h2" id="onboarding-h" data-reveal="lines">${em('What a shop does, *step by step.*')}</h2>
+      ${sectionHead('10', 'Shop setup', 'What a shop does, *step by step.*', 'onboarding-h')}
       <p>The first three steps are all the size advice needs. The rest is only for the 3D view, and only when a shop wants it.</p>
     </div>
     ${checklist()}

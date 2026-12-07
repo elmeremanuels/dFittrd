@@ -14,7 +14,7 @@ import { type Page } from './types.ts';
  * Interactive parts (chapter bar, counters, the 3D figure, checklist) are progressive enhancement: without
  * JavaScript or WebGL2 every number is final and the figure section says why it is empty.
  */
-const STATUS_DATE = '3 December 2026';
+const STATUS_DATE = '7 December 2026';
 
 type StepState = 'done' | 'now' | 'next' | 'later' | 'horizon';
 type ItemState = 'done' | 'now' | 'open';
@@ -124,6 +124,7 @@ const road: Checkpoint[] = [
       { state: 'done', text: 'One image model makes head and body in one picture; it is measured against the figure before it is shown.' },
       { state: 'done', text: 'For women and men: tried with six people in six sizes.' },
       { state: 'done', text: 'The shop’s garment on the avatar, print for print.' },
+      { state: 'done', text: 'A first picture from the live image service passed our checks against the 3D render. Where two sizes differ by less than 1.5 cm, the picture says it does not show the size.' },
       { state: 'open', text: 'Not at shops yet: a test on this page only.' },
     ],
     pics: { src: ['/img/tryon/example-figure.webp', '/img/tryon/example-snapshot.webp', '/img/tryon/example-wear-1.webp'], note: 'The figure (a 3D estimate), the avatar and the shop’s dress on it (AI-made estimates).' },

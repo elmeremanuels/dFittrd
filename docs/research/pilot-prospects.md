@@ -1,13 +1,13 @@
-# Pilot prospects: shortlist of shops to approach
+# Pilot prospects: who to approach, and how to check them
 
-7 Dec 2026. A grounded shortlist of fashion webshops to approach as pilot (first) customers for the Curtain
-size-advice plugin. The profile is taken from what already worked: the live pilot **Bohohippychic** (Shopify, AU,
-boho womenswear — `docs/research/phase0-bohohippychic.md`) and the test shop **Nobody's Child** (Shopify, UK, its own
-printed cm body chart — `docs/research/second-shop.md`). Read with `docs/STATUS.md` ("The pilot").
+7 Dec 2026. The profile of a fashion webshop to approach as a pilot (first) customer for the Curtain size-advice
+plugin, the checks to run per shop, and a reusable outreach note. The profile is taken from what already worked: the
+live pilot **Bohohippychic** (Shopify, AU, boho womenswear — `docs/research/phase0-bohohippychic.md`) and the test
+shop **Nobody's Child** (Shopify, UK, its own printed cm body chart — `docs/research/second-shop.md`). Read with
+`docs/STATUS.md` ("The pilot").
 
-**None of these shops has been contacted.** They are candidates chosen by us from public information. As with Nobody's
-Child (second-shop.md §"what it is not"), before any public use of a shop's name, logo, photos or renders made from
-them, we need the shop's **written permission** (D16). This list is for outreach targeting only.
+**No candidate shop has been contacted.** As with Nobody's Child (second-shop.md §"what it is not"), before any
+public use of a shop's name, logo, photos or renders made from them, we need the shop's **written permission** (D16).
 
 ## The profile (ICP) — why these shops
 
@@ -42,35 +42,19 @@ Two constraints that shape *who* to approach first:
 
 ## Shortlist
 
-### A. Closest to the proven profile (boho / sustainable cotton womenswear — reference-sell from Bohohippychic & Nobody's Child)
+The named shortlist is **not in this repository**. This repository is public, and a prospect's name in a commit is a
+leak even when the site never shows it (D33; `scripts/site-prospect-leak-check.mjs` fails on it). The list lives with
+the private prospect content, next to the prospect pages. What was learned from checking the first ten candidates on
+7 Dec 2026, without the names:
 
-| Shop | Region | Why it matches | Watch out |
-|---|---|---|---|
-| **Never Fully Dressed** (neverfullydressed.com) | UK | Midi dresses, UK 6–28, fit shown on different body sizes — almost the Nobody's Child profile | Growing fast; confirm it's still Shopify |
-| **Christy Dawn** (christydawn.com) | US | Sustainable-cotton dresses, XS–3X — same fabric group (100% cotton) as our test products | US sizing |
-| **Boho Beach Hut** (bohobeachhut.com) | AU/US | Boho; cm size chart sits right above "Add to cart" on each product page | Smaller catalogue, but a quick yes |
-| **Mila Alexandra** (milaalexandra.com.au) | AU | Boho with bust/waist in cm — same niche *and* country as the live pilot Bohohippychic | Small brand |
-
-### B. Fit-driven (strongest value prop: fit *is* their brand story)
-
-| Shop | Region | Why it matches | Watch out |
-|---|---|---|---|
-| **Universal Standard** (universalstandard.com) | US | Sizes 00–40, fit-tested on real bodies — lower returns hits their core promise | Larger brand; slower "yes" |
-| **Oh Polly** (ohpolly.com) | UK | Figure-flattering dresses where size choice is make-or-break | Verify platform |
-
-### C. Close to home (NL/EU — relationship-first; note: English-only UI today)
-
-| Shop | Region | Why it matches | Watch out |
-|---|---|---|---|
-| **MUD Jeans** (mudjeans.eu) | NL | Denim = the most fit-critical category there is; sustainable, DTC | Jeans use W/L sizing |
-| **Jan 'n June** (jannjune.com) | DE | Sustainable womenswear with cm size charts | German-language shoppers |
-| **Sophie Stone / watMooi** (sophiestone.com / watmooi.nl) | NL | Sustainable womenswear multi-brand retailers; many SKUs with size charts | Retailer model (many brands), not a single label — more charts to map |
-
-### D. Technically already pilot-ready (low-hanging fruit)
-
-| Shop | Region | Why it matches | Watch out |
-|---|---|---|---|
-| **Nobody's Child** (nobodyschild.com) | UK | Already imported and tested in `second-shop.md`: Shopify, own cm body chart, rich product data, 1600×2080 photos — the integration runs today | M&S holds a stake → larger org, a slower decision, but the best-prepared target |
+- **Check for an existing size helper first.** Two of the ten already ran a size-recommendation tool on the product
+  page, and two earlier prospects did too. Look in the page source of a clothing product page, not only the home page.
+- **Check that the shop is still open.** One of the ten showed the platform's "store unavailable" page.
+- **Check the list you already have.** One of the ten was a prospect already.
+- **A shop named in this repository cannot get a prospect page**: the leak check reads the tracked files. That rules
+  out the test shop of `second-shop.md` unless its name is taken out of the repository first.
+- **Size against the ICP of the prospect pages** (shops with EUR 0.3 to 5 million in revenue, fewer than 2,000
+  size-advice users a month). Five of the ten were well above it and go on the "price to measure" path.
 
 ## Outreach note (reusable, EN)
 
@@ -96,12 +80,3 @@ leave the device). Only name or show another shop (e.g. the live pilot) once tha
 ---
 References: `docs/research/second-shop.md` (ICP origin, Nobody's Child), `docs/research/phase0-bohohippychic.md`
 (live pilot), `docs/STATUS.md` ("The pilot", English-only UI, billing), `AGENTS.md` (hard rule 1, privacy).
-
-External sources used to ground the candidates (profiles change — verify each shop's live platform and size chart):
-[Never Fully Dressed dresses](https://www.neverfullydressed.com/en-us/collections/dresses),
-[The Curvy Fashionista — size-inclusive indie brands](https://thecurvyfashionista.com/10-size-inclusive-brands/),
-[Glam — size-inclusive brands](https://www.glam.com/1088412/best-size-inclusive-fashion-brands/),
-[Boho Beach Hut size charts](https://bohobeachhut.com/blogs/news/size-charts),
-[Mila Alexandra boho size guide](https://www.milaalexandra.com.au/pages/boho-size-guide),
-[Shop Like You Give A Damn — sustainable NL brands](https://www.shoplikeyougiveadamn.nl/blogs/duurzame-mode-merken-winkels-en-webshops/bl-209),
-[When Sara Smiles — Dutch sustainable webshops](https://www.whensarasmiles.nl/guide-fijnste-nederlandse-duurzame-kleding-webshops/).

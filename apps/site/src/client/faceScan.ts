@@ -11,6 +11,11 @@
  */
 import { FaceLandmarker, FilesetResolver, ImageSegmenter, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 
+/** The page's language (D39): the warnings it shows follow it. The skin, hair and eye words stay English:
+ * they go to the render service and `toneOf()` reads them. */
+const NL = typeof document !== 'undefined' && document.documentElement.lang === 'nl';
+const t = (en: string, nl: string): string => (NL ? nl : en);
+
 export interface FaceLook {
   skinHex: string;
   hairHex: string | null;
@@ -288,10 +293,10 @@ export async function analyseFace(image: Source): Promise<FaceLook> {
     // Then the median of the better-lit half of the patches: a photo lit from one side (a window) shades half the face.
     const lit = patches.map((px) => px[Math.floor(px.length * 0.65)]!).sort((p, q) => lum(p) - lum(q));
     const skin = fix(median(lit.slice(Math.floor(lit.length / 2))))!;
-    if (lum(skin) < 45) warnings.push('The photo is dark, so the skin tone may come out too deep.');
+    if (lum(skin) < 45) warnings.push(t('The photo is dark, so the skin tone may come out too deep.', 'De foto is donker, dus de huidtint kan te donker uitvallen.'));
     const cheekL = median(disc(data, w, h, P(205)[0], P(205)[1], faceH * 0.05));
     const cheekR = median(disc(data, w, h, P(425)[0], P(425)[1], faceH * 0.05));
-    if (cheekL && cheekR && Math.max(lum(cheekL), lum(cheekR)) / Math.max(1, Math.min(lum(cheekL), lum(cheekR))) > 1.6) warnings.push('The light is uneven across the face.');
+    if (cheekL && cheekR && Math.max(lum(cheekL), lum(cheekR)) / Math.max(1, Math.min(lum(cheekL), lum(cheekR))) > 1.6) warnings.push(t('The light is uneven across the face.', 'Het licht valt ongelijk over het gezicht.'));
     const iris = irisPx.length > 20 ? fix(median(irisPx)) : null;
 
     let hairHex: string | null = null;

@@ -38,7 +38,7 @@ function heroDuo(): SafeHtml {
   return html`<div class="threed-duo">
   ${figure('renders/finish-m-ai', { ratio: '23', caption: L(
     'Size M: our synthetic teal test dress, finished into a photo by an image model. The woman is generated; she is not a real person. AI-enhanced estimate, not a guarantee of fit.',
-    'Maat M: onze verzonnen petrolkleurige testjurk, door een beeldmodel afgewerkt tot een foto. De vrouw is gegenereerd; ze is geen echt persoon. Een met AI verfijnde inschatting, geen garantie op pasvorm.',
+    'Maat M: onze verzonnen teal testjurk, door een beeldmodel afgewerkt tot een foto. De vrouw is gegenereerd; ze is geen echt persoon. Een met AI verfijnde inschatting, geen garantie op pasvorm.',
   ), eager: true, sizes: '(min-width: 1024px) 460px, 70vw', reveal: false, figCls: 'threed-duo__big' })}
   ${figure('renders/finish-m-3d', { ratio: '23', caption: L(
     'The same dress in size M on our lifelike 3D figure: our 3D view, which the photo was made from. Estimate.',
@@ -167,7 +167,7 @@ export const threed: Page = {
 </section>
 
 <section class="section wrap" aria-labelledby="engine-h">
-  ${chapter({ num: '03', kicker: L('The engine, simply', 'De engine, eenvoudig gezegd'), title: L('Five steps from photo to *drape.*', 'Vijf stappen van foto naar *val.*'), id: 'engine-h' })}
+  ${chapter({ num: '03', kicker: L('The engine, simply', 'De engine, eenvoudig gezegd'), title: L('Five steps from photo to *drape.*', 'Vijf stappen van foto naar *drape.*'), id: 'engine-h' })}
   <div class="diagram" aria-hidden="true">
     <svg viewBox="0 0 1200 160" role="presentation" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <rect x="30" y="30" width="80" height="100" rx="8"/><rect x="130" y="30" width="80" height="100" rx="8"/>

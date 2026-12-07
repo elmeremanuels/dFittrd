@@ -108,9 +108,9 @@ export function device(id: string, o: DeviceOpts): SafeHtml {
 }
 
 /** The mandatory caption next to every 3D visual: engine renders on our standard mannequin… */
-export const ESTIMATE_CAPTION = (): string => L('Estimated drape on a standard mannequin. Not a photo, not a guarantee of fit.', 'Geschatte val op een standaardpaspop. Geen foto, geen garantie op pasvorm.');
+export const ESTIMATE_CAPTION = (): string => L('Estimated drape on a standard mannequin. Not a photo, not a guarantee of fit.', 'Geschatte drape op een standaardpaspop. Geen foto, geen garantie op pasvorm.');
 /** …and the in-shop viewer, which drapes the garment on a figure built from the shopper's measurements. */
-export const ESTIMATE_CAPTION_VIEWER = (): string => L('Estimated drape on a figure built from the entered measurements. Not a photo, not a guarantee of fit.', 'Geschatte val op een figuur gemaakt van de ingevulde maten. Geen foto, geen garantie op pasvorm.');
+export const ESTIMATE_CAPTION_VIEWER = (): string => L('Estimated drape on a figure built from the entered measurements. Not a photo, not a guarantee of fit.', 'Geschatte drape op een figuur gemaakt van de ingevulde maten. Geen foto, geen garantie op pasvorm.');
 /** One line per section instead of a credit under every screenshot. */
 export const DEMO_NOTE = (): string => L('Screens: our demo shop, Aalter Studio, with fictional products.', 'Schermen: onze demowinkel, Aalter Studio, met verzonnen producten.');
 

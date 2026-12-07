@@ -12,6 +12,10 @@ import type { HairOptions } from '@curtain/garment-viewer/hairOptions';
 import type { FaceLook } from './faceScan.ts';
 import { initWardrobe } from './wardrobe.ts';
 
+/** The page's language (D39): what this script shows follows it. */
+const NL = typeof document !== 'undefined' && document.documentElement.lang === 'nl';
+const t = (en: string, nl: string): string => (NL ? nl : en);
+
 /** The 10 Monk swatches, light to deep (as `MONK_SWATCHES` of apps/web `features/capture/faceSkin.ts`). */
 const MONK = ['#F6EDE4', '#F3E7DB', '#F7EAD0', '#EADABA', '#D7BD96', '#A07E56', '#825C43', '#604134', '#3A312A', '#292420'];
 
@@ -92,7 +96,7 @@ export function initFigure3d(root: HTMLElement): void {
   const showValues = (): void => {
     inputs.forEach((el, k) => {
       const out = root.querySelector<HTMLElement>(`[data-value="${k}"]`);
-      if (out) out.textContent = `${el.value} cm`;
+      if (out) out.textContent = `${NL ? el.value.replace('.', ',') : el.value} cm`;
     });
   };
   const skinHex = (): string => skinHexAt(Number(skin?.value ?? 45) / 100);
@@ -244,21 +248,22 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
   };
   const run = async (source: HTMLImageElement | HTMLCanvasElement, previewSrc: string): Promise<void> => {
     if (preview) preview.src = previewSrc;
-    say('Reading your photo on this device…');
+    say(t('Reading your photo on this device…', 'Je foto wordt op dit toestel gelezen…'));
     try {
       const { analyseFace } = await import('./faceScan.ts');
       const look = await analyseFace(source);
       if (preview) preview.hidden = false;
       apply(look);
-      say(`Face scanned, on this device. Nothing is sent until you press “Build my avatar”.${look.warnings.length ? ' ' + look.warnings.join(' ') : ''}`);
+      const warn = look.warnings.length ? ' ' + look.warnings.join(' ') : '';
+      say(t(`Face scanned, on this device. Nothing is sent until you press “Build my avatar”.${warn}`, `Gezicht gescand, op dit toestel. Er wordt niets verstuurd tot je op ‘Maak mijn avatar’ drukt.${warn}`));
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
       say(
         m === 'no face found'
-          ? 'No face found. Try a well-lit photo, looking at the camera.'
+          ? t('No face found. Try a well-lit photo, looking at the camera.', 'Geen gezicht gevonden. Probeer een goed verlichte foto waarop je in de camera kijkt.')
           : m === 'face too small'
-            ? 'The face is too small in this photo. Take a closer one, or use the camera.'
-            : 'The scan is not available in this browser right now.',
+            ? t('The face is too small in this photo. Take a closer one, or use the camera.', 'Het gezicht is te klein op deze foto. Neem er een van dichterbij, of gebruik de camera.')
+            : t('The scan is not available in this browser right now.', 'De scan werkt nu niet in deze browser.'),
       );
     }
   };
@@ -269,7 +274,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => void run(img, url);
-    img.onerror = () => say('That file is not a photo this browser can read.');
+    img.onerror = () => say(t('That file is not a photo this browser can read.', 'Dat bestand is geen foto die deze browser kan lezen.'));
     img.src = url;
   });
   // The camera module (and MediaPipe) loads only when the button is pressed.
@@ -278,18 +283,18 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
   const fallBack = (text: string): void => say(text);
   // `mediaDevices` can be there and empty (an old or locked-down browser): asked for with care, so the page goes on.
   if (!(camera && typeof (navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia === 'function')) {
-    fallBack('This browser gives no camera to the page. Use “Upload a selfie” to take or pick a face photo.');
+    fallBack(t('This browser gives no camera to the page. Use “Upload a selfie” to take or pick a face photo.', 'Deze browser geeft de pagina geen camera. Gebruik ‘Upload een selfie’ om een foto van je gezicht te maken of te kiezen.'));
   } else {
     camera.hidden = false;
     camera.addEventListener('click', async () => {
       try {
-        say('Opening the camera…');
+        say(t('Opening the camera…', 'De camera gaat open…'));
         const { takeFacePhoto } = await import('./faceCamera.ts');
         const shot = await takeFacePhoto();
         say('');
         if (shot) await run(shot, shot.toDataURL('image/jpeg', 0.8));
       } catch {
-        fallBack('The camera could not be opened. Allow camera access for this page and try again, or use “Upload a selfie”.');
+        fallBack(t('The camera could not be opened. Allow camera access for this page and try again, or use “Upload a selfie”.', 'De camera kon niet open. Geef deze pagina toegang tot de camera en probeer het opnieuw, of gebruik ‘Upload een selfie’.'));
       }
     });
   }

@@ -8,6 +8,9 @@ import { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { lum, visionFiles } from './faceScan.ts';
 
 type Rgb = [number, number, number];
+/** The page's language (D39): what this script shows follows it. */
+const NL = typeof document !== 'undefined' && document.documentElement.lang === 'nl';
+const t = (en: string, nl: string): string => (NL ? nl : en);
 let tracker: Promise<FaceLandmarker> | null = null;
 
 function loadTracker(): Promise<FaceLandmarker> {
@@ -32,8 +35,8 @@ interface Verdict {
 
 /** One instruction for the face in this frame (landmarks normalised to the frame, mirrored like the preview). */
 function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContext2D, w: number, h: number): Verdict {
-  if (!faces.length) return { ok: false, usable: false, text: 'Put your face in the oval' };
-  if (faces.length > 1) return { ok: false, usable: false, text: 'Only one face in the picture, please' };
+  if (!faces.length) return { ok: false, usable: false, text: t('Put your face in the oval', 'Zet je gezicht in het ovaal') };
+  if (faces.length > 1) return { ok: false, usable: false, text: t('Only one face in the picture, please', 'Graag maar één gezicht in beeld') };
   const f = faces[0]!;
   const P = (i: number): [number, number] => [f[i]!.x * w, f[i]!.y * h];
   const top = P(10);
@@ -45,17 +48,17 @@ function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContex
   // The button works from here on: side light in a meeting room or a head held a little off must never leave the
   // shopper with a camera that will not take the photo (the guide stays a guide; for the demo of 5 Dec 2026).
   const usable = size > 0.45 && size < 1.25;
-  if (size < 0.62) return { ok: false, usable, text: 'Come a little closer' };
-  if (size > 1.0) return { ok: false, usable, text: 'Move back a little' };
+  if (size < 0.62) return { ok: false, usable, text: t('Come a little closer', 'Kom iets dichterbij') };
+  if (size > 1.0) return { ok: false, usable, text: t('Move back a little', 'Ga iets naar achteren') };
   const cx = (l[0] + r[0]) / 2 / w;
   const cy = (top[1] + chin[1]) / 2 / h;
-  if (Math.abs(cx - OVAL.cx) > 0.06 || Math.abs(cy - OVAL.cy) > 0.06) return { ok: false, usable, text: 'Centre your face in the oval' };
+  if (Math.abs(cx - OVAL.cx) > 0.06 || Math.abs(cy - OVAL.cy) > 0.06) return { ok: false, usable, text: t('Centre your face in the oval', 'Zet je gezicht midden in het ovaal') };
   const nose = P(1);
   const turn = (nose[0] - l[0]) / Math.max(1, r[0] - l[0]);
-  if (turn < 0.38 || turn > 0.62) return { ok: false, usable, text: 'Look straight at the camera' };
+  if (turn < 0.38 || turn > 0.62) return { ok: false, usable, text: t('Look straight at the camera', 'Kijk recht in de camera') };
   const eyeL = P(33);
   const eyeR = P(263);
-  if (Math.abs(Math.atan2(eyeR[1] - eyeL[1], eyeR[0] - eyeL[0])) > 0.14) return { ok: false, usable, text: 'Keep your head straight' };
+  if (Math.abs(Math.atan2(eyeR[1] - eyeL[1], eyeR[0] - eyeL[0])) > 0.14) return { ok: false, usable, text: t('Keep your head straight', 'Houd je hoofd recht') };
   const patch = (i: number): number => {
     const [x, y] = P(i);
     const s = Math.max(4, Math.round(faceH * 0.05));
@@ -66,12 +69,12 @@ function judge(faces: { x: number; y: number }[][], frame: CanvasRenderingContex
   };
   const a = patch(205);
   const b = patch(425);
-  if (Math.max(a, b) < 70) return { ok: false, usable, text: 'Too dark: face a window or a lamp' };
-  if (Math.min(a, b) > 235) return { ok: false, usable, text: 'Too bright: step out of direct light' };
+  if (Math.max(a, b) < 70) return { ok: false, usable, text: t('Too dark: face a window or a lamp', 'Te donker: ga met je gezicht naar een raam of lamp') };
+  if (Math.min(a, b) > 235) return { ok: false, usable, text: t('Too bright: step out of direct light', 'Te licht: ga uit het directe licht') };
   // Side light from a window is normal in a room and the photo model relights the face anyway: only a face lit from
   // one side alone is asked to turn (1.5 held the camera on almost every indoor selfie we tried; 3 Dec 2026).
-  if (Math.max(a, b) / Math.max(1, Math.min(a, b)) > 2) return { ok: false, usable, text: 'Turn towards the light, so both cheeks are lit' };
-  return { ok: true, usable: true, text: 'Hold still…' };
+  if (Math.max(a, b) / Math.max(1, Math.min(a, b)) > 2) return { ok: false, usable, text: t('Turn towards the light, so both cheeks are lit', 'Draai naar het licht, zodat beide wangen verlicht zijn') };
+  return { ok: true, usable: true, text: t('Hold still…', 'Stilhouden…') };
 }
 
 /**
@@ -84,7 +87,7 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
   overlay.className = 'st-cam';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', 'Take a face photo');
+  overlay.setAttribute('aria-label', t('Take a face photo', 'Maak een foto van je gezicht'));
   overlay.innerHTML = `<div class="st-cam__box">
     <canvas class="st-cam__view"></canvas>
     <svg class="st-cam__guide" viewBox="0 0 300 400" aria-hidden="true" preserveAspectRatio="none">
@@ -92,12 +95,12 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
       <rect width="300" height="400" fill="rgba(26,22,18,0.55)" mask="url(#st-cam-hole)"/>
       <ellipse class="st-cam__oval" cx="${OVAL.cx * 300}" cy="${OVAL.cy * 400}" rx="${OVAL.rx * 400}" ry="${OVAL.ry * 400}"/>
     </svg>
-    <p class="st-cam__hint" aria-live="polite">Starting the camera…</p>
+    <p class="st-cam__hint" aria-live="polite">${t('Starting the camera…', 'De camera start…')}</p>
   </div>
   <div class="st-cam__bar">
-    <button type="button" class="st-chip" data-cam-close>Cancel</button>
-    <button type="button" class="st-cam__shoot" data-cam-shoot disabled aria-label="Take the photo"></button>
-    <span class="st-cam__note">On this device only</span>
+    <button type="button" class="st-chip" data-cam-close>${t('Cancel', 'Annuleren')}</button>
+    <button type="button" class="st-cam__shoot" data-cam-shoot disabled aria-label="${t('Take the photo', 'Maak de foto')}"></button>
+    <span class="st-cam__note">${t('On this device only', 'Alleen op dit toestel')}</span>
   </div>`;
   document.body.append(overlay);
   document.documentElement.classList.add('has-cam');
@@ -149,13 +152,13 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
     loadTracker()
       .then((t) => (landmarker = t))
       .catch(() => {
-        hint.textContent = 'Guide not available; take the photo when your face fills the oval';
+        hint.textContent = t('Guide not available; take the photo when your face fills the oval', 'Hulp niet beschikbaar; maak de foto als je gezicht het ovaal vult');
         shoot.disabled = false;
       });
     // The guide's model is 4 MB: on a slow connection the button must not wait for it.
     const slow = setTimeout(() => {
       if (landmarker || done) return;
-      hint.textContent = 'Take the photo when your face fills the oval';
+      hint.textContent = t('Take the photo when your face fills the oval', 'Maak de foto als je gezicht het ovaal vult');
       shoot.disabled = false;
     }, 6000);
     const finish = (photo: HTMLCanvasElement | null): void => {
@@ -196,12 +199,12 @@ export async function takeFacePhoto(): Promise<HTMLCanvasElement | null> {
         } catch {
           // The guide failed on this frame (out of memory on an old phone): the button takes over.
           landmarker = null;
-          hint.textContent = 'Take the photo when your face fills the oval';
+          hint.textContent = t('Take the photo when your face fills the oval', 'Maak de foto als je gezicht het ovaal vult');
           shoot.disabled = false;
           raf = requestAnimationFrame(tick);
           return;
         }
-        hint.textContent = v.ok && okSince ? `Hold still… ${Math.max(1, Math.ceil((900 - (now - okSince)) / 300))}` : v.usable && !v.ok ? `${v.text}, or press the button` : v.text;
+        hint.textContent = v.ok && okSince ? `${t('Hold still…', 'Stilhouden…')} ${Math.max(1, Math.ceil((900 - (now - okSince)) / 300))}` : v.usable && !v.ok ? `${v.text}${t(', or press the button', ', of druk op de knop')}` : v.text;
         oval.classList.toggle('is-ok', v.ok);
         shoot.disabled = !v.usable;
         if (!v.ok) okSince = 0;

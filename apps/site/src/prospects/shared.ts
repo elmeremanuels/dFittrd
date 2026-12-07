@@ -306,13 +306,15 @@ export function variables(s: Shared, lang: Locale, extra: Record<string, string>
   };
 }
 
-/** The placeholders of the offer: `{offerPlan}`, `{offerMonthly}`, `{offerList}`, `{offerTerm}`, `{offerDiscount}`, `{offerTotal}`, `{offerSaving}`. */
+/** The placeholders of the offer: `{offerPlan}`, `{offerUsers}`, `{offerImages}`, `{offerMonthly}`, `{offerList}`, `{offerTerm}`, `{offerDiscount}`, `{offerTotal}`, `{offerSaving}`. */
 function offerVariables(s: Shared, lang: Locale): Record<string, string> {
   const t = offerTerms(s);
   const plan = s.pricing.plans.find((x) => x.id === s.offer.plan);
   const c = s.pricing.currency;
   return {
     offerPlan: plan?.name[lang] ?? '',
+    offerUsers: plan && plan.users !== null ? number(plan.users, lang) : '',
+    offerImages: plan && plan.images !== null ? number(plan.images, lang) : '',
     offerMonthly: price(t.monthly, c, lang),
     offerList: price(t.list, c, lang),
     offerTerm: String(s.offer.termMonths),

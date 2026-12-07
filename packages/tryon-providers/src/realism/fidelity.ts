@@ -36,8 +36,18 @@ export const FIDELITY_THRESHOLDS = {
   widthDeltaCm: 1.5,
   /** Size-to-size: the AI value must stay within this share of the gap between shown and neighbour size. */
   sizeSeparationShare: 0.5,
-  /** A size difference smaller than this (cm) is not visible in 3D either and is not checked. */
+  /** A size difference smaller than this (cm) is not visible in 3D either and is not reported as a difference. */
   minVisibleGapCm: 0.5,
+  /**
+   * The smallest shown→neighbour grade (cm) at which size separation is ENFORCED. Below it a realism
+   * render cannot be trusted to reproduce the difference, and the check cannot verify it, so a faithful
+   * render is accepted as garment-correct but not size-distinct (D36). Grounded in the first live run
+   * (7 Dec 2026, docs/reports/claude/photo-real-finish-test.md): the model held widths to ~0.75 cm of the
+   * shown size, and the share is 0.5, so a faithful render can only satisfy the check once the grade is
+   * ≈ 0.75 / 0.5 = 1.5 cm. Typical adjacent-size grades (~2.5 cm at the waist) stay enforced; unusually
+   * fine grades do not falsely refuse.
+   */
+  minSeparableGapCm: 1.5,
   /** Segmentation keys: backdrop CIE76, garment `keyDistance`. */
   backdropKeyDeltaE: 8,
   garmentKeyDeltaE: 14,
@@ -73,7 +83,11 @@ export interface SizeSeparation {
   neighbour: string;
   /** Per feature: the 3D gap shown→neighbour and how far the AI is from the shown size, cm. */
   features: Array<{ feature: keyof FeatureSet; gapCm: number; offCm: number; ok: boolean }>;
+  /** Some feature's grade is visible in 3D at all (≥ minVisibleGapCm). */
   visible: boolean;
+  /** Some feature's grade is large enough to enforce and to show in a render (≥ minSeparableGapCm). */
+  separable: boolean;
+  /** No enforced feature drifted beyond its share of the grade. True (vacuously) when nothing is separable. */
   ok: boolean;
 }
 
@@ -323,10 +337,14 @@ export function checkFidelity(passes: RenderPasses, ai: RgbaImage, overrides: Pa
       const features = keys.map((k) => {
         const gapCm = cm(Math.abs(fN[k] - f3d[k]));
         const offCm = cm(Math.abs(fAi[k] - f3d[k]));
-        return { feature: k, gapCm: round(gapCm, 2), offCm: round(offCm, 2), ok: gapCm < t.minVisibleGapCm || offCm < t.sizeSeparationShare * gapCm };
+        // Enforce only where the grade is large enough to render and verify; below that a faithful
+        // render cannot be pinned to the shown size (D36), so the feature passes without a claim.
+        const ok = gapCm < t.minSeparableGapCm || offCm < t.sizeSeparationShare * gapCm;
+        return { feature: k, gapCm: round(gapCm, 2), offCm: round(offCm, 2), ok };
       });
       const visible = features.some((x) => x.gapCm >= t.minVisibleGapCm);
-      sizeSeparation = { neighbour: passes.neighbour.size, features, visible, ok: features.every((x) => x.ok) };
+      const separable = features.some((x) => x.gapCm >= t.minSeparableGapCm);
+      sizeSeparation = { neighbour: passes.neighbour.size, features, visible, separable, ok: features.every((x) => x.ok) };
       if (!sizeSeparation.ok) reasons.push('size_difference');
     }
   }

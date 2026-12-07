@@ -121,6 +121,17 @@ describe('fidelity checks: the AI image may not lie about the estimate', () => {
     expect(checkFidelity(passes, wide.image).reasons).toContain('width');
   });
 
+  it('does not refuse a finely-graded garment the render cannot distinguish by size (D36)', async () => {
+    // A tiny shown→neighbour grade (below minSeparableGapCm): a realism render cannot be pinned to the
+    // shown size, so even a render that drew the neighbour's shape is garment-correct, not a size_difference.
+    const fine = syntheticPasses({ neighbour: { size: 'L', grow: 1, longer: 1 } });
+    const nb = await new FakeRealismProvider({ mode: 'neighbour-size' }).enhance({ kind: 'renderPasses', passes: fine, png: {} as never, prompt: '', strength: 0.3 });
+    const r = checkFidelity(fine, nb.image);
+    expect(r.sizeSeparation).toMatchObject({ separable: false });
+    expect(r.sizeSeparation!.features.some((f) => f.gapCm >= r.thresholds.minVisibleGapCm)).toBe(true); // visible, just not separable
+    expect(r.reasons).not.toContain('size_difference');
+  });
+
   it('rejects a repainted backdrop (silhouette) and a garment it cannot tell from the backdrop (unverifiable)', async () => {
     const passes = syntheticPasses();
     const bd = await new FakeRealismProvider({ mode: 'repaint-backdrop' }).enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });

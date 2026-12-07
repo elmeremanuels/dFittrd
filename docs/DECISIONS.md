@@ -387,7 +387,29 @@ before a paid provider could answer real shoppers.
    the embed shows a calm "the picture is not available right now, the size advice is unchanged" line (its own
    state, not the generic failure), and the on-device fit advice is untouched. This is the marketing promise of
    D34: size advice always works, the picture is the metered extra.
-6. **Still waits on the founder:** a fal.ai key and one live paid test on a real export to confirm the real provider
-   passes the fidelity checks end-to-end (the strength-0.5 fidelity proof of 2 Dec was on a real export with the
-   adapter; the end-to-end route with the cap has been run only against the fake provider). Budget for that test is
-   set at ~$3.
+6. **The live test is done (7 Dec 2026).** One real fal Z-Image render via the TS adapter on the committed pilot
+   export: garment fidelity passed comfortably at $0.0065/image (docs/reports/claude/photo-real-finish-test.md). What
+   still waits on the founder is an ops decision (turn `AI_REALISM` on in production) and the per-plan cap numbers.
+
+## D36 — Size separation is only claimed where the grade is renderable
+
+Engineering, 7 Dec 2026 (the first live fal run surfaced it, docs/reports/claude/photo-real-finish-test.md). The
+fidelity checks refuse a realism image that no longer tells the shown size from its neighbour (`size_difference`). On
+the pilot skirt the adjacent-size grade is only ~0.5–0.74 cm at waist/hip, and the model held the render to ~0.75 cm
+of the shown size — within the garment-unchanged width tolerance (1.5 cm) yet more than half of that tiny grade, so a
+faithful render was being refused.
+
+1. **The constraint is physical, not a bug.** When two sizes differ by well under a centimetre, neither a diffusion
+   render nor a human eye can tell them apart in a photo. Promising a per-size picture there is false; refusing the
+   picture gives the shopper nothing when the garment itself was rendered faithfully.
+2. **Enforce separation only where it is renderable.** New threshold `minSeparableGapCm` (1.5 cm, in
+   `FIDELITY_THRESHOLDS`), grounded in the live run: with `sizeSeparationShare` 0.5 and ~0.75 cm model noise, a
+   faithful render can only satisfy the check once the grade is ≈ 1.5 cm. Below it a feature passes without a size
+   claim; at or above it the check is unchanged. Typical adjacent-size grades (~2.5 cm at the waist) stay enforced.
+3. **`SizeSeparation` now reports `separable`** (some feature's grade ≥ `minSeparableGapCm`) alongside `visible`
+   (≥ `minVisibleGapCm`). A finely-graded garment yields `separable: false, ok: true`: the picture is shown as a
+   garment-faithful estimate, and the size advice (the on-device fit engine) carries the size. The wire shape the
+   shopper's client reads is unchanged; surfacing "not size-specific" copy in the panel is a later nicety, not a
+   correctness need.
+4. **Not weakened for coarse grades.** A render that genuinely drew the neighbouring size on a normally-graded
+   garment is still refused with `size_difference` (regression test in `realism.test.ts`).

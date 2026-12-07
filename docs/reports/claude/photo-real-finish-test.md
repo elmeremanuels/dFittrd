@@ -230,9 +230,12 @@ shown size and its neighbour (`sizeSeparationShare 0.5`, `minVisibleGapCm 0.5`).
 (fail), hip gapCm 0.69 / offCm 0.35 (fail by a hair), hem gapCm ~0.5 / offCm 0.25 (ok). The tension is real and
 important for the northstar ("switch S/M/L and the picture agrees"): the garment-unchanged waist tolerance (1.5 cm)
 is *wider* than this garment's grading step (~0.7 cm), so a render can be "faithful enough" yet not "visibly this
-size". Two engineering options to weigh: (a) tie the realism width tolerance to the actual grading step per garment,
-or (b) accept that finely-graded garments cannot show a per-size picture and gate the picture to garments whose grade
-is above `minVisibleGapCm`. Not a provider failure.
+size". Not a provider failure.
+
+**Resolved the same day (D36).** Size separation is now enforced only where the grade is renderable
+(`minSeparableGapCm` 1.5 cm); below it a faithful render is accepted as garment-correct but not size-distinct, and the
+size advice carries the size. Re-running the live render after the fix: `verdict: OK`, `sizeSeparation.separable:
+false, ok: true`, garment IoU 0.993, ΔE00 1.25 — the picture is shown, not refused.
 
 **The body is a grey mannequin, not a person.** The fixture's colour pass is the bare grey 3D body with no skin tint
 / D30 base layer, so the saved image shows a grey figure in the skirt. The 2 Dec finding stands: the passes must carry

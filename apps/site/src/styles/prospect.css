@@ -226,6 +226,7 @@ ol.pp-list li::before {
 .pp-quote__tr .micro { display: block; text-transform: uppercase; letter-spacing: 0.08em; }
 .pp-quote figcaption { font-size: 14px; color: var(--ink-2); }
 .pp-quote figcaption a { overflow-wrap: anywhere; }
+.pp-quote figcaption time { white-space: nowrap; }
 .pp-quotes__note { margin-top: 20px; max-width: 70ch; }
 
 /* the offer: the monthly price large, the list price struck through, then what building together means and the packs */

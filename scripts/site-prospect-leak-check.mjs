@@ -70,8 +70,12 @@ if (existsSync(join(from, 'leak-also.txt'))) {
 const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
 const found = [];
 const scan = (file, where) => {
-  // Text and binary alike: a name inside a picture's metadata is a leak too.
-  const body = readFileSync(file).toString('latin1');
+  // Text and binary alike: a name inside a picture's metadata is a leak too. In a binary file only its runs of 8 or more
+  // printable ASCII characters are read (what `strings -n 8` shows: the metadata), so a short founder's name (D39) is not
+  // found by chance in compressed pixels.
+  const raw = readFileSync(file);
+  const text = raw.subarray(0, 8192).includes(0) ? null : raw.toString('latin1');
+  const body = text ?? (raw.toString('latin1').match(/[\x20-\x7e]{8,}/g) ?? []).join('\n');
   for (const n of needles) if (n.re.test(body)) found.push(`${where}: ${relative(root, file)} holds something of prospect "${n.slug}"`);
 };
 

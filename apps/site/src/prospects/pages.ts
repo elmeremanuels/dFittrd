@@ -290,6 +290,17 @@ function pricing(x: Ctx, kind: 'plans' | 'custom', kicker: string = x.t.pricingK
 </section>`;
 }
 
+const MONTHS: Record<Locale, string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  nl: ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'],
+};
+/** A quote's date as people write it: "2025-10" → "October 2025" / "oktober 2025", "2026-05-27" → "27 May 2026". */
+export function quoteDate(date: string, lang: Locale): string {
+  const [y, m, d] = date.split('-');
+  const month = MONTHS[lang][Number(m) - 1];
+  return d ? `${Number(d)} ${month} ${y}` : `${month} ${y}`;
+}
+
 /**
  * The brand's own public words about the problem (D39). Verbatim in the language they were said in, with our
  * translation on the page in the other language, the source and the date. Never presented as a word about Curtain.
@@ -301,7 +312,7 @@ function quotes(c: BrandContent, x: Ctx): SafeHtml {
   const one = (q: Quote): SafeHtml => html`<figure class="pp-quote">
     <blockquote${attrs({ lang: q.lang })}><p>“${q.text}”</p></blockquote>
     ${q.lang !== lang ? html`<p class="pp-quote__tr"><span class="micro">${t.quoteTranslation}:</span> “${q.translation}”</p>` : ''}
-    <figcaption><strong>${q.who}</strong> · <a href="${q.source.url}" rel="noopener">${q.source.label}</a>, <time datetime="${q.date}">${q.date}</time></figcaption>
+    <figcaption><strong>${q.who}</strong> · <a href="${q.source.url}" rel="noopener">${q.source.label}</a>, <time datetime="${q.date}">${quoteDate(q.date, lang)}</time></figcaption>
   </figure>`;
   return html`<section class="section wrap pp-quotes">
   ${head(t.quotesKicker, t.quotesTitle)}

@@ -93,8 +93,12 @@ describe('a brand page', () => {
     for (const p of [nl, en]) {
       expect(p).toContain(`<blockquote lang="nl"><p>“${q1.text}”</p></blockquote>`);
       expect(p).toContain(`<blockquote lang="en"><p>“${q2.text}”</p></blockquote>`);
-      expect(p).toContain(`<a href="${q1.source.url}" rel="noopener">${q1.source.label}</a>, <time datetime="${q1.date}">${q1.date}</time>`);
+      expect(p).toContain(`<a href="${q1.source.url}" rel="noopener">${q1.source.label}</a>, <time datetime="${q1.date}">`);
     }
+    // The date as people write it, in the page's language.
+    expect(nl).toContain(`<time datetime="2026-11">november 2026</time>`);
+    expect(en).toContain(`<time datetime="2026-11">November 2026</time>`);
+    expect(nl).toContain(`<time datetime="2026-10-02">2 oktober 2026</time>`);
     expect(en).toContain(`“${q1.translation}”`);
     expect(en).not.toContain(`“${q2.translation}”`);
     expect(nl).toContain(`“${q2.translation}”`);

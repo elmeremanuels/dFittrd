@@ -203,28 +203,11 @@ export function faqList(items: Qa[], startOpen = false): SafeHtml {
   )}</div>`;
 }
 
-/** Bohohippychic's logo, self-hosted, from their site (used with permission). */
-export function partnerLogo(cls = ''): SafeHtml {
-  return picture('partner/logo', { cls: `partner-logo ${cls}`.trim(), sizes: '(min-width: 1024px) 160px, 120px' });
-}
-
 export function marginNote(content: Child): SafeHtml {
   return html`<aside class="margin-note">${content}</aside>`;
 }
 
-/** Original SVG motif: a curtain of soft vertical folds. Decorative. */
-export function curtainSvg(cls = ''): SafeHtml {
-  const folds: string[] = [];
-  for (let i = 0; i < 14; i += 1) {
-    const x = 20 + i * 40;
-    folds.push(`<path d="M${x} 0 C ${x - 14} 120, ${x + 16} 240, ${x - 4} 360 S ${x + 12} 560, ${x} 640" />`);
-  }
-  return raw(
-    `<svg class="curtain-svg ${cls}" viewBox="0 0 580 640" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.1" vector-effect="non-scaling-stroke">${folds.join('')}</g></svg>`,
-  );
-}
-
-/** A thin coral tape-measure line with ticks, used as a divider. Decorative. */
+/** A thin dashed tape-measure line with ticks, used as a divider. Decorative. */
 export function tapeDivider(): SafeHtml {
   return raw('<div class="tape" aria-hidden="true"></div>');
 }

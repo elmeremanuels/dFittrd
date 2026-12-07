@@ -421,6 +421,9 @@
 
 /* ---------- journal ---------- */
 .journal-grid { display: grid; gap: 56px var(--gutter); }
+@media (min-width: 640px) and (max-width: 899px) {
+  .journal-grid { grid-template-columns: 1fr 1fr; }
+}
 @media (min-width: 900px) {
   .journal-grid { grid-template-columns: repeat(3, 1fr); }
   .journal-grid > :nth-child(2) { margin-top: 72px; }

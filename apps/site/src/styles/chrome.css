@@ -45,7 +45,7 @@ main:has(> .closing:last-child) + .site-footer { margin-top: clamp(8px, 1.4vw, 2
 .og-body .skip-link { display: none; }
 .og { position: relative; width: 1200px; height: 630px; display: grid; grid-template-columns: 1fr 400px; gap: 40px; padding: 48px; background: var(--paper) var(--grid-light); overflow: hidden; }
 .og__text { display: flex; flex-direction: column; justify-content: space-between; }
-.og__title { font-family: var(--display); font-size: 148px; line-height: 0.86; font-weight: 400; text-transform: uppercase; }
+.og__title { margin: 0; font-family: var(--display); font-size: 148px; line-height: 0.86; font-weight: 400; text-transform: uppercase; }
 .og__sub { font-size: 22px; color: var(--muted); max-width: 30ch; }
 .og__img { overflow: hidden; border-radius: 40px; }
 .og__img picture { height: 100%; }

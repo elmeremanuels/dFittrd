@@ -67,8 +67,8 @@ export const stories: Story[] = [
     kicker: 'Privacy',
     title: 'Why your measurements never leave your phone',
     dek: 'How Curtain works out a size in the browser, and the short list of what we do receive.',
-    image: 'photos/draped-fabric',
-    pos: '50% 40%',
+    image: 'photos/white-curtain',
+    pos: '50% 50%',
   },
   {
     id: 'charts',

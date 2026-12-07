@@ -11,10 +11,10 @@ export const ogCard: Page = {
 <div class="og">
   <div class="og__text">
     <p class="kicker">curtain.fit · Pilot stage</p>
-    <p class="og__title">The right size, <em>behind the curtain.</em></p>
+    <h1 class="og__title">The right size, <em>behind the curtain.</em></h1>
     <p class="og__sub">Size advice for fashion shops, computed on the shopper's device.</p>
   </div>
-  <div class="og__img">${picture('photos/dress-rack', { eager: true, sizes: '420px', pos: '50% 40%' })}</div>
+  <div class="og__img">${picture('photos/street-cream-coat', { eager: true, sizes: '420px', pos: '50% 30%' })}</div>
 </div>
 `,
 };

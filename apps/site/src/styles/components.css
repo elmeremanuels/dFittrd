@@ -569,7 +569,6 @@ h1.chapter__title { font-size: var(--fs-xl); line-height: 0.88; max-width: 12ch;
 }
 
 /* decorative motifs */
-.curtain-svg { color: var(--rule); width: 100%; height: 100%; }
 /* a dashed rule, like the lines of the page grid */
 .tape {
   height: 1px;

@@ -7,8 +7,8 @@ import { type Page } from './types.ts';
 function row(n: string, title: string, body: SafeHtml, media: SafeHtml, flip = false): SafeHtml {
   return html`<li class="walk${flip ? ' walk--flip' : ''}">
   <div class="walk__text">
-    <p class="walk__n" aria-hidden="true">${n}</p>
-    <h3 class="h3">${title}</h3>
+    <p class="walk__n" aria-hidden="true"><span class="badge">${n}</span></p>
+    <h3 class="h3 walk__h">${title}</h3>
     ${body}
   </div>
   <div class="walk__media">${media}</div>
@@ -45,13 +45,18 @@ export const how: Page = {
     description: 'Two sides, one fitting room: your shopper gets a size from your own chart in a few taps, you add one block to your theme.',
   },
   body: () => html`
-<section class="page-hero wrap">
+<section class="page-hero wrap split split--7-5">
   ${chapter({ level: 1, kicker: 'How it works', title: 'How Curtain *works.*', standfirst: 'Two sides, one fitting room: your shopper gets a size, you get fewer guesses on your product page.' })}
-  <nav class="tabs" aria-label="On this page"><a href="#shoppers">For your shoppers</a><a href="#team">For your team</a><a href="#works-with">Works with</a></nav>
+  <nav class="jump page-hero__aside page-hero__aside--end" aria-label="On this page"><ol>
+    <li><a href="#shoppers"><span class="badge" aria-hidden="true">01</span><span class="jump__label">For your shoppers</span></a></li>
+    <li><a href="#team"><span class="badge" aria-hidden="true">02</span><span class="jump__label">For your team</span></a></li>
+    <li><a href="#works-with"><span class="badge" aria-hidden="true">03</span><span class="jump__label">Works with</span></a></li>
+  </ol></nav>
 </section>
 
 <section class="section wrap" id="shoppers" aria-labelledby="shoppers-h">
-  <div class="section-head"><div><p class="kicker">Part one</p><h2 class="h2" id="shoppers-h" data-reveal="lines">${em('For your *shoppers.*')}</h2></div><p class="micro">${DEMO_NOTE}</p></div>
+  ${chapter({ num: '01', kicker: 'Part one', title: 'For your *shoppers.*', id: 'shoppers-h' })}
+  <p class="micro section-note">${DEMO_NOTE}</p>
   <ol class="walks">
     ${row(
       '01',
@@ -86,7 +91,7 @@ export const how: Page = {
       device('product/desktop-07-size-peek-crop', { device: 'bare', caption: 'The size peek. Only the shopper can see it; the shop can’t.' }),
     )}
   </ol>
-  <aside class="note-band">
+  <aside class="note-band night">
     <div class="note-band__img">${picture('renders/engine-dress-S-col', { sizes: '200px', alt: 'A synthetic test dress on our standard mannequin.' })}<span class="tag tag--estimate">Estimate</span></div>
     <div class="note-band__text">
       <p class="kicker">Optional · In development · demo only</p>
@@ -99,20 +104,20 @@ export const how: Page = {
 
 <section class="section band-sand" id="team" aria-labelledby="team-h">
   <div class="wrap">
-    <div class="section-head"><div><p class="kicker">Part two</p><h2 class="h2" id="team-h" data-reveal="lines">${em('For your *team.*')}</h2></div></div>
-    <div class="split split--5-7">
+    ${chapter({ num: '02', kicker: 'Part two', title: 'For your *team.*', id: 'team-h' })}
+    <div class="split split--5-7 split--top">
       <div class="split__media">${sizeChartCard()}</div>
       <ol class="team-steps">
-        <li><p class="team-steps__n" aria-hidden="true">01</p><h3 class="h3">Install.</h3>
+        <li><p class="team-steps__n" aria-hidden="true"><span class="badge">01</span></p><h3 class="h3">Install.</h3>
           <p><strong>Shopify:</strong> install the app and add the “Try it on” block in the theme editor, under the size picker.</p>
           <p><strong>WooCommerce:</strong> upload the plugin, press Connect, done.</p>
           <p class="micro">During the pilot, Shopify installs go through a private install link. A public App Store listing follows.</p></li>
-        <li><p class="team-steps__n" aria-hidden="true">02</p><h3 class="h3">Your size charts.</h3>
+        <li><p class="team-steps__n" aria-hidden="true"><span class="badge">02</span></p><h3 class="h3">Your size charts.</h3>
           <p>Start from a sourced women's body chart template (AU, UK, EU or US) or from a garment template, in cm or inches. Assign it to whole collections, tags or product types at once.</p>
           <p>Each chart says whether its numbers describe the body a size fits or the finished garment, so ease is never guessed. A product can take sizes as soon as it has a chart.</p></li>
-        <li><p class="team-steps__n" aria-hidden="true">03</p><h3 class="h3">Approve your 3D pieces <span class="tag tag--pill">Optional · coming</span></h3>
+        <li><p class="team-steps__n" aria-hidden="true"><span class="badge">03</span></p><h3 class="h3">Approve your 3D pieces <span class="tag tag--pill">Optional · coming</span></h3>
           <p>Our garment engine builds a garment from your front and back product photos. Nothing goes live until you approve it. The approval screen is still being built, so 3D stays off at real shops for now. If you later change your size chart so that a size isn't covered, the 3D button simply hides.</p></li>
-        <li><p class="team-steps__n" aria-hidden="true">04</p><h3 class="h3">See what's happening.</h3>
+        <li><p class="team-steps__n" aria-hidden="true"><span class="badge">04</span></p><h3 class="h3">See what's happening.</h3>
           <p>Your dashboard shows totals: how many shoppers used Curtain, which sizes were recommended, and which products were opened without a result. You never see a measurement or a person, and a total only shows once a group is large enough that nobody can be singled out.</p></li>
       </ol>
     </div>
@@ -120,8 +125,8 @@ export const how: Page = {
 </section>
 
 <section class="section wrap" id="works-with" aria-labelledby="works-h">
-  <div class="section-head"><div><p class="kicker">Compatibility</p><h2 class="h2" id="works-h" data-reveal="lines">${em('Works *with.*')}</h2></div></div>
-  <dl class="spec">
+  ${chapter({ num: '03', kicker: 'Compatibility', title: 'Works *with.*', id: 'works-h' })}
+  <dl class="spec spec--cards">
     <div><dt>Shopify</dt><dd>A theme app block, tested on a Dawn-style theme in our demo store. Not yet run on a live store.</dd></div>
     <div><dt>WooCommerce</dt><dd>A WordPress plugin, with the button under the variation form.</dd></div>
     <div><dt>Templates</dt><dd>Women's body charts for AU, UK, EU and US. Men's, kids' and other categories need your own chart for now.</dd></div>

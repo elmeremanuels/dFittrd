@@ -25,7 +25,7 @@ export const waitlist: Page = {
 <section class="page-hero wrap split split--7-5 waitlist-hero">
   <div>
     ${chapter({ level: 1, kicker: 'Contact & waitlist', title: 'Join the *waitlist.*', standfirst: "We're onboarding a small group of fashion brands after the pilot. Tell us about your shop." })}
-    <form class="form" action="mailto:${email}" method="post" enctype="text/plain" novalidate data-waitlist data-email="${email}">
+    <form class="form form--card" action="mailto:${email}" method="post" enctype="text/plain" novalidate data-waitlist data-email="${email}">
       <div class="form__grid">
         ${field('wl-name', 'Name', html`<input id="wl-name" name="name" type="text" autocomplete="name" required aria-describedby="wl-name-error">`)}
         ${field('wl-email', 'Work e-mail', html`<input id="wl-email" name="email" type="email" autocomplete="email" required aria-describedby="wl-email-error">`)}
@@ -63,8 +63,8 @@ export const waitlist: Page = {
     </form>
   </div>
   <aside class="waitlist-aside">
-    ${figure('photos/crochet-dress', { ratio: '34', caption: 'Pilot stage, small group, real attention.', sizes: '(min-width: 1024px) 34vw, 100vw', pos: '50% 55%' })}
-    <div class="contact-card">
+    ${figure('photos/floral-dress', { ratio: '34', caption: 'Pilot stage, small group, real attention.', sizes: '(min-width: 1024px) 34vw, 100vw', pos: '50% 35%' })}
+    <div class="contact-card card">
       <p class="kicker">Other ways to reach us</p>
       <dl class="spec spec--stack">
         <div><dt>General</dt><dd><a href="mailto:${email}">${email}</a></dd></div>

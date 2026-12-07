@@ -25,7 +25,8 @@ consumer PWA (`app.<domain>`) and the API (`api.<domain>`), and has nothing to d
 
 > **7 Dec 2026, founder:** new look for the whole site (D37) and new photos: the CC0 photos are replaced by
 > free Unsplash photos with recognisable models (rules in D37 point 4). The prospect pages and the login screen
-> take the look from the stylesheet alone. Where the text below still describes cream paper, Fraunces, hairline
+> take the look from the stylesheet alone. `/og.jpg` is a 1200×630 screenshot of `/og-card.html` (Unsplash photo
+> `street-cream-coat`). Where the text below still describes cream paper, Fraunces, hairline
 > rules, the house grade or the CC0 set, it is history.
 
 > **2 Dec 2026, founder:** the site no longer names or shows the pilot shop anywhere: no name, logo, product

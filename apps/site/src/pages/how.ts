@@ -62,33 +62,33 @@ export const how: Page = {
       '01',
       'Tap “Try it on”.',
       html`<p>The button sits under your size picker. It opens an overlay on your own page, on desktop and mobile. No app, no account.</p>`,
-      device('product/desktop-02-product-form', { device: 'browser', caption: 'The product form, with the button under the size picker.', url: 'demo shop · product page' }),
+      device('product/desktop-10-product-form', { device: 'browser', caption: 'The product form, with the button under the size picker.', url: 'demo shop · product page' }),
     )}
     ${row(
       '02',
       'About you, in a few taps.',
       html`<p>Height, weight and fit preference: snug, regular or relaxed. Metric or imperial. Shoppers who know their chest, waist and hip measurements can add them, and say whether they used a tape.</p><p>An optional camera scan can estimate measurements instead. It runs entirely in the browser; the camera frames are never stored or uploaded.</p>`,
-      device('product/mobile-04-about-you-filled', { device: 'phone', caption: 'The “About you” step.' }),
+      device('product/mobile-11-about-you-filled', { device: 'phone', caption: 'The “About you” step.' }),
       true,
     )}
     ${row(
       '03',
       'A size, and why.',
       html`<p>Curtain recommends a size from your size chart. It shows how that size fits at chest, waist and hips, how confident it is, and your own size table with that size highlighted. Shoppers can flip to the size either side and see the difference.</p><p>When they only give height and weight, the confidence says so honestly.</p>${marginNote(html`The small figure on the result screen is an estimate too, and is labelled as one.`)}`,
-      device('product/desktop-05-size-result-dialog', { device: 'bare', caption: 'The result: a size, a fit score, the fit per point.' }),
+      device('product/desktop-11-size-result', { device: 'bare', caption: 'The result: a size, a fit score, the fit per point.' }),
     )}
     ${row(
       '04',
       'Choose the size.',
       html`<p>One tap selects the size in your product form and closes the overlay. Add to cart is your button, your checkout, your customer.</p>`,
-      device('product/mobile-06-size-selected', { device: 'phone', caption: 'Size L is now selected on the page.', pos: '50% 0%' }),
+      device('product/mobile-14-size-selected', { device: 'phone', caption: 'Size L is now selected on the page.', pos: '50% 0%' }),
       true,
     )}
     ${row(
       '05',
       'Back next time.',
       html`<p>With “Remember me on this shop” on, a returning shopper sees their size right next to the button before they even tap. “Forget me” deletes it all in one go.</p>`,
-      device('product/desktop-07-size-peek-crop', { device: 'bare', caption: 'The size peek. Only the shopper can see it; the shop can’t.' }),
+      device('product/desktop-12-size-peek', { device: 'bare', caption: 'The size peek. Only the shopper can see it; the shop can’t.' }),
     )}
   </ol>
   <aside class="note-band night">

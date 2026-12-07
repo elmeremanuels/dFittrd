@@ -94,7 +94,7 @@
   margin-top: 12px;
   padding: 16px;
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 132px 1fr;
   gap: 16px;
   align-items: center;
   background: var(--mint);
@@ -132,9 +132,9 @@
   .hero__photo { grid-column: 5 / span 4; margin-top: 2.5cqw; }
   /* the two cards step over the edges of the photo */
   .hero__note { grid-column: 1 / span 4; grid-row: 2; align-self: start; margin: 28px -44px 0 0; padding: 24px 26px; max-width: 360px; justify-self: end; }
-  .hero__result { grid-column: 9 / span 4; grid-row: 2; align-self: end; margin: 0 0 40px -44px; padding: 18px; grid-template-columns: 120px 1fr; max-width: 380px; }
-  .hero__result .phone { padding: 5px; border-radius: 20px; }
-  .hero__result .phone__screen { border-radius: 15px; }
+  .hero__result { grid-column: 9 / span 4; grid-row: 2; align-self: end; margin: 0 0 40px -44px; padding: 18px; grid-template-columns: 176px 1fr; max-width: 440px; }
+  .hero__result .phone { padding: 6px; border-radius: 24px; box-shadow: 0 18px 40px rgb(15 15 15 / 22%); }
+  .hero__result .phone__screen { border-radius: 19px; }
 }
 
 /* ---------- the contents of the page as a list of big words, between two photos ---------- */
@@ -228,21 +228,6 @@
 }
 .center-link { text-align: center; margin-top: 48px; }
 
-/* ---------- 3D teaser: the engine's pictures stay small and always carry their label ---------- */
-.threed { display: grid; gap: 32px var(--gutter); }
-@media (min-width: 640px) {
-  .threed { grid-template-columns: 1fr 1fr; align-items: start; }
-  .threed__viewer { margin-top: 72px; }
-}
-.threed__figure .fig__frame { background: var(--white); border: 1px solid var(--rule); }
-.threed__figure .fig__frame img { object-fit: contain; }
-.threed__figure { max-width: 360px; }
-@media (max-width: 639px) {
-  .threed { grid-template-columns: 1fr 1fr; align-items: start; }
-  .threed__viewer { margin-top: 40px; }
-}
-.threed .bare { max-width: 300px; }
-
 /* ---------- the fitting room: the render and the assistant side by side, on black (D38) ---------- */
 .fitting__grid { display: grid; gap: 48px var(--gutter); }
 .fitting__steps { display: grid; gap: 0; margin-top: 32px; border-top: 1px solid rgb(250 247 242 / 18%); }
@@ -289,6 +274,12 @@
 .install__label { font-family: var(--display); font-size: 18px; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; color: var(--accent-night); }
 .install code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 14px; line-height: 1.6; color: var(--night-text); }
 .install code b { color: var(--paper); font-weight: 600; }
+
+/* the shop's console: setup in a browser, the approval screen stepping over its corner */
+.console-stack { display: grid; }
+.console-stack__approval { width: 78%; margin: 28px 0 0 auto; }
+.console-stack__approval .object__mat { background: var(--lilac); }
+.console-stack__approval .bare { border-radius: var(--r-s); overflow: hidden; box-shadow: 0 18px 40px rgb(15 15 15 / 18%); }
 
 .mini-steps { counter-reset: s; display: grid; gap: 0; border-top: 1px solid var(--ink); }
 .mini-steps li { counter-increment: s; padding: 18px 0 18px 52px; border-bottom: 1px solid var(--rule); position: relative; font-size: 16px; }

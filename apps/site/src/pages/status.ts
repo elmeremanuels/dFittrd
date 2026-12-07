@@ -834,10 +834,10 @@ ${chapterBar()}
     <p class="lead section-lead">What a shopper sees on a product page. Screens from our demo shop, Aalter Studio, with fictional products.</p>
   </div>
   ${lookbook('Shopper journey', [
-    { id: 'product/mobile-02-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
-    { id: 'product/mobile-04-about-you-filled', title: '2 · About you', text: 'Height and weight, or their own measurements. About 30 seconds.', device: 'phone' },
-    { id: 'product/mobile-05-size-result', title: '3 · Their size', text: 'A size from the shop’s chart, and how it fits at chest, waist and hips.', device: 'phone' },
-    { id: 'product/mobile-06-size-selected', title: '4 · Back in the shop', text: 'One tap selects the size. Add to cart is still the shop’s button.', device: 'phone' },
+    { id: 'product/mobile-10-product-page', title: '1 · The product page', text: 'A “Try it on” button sits under the size picker.', device: 'phone' },
+    { id: 'product/mobile-11-about-you-filled', title: '2 · About you', text: 'Height and weight, or their own measurements. About 30 seconds.', device: 'phone' },
+    { id: 'product/mobile-12-size-result', title: '3 · Their size', text: 'A size from the shop’s chart, and how it fits at chest, waist and hips.', device: 'phone' },
+    { id: 'product/mobile-14-size-selected', title: '4 · Back in the shop', text: 'One tap selects the size. Add to cart is still the shop’s button.', device: 'phone' },
   ])}
 </section>
 

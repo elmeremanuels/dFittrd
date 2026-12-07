@@ -20,7 +20,6 @@ const PROBLEM_PHOTOS: [Shot, Shot] = [
   { id: 'photos/showroom-rail', caption: 'A shop has a rail and a mirror: try two sizes, keep the one that fits. Online there is only the size table.', pos: '60% 50%' },
   { id: 'photos/knit-hanger', caption: 'Knits, linen, soft shapes: where a size table says least.', pos: '40% 50%' },
 ];
-const TEAM_PHOTO: Shot = { id: 'photos/check-blazer', caption: 'Your size chart is the source of truth. We read it; we never invent one.' };
 
 export const home: Page = {
   meta: {
@@ -50,7 +49,7 @@ export const home: Page = {
       <div class="hero__photo" data-reveal="img">${picture(HERO_PHOTO, { eager: true, sizes: HERO_SIZES, pos: '50% 22%' })}<span class="hero__tab" aria-hidden="true">Try it on</span></div>
       <p class="hero__note"><strong>Three questions, one size.</strong> No grid to decode: an answer from your own chart, with the reasons.</p>
       <figure class="hero__result">
-        <div class="phone phone--sm"><div class="phone__screen">${picture('product/mobile-05-size-result', { sizes: '(min-width: 1024px) 170px, 120px', eager: true, alt: 'The Curtain result on a phone: We recommend L, fit score 69%.' })}</div></div>
+        <div class="phone phone--sm"><div class="phone__screen">${picture('product/mobile-12-size-result', { sizes: '(min-width: 1024px) 176px, 132px', eager: true, alt: 'The Curtain result on a phone: We recommend L, fit score 92%.' })}</div></div>
         <figcaption><span class="tag tag--estimate">Estimate</span><strong>A size and a fit score.</strong> The result screen in our demo shop. Advice, not a guarantee.</figcaption>
       </figure>
     </div>
@@ -103,17 +102,17 @@ ${marquee(['Size advice on the device', 'See it on, ask about it', 'No body phot
   <p class="micro section-note">${DEMO_NOTE}</p>
   <ol class="steps">
     <li class="step">
-      ${device('product/mobile-02-product-page', { device: 'phone', caption: 'The button sits under your size picker.', pos: '50% 0%' })}
+      ${device('product/mobile-10-product-page', { device: 'phone', caption: 'The button sits under your size picker.', pos: '50% 100%' })}
       <p class="step__n" aria-hidden="true"><span class="badge">01</span></p><h3 class="h3">Try it on</h3>
       <p>Your shopper taps the button. An overlay opens on your page, with nothing to install.</p>
     </li>
     <li class="step step--down">
-      ${device('product/mobile-04-about-you-filled', { device: 'phone', caption: 'Height, weight, how they like things to fit.' })}
+      ${device('product/mobile-11-about-you-filled', { device: 'phone', caption: 'Height, weight, how they like things to fit.' })}
       <p class="step__n" aria-hidden="true"><span class="badge">02</span></p><h3 class="h3">Get a size</h3>
       <p>Or their own measurements. Curtain answers with a size, the fit at each point and how confident it is.</p>
     </li>
     <li class="step">
-      ${device('product/mobile-06-size-selected', { device: 'phone', caption: 'One tap selects the size in your product form.', pos: '50% 0%' })}
+      ${device('product/mobile-14-size-selected', { device: 'phone', caption: 'One tap selects the size in your product form.', pos: '50% 0%' })}
       <p class="step__n" aria-hidden="true"><span class="badge">03</span></p><h3 class="h3">Choose it</h3>
       <p>The size is set in your form. Add to cart is still your button, your checkout, your customer.</p>
     </li>
@@ -124,13 +123,15 @@ ${marquee(['Size advice on the device', 'See it on, ask about it', 'No body phot
 ${fittingRoom()}
 
 <section class="section wrap asym asym--mirror" aria-labelledby="merchants-h">
-  <div class="asym__big">${figure(TEAM_PHOTO.id, { ratio: '32', caption: TEAM_PHOTO.caption, sizes: '(min-width: 1024px) 55vw, 100vw', pos: TEAM_PHOTO.pos })}</div>
+  <div class="asym__big console-stack">${device('product/console-01-setup', { device: 'browser', url: 'Merchant console', caption: 'Your console in our demo shop: setup ticks itself off as you go. Your size chart is the source of truth; we read it, we never invent one.', sizes: '(min-width: 1024px) 55vw, 100vw' })}
+    ${device('product/console-02-approval', { device: 'bare', caption: 'The approval screen: nothing goes live until you press Approve. In our demo, with one version set to waiting for this picture.', sizes: '(min-width: 1024px) 38vw, 90vw', cls: 'console-stack__approval' })}
+  </div>
   <div class="asym__text">
     ${chapter({ num: '03', kicker: 'For your team', title: 'Install, add your *charts*, done.', id: 'merchants-h' })}
     <ol class="mini-steps">
       <li><strong>Install.</strong> Shopify: add the “Try it on” block in the theme editor. WooCommerce: upload the plugin, press Connect.</li>
       <li><strong>Your size charts.</strong> Start from an AU, UK, EU or US template and assign it to whole collections at once.</li>
-      <li><strong>Approve 3D (optional, coming).</strong> Nothing goes live until you approve it. The approval screen is being built, so 3D stays off at real shops for now.</li>
+      <li><strong>Approve 3D (optional, coming).</strong> Nothing goes live until you approve it. The approval screen runs in our demo and is being finished, so 3D stays off at real shops for now.</li>
     </ol>
     <div class="install" role="group" aria-label="Where Curtain is installed">
       <p class="install__row"><span class="install__label">Shopify</span><code>Theme editor › Product › Add block › Apps › <b>Try it on</b></code></p>

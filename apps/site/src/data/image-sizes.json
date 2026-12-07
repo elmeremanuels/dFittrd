@@ -20,74 +20,6 @@
       660
     ]
   },
-  "product/desktop-05-size-result-dialog": {
-    "w": 2080,
-    "h": 1736,
-    "widths": [
-      900,
-      1800
-    ]
-  },
-  "product/desktop-09-3d-estimate-dialog": {
-    "w": 2080,
-    "h": 1736,
-    "widths": [
-      900,
-      1800
-    ]
-  },
-  "product/desktop-09-3d-estimate-viewer": {
-    "w": 1056,
-    "h": 1618,
-    "widths": [
-      900,
-      1056
-    ]
-  },
-  "product/mobile-02-product-page": {
-    "w": 780,
-    "h": 1688,
-    "widths": [
-      780
-    ]
-  },
-  "product/mobile-04-about-you-filled": {
-    "w": 780,
-    "h": 1688,
-    "widths": [
-      780
-    ]
-  },
-  "product/mobile-05-size-result": {
-    "w": 780,
-    "h": 1688,
-    "widths": [
-      780
-    ]
-  },
-  "product/mobile-06-size-selected": {
-    "w": 780,
-    "h": 1688,
-    "widths": [
-      780
-    ]
-  },
-  "product/desktop-02-product-form": {
-    "w": 1160,
-    "h": 840,
-    "widths": [
-      900,
-      1160
-    ]
-  },
-  "product/desktop-07-size-peek-crop": {
-    "w": 1322,
-    "h": 554,
-    "widths": [
-      900,
-      1322
-    ]
-  },
   "renders/finish-m-3d": {
     "w": 512,
     "h": 768,
@@ -196,20 +128,88 @@
       1200
     ]
   },
-  "photos/check-blazer": {
-    "w": 2400,
-    "h": 1612,
-    "widths": [
-      800,
-      1600
-    ]
-  },
   "photos/camel-coat-door": {
     "w": 2400,
     "h": 3600,
     "widths": [
       800,
       1200
+    ]
+  },
+  "product/mobile-10-product-page": {
+    "w": 780,
+    "h": 1688,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-11-about-you-filled": {
+    "w": 780,
+    "h": 1586,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-12-size-result": {
+    "w": 780,
+    "h": 1586,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-14-size-selected": {
+    "w": 780,
+    "h": 1688,
+    "widths": [
+      780
+    ]
+  },
+  "product/desktop-10-product-form": {
+    "w": 1322,
+    "h": 906,
+    "widths": [
+      900,
+      1322
+    ]
+  },
+  "product/desktop-11-size-result": {
+    "w": 1184,
+    "h": 1632,
+    "widths": [
+      900,
+      1184
+    ]
+  },
+  "product/desktop-12-size-peek": {
+    "w": 1322,
+    "h": 470,
+    "widths": [
+      900,
+      1322
+    ]
+  },
+  "product/desktop-13-3d-estimate": {
+    "w": 1088,
+    "h": 1508,
+    "widths": [
+      900,
+      1088
+    ]
+  },
+  "product/console-01-setup": {
+    "w": 2280,
+    "h": 1366,
+    "widths": [
+      900,
+      1800
+    ]
+  },
+  "product/console-02-approval": {
+    "w": 2280,
+    "h": 858,
+    "widths": [
+      900,
+      1800
     ]
   }
 }

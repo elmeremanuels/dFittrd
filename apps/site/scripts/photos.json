@@ -7,7 +7,6 @@
   {"id": "photos/rail-coats", "asset": "photo-1604882767135-b41fac508fff", "widths": [800, 1600], "crop": [0.22, 0, 1, 1]},
   {"id": "photos/knit-hanger", "asset": "photo-1773747310659-9b331019c5c2", "widths": [800, 1600]},
   {"id": "photos/wool-folds", "asset": "photo-1603906650843-b58e94d9df4d", "widths": [800, 1600]},
-  {"id": "photos/check-blazer", "asset": "photo-1588189408846-30ad110a0f4c", "crop": [0, 0.1, 1, 0.8], "widths": [800, 1600]},
   {"id": "photos/camel-coat-door", "asset": "photo-1618244965061-1d27b208d6e8", "widths": [800, 1200]},
   {"id": "photos/white-curtain", "asset": "photo-1680447445542-80c4b4c26f8b", "widths": [800, 1200]},
   {"id": "photos/orange-curtain", "asset": "photo-1772266388071-6148c887fbb4", "widths": [800, 1200]}

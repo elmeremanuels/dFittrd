@@ -57,9 +57,9 @@ still open (see below). The site is part of `pnpm check` through the normal `bui
 
 | Path | What |
 |---|---|
-| `/` | Home: hero, three-line strip, intro, marquee, chapters 01–07, lookbook, pricing, FAQ, journal, waitlist CTA |
+| `/` | Home: hero (with the real size result on a phone), contents, intro, three-line strip, marquee, 01 how it works, 02 the fitting room (the photo-real finish of our test dress next to an example conversation with the shopping assistant whose answers come from `client/assistant.ts`; D38), 03 for your team (console screens and the install path), 04 privacy, 05 FAQ, journal, waitlist CTA |
 | `/how-it-works/` | Shopper walkthrough (5 steps, demo-shop screens) and the merchant side (install, charts, approve 3D, totals) |
-| `/3d/` | The garment engine and the 3D estimate, with synthetic renders only |
+| `/3d/` | The garment engine and the 3D estimate, with synthetic renders only: the photo-real finish and the 3D view it came from, the live 3D figure with presets and sliders (no face scan, no render service; data in `src/data/figure.ts`, shared with `/status/`), M and L side by side with the measured checks, the grey mannequin's S/M/L as the proof of grading (D38) |
 | `/why/` | Sizes are a guess; returns; less shipping; privacy |
 | `/privacy-promise/` | The privacy ledger: device / our server / what the shop sees |
 | `/faq/` | Twelve questions |
@@ -192,7 +192,7 @@ resized to 600 and 800 px wide, without a colour grade; the estimates are clean 
 (`spikes/garment-engine/viewer`, size 12 on the M mannequin, labels hidden), cropped to 2:3. Every 3D picture
 carries the `ESTIMATE` tag and caption, and its credit says it was made from Bohohippychic's photos.
 
-Since 7 Dec 2026 the stock photos are twelve free Unsplash photos (Unsplash Licence, not Unsplash+): people in
+Since 7 Dec 2026 the stock photos are eleven free Unsplash photos (Unsplash Licence, not Unsplash+): people in
 street style, clothes rails, fabric and a curtain, chosen as one warm series (D37). They are only cropped and
 scaled, never graded or retouched. Rules for a photo with a recognisable person: no visible brand logo, and no
 quote, recommendation or caption that makes the model speak for Curtain. `scripts/photos.py` fetches the
@@ -248,6 +248,7 @@ Until the first site release is published, `https://curtain.fit` answers 404 (th
 
 - Submit `https://curtain.fit/sitemap.xml` in Google Search Console (DNS TXT verification at Hostinger;
   no tracking script needed).
-- Re-shoot the product screenshots when the plugin UI changes (the capture scripts used `pnpm demo` with
-  the synthetic `aalter-studio-2` garment; never the azure bundle, whose texture is shop-derived).
+- Re-shoot the product screenshots when the plugin UI changes: `node apps/site/scripts/product-shots.mjs`
+  (runs `pnpm demo`, uses only the synthetic `aalter-studio-2` garment, never the azure bundle, whose texture is
+  shop-derived; the header of the script lists what it arranges in the browser for the approval screen).
 - Regenerate `public/og.jpg` after changing the hero: screenshot `/og-card.html` at 1200×630.

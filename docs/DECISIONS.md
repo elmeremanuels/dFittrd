@@ -481,6 +481,9 @@ like a fashion site only"; and "why does the 3D page not use the latest renders?
 5. **`/3d/` shows the newest renders**: the lifelike figure and the photo-real finish first, the live 3D figure with
    its sliders (no face scan, no render service there), and the grey mannequin's S/M/L further down as the proof of
    grading.
-6. **The software is shown as software.** Fresh screens of the widget and of the shop's console (setup, the approval
-   screen, settings, totals), shot from `pnpm demo` with the synthetic garment `aalter-studio-2` only
-   (`apps/site/scripts/product-shots.mjs`), and the install path as a line of interface text. D37's look stays.
+6. **The software is shown as software.** Fresh screens of the widget and of the shop's console, shot from
+   `pnpm demo` with the synthetic garment `aalter-studio-2` only (`apps/site/scripts/product-shots.mjs`), and the
+   install path as a line of interface text. The home page shows the console's setup checklist and its approval
+   screen; the approval screen is shown with one version set to waiting, and its caption says so. The console's
+   totals are not shown: a demo shop has no real month of figures, and made-up numbers on the site would read as
+   ours. D37's look stays.

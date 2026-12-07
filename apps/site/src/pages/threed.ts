@@ -175,10 +175,10 @@ export const threed: Page = {
   <div class="wrap split split--7-5">
     <div class="split__text">
       ${chapter({ num: '05', kicker: 'Why “estimate”', title: 'A model, not a *photograph.*', id: 'why-est-h', cls: 'chapter--statement' })}
-      <p class="lead">A 3D view depends on your photos, your size chart and our modelling, and modelling can't be exact. So the label stays on: “3D estimate · size M”.</p>
+      <p class="lead">A 3D view depends on your photos, your size chart and our modelling, and modelling can't be exact. So the label stays on: “3D estimate · size L”.</p>
       <p>The size itself always comes from the size advice, never from the picture.</p>
     </div>
-    <div class="split__media">${device('product/desktop-09-3d-estimate-dialog', { device: 'bare', caption: `The label is part of the viewer, not an afterthought. ${ESTIMATE_CAPTION_VIEWER}`, sizes: '(min-width: 1024px) 36vw, 100vw' })}</div>
+    <div class="split__media">${device('product/desktop-13-3d-estimate', { device: 'bare', caption: `The label is part of the viewer, not an afterthought. ${ESTIMATE_CAPTION_VIEWER}`, sizes: '(min-width: 1024px) 36vw, 100vw' })}</div>
   </div>
 </section>
 

@@ -19,7 +19,7 @@ const PROBLEM_PHOTOS: [Shot, Shot] = [
   { id: 'photos/showroom-rail', caption: 'A shop has a rail and a mirror: try two sizes, keep the one that fits. Online there is only the size table.', pos: '60% 50%' },
   { id: 'photos/knit-hanger', caption: 'Knits, linen, soft shapes: where a size table says least.', pos: '40% 50%' },
 ];
-const TEAM_PHOTO: Shot = { id: 'photos/tape-measure', caption: 'Your size chart is the source of truth. We read it; we never invent one.', pos: '50% 30%' };
+const TEAM_PHOTO: Shot = { id: 'photos/check-blazer', caption: 'Your size chart is the source of truth. We read it; we never invent one.' };
 
 export const home: Page = {
   meta: {

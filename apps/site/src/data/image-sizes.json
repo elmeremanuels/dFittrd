@@ -237,7 +237,7 @@
     ]
   },
   "photos/rail-coats": {
-    "w": 2400,
+    "w": 1872,
     "h": 1600,
     "widths": [
       800,
@@ -260,22 +260,6 @@
       1600
     ]
   },
-  "photos/tape-measure": {
-    "w": 2400,
-    "h": 1600,
-    "widths": [
-      800,
-      1600
-    ]
-  },
-  "photos/orange-wall": {
-    "w": 2400,
-    "h": 1600,
-    "widths": [
-      800,
-      1600
-    ]
-  },
   "photos/white-curtain": {
     "w": 2400,
     "h": 2590,
@@ -287,6 +271,22 @@
   "photos/orange-curtain": {
     "w": 2400,
     "h": 2400,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/check-blazer": {
+    "w": 2400,
+    "h": 1612,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/camel-coat-door": {
+    "w": 2400,
+    "h": 3600,
     "widths": [
       800,
       1200

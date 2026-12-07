@@ -180,26 +180,6 @@
   "id": "photos/wool-folds"
  },
  {
-  "title": "Woman at work with a tape measure",
-  "photographer": "Руслана Найда",
-  "photographer_url": "https://unsplash.com/@ruslananaida",
-  "source_url": "https://unsplash.com/photos/kWxfBdGtxDU",
-  "license": "Unsplash Licence",
-  "license_url": "https://unsplash.com/license",
-  "provider": "Unsplash",
-  "id": "photos/tape-measure"
- },
- {
-  "title": "Woman against an orange wall",
-  "photographer": "Mike Von",
-  "photographer_url": "https://unsplash.com/@thevoncomplex",
-  "source_url": "https://unsplash.com/photos/woman-near-orange-wall-TPUGbQmyVwE",
-  "license": "Unsplash Licence",
-  "license_url": "https://unsplash.com/license",
-  "provider": "Unsplash",
-  "id": "photos/orange-wall"
- },
- {
   "title": "White curtain",
   "photographer": "mk. s",
   "photographer_url": "https://unsplash.com/@mk__s",
@@ -218,5 +198,25 @@
   "license_url": "https://unsplash.com/license",
   "provider": "Unsplash",
   "id": "photos/orange-curtain"
+ },
+ {
+  "title": "Check blazer, hands on hips",
+  "photographer": "Laura Chouette",
+  "photographer_url": "https://unsplash.com/@laurachouette",
+  "source_url": "https://unsplash.com/photos/VsmszkYR13E",
+  "license": "Unsplash Licence",
+  "license_url": "https://unsplash.com/license",
+  "provider": "Unsplash",
+  "id": "photos/check-blazer"
+ },
+ {
+  "title": "Woman with a camel coat in front of black doors",
+  "photographer": "The AW Creative Digital Marketing",
+  "photographer_url": "https://unsplash.com/@theawguide",
+  "source_url": "https://unsplash.com/photos/ydT30WRWeEc",
+  "license": "Unsplash Licence",
+  "license_url": "https://unsplash.com/license",
+  "provider": "Unsplash",
+  "id": "photos/camel-coat-door"
  }
 ]

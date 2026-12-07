@@ -5,11 +5,14 @@ consumer PWA (`app.<domain>`) and the API (`api.<domain>`), and has nothing to d
 
 - **Stack:** a small TypeScript static-site generator (`apps/site/scripts/build.ts`), esbuild for one CSS
   and one JS file, no framework and no runtime dependencies. The output is plain HTML in `apps/site/dist/`.
-- **Privacy:** no cookies, no analytics, no third-party scripts, fonts or images. Fonts (Fraunces, Inter)
+- **Privacy:** no cookies, no analytics, no third-party scripts, fonts or images. Fonts (Bebas Neue, Poppins)
   come from the Fontsource packages and images from `apps/site/public/img`, all served from our own origin.
   ESLint blocks known tracker and font-CDN hosts in the source.
-- **Design:** "Fitting Room Editorial": cream paper, Fraunces display type, Inter labels, hairline rules,
-  numbered chapters, coral used sparingly (brand tokens from HANDOFF §7). No dark mode by design.
+- **Design:** bold fashion editorial (founder, 7 Dec 2026; docs/DECISIONS.md D37): tall condensed capitals
+  (Bebas Neue) for headings, Poppins for text, warm off-white paper with a fine dashed grid, one orange-red
+  accent, lilac and mint cards, photos with large round corners, black cards for the heavy sections. The
+  stylesheet is in parts under `src/styles/` (`site.css` imports them in order: base, components, home, pages,
+  chrome, status, prospect). No dark mode by design.
 - **Honesty rules (enforced in the copy and components):** pilot stage is stated openly; the 3D estimate is
   labelled "in development · demo only" (it stays off at real shops until the approval screen exists, PLUGIN.md §2);
   every 3D picture carries an `ESTIMATE` tag and a caption (AGENTS.md rule 3): engine renders say "Estimated drape
@@ -19,6 +22,11 @@ consumer PWA (`app.<domain>`) and the API (`api.<domain>`), and has nothing to d
   our 3D estimates of its garments are shown with its permission (below). No quote of theirs: a quote
   appears only when they write one.
 
+
+> **7 Dec 2026, founder:** new look for the whole site (D37) and new photos: the CC0 photos are replaced by
+> free Unsplash photos with recognisable models (rules in D37 point 4). The prospect pages and the login screen
+> take the look from the stylesheet alone. Where the text below still describes cream paper, Fraunces, hairline
+> rules, the house grade or the CC0 set, it is history.
 
 > **2 Dec 2026, founder:** the site no longer names or shows the pilot shop anywhere: no name, logo, product
 > photos or 3D estimates made from their photos, and no `/pilot/` page. `partner.showName` and
@@ -58,7 +66,7 @@ still open (see below). The site is part of `pnpm check` through the normal `bui
 | `/journal/` | Three story teasers, each marked "Coming soon" |
 | `/waitlist/` | Waitlist and contact form (opens the visitor's e-mail app; no backend) |
 | `/status/` | Unlisted (noindex, not in the sitemap, nav or contents; no page links to it): plain product status of the plugin and the 3D engine. Names no shop (founder, 2 Dec 2026). A vertical road of checkpoints with the steps between them and the horizon, from before the first code (an undated line for the idea, research and sketches, then the clickable prototype of May 2026) to the founder’s target (horizon by mid-May 2027; `road` in `src/pages/status.ts`, corrected there). A month is named once: checkpoints of the same month sit under one month heading (`roadmap()` groups them; founder, 3 Dec 2026). Section order since 3 Dec 2026: at a glance, the picture so far, try it yourself, checked photos, the road, fewer returns, the shopper, the 3D engine, new, shop setup. The page shows no invitation bar and no waitlist button (`header` in `src/lib/layout.ts`) and leaves the sales paragraph of the assistant note out (`assistantNote({ figures: false })`). Also on the page: a returns chart (returns per 100 online fashion orders without Curtain and after each checkpoint: a projection from Coresight’s 24.4 baseline, half of it for size or fit by assumption, each step removing about a sixth of the size returns left; sources in the chart’s table, `returnsChart`), the shopper flow, an interactive 3D figure, startable from a face photo read on the device (MediaPipe face landmarker and hair segmenter, Apache-2.0, served from `/mp/`: skin, hair and eye colour and a hairstyle indication; the photo is not uploaded; models fetched by `pnpm --filter @curtain/site models` into the git-ignored `apps/site/.models`; the site CSP allows `wasm-unsafe-eval` and `blob:` images for this) (sliders for height, shoulders, bust, waist and hip redraw the realistic body of `@curtain/garment-viewer` `mountFigureView`, with the D30 base layer, a hair picker and a skin slider from light to deep; the body asset is served from `/models/`), the engine's five real-garment results, what is new and the shop setup steps. It is the public base page for investors: no financial figures (those go on tailored pages). The figure is a lazy same-origin chunk (`assets/chunks/figure3d-*.js`, three.js, about 170 KB gzip) loaded only on this page. "Try it yourself" (where the render endpoint `infra/hostinger/api/render.php` answers) walks one step at a time: first woman or man (the figure and the starting sizes), then measurements (with arm length), a live face scan (its button works once a face is in view) with "Upload a selfie" next to it (always shown since 4 Dec 2026), then the avatar and the shop's garments on it ("Back to 3D" on the avatar opens the measurements, "Back to my avatar" returns; the bust goes to the render as one word, D32) (D31; one photo by Nano Banana 2 through fal.ai, checked for shape on the device, kept on the device), with a shopping-assistant example above the garments (fixed questions, rule-based, nothing sent). Pictures of the progress (3 Dec 2026): small pictures at two checkpoints of the road (`pics` on a checkpoint), a strip of five made-up test people under the example (`peopleStrip`; generated faces, no real persons), a before-and-after of a fault the test found (`caughtPair`, section 04) and the picture's own progress per month (`progressStrip`, section 02: the prototype's drawn silhouette of May 2026, redrawn from its own code, the drawn 2D figure and the grey mannequin of November 2026, the lifelike figure and the avatar of December 2026; the two early pictures are in `public/img/history/`). Those from `.tryon/` are left out in a checkout without that folder. Only then, and only after the shopper presses the button, a picture of the 3D figure and the head cut-out are sent; without the endpoint nothing is sent and the rail shows pre-made pictures. The rail's garments are a pilot shop's, shown with its permission and unnamed; their pictures live in the git-ignored `apps/site/.tryon/`. Facts come from `docs/STATUS.md`, `docs/LAUNCH-RUNBOOK.md` and `docs/research/phase0-bohohippychic.md`: update `STATUS_DATE` and the data in `src/pages/status.ts` together |
-| `/credits/` | Bohohippychic images ("courtesy of Bohohippychic, used with permission"), every CC0 photo with photographer, source and licence, our own screens and renders |
+| `/credits/` | Bohohippychic images ("courtesy of Bohohippychic, used with permission"), every stock photo with photographer, source and licence, our own screens and renders |
 | `/legal/` | Privacy policy, terms, imprint, cookies — "Coming soon" where legal review is pending |
 | `/404.html` | "Wrong size." |
 
@@ -183,15 +191,18 @@ resized to 600 and 800 px wide, without a colour grade; the estimates are clean 
 (`spikes/garment-engine/viewer`, size 12 on the M mannequin, labels hidden), cropped to 2:3. Every 3D picture
 carries the `ESTIMATE` tag and caption, and its credit says it was made from Bohohippychic's photos.
 
-Five CC0 photos remain (knitwear rail, minimal rail, pattern scissors, fabric rolls, draped fabric), from the
-WordPress Photo Directory through Openverse, with the house grade (about −20% saturation, slightly warmer,
-lifted blacks, a 6% cream veil). The weak and repeating ones (the black-and-beige editorial set, blazer,
-colour rail, beach, corridor, barrel, straw hat) were dropped in Nov 2026. CC0 covers copyright, not model
-releases, so those picks show people from behind or cropped.
+Since 7 Dec 2026 the stock photos are twelve free Unsplash photos (Unsplash Licence, not Unsplash+): people in
+street style, clothes rails, fabric and a curtain, chosen as one warm series (D37). They are only cropped and
+scaled, never graded or retouched. Rules for a photo with a recognisable person: no visible brand logo, and no
+quote, recommendation or caption that makes the model speak for Curtain. `scripts/photos.py` fetches the
+originals listed in `scripts/photos.json` (cached in the git-ignored `.photo-cache/`) and writes the web
+versions and their sizes; the credit of each photo is in `src/data/photo-credits.json` and its alt text in
+`src/data/images.ts`.
 
 Everything is AVIF + WebP under a 230 KB budget per file; the build fails above 250 KB. Each image appears on at
-most two pages and never twice on one page. To swap an image: replace the files (keep the widths listed in
-`src/data/image-sizes.json`, AVIF and WebP), then update `src/data/photo-credits.json` (CC0) or
+most two pages and never twice on one page. To swap a stock photo: change its entry in `scripts/photos.json`, run `python3 apps/site/scripts/photos.py`, then
+update `src/data/photo-credits.json` and the alt text. For another image: replace the files (keep the widths listed in
+`src/data/image-sizes.json`, AVIF and WebP), then update
 `partnerProducts` (Bohohippychic) and the alt text in `src/data/images.ts`. The build refuses Bohohippychic
 images and our estimates built from them while `partner.assetsApproved` is false, and their logo while
 `partner.showName` is false.

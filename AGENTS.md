@@ -15,7 +15,7 @@ Read `docs/HANDOFF.md` (product truth) and `docs/DECISIONS.md` (architecture dec
 
 - pnpm workspaces, TypeScript strict (`tsconfig.base.json`), vitest for tests, ESLint flat config.
 - Package names are `@curtain/<name>`. Wire types come from `@curtain/schema` only.
-- Design tokens (handoff §7): Fraunces for display, Inter for UI. Colours: the marketing site (apps/site) uses skin tones (Monk scale, founder 2 Dec 2026) and one contrast colour, lilac `#B084CC` (founder 3 Dec 2026); see `:root` in `apps/site/src/styles/site.css`; the app keeps coral `#FF5A3C`, cream `#F5EFE7`, ink `#1A1612` until it is restyled. Fonts and ML model files are self-hosted.
+- Design tokens: the marketing site (apps/site) follows docs/DECISIONS.md D37 (founder, 7 Dec 2026): Bebas Neue for headings, Poppins for text, paper `#FAF7F2`, ink `#2A2920`, one accent `#DD340B`, lilac and mint as card grounds; see `:root` in `apps/site/src/styles/base.css`. The app and the widget keep handoff §7 (Fraunces for display, Inter for UI, coral `#FF5A3C`, cream `#F5EFE7`, ink `#1A1612`) until they are restyled. Fonts and ML model files are self-hosted.
 - Commit messages: conventional (`feat:`, `fix:`, `docs:`, `chore:`), scope = package name.
 - The repo at `/home/user/CV-Builder-Bold` and its Next.js notes are unrelated to this project.
 

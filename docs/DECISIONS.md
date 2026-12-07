@@ -418,3 +418,41 @@ faithful render was being refused.
    correctness need.
 4. **Not weakened for coarse grades.** A render that genuinely drew the neighbouring size on a normally-graded
    garment is still refused with `size_difference` (regression test in `realism.test.ts`).
+
+## D37 — The site's look: bold fashion editorial, real people in the photos
+
+Founder, 7 Dec 2026 ("the look and feel is not on point: this is software for fashion brands, I want to catch their
+soul"; a landing page of a fashion shop as the example). It replaces the site's palette and type of 2 and 3 Dec 2026
+(skin tones and lilac, Fraunces and Inter) and the "Fitting Room Editorial" design. It covers `apps/site` only: the
+public pages, `/status/`, the prospect pages and the login screen. The widget and the app keep their own style.
+
+1. **Type.** Bebas Neue for every heading (tall condensed capitals, up to the width of the page; the HTML keeps
+   normal case and CSS sets the capitals) and Poppins 400/500/600 for text. Both are self-hosted from the
+   Fontsource packages (SIL Open Font Licence). No italic is loaded: emphasis is weight in text and the accent colour
+   in a heading.
+2. **Colour.** Paper `#FAF7F2`, ink `#2A2920`, black `#0F0F0F` for the dark cards, one accent, orange-red `#DD340B`
+   (`#C22C08` for small text, `#FF5A3C` on black: the same family as the widget's coral, so the product screenshots
+   sit well). Lilac `#D9CCF2` and mint `#C9EFE4` only as card grounds. The measured contrast of each pair is in the
+   comment above `:root` in `apps/site/src/styles/base.css`; text keeps to 4.5:1, large headings to 3:1.
+3. **Shape.** Photos and cards with large round corners, pill buttons, round arrow buttons, small round counts,
+   labels between square brackets, black cards with a dashed grid, a moving band of text, and a fine dashed grid
+   as the page ground. All drawn in CSS; the example's own logo, photos and texts are not used.
+4. **Photos: recognisable models are allowed.** The ten CC0 photos of the earlier design are replaced by free
+   Unsplash photos (Unsplash Licence; not Unsplash+), mostly women in street style, plus rails, fabric and a
+   curtain: one warm series. Rules: no visible brand logo; a photo is only cropped and scaled; no quote,
+   testimonial or recommendation next to a recognisable face, and no caption that makes a model speak for Curtain
+   (the licence does not allow an implied endorsement); every photo is credited on `/credits/` with photographer,
+   source and licence. The pipeline is `apps/site/scripts/photos.py` (sources in `scripts/photos.json`).
+5. **What stays.** The copy and its honesty rules (docs/SITE.md): no customer logos, testimonials or figures that
+   are not ours, so the example's row of brand logos has no counterpart. The `ESTIMATE` label and caption on every
+   generated picture (AGENTS.md rule 3). One `<h1>` per page, the CSP (no inline style blocks, nothing from another
+   origin), and every hook the scripts use.
+6. **The prospect pages follow by stylesheet alone.** D34 said their design stays as it is; that sentence lapses
+   for the styling, and D34's rules on content stand. The pages already built (v27) are not rebuilt: the gate fills
+   in the stylesheet of the day, so they and the login screen take the new look when the public site is deployed.
+   That is why `prospect.css` may not count on markup an older page lacks, why the hero photo of a prospect page is
+   a decorative CSS background (a curtain, no person: a model next to a prospect's name could read as theirs), and
+   why the build keeps shipping the Fraunces and Inter files those pages name in a preload.
+7. **Not done here.** New product screenshots and better 3D renders (work in the app and the engine); the engine's
+   renders are shown small, in a card, with their label.
+

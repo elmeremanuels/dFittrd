@@ -97,7 +97,7 @@ and `evidence.json`, and optionally `leak-allow.txt` and `leak-also.txt` (words 
 not show up in public, one per line). In a text, `*…*` marks the words set in the accent style; in the shared files
 `[name](https://…)` makes a link and `{name}` is a placeholder (an unknown one stops the build).
 
-A brand file says the reader's `currency` (EUR or AUD), `pricing` (`plans`, or `custom` for a shop above the largest
+A brand file says the reader's `currency` (EUR, AUD, GBP or USD), `pricing` (`plans`, or `custom` for a shop above the largest
 plan) and the starting values of the worked example (`roi`: revenue, return rate, margin; what size advice changes
 comes from `evidence.json`). Optional: `install` replaces the text of the first step for a shop on neither platform.
 An investor file has `market`, `team` and `ask` (`ask.useTitle` replaces "Use of funds" when the ask is not money);

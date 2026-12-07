@@ -40,7 +40,8 @@ export function roi(i: RoiInput): RoiResult {
  * Euros carry their sign; any other currency its code, so that a dollar sign is never read as the wrong dollar.
  */
 export function money(n: number, lang: string, currency: string): string {
-  const locale = lang === 'nl' ? 'nl-NL' : currency === 'AUD' ? 'en-AU' : 'en-IE';
+  const byCurrency: Record<string, string> = { AUD: 'en-AU', GBP: 'en-GB', USD: 'en-US' };
+  const locale = lang === 'nl' ? 'nl-NL' : (byCurrency[currency] ?? 'en-IE');
   return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: currency === 'EUR' ? 'symbol' : 'code', maximumFractionDigits: 0 }).format(Math.round(n));
 }
 

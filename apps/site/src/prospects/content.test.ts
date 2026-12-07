@@ -52,10 +52,12 @@ describe('problems', () => {
 
   it('wants to know the reader\'s currency and whether the plans fit the shop', () => {
     const c = brand();
-    c.currency = 'USD';
+    c.currency = 'JPY';
     c.pricing = 'free';
-    expect(check(c)).toEqual(['currency: must be one of EUR, AUD', 'pricing: must be "plans" or "custom"']);
+    expect(check(c)).toEqual(['currency: must be one of EUR, AUD, GBP, USD', 'pricing: must be "plans" or "custom"']);
     expect(check({ ...brand(), currency: 'AUD', pricing: 'custom' })).toEqual([]);
+    // A reader's currency may be any of the four the calculator formats (D33: EUR/AUD at first, GBP/USD added for UK/US shops).
+    for (const currency of ['EUR', 'AUD', 'GBP', 'USD'] as const) expect(check({ ...brand(), currency })).toEqual([]);
   });
 
   it('wants the calculator rates as fractions', () => {

@@ -358,8 +358,9 @@ gate, the passwords, the language switch and the design stay as they are.
 6. **Privacy text.** The founder asked for "no photo leaves your phone". That holds for size advice, not for the
    picture in the demo (D19: after a clear yes a cut-out of the face goes to the server). The pages say "for size
    advice, no photo leaves the phone" and name the demo as the one exception.
-7. **The calculator** is a worked example with the reader's own figures, in the reader's currency (EUR or AUD); the
-   plans are priced in the currency of the Shopify App Store.
+7. **The calculator** is a worked example with the reader's own figures, in the reader's currency (EUR, AUD, GBP or
+   USD — GBP and USD added 7 Dec 2026 for the UK and US shops on the prospect shortlist); the plans are priced in the
+   currency of the Shopify App Store.
 8. **Not built by this decision:** the plans in the product itself. The plugin still bills the single plan of D17.
 
 ## D35 — A per-shop picture cap, so the image provider can be switched on

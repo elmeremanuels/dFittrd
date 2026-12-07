@@ -67,7 +67,7 @@ export interface InvestorContent extends Common {
 
 export type ProspectContent = BrandContent | InvestorContent;
 
-export const CURRENCIES = ['EUR', 'AUD'] as const;
+export const CURRENCIES = ['EUR', 'AUD', 'GBP', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;

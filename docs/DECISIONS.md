@@ -572,3 +572,41 @@ like the current website". This is the WooCommerce one.
    value, so `STRIPE_SECRET`, `FASHN_API_KEY`, `XAI_API_KEY` and `CORS_ORIGINS` looked set in production.
    `write-env.sh` now drops comments of unquoted values (test in `deploy-guard.test.ts`); the server's `infra/.env`
    was rewritten with the same image and the api restarted.
+
+## D42 — The AI avatar ("See it on me") in the shop, per shop and off by default
+
+Founder, 8–9 Dec 2026 (northstar plan, phase A): the avatar flow that works on /status belongs in the fitting
+room the shops open, so the demo shops show a shopper in the garment, not only a size.
+
+1. **One avatar package for both places.** `packages/avatar` (shape checks, face scan, camera, the build loop:
+   three tries, keep only a picture that keeps the figure's shape, shrink an oversized head) is used by /status
+   (`apps/site`) and by the embed (`apps/web`). The prompts and the fal calls are in `@curtain/tryon-providers`
+   (`avatar/`), not in PHP any more.
+2. **Two api routes, both behind the shop's switch.** `POST /v1/renders/avatar` (drawn figure + head crop →
+   avatar) and `POST /v1/renders/wear` (avatar + the product's first photo → picture). A shop gets them only with
+   `settings.avatar = true` (operator switch, demo shops for now) and `AVATAR_RENDERS=1` on the server; a paused
+   shop never. The image cap, a per-device day limit (`AVATAR_CALLS_PER_DEVICE_DAY`, 90) and a server day budget
+   (`AVATAR_USD_PER_DAY`, 15) stop the bill; every call is in the privacy ledger (`hero_render`, inputs
+   `avatarFigure`/`headCrop` or `avatarPicture`, never a photo of the shopper's body).
+3. **What leaves the phone.** Only the drawn figure (from the measurements on the device) and a small head crop
+   after an explicit opt-in (`avatarOptIn`); the head crop is sent to fal with storage off (`x-fal-store-io: 0`)
+   and is not kept by us. The avatar stays on the device (memory, or localStorage when the shopper ticks
+   "remember"). Every picture carries the label "AI estimate · not a photo · not a guarantee of fit" burned in.
+4. **20 pictures per session** (D32), counted on the device.
+5. **Open:** the lawyer's text for the face-scan consent (D19, D20.4) before any real shop gets the switch.
+
+## D43 — The merchant admin is one screen; step 4 ticks only from a live product page
+
+Founder, 8 Dec 2026, after the first own Shopify install: "such a dashboard with settings is overwhelming", the
+list said "0 ready" after the sync was done, and the checklist said the block was on the product page while it
+was not.
+
+1. **One screen.** "What's left to do": at most three open steps, the next one marked, the rest under "All five
+   steps", and one line of numbers (products that give a size, sizes shown this month, plan). Products, size
+   charts, plan, settings and the privacy ledger are behind a "More" bar, one at a time.
+2. **The list follows the sync.** It looks again every 5 s while it is still changing (max 3 min), after a chart
+   is assigned, and when the merchant comes back to the tab.
+3. **Proof, not a promise.** `shops.button_seen_at` is written when a live product page loads the button
+   (`GET /v1/sdk/shop`, at most once an hour). The theme editor's preview sends `preview=1` and does not count.
+   "I have saved it" no longer ticks the step: it changes the text to "open any product page once". The theme
+   step opens the editor with the deep link (`addAppBlockId`), as before.

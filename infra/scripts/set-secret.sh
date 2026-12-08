@@ -14,7 +14,7 @@ if [ -z "$file" ] || [ -z "$key" ]; then
   exit 2
 fi
 case "$key" in
-  *[!A-Z0-9_]* | [0-9]*) echo "curtain-set-secret: KEY must be A-Z, 0-9 and _ (got '$key')" >&2; exit 2 ;;
+  *[!A-Z0-9_]* | [0-9]*) echo "curtain-set-secret: KEY must be A-Z, 0-9 and _ (got ${#key} characters, not shown in case a value was typed there)" >&2; exit 2 ;;
 esac
 if [ ! -f "$file" ]; then
   install -m 640 -o root -g deploy /dev/null "$file"

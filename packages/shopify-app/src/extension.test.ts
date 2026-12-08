@@ -103,8 +103,12 @@ describe('theme app extension', () => {
     expect(block).not.toContain('request.locale');
     expect(block).not.toContain('localization.');
     expect(block).toContain("document.querySelector('script[data-shop][data-curtain-sdk]')");
-    expect(block).toContain('app.metafields.curtain.public_key');
-    expect(block).toContain('app.metafields.curtain.api_url');
+    // Through `.value`: api_url / app_url are `url` metafields, and the metafield object itself
+    // reached the SDK as data-api="[object Object]" on the first real store (aalter-studio, 8 Dec).
+    expect(block).toContain('assign pk_shop_key = app.metafields.curtain.public_key.value');
+    expect(block).toContain('assign pk_api_url = app.metafields.curtain.api_url.value');
+    expect(block).toContain('assign pk_app_url = app.metafields.curtain.app_url.value');
+    expect(block).not.toMatch(/app\.metafields\.curtain\.(public_key|api_url|app_url)\s*$/m);
     expect(block).toContain('{{ block.shopify_attributes }}');
     expect(block).toContain('request.design_mode');
   });

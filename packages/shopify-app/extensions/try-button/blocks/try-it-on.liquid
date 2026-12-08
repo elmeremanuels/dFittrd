@@ -12,7 +12,8 @@
   chooses a size, the SDK selects the variant whose option is named data-size-option (default "Size").
 
   The public shop key (pk_live_…) and the API origin come from app-data metafields the api writes
-  on install (app.metafields.curtain.public_key / api_url). The block settings can override them
+  on install (app.metafields.curtain.public_key / api_url). Read through `.value`: api_url and app_url are
+  `url` metafields, and the metafield itself prints as an object ("[object Object]" in data-api). The block settings can override them
   for dev stores. The secret key (sk_…) must never appear here.
 
   The size peek (packages/sdk/README.md "Size peek"): a small iframe on our app origin next to the
@@ -24,11 +25,11 @@
 {%- liquid
   assign pk_shop_key = block.settings.shop_key | strip
   if pk_shop_key == blank
-    assign pk_shop_key = app.metafields.curtain.public_key
+    assign pk_shop_key = app.metafields.curtain.public_key.value
   endif
   assign pk_api_url = block.settings.api_url | strip
   if pk_api_url == blank
-    assign pk_api_url = app.metafields.curtain.api_url
+    assign pk_api_url = app.metafields.curtain.api_url.value
   endif
   assign pk_label = block.settings.label | strip
   if pk_label == blank
@@ -46,7 +47,7 @@
   if block.settings.show_size == false or pk_mode == 'app'
     assign pk_peek = 'off'
   endif
-  assign pk_app_url = app.metafields.curtain.app_url
+  assign pk_app_url = app.metafields.curtain.app_url.value
   if pk_app_url == blank and pk_api_url contains '//api.'
     assign pk_app_url = pk_api_url | replace_first: '//api.', '//app.'
   endif

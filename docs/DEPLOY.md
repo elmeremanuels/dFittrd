@@ -36,6 +36,47 @@ Ubuntu 24.04 (rehearsed end to end) or Debian 12. For the Australian pilot shop 
 shoppers (Hetzner has no AU region; Vultr, DigitalOcean, Linode and AWS Lightsail do). The api never
 runs models, so no GPU.
 
+#### A server shared with other sites (D40)
+
+Since 8 Dec 2026 Curtain runs on the founder's main VPS (Hostinger KVM 2, Düsseldorf, `179.67.237.35`), next to
+other apps that nginx serves. nginx then owns ports 80 and 443, and Caddy listens on loopback only:
+
+```
+:443  nginx stream (ssl_preread, routes by TLS name, adds a PROXY protocol header)
+        api.<domain>, app.<domain> ──► 127.0.0.1:9443 → Caddy :443 (its own Let's Encrypt certificates)
+        every other name           ──► 127.0.0.1:8443 → nginx's own https sites (`listen … ssl proxy_protocol`)
+:80   nginx http
+        api.<domain>, app.<domain> ──► 127.0.0.1:9080 → Caddy :80 (ACME http-01, redirect to https)
+```
+
+TLS for Curtain's hosts is not decrypted by nginx: Caddy keeps its certificates, headers and the whole Caddyfile.
+The PROXY header carries the shopper's address, so the api's per-IP rate limits keep working. What differs from
+Curtain's own server lives only on the server and survives every deploy (the deploy syncs only the base files):
+
+- `/opt/curtain/infra/docker-compose.override.yml`: Caddy's ports become `127.0.0.1:9080` and `127.0.0.1:9443`
+  (`!override`, so 80/443 are not published), and `edge.d/` is mounted at `/etc/caddy/edge.d`;
+- `/opt/curtain/infra/edge.d/proxy-protocol.caddy`: the `proxy_protocol` listener wrapper on `:443`, pulled in by
+  the `import /etc/caddy/edge.d/*.caddy` line of `infra/Caddyfile` (on Curtain's own server that glob matches no
+  file and the line does nothing);
+- nginx: `/etc/nginx/stream.d/edge.conf`, `/etc/nginx/conf.d/edge-default.conf` and the site `curtain-http`.
+
+Set it up once, after the bootstrap (step 4), as root on the server with a copy of `infra/shared-edge/`:
+
+```sh
+sudo infra/shared-edge/install.sh --domain curtain.fit
+```
+
+Differences from the standard setup: no HTTP/3 (nginx cannot route QUIC by name; browsers use HTTP/2), and no
+automatic 04:30 reboot (`/etc/apt/apt.conf.d/52curtain-unattended` has `Automatic-Reboot "false"`: other apps run
+here too, so a kernel update waits for a reboot by hand). The marketing site on `<domain>` and `www` stays on
+Hostinger web hosting (the prospect gate in `infra/hostinger/`); only `api` and `app` point at the VPS. Caddy still
+asks for certificates for `<domain>` and `www` and fails while those names point elsewhere; that only logs.
+
+Another https site on this server listens on `127.0.0.1:8443 ssl proxy_protocol` with `http2 on;`, never on `443`
+(`certbot --nginx` would add `listen 443 ssl`; use `certbot certonly --nginx` and write the listen line by hand).
+Checked on 8 Dec 2026 with a throwaway Caddy behind the router: the client's own address arrived, an unknown
+name had its handshake refused, port 80 of `api` answered Caddy's 308 to https.
+
 ### 2. DNS records
 
 Point four names at the server, at your DNS provider. For `curtain.fit` that is Hostinger, which stays

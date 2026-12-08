@@ -3,6 +3,11 @@
 # api.<domain> = reverse proxy to the api container. Automatic Let's Encrypt via Caddy.
 {
 	email {$ACME_EMAIL}
+	# Server-only global options (D40). On a VPS shared with other sites, nginx owns ports 80/443 and passes
+	# api.<domain> and app.<domain> through by TLS name, with the PROXY protocol; the file that turns that on is
+	# infra/shared-edge/edge.d/proxy-protocol.caddy, mounted here by the server's docker-compose.override.yml.
+	# On Curtain's own server nothing is mounted: the glob matches no file and this line does nothing.
+	import /etc/caddy/edge.d/*.caddy
 }
 
 (base_headers) {

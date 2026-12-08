@@ -519,3 +519,23 @@ expire, one-off packs, in 3 tiers".
 5. **The packs run on a thin margin on purpose.** A shown picture costs us about USD 0.15 today
    (`docs/reports/claude/render-cost-plan.md`); the largest pack is priced near that and earns its margin once the
    cheaper route is live. Prices may go up or down later, for new packs only.
+
+## D40 — Curtain on the founder's main VPS, behind nginx
+
+Founder, 8 Dec 2026: Black Friday made a new Hostinger KVM 2 (2 vCPU, 8 GB, 100 GB NVMe, Düsseldorf) about a third of
+the price of the current one; "KVM 2 is ordered, set it up". The new server takes Curtain first and then the founder's
+other apps (moved off the old VPS before 30 Dec), so Curtain no longer has a server of its own (D9 assumed one).
+
+1. **nginx is the edge, Caddy stays whole.** nginx owns 80/443 for every app on the server. For `api.<domain>` and
+   `app.<domain>` it does not decrypt: its stream module routes TLS by name to Caddy on `127.0.0.1:9443`, so the
+   Caddyfile, its certificates, headers, CSP and tests stay exactly as they are. Port 80 of those names goes to Caddy
+   on `127.0.0.1:9080` (ACME http-01, redirect).
+2. **The shopper's address survives the extra hop.** nginx adds a PROXY protocol header; Caddy reads it
+   (`proxy_protocol` listener wrapper, from private addresses only, others rejected) and passes it on as before, so the
+   api's per-IP rate limits (device mint, SDK without a shop) do not collapse into one shared bucket.
+3. **Everything server-specific stays on the server.** A compose override (Caddy on loopback, the `edge.d/` mount) and
+   one Caddy file in `edge.d/` are installed by `infra/shared-edge/install.sh`; the repo only gains the line
+   `import /etc/caddy/edge.d/*.caddy`, which matches nothing on Curtain's own server. A future move back to a server of
+   its own needs no code change: leave the override out.
+4. **The marketing site stays on Hostinger web hosting**, behind its prospect gate; only `api` and `app` point at the
+   VPS. No HTTP/3 and no automatic reboots on the shared server (`docs/DEPLOY.md`, "A server shared with other sites").

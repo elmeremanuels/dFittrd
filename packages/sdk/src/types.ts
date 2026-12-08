@@ -68,6 +68,11 @@ export interface CurtainConfig {
    * never reads it). Standalone modes only.
    */
   peek?: boolean;
+  /**
+   * The page is a theme editor preview (`data-preview`, Shopify design mode): the shop-status question says
+   * so, and the api does not count it as the button being live on the shop.
+   */
+  preview?: boolean;
   /** Fitting-room origin for the peek (`data-app`, e.g. `https://app.curtain.fit`). Without it there is no peek. */
   app?: string;
   /** Skip the built-in button styling (same as `data-curtain-unstyled`). */

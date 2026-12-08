@@ -12,8 +12,10 @@
  *   4. Turn the button on   the "Try it on" button is on the product page
  *   5. Check it on your phone  a size was shown on a product page
  *
- * Every step ticks itself from facts the api already has (products, try sessions, fit sessions); steps 4
- * and 5 can also be ticked by hand, because the api cannot look inside a theme. No fact here is about a
+ * Every step ticks itself from facts the api already has (products, try sessions, fit sessions, and the last
+ * time a live product page loaded the button). Step 4 is never ticked on the merchant's word alone (feedback
+ * 8 Dec: the list said the block was on the page while it was not): "I have saved it" only changes the text
+ * to "waiting for the first product page"; step 5 can still be ticked by hand. No fact here is about a
  * shopper: counts of the shop's own sessions only (rule 4).
  */
 import type { GarmentTape } from './garmentTape';
@@ -37,9 +39,11 @@ export interface SetupFacts {
   productsMeasured: number;
   /** "Try it on" was opened on a product page in the last 30 days (by anyone: the button is live). */
   buttonOpened: boolean;
+  /** A live product page (not a theme editor preview) loaded the button in the last 30 days. */
+  buttonSeen?: boolean;
   /** Sizes shown to shoppers in the last 30 days. */
   fitSessions: number;
-  /** The merchant said the button is on (Shopify: saved the theme block). */
+  /** The merchant said they saved the theme block. Not proof on its own: only changes the step's text. */
   buttonConfirmed: boolean;
   /** The merchant said they checked it on their phone. */
   phoneConfirmed: boolean;
@@ -107,10 +111,12 @@ export const MERCHANT_SETUP_TEXT = Object.freeze({
     button: {
       title: 'Turn the button on',
       todo: {
-        shopify: 'Open your theme editor: the “Try it on” block is already placed on your product page. Drag it under the size picker if you like, then press Save.',
+        shopify: 'Open your theme editor: it opens on your product page with the “Try it on” block added. Drag it under the size picker if you like, then press Save. This step ticks itself as soon as a product page in your store shows the button.',
         woocommerce: 'In WordPress, go to WooCommerce → Curtain, tick “Show button” and save. The button then appears on your product pages by itself.',
       },
       done: 'The “Try it on” button is on your product pages.',
+      /** Saved by hand, not seen on a live product page yet. */
+      waiting: 'Saved? Then open any product page of your store once; this step ticks itself when the button shows there. Still nothing after that: check the block is in the product template of your live theme (not a copy) and press Save again.',
       action: { shopify: 'Open the theme editor', woocommerce: 'Open the Curtain settings' },
       confirm: 'I have saved it',
       minutes: 2,
@@ -139,7 +145,7 @@ export function merchantSetupSteps(f: SetupFacts, platform: SetupPlatform): Setu
   const t = MERCHANT_SETUP_TEXT.steps;
   const chartDone = f.productsWithChart > 0;
   const measureDone = f.productsMeasured > 0;
-  const buttonDone = f.buttonConfirmed || f.buttonOpened || f.fitSessions > 0;
+  const buttonDone = !!f.buttonSeen || f.buttonOpened || f.fitSessions > 0;
   const phoneDone = f.phoneConfirmed || f.fitSessions > 0;
   const steps: SetupStep[] = [
     {
@@ -177,9 +183,9 @@ export function merchantSetupSteps(f: SetupFacts, platform: SetupPlatform): Setu
       number: 4,
       title: t.button.title,
       done: buttonDone,
-      detail: buttonDone ? t.button.done : t.button.todo[platform],
+      detail: buttonDone ? t.button.done : f.buttonConfirmed ? t.button.waiting : t.button.todo[platform],
       action: { label: t.button.action[platform], target: 'theme' },
-      confirmLabel: buttonDone ? null : t.button.confirm,
+      confirmLabel: buttonDone || f.buttonConfirmed ? null : t.button.confirm,
       minutes: t.button.minutes,
     },
     {

@@ -278,11 +278,13 @@ describe('Shopify size chart builder routes', () => {
     expect(after.json().next).toBe('measure');
     expect(after.json().state.templateId).toBe('au-womens-body');
 
-    // "I have saved it" on the theme block ticks step 4 (the api cannot look inside the theme).
+    // "I have saved it" alone never ticks step 4 (feedback 8 Dec): it says to open a product page; the
+    // button loading on a live product page (GET /v1/sdk/shop) does.
     stored = JSON.stringify({ templateId: 'au-womens-body', themeBlockConfirmed: true, tested: false });
-    const ticked = await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });
-    expect(ticked.json().steps.find((s: { key: string }) => s.key === 'button').done).toBe(true);
-    expect(ticked.json().doneCount).toBe(3);
+    const saved = await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });
+    const step = saved.json().steps.find((s: { key: string }) => s.key === 'button');
+    expect(step.done).toBe(false);
+    expect(step.detail).toMatch(/open any product page/);
 
     const bad = await t.app.inject({ method: 'PUT', url: '/shopify/charts/onboarding', headers: await auth(), payload: { templateId: 'nope' } });
     expect(bad.statusCode).toBe(400);

@@ -50,7 +50,7 @@ function harness() {
     if (p === '/v1/merchant/usage') return respond(route, 200, { from: '', to: '', days: [], totals: { fitSessions: 0, heroRenders: 0, costUsd: 0 }, plan: { name: 'curtain', priceUsdPerMonth: 8.99, periodStart: '2026-11-01', periodEnd: '2026-11-30', sessionsUsedThisPeriod: 0, paused: false } });
     if (p === '/v1/merchant/ledger') return respond(route, 200, { entries: [], nextCursor: null });
     if (p === '/v1/merchant/charts/templates') return respond(route, 200, schema.chartTemplatesDto());
-    if (p === '/shopify/charts/onboarding') return respond(route, 200, { steps: [], next: null, headline: '', doneCount: 0, total: 5, state: { templateId: null, themeBlockConfirmed: false, tested: false } });
+    if (p === '/shopify/charts/onboarding') return respond(route, 200, { ...schema.merchantSetupSteps({ connected: true, productsTotal: 3, productsWithChart: 3, productsMeasured: 0, buttonOpened: false, fitSessions: 0, buttonConfirmed: false, phoneConfirmed: false }, 'shopify'), platform: 'shopify', measureProduct: { externalId: '303', name: 'Jersey maxi skirt' }, phoneCheck: null, state: { templateId: null, themeBlockConfirmed: false, tested: false } });
     if (p === '/v1/merchant/console-link' && req.method() === 'POST') {
       links.push(req.headers().authorization ?? '');
       return respond(route, 200, { url: CONSOLE_LINK, expiresAt: '2026-11-20T10:10:00.000Z' });
@@ -78,7 +78,7 @@ const T = schema.SHOP_SETTINGS_TEXT;
 const N = schema.PRODUCT_NOTICE_TEXT;
 const C = schema.CONSOLE_LINK_TEXT;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
 for (const vp of [
   { name: 'phone', width: 390, height: 844 },
   { name: 'desktop', width: 1280, height: 900 },
@@ -91,6 +91,11 @@ for (const vp of [
   await page.route(`${API}/**`, h.api);
   await page.route('https://admin.test/**', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.goto(`https://admin.test/shopify/admin?shop=${SHOP}`);
+  await page.locator('#todo-summary').waitFor();
+  await page.waitForFunction(() => /products give a size/.test(document.querySelector('#todo-summary').textContent));
+  await page.screenshot({ path: join(out, `shopify-${vp.name}-home.png`), fullPage: true });
+  // The checks below need Settings and Products on screen together; the page shows one "More" view at a time.
+  await page.evaluate(() => document.querySelectorAll('[data-view]:not(#product-panel)').forEach((n) => n.classList.remove('hidden')));
   await page.locator('#settings-policy-let-through').waitFor();
   await page.locator('[data-notices="302"]').waitFor();
   const shot = (sel, name) => page.locator(sel).screenshot({ path: join(out, `shopify-${vp.name}-${name}.png`) });

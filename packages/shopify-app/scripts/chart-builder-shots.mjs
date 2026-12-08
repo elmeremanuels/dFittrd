@@ -74,7 +74,7 @@ async function fill(page, size, point, value) {
   await page.locator(`#chart-body input[aria-label^="Size ${size} "][aria-label*=" ${point} in"]`).dispatchEvent('change');
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
 for (const vp of [
   { name: 'phone', width: 390, height: 844 },
   { name: 'desktop', width: 1280, height: 900 },

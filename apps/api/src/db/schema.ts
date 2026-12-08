@@ -157,6 +157,13 @@ export const shops = pgTable(
     connectState: text('connect_state').$type<'pending' | 'paid' | 'manual' | 'complete'>(),
     installedAt: ts('installed_at').notNull().defaultNow(),
     uninstalledAt: ts('uninstalled_at'),
+    /**
+     * The last time a live product page loaded the "Try it on" button (GET /v1/sdk/shop from the storefront, not
+     * from the theme editor's preview). Ticks the setup step "Turn the button on" by itself: proof the block is
+     * really on a published product page, instead of the merchant's word for it (feedback 8 Dec). Throttled to
+     * one write an hour.
+     */
+    buttonSeenAt: ts('button_seen_at'),
     purgeAfter: ts('purge_after'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

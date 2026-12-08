@@ -86,6 +86,8 @@
         s.setAttribute('data-peek', {{ pk_peek | json }});
         {%- if pk_app_url != blank %}s.setAttribute('data-app', {{ pk_app_url | json }});{% endif %}
         {%- if block.settings.unstyled %}s.setAttribute('data-curtain-unstyled', '');{% endif %}
+        {%- comment %} The theme editor: an unsaved block is not proof the button is live (setup step 4). {% endcomment %}
+        {%- if request.design_mode %}s.setAttribute('data-preview', '');{% endif %}
         document.head.appendChild(s);
       })();
     </script>

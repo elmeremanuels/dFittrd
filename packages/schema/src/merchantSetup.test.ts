@@ -12,8 +12,8 @@ describe('merchantSetupSteps', () => {
       [{}, 'chart'],
       [{ productsTotal: 12, productsWithChart: 4 }, 'measure'],
       [{ productsTotal: 12, productsWithChart: 4, productsMeasured: 1 }, 'button'],
-      [{ productsTotal: 12, productsWithChart: 4, productsMeasured: 1, buttonConfirmed: true }, 'phone'],
-      [{ productsTotal: 12, productsWithChart: 4, productsMeasured: 1, buttonConfirmed: true, phoneConfirmed: true }, null],
+      [{ productsTotal: 12, productsWithChart: 4, productsMeasured: 1, buttonSeen: true }, 'phone'],
+      [{ productsTotal: 12, productsWithChart: 4, productsMeasured: 1, buttonSeen: true, phoneConfirmed: true }, null],
     ];
     for (const [facts, next] of order) expect(merchantSetupSteps({ ...base, ...facts }, 'shopify').next).toBe(next);
     const r = merchantSetupSteps(base, 'shopify');
@@ -54,6 +54,15 @@ describe('merchantSetupSteps', () => {
     expect(phone({}, 'woocommerce').detail).toBe(MERCHANT_SETUP_TEXT.steps.phone.todo.woocommerce);
     expect(phone({ phoneConfirmed: true }, 'shopify').detail).not.toContain(note);
     expect(phone({ fitSessions: 2 }, 'shopify').detail).not.toContain('password');
+  });
+
+  it('"I have saved it" never ticks the button step: only a live product page does (feedback 8 Dec)', () => {
+    const saved = merchantSetupSteps({ ...base, buttonConfirmed: true }, 'shopify').steps.find((s) => s.key === 'button')!;
+    expect(saved.done).toBe(false);
+    expect(saved.detail).toBe(MERCHANT_SETUP_TEXT.steps.button.waiting);
+    expect(saved.confirmLabel).toBeNull();
+    expect(merchantSetupSteps({ ...base, buttonSeen: true }, 'shopify').steps.find((s) => s.key === 'button')!.done).toBe(true);
+    expect(merchantSetupSteps(base, 'shopify').steps.find((s) => s.key === 'button')!.detail).not.toMatch(/already placed/);
   });
 
   it('only steps 4 and 5 can be ticked by hand, and only while not done', () => {

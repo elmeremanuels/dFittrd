@@ -173,6 +173,15 @@
     ul.notices li + li { margin-top: 4px; }
     ul.notices li.held { color: var(--p-critical-fg); }
     ul.notices li.left-out { color: var(--p-warning-fg); }
+    nav.more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; }
+    nav.more > b { font-size: 13px; margin-right: 4px; }
+    nav.more .btn[aria-pressed="true"] { background: var(--p-text, #303030); border-color: var(--p-text, #303030); color: #fff; }
+    #todo-summary { margin: 10px 0 0; }
+    details.all-steps { margin-top: 10px; }
+    details.all-steps summary { cursor: pointer; font-size: 12px; color: var(--p-text-subdued); }
+    ol.steps-compact { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+    ol.steps-compact li { padding: 3px 0; }
+    ol.steps-compact .ok { color: var(--p-success-fg); font-weight: 650; display: inline-block; width: 18px; }
     @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .switch, .switch::before { transition: none; } }
   </style>
 </head>
@@ -186,10 +195,11 @@
     <div id="banner" class="banner" role="status" aria-live="polite"></div>
 
     <section class="card" id="setup" aria-labelledby="h-onboarding">
-      <div class="setup-head"><h2 id="h-onboarding">Get set up</h2><b id="setup-progress" role="status" aria-live="polite">Checking…</b></div>
+      <div class="setup-head"><h2 id="h-onboarding">What’s left to do</h2><b id="setup-progress" role="status" aria-live="polite">Checking…</b></div>
       <div class="meter setup-meter" aria-hidden="true"><i id="setup-meter" style="width:0%"></i></div>
-      <p class="subdued" id="setup-intro" style="margin:4px 0 0">Five short steps to the “Try it on” button with a good size on your product pages. Each one ticks itself when it is done.</p>
+      <p class="subdued" id="setup-intro" style="margin:4px 0 0">At most three things, the next one first. Each one ticks itself when it is done.</p>
       <ol class="setup" id="setup-list"><li><span class="num"></span><div class="skeleton"></div></li></ol>
+      <details class="all-steps" id="setup-all"><summary id="setup-all-h">All five steps</summary><ol class="steps-compact" id="setup-all-list"></ol></details>
       <div id="phone-panel" class="phone hidden" role="region" aria-labelledby="phone-name">
         <img id="phone-qr" alt="" width="160" height="160" />
         <div>
@@ -198,13 +208,23 @@
           <a class="btn" id="phone-link" target="_blank" rel="noopener">Open the product page ↗</a>
         </div>
       </div>
-      <p class="subdued" id="txt-data" style="margin:10px 0 0"></p>
+      <p id="todo-summary"></p>
+      <p class="subdued" id="txt-data" style="margin:6px 0 0"></p>
       <div class="privacy">
         <b>Your shoppers’ privacy.</b> Shoppers’ photos and measurements never leave their phone. You see totals only (and only once enough shoppers are in them), never a measurement, a photo or who it was.
       </div>
     </section>
 
-    <div style="margin-top:16px">
+    <nav class="more" id="more-nav" aria-label="More">
+      <b>More</b>
+      <button class="btn" type="button" data-show="products" aria-pressed="false">Products</button>
+      <button class="btn" type="button" data-show="charts" aria-pressed="false">Size charts</button>
+      <button class="btn" type="button" data-show="plan" aria-pressed="false">Plan</button>
+      <button class="btn" type="button" data-show="settings" aria-pressed="false" id="more-settings"></button>
+      <button class="btn" type="button" data-show="privacy" aria-pressed="false">Privacy</button>
+    </nav>
+
+    <div style="margin-top:16px" class="hidden" data-view="plan">
       <section class="card" aria-labelledby="h-usage">
         <h2 id="h-usage">Your plan</h2>
         <div class="stats">
@@ -221,7 +241,7 @@
       </section>
     </div>
 
-    <section class="card steps" id="charts" aria-labelledby="h-charts" style="margin-top:16px">
+    <section class="card steps hidden" id="charts" data-view="charts" aria-labelledby="h-charts" style="margin-top:16px">
       <h2 id="h-charts">Size charts</h2>
       <p class="subdued" style="margin:0">Shoppers get their size from your chart. Pick a standard body chart for your region, or enter the measurements of the finished garment per size. Products keep the chart in their own metafields (Metafields → Curtain).</p>
 
@@ -280,7 +300,7 @@
       <div id="assign-status" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="card hidden" id="product-panel" aria-labelledby="h-product" style="margin-top:16px">
+    <section class="card hidden" id="product-panel" data-view="products" aria-labelledby="h-product" style="margin-top:16px">
       <div class="page-header" style="margin-bottom:8px">
         <h2 id="h-product" tabindex="-1" style="margin:0">Product</h2>
         <span class="row"><a class="btn" id="lnk-preview" target="_blank" rel="noopener">Try it on (preview) ↗</a><a class="btn" id="lnk-admin" target="_top" rel="noopener">Edit in Shopify</a><button class="btn" type="button" id="btn-close-product">Close</button></span>
@@ -382,7 +402,7 @@
       </div>
     </section>
 
-    <section class="card" id="products" aria-labelledby="h-products" style="margin-top:16px">
+    <section class="card hidden" id="products" data-view="products" aria-labelledby="h-products" style="margin-top:16px">
       <h2 id="h-products">Products <span class="subdued" id="products-counts"></span></h2>
       <div class="filters" role="group" aria-label="Filter by status">
         <button class="btn active" type="button" data-filter="all">All</button>
@@ -399,7 +419,7 @@
       <p class="subdued" style="margin:8px 0 0">Button not showing on a product page? <a id="lnk-theme" target="_top" rel="noopener">Open the theme editor</a>, check the “Try it on” block is on your product template, and press Save.</p>
     </section>
 
-    <section class="card" id="settings" aria-labelledby="h-settings" style="margin-top:16px">
+    <section class="card hidden" id="settings" data-view="settings" aria-labelledby="h-settings" style="margin-top:16px">
       <h2 id="h-settings" tabindex="-1"></h2>
       <p class="subdued" id="settings-intro" style="margin:0 0 4px"></p>
       <p id="settings-status" role="status" aria-live="polite"></p>
@@ -423,7 +443,7 @@
       <p id="console-link-status" role="status" aria-live="polite" style="margin:8px 0 0"></p>
     </section>
 
-    <section class="card" aria-labelledby="h-ledger" style="margin-top:16px">
+    <section class="card hidden" data-view="privacy" aria-labelledby="h-ledger" style="margin-top:16px">
       <h2 id="h-ledger">Privacy ledger</h2>
       <p class="subdued" style="margin:0 0 8px">A record of every picture Curtain asked an AI service to make for your shoppers (only when a shopper asks for one; not part of the size advice). It never includes a shopper’s photo: only a drawn figure and your product photo. The pictures are deleted within 24 hours.</p>
       <div style="overflow:auto">
@@ -521,6 +541,7 @@
         var to = new Date(); var from = new Date(to.getTime() - 29 * 86400000);
         var u = await api('GET', '/v1/merchant/usage?from=' + day(from) + '&to=' + day(to));
         state.usage = u;
+        renderSummary();
         var plan = u.plan;
         var price = plan.chargeCurrency && plan.chargeCurrency !== 'USD' && typeof plan.chargePrice === 'number' ? plan.chargePrice.toFixed(2) + ' ' + plan.chargeCurrency + ' a month' : 'US$' + (plan.priceUsdPerMonth || 8.99).toFixed(2) + ' a month';
         // B2: a shop moved from a retired plan still pays that plan's old price until it approves Curtain.
@@ -552,7 +573,7 @@
         if (plan.paused) banner('warning', cfg.plan.pausedBanner.shopifyBilling);
       }
 
-      var importPoll = { timer: null, until: 0 };
+      var importPoll = { timer: null, until: 0, sig: '' };
       async function loadProducts() {
         var r = await api('GET', '/v1/merchant/products?limit=200');
         state.products = r;
@@ -561,12 +582,37 @@
         text('txt-data', !r.items.length ? '' : notReady === 0 ? 'Every product gives shoppers a size.' : notReady + (notReady === 1 ? ' product needs' : ' products need') + ' a size chart before shoppers can get a size. The list below says what to do for each.');
         text('products-note', r.nextCursor ? 'Showing the first 200 products.' : '');
         renderProducts();
-        // Right after install the catalogue is still coming in: look again every 5 seconds for 2 minutes.
+        renderSummary();
+        // While the catalogue is still coming in (right after install, or after a chart was assigned), look
+        // again every 5 seconds until the list stops changing, for at most 3 minutes (feedback 8 Dec: the
+        // list said "0 ready" after the sync was done).
         clearTimeout(importPoll.timer);
-        if (!r.items.length) {
-          if (!importPoll.until) importPoll.until = Date.now() + 120000;
-          if (Date.now() < importPoll.until) importPoll.timer = setTimeout(function () { loadProducts().then(loadOnboarding).catch(function () {}); }, 5000);
+        var sig = r.items.length + '/' + ready + '/' + notReady;
+        if (!importPoll.until) importPoll.until = Date.now() + 180000;
+        var changing = !r.items.length || sig !== importPoll.sig;
+        importPoll.sig = sig;
+        if (changing && Date.now() < importPoll.until) importPoll.timer = setTimeout(function () { loadProducts().then(loadOnboarding).catch(function () {}); }, 5000);
+      }
+      /** Look again: a new run of the 5-second check, e.g. after a chart was assigned or the merchant came back. */
+      function refreshSoon() { importPoll.until = Date.now() + 60000; importPoll.sig = ''; loadProducts().then(loadOnboarding).catch(function () {}); }
+      // Back from the theme editor or a product page in another tab: the steps may have ticked meanwhile.
+      var lastFocusRefresh = 0;
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden || Date.now() - lastFocusRefresh < 10000 || state.products === null) return;
+        lastFocusRefresh = Date.now();
+        refreshSoon();
+        loadUsage().then(renderSummary).catch(function () {});
+      });
+      /** One line under the to-do list: how far the shop is, in plain numbers. */
+      function renderSummary() {
+        var p = state.products, u = state.usage, parts = [];
+        if (p) parts.push(p.items.length ? p.counts.active + ' of ' + (p.counts.active + p.counts.incomplete) + ' products give a size' : 'Your products are coming in from Shopify…');
+        if (u) {
+          parts.push(u.plan.sessionsUsedThisPeriod + (u.plan.sessionsUsedThisPeriod === 1 ? ' size' : ' sizes') + ' shown this month');
+          if (u.plan.name === 'free' && cfg.billing !== 'arranged') parts.push('no plan yet (More → Plan)');
+          else if (u.plan.paused) parts.push('paused: the button is hidden (More → Plan)');
         }
+        text('todo-summary', parts.join(' · '));
       }
 
       function gidOf(id) { return 'gid://shopify/Product/' + String(id).replace(/[^0-9]/g, ''); }
@@ -579,7 +625,7 @@
           if (n.key === 'chart') {
             // Pre-pick this product in "Assign to products" and take the merchant there.
             sel.products = [{ id: gidOf(p.externalId), title: p.name }]; text('sel-products', p.name); setRadio('sel-kind', 'products');
-            var h = $('assign'); if (h.scrollIntoView) h.scrollIntoView({ block: 'start' });
+            goTo('assign');
             return;
           }
           openProduct(p.externalId, p.name, n.key === 'measure');
@@ -615,7 +661,7 @@
       function goToSettings(ev) {
         if (ev) ev.preventDefault();
         var h = $('h-settings');
-        if (h.scrollIntoView) h.scrollIntoView({ block: 'start' });
+        goTo('h-settings');
         h.focus();
       }
       /** The list under a product's name, or null when there is nothing to say. */
@@ -738,6 +784,7 @@
       }
       (function buildSettings() {
         text('h-settings', ST.title);
+        text('more-settings', ST.title);
         text('settings-intro', ST.introSavedAtOnce);
         text('settings-incomplete-h', ST.incomplete.title);
         text('settings-incomplete-intro', ST.incomplete.intro);
@@ -853,7 +900,30 @@
 
       // ---- first-run checklist: five steps from the api (@curtain/schema merchantSetup.ts) ------------
       var setup = null;
-      function goTo(id) { var h = $(id); if (h && h.scrollIntoView) h.scrollIntoView({ block: 'start' }); }
+      // ---- one screen (feedback 8 Dec): the to-do card, everything else behind "More" ------------------
+      var view = null;
+      function showView(v) {
+        view = v;
+        document.querySelectorAll('[data-view]').forEach(function (n) {
+          // The product panel only shows with a product open.
+          var on = n.getAttribute('data-view') === v && (n.id !== 'product-panel' || !!current);
+          n.classList.toggle('hidden', !on);
+        });
+        document.querySelectorAll('#more-nav [data-show]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-show') === v)); });
+      }
+      document.querySelectorAll('#more-nav [data-show]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var v = b.getAttribute('data-show');
+          showView(view === v ? null : v);
+          var first = view && document.querySelector('[data-view="' + view + '"]:not(.hidden)');
+          if (first && first.scrollIntoView) first.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      });
+      function goTo(id) {
+        var h = $(id); if (!h) return;
+        var box = h.closest('[data-view]'); if (box) showView(box.getAttribute('data-view'));
+        if (h.scrollIntoView) h.scrollIntoView({ block: 'start' });
+      }
       function stepAction(st) {
         if (!st.action || st.done) return null;
         var primary = setup && st.key === setup.next;
@@ -883,7 +953,16 @@
         text('setup-progress', r.headline);
         $('setup-meter').style.width = Math.round(100 * r.doneCount / r.total) + '%';
         var list = $('setup-list'); list.textContent = '';
+        var open = r.steps.filter(function (st) { return !st.done; });
+        var all = $('setup-all-list'); all.textContent = '';
         r.steps.forEach(function (st) {
+          all.appendChild(el('li', null, [el('span', { class: 'ok', 'aria-hidden': 'true', text: st.done ? '✓' : String(st.number) }), st.title, el('span', { class: 'sr', text: st.done ? ' (done)' : ' (to do)' })]));
+        });
+        $('setup-all').classList.toggle('hidden', !open.length);
+        if (!open.length) {
+          list.appendChild(el('li', null, [el('span', { class: 'num done', 'aria-hidden': 'true', text: '✓' }), el('div', null, [el('b', { text: 'Nothing left to do.' }), el('div', { class: 'subdued', text: 'Shoppers can find their size on your product pages. New products show up under More → Products by themselves.' })])]));
+        }
+        open.slice(0, 3).forEach(function (st) {
           var acts = [];
           var a = stepAction(st); if (a) acts.push(a);
           if (st.confirmLabel) {
@@ -1063,7 +1142,7 @@
           note('assign-status', total.failed.length ? 'warning' : 'success', lines);
           note('chart-check', 'warning', warnings);
           if (total.written > 0 && charts.tpl) saveOnboarding({ templateId: charts.tpl.id });
-          setTimeout(function () { loadProducts().catch(function () {}); loadOnboarding().catch(function () {}); }, 2500);
+          setTimeout(refreshSoon, 2500);
         } catch (err) {
           var details = err.details && err.details.errors ? err.details.errors : [err.message];
           // A chart the api refuses before writing anything: its plain-English reasons go next to the chart.
@@ -1076,7 +1155,7 @@
       var current = null;
       async function openProduct(id, name, toTape) {
         current = { id: id, name: name };
-        $('product-panel').classList.remove('hidden');
+        showView('products');
         text('h-product', name);
         $('product-checklist').textContent = ''; $('import-result').textContent = '';
         $('product-checklist').appendChild(el('li', null, [el('span'), el('div', { class: 'skeleton' }), el('span')]));
@@ -1455,7 +1534,7 @@
           showTapeIssues(r);
           text('tape-status', r.written.length ? TT.text.saved : (r.measured.length ? TT.text.saved : TT.text.nothingToSave));
           renderTapeRows();
-          setTimeout(function () { loadProducts().catch(function () {}); loadOnboarding().catch(function () {}); }, 2500);
+          setTimeout(refreshSoon, 2500);
         } catch (err) {
           text('tape-status', '');
           showTapeIssues({ errors: (err.details && err.details.errors) || [{ message: err.message }], warnings: (err.details && err.details.warnings) || [] });

@@ -546,7 +546,8 @@ export type SdkSessionRequest = z.infer<typeof SdkSessionRequestSchema>;
  * GET /v1/sdk/shop?shop=<public key prefix> (public, CORS *, cacheable for a minute). The SDK asks
  * this before it shows a button: a shop whose plan is paused shows no button (D25 point 5).
  */
-export const SdkShopStatusQuerySchema = z.object({ shop: z.string().regex(/^pk_(live|test)_[A-Za-z0-9]{6,32}$/) });
+/** `preview=1`: asked from a theme editor preview (Shopify design mode), so it is not proof the button is live. */
+export const SdkShopStatusQuerySchema = z.object({ shop: z.string().regex(/^pk_(live|test)_[A-Za-z0-9]{6,32}$/), preview: z.literal('1').optional() });
 export const SdkShopStatusResponseSchema = z.object({ paused: z.boolean() });
 export type SdkShopStatusResponse = z.infer<typeof SdkShopStatusResponseSchema>;
 

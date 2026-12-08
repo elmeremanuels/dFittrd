@@ -15,7 +15,7 @@ const DAY = 86_400_000;
 
 export interface SetupInput {
   db: Db;
-  shop: { id: string; platform: SetupPlatform; settings: ShopSettings };
+  shop: { id: string; platform: SetupPlatform; settings: ShopSettings; buttonSeenAt?: Date | null };
   now: Date;
   /** Shopify keeps these two in an AppInstallation metafield; the other platforms in the shop's settings. */
   buttonConfirmed?: boolean;
@@ -56,6 +56,7 @@ export async function merchantSetup(input: SetupInput): Promise<SetupResponse> {
       productsWithChart: withChart.length,
       productsMeasured: measured.length,
       buttonOpened: (opened?.n ?? 0) > 0,
+      buttonSeen: !!shop.buttonSeenAt && now.getTime() - shop.buttonSeenAt.getTime() < 30 * DAY,
       fitSessions,
       buttonConfirmed: input.buttonConfirmed ?? shop.settings.setupButtonConfirmed === true,
       phoneConfirmed: input.phoneConfirmed ?? shop.settings.setupPhoneConfirmed === true,

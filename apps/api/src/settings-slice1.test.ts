@@ -187,5 +187,18 @@ describe('slice 1: console settings, product-list notices, popup flags, paused s
       expect((await status('pk_' + 'test_doesnotexist1')).statusCode).toBe(404);
       expect((await status('nonsense')).statusCode).toBe(400);
     });
+
+    it('a live product page marks the button as seen (setup step 4); a theme editor preview does not', async () => {
+      await t.handle.db.update(shops).set({ buttonSeenAt: null }).where(eq(shops.id, s.shop.id));
+      const preview = await t.app.inject({ method: 'GET', url: `/v1/sdk/shop?shop=${s.publicKeyPrefix}&preview=1` });
+      expect(preview.statusCode, preview.body).toBe(200);
+      expect((await findShopById(t.handle.db, s.shop.id))!.buttonSeenAt).toBeNull();
+      await status(s.publicKeyPrefix);
+      const seen = (await findShopById(t.handle.db, s.shop.id))!.buttonSeenAt;
+      expect(seen).toBeInstanceOf(Date);
+      const setup = await t.app.inject({ method: 'GET', url: '/v1/merchant/setup', headers: { authorization: `Bearer ${s.apiKey}` } });
+      expect(setup.statusCode, setup.body).toBe(200);
+      expect(setup.json().steps.find((x: { key: string }) => x.key === 'button').done).toBe(true);
+    });
   });
 });

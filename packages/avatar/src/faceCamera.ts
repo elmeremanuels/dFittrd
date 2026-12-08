@@ -5,7 +5,7 @@
  * button works too). Nothing is recorded or uploaded: the frame goes to `analyseFace` and is dropped after.
  */
 import { FaceLandmarker } from '@mediapipe/tasks-vision';
-import { lum, visionFiles } from './faceScan.ts';
+import { lum, visionAsset, visionFiles } from './faceScan';
 
 type Rgb = [number, number, number];
 /** The page's language (D39): what this script shows follows it. */
@@ -15,7 +15,7 @@ let tracker: Promise<FaceLandmarker> | null = null;
 
 function loadTracker(): Promise<FaceLandmarker> {
   tracker ??= (async () =>
-    FaceLandmarker.createFromOptions(await visionFiles(), { baseOptions: { modelAssetPath: '/mp/face_landmarker.task', delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 2 }))();
+    FaceLandmarker.createFromOptions(await visionFiles(), { baseOptions: { modelAssetPath: visionAsset('face_landmarker.task'), delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 2 }))();
   tracker.catch(() => {
     tracker = null;
   });

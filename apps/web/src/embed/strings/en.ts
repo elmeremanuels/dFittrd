@@ -398,6 +398,39 @@ export interface EmbedCatalogue {
     notSizeSpecific: string;
     failed: string;
   };
+  /** "See it on me", avatar v3 in the shop (D42): a photo-real avatar of the shopper, then this garment on it. */
+  seeOnMe: {
+    title: string;
+    pitch: string;
+    label: string;
+    start: string;
+    consentTitle: string;
+    consentBody: string;
+    consentPoints: string[];
+    consentYes: string;
+    consentNo: string;
+    privacy: string;
+    selfie: string;
+    selfieHint: string;
+    reading: string;
+    noFace: string;
+    building: string;
+    checking: string;
+    retry: string;
+    wearing: (garment: string) => string;
+    notKept: string;
+    garmentNotKept: (garment: string) => string;
+    caption: (garment: string) => string;
+    avatarCaption: string;
+    alt: (garment: string) => string;
+    left: (n: number) => string;
+    save: string;
+    newAvatar: string;
+    forget: string;
+    forgotten: string;
+    failed: string;
+    reason: (code: string) => string | null;
+  };
   view3d: {
     label: string;
     open: string;
@@ -838,6 +871,53 @@ export const EN: EmbedCatalogue = {
     capped: 'The picture is not available in this shop right now. The size advice above is unchanged.',
     notSizeSpecific: 'For this item the sizes are too close to show apart in a picture — go by the size advice above for your size.',
     failed: 'The picture could not be made. The 3D estimate above is unchanged.',
+  },
+  seeOnMe: {
+    title: 'See it on me',
+    pitch: 'A photo-real picture of you in this garment, made from your measurements and one selfie.',
+    label: 'AI estimate · not a photo · not a guarantee of fit',
+    start: 'Build my avatar',
+    consentTitle: 'Your avatar',
+    consentBody: 'Take one selfie. Your phone reads it; then two things are sent to our picture partner to make your avatar:',
+    consentPoints: [
+      'a small cut-out of your head and neck (never the full photo, never your body),',
+      'the 3D figure drawn from your measurements (no numbers).',
+    ],
+    consentYes: 'Yes, use my face',
+    consentNo: 'Not now',
+    privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',
+    selfie: 'Take a selfie',
+    selfieHint: 'Face the light, look straight at the camera, hair as you wear it.',
+    reading: 'Reading your face, on this device…',
+    noFace: 'We could not find one clear face. Try again in good light, looking straight at the camera.',
+    building: 'Building your avatar with your proportions… about 20 seconds.',
+    checking: 'Checking your shape and proportions…',
+    retry: 'One more try…',
+    wearing: (garment) => `Putting the ${garment} on your avatar…`,
+    notKept: 'The picture did not keep your shape, so we do not show it. Try again.',
+    garmentNotKept: (garment) => `The ${garment} came out narrower than your figure three times, so we do not show it.`,
+    caption: (garment) => `Your avatar in the ${garment}: an AI estimate with the proportions of your figure.`,
+    avatarCaption: 'Your avatar: an AI estimate with the proportions of your figure.',
+    alt: (garment) => `You in the ${garment}, photo-real AI estimate`,
+    left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
+    save: 'Send or save',
+    newAvatar: 'New avatar',
+    forget: 'Delete my avatar',
+    forgotten: 'Your avatar is deleted from this device.',
+    failed: 'That did not work this time. Try again in a moment.',
+    reason: (code) =>
+      ({
+        refused: 'The picture partner declined this picture. Take another selfie.',
+        limit: 'That is all the pictures for today on this device.',
+        session: 'That is all the pictures for this visit.',
+        busy: 'Many people are trying this right now. Try again in a little while.',
+        balance: 'The pictures are paused for now. Your size advice above still holds.',
+        cap: 'This shop has shown all its pictures for this month. Your size advice above still holds.',
+        off: 'This shop does not offer the avatar.',
+        no_product_photo: 'The shop has no photo of this garment to put on your avatar.',
+        avatar_not_wearable: 'This product cannot be shown on the avatar.',
+        webgl: 'This browser cannot draw the 3D figure your avatar is made from.',
+      })[code] ?? null,
   },
   view3d: {
     label: '3D estimate',

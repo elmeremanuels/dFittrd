@@ -31,6 +31,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
+    "@curtain/avatar": "workspace:*",
     "@curtain/garment-viewer": "workspace:*",
     "@mediapipe/tasks-vision": "1.2.2"
   }

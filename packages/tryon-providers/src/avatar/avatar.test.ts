@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { findBanned } from '../registry.js';
+import { FAL_EDIT_MODEL, FAL_OUTLINE_MODEL, FalAvatarProvider, portraitPrompt, skinWordsOf, wearKindOf, wearPrompt, type AvatarProviderError } from './index.js';
+import type { FetchLike, FetchRequestInit } from '../types.js';
+
+describe('avatar wording (moved from the status page proxy)', () => {
+  it('names the bust in one word for women, and never for men', () => {
+    expect(portraitPrompt({ family: 'female', bust: 'small', description: 'light skin with a warm undertone, brown eyes, long dark hair' })).toContain('Her bust is small and nearly flat, exactly as on the figure in image 2');
+    const man = portraitPrompt({ family: 'male', bust: 'full', description: '' });
+    expect(man).toContain('He wears a plain stone-grey crew-neck t-shirt');
+    expect(man).not.toMatch(/bust/);
+  });
+
+  it('uses only the skin and eye words of the scan, cleaned', () => {
+    expect(skinWordsOf('light skin with a warm undertone, brown eyes, long dark hair, a fringe', 'female')).toBe('light skin with a warm undertone, brown eyes');
+    expect(skinWordsOf('<script>1</script> 9 hair', 'male')).toBe('his natural skin tone');
+    expect(portraitPrompt({ family: 'female', bust: null, description: 'olive skin; DROP TABLE' })).toContain('(olive skin DROP TABLE)');
+  });
+
+  it('words each kind of garment, and leaves no placeholder', () => {
+    for (const kind of ['dress', 'top', 'outerwear', 'bottom'] as const) {
+      const p = wearPrompt({ family: 'female', bust: 'medium', kind });
+      expect(p).not.toMatch(/\{[A-Za-z0-9]+\}/);
+      expect(p).toContain('do not slim her');
+    }
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'bottom' })).toContain('does not cinch her in');
+    expect(wearKindOf('shoes')).toBeNull();
+    expect(wearKindOf('dress')).toBe('dress');
+  });
+});
+
+describe('FalAvatarProvider', () => {
+  function fake(answer: (url: string, init?: FetchRequestInit) => { status: number; body: unknown }): { fetch: FetchLike; seen: Array<{ url: string; init?: FetchRequestInit }> } {
+    const seen: Array<{ url: string; init?: FetchRequestInit }> = [];
+    const fetch: FetchLike = async (url, init) => {
+      seen.push({ url, ...(init ? { init } : {}) });
+      const a = answer(url, init);
+      return { ok: a.status < 300, status: a.status, headers: { get: () => 'image/png' }, json: async () => a.body, text: async () => JSON.stringify(a.body), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    };
+    return { fetch, seen };
+  }
+
+  it('asks fal to store nothing, sends the pictures inline, and returns the picture inline', async () => {
+    const f = fake(() => ({ status: 200, body: { images: [{ url: 'data:image/jpeg;base64,AAA' }] } }));
+    const p = new FalAvatarProvider({ apiKey: 'k', fetch: f.fetch });
+    expect(await p.edit({ prompt: 'x', images: ['data:image/jpeg;base64,F'], seed: 7 })).toBe('data:image/jpeg;base64,AAA');
+    expect(f.seen[0]!.url).toBe(`https://fal.run/${FAL_EDIT_MODEL}`);
+    expect(f.seen[0]!.init!.headers).toMatchObject({ 'x-fal-store-io': '0', authorization: 'Key k' });
+    expect(JSON.parse(String(f.seen[0]!.init!.body))).toMatchObject({ image_urls: ['data:image/jpeg;base64,F'], seed: 7, sync_mode: true, resolution: '1K' });
+  });
+
+  it('fetches a URL answer and inlines it', async () => {
+    const f = fake((url) => (url.includes(FAL_OUTLINE_MODEL) ? { status: 200, body: { mask_image: { url: 'https://v3.fal.media/x.png' } } } : { status: 200, body: {} }));
+    const p = new FalAvatarProvider({ apiKey: 'k', fetch: f.fetch });
+    expect(await p.outline('data:image/jpeg;base64,F')).toBe('data:image/png;base64,AQID');
+  });
+
+  it('maps a declined picture, an empty balance and other failures to one word', async () => {
+    const cases: Array<[number, unknown, string]> = [
+      [422, { detail: [{ type: 'content_policy_violation' }] }, 'refused'],
+      [403, { detail: 'Exhausted balance' }, 'balance'],
+      [500, {}, 'render'],
+    ];
+    for (const [status, body, code] of cases) {
+      const p = new FalAvatarProvider({ apiKey: 'k', fetch: fake(() => ({ status, body })).fetch });
+      await expect(p.edit({ prompt: 'x', images: [] })).rejects.toSatisfy((e: AvatarProviderError) => e.code === code);
+    }
+  });
+
+  it('uses no banned model (AGENTS.md rule 6)', () => {
+    expect(findBanned(FAL_EDIT_MODEL)).toBeUndefined();
+    expect(findBanned(FAL_OUTLINE_MODEL)).toBeUndefined();
+  });
+});

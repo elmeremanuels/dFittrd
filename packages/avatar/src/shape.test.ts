@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, snapshotKept } from './shape.ts';
+import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, snapshotKept } from './shape';
 
 /** A front-view figure as a mask, 300 × 600: head, neck, shoulders with A-pose arms, torso, hips, two legs. */
 function figure(opts: { waist?: number; hip?: number; hair?: boolean; bun?: boolean } = {}): (x: number, y: number) => boolean {

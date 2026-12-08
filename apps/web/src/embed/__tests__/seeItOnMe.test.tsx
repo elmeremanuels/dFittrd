@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+/**
+ * "See it on me" (D42): consent before any camera, the steps from @curtain/avatar against the api, the label on every
+ * picture, the avatar kept on this device, a garment picture made once, and the api's limits in plain words.
+ */
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, WearRenderRequestSchema, type AvatarRenderRequest, type WearRenderRequest } from '@curtain/schema';
+import { ApiError } from '@/api/client';
+import { SeeItOnMe, type SeeItOnMeDeps } from '../SeeItOnMe';
+import { resetAvatarStoreForTests } from '../avatarStore';
+import type { EmbedApi } from '../deps';
+import { embedStrings } from '../strings';
+
+const SHOP = '00000000-0000-4000-8000-000000000001';
+const t = embedStrings().seeOnMe;
+const JPEG = (tag: string) => `data:image/jpeg;base64,${btoa(tag)}`;
+const mask = (w: number, h: number) => `mask:${w}:${h}`;
+
+function deps(over: Partial<SeeItOnMeDeps> = {}): Partial<SeeItOnMeDeps> {
+  return {
+    readFace: async () => ({ headJpeg: JPEG('head'), description: 'light skin with a warm undertone, brown eyes', skinHex: '#d7bd96' }),
+    snapshot: async () => JPEG('figure'),
+    tools: {
+      bandsOf: async (m: string) => {
+        const [, w, h] = m.split(':');
+        return { waist: Number(w), hip: Number(h), feet: 0.97 };
+      },
+      loadImage: async () => ({ naturalWidth: 1024, naturalHeight: 1536, src: '' }) as HTMLImageElement,
+      faceMetrics: async () => null,
+      shrinkHead: () => JPEG('shrunk'),
+    },
+    ...over,
+  };
+}
+
+function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRenderRequest[]; wear: WearRenderRequest[] } {
+  const avatar: AvatarRenderRequest[] = [];
+  const wear: WearRenderRequest[] = [];
+  const base = { label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
+  const a = {
+    requestAvatar: vi.fn(async (r: AvatarRenderRequest) => {
+      avatar.push(r);
+      return { image: JPEG('avatar'), mask: mask(0.2, 0.3), ...(r.withFigureMask ? { figureMask: mask(0.2, 0.3) } : {}), ...base };
+    }),
+    requestWear: vi.fn(async (r: WearRenderRequest) => {
+      wear.push(r);
+      return { image: JPEG(`worn-${r.seed}`), mask: mask(0.21, 0.31), ...base };
+    }),
+    ...over,
+  } as unknown as EmbedApi;
+  return { api: a, avatar, wear };
+}
+
+const props = { shopId: SHOP, productId: 'p1', garmentName: 'Linen Dress', family: 'female' as const, body: { heightCm: 168, bust: 92, waist: 74, hip: 100 }, remember: true, termsUrl: 'https://app.curtain.test/privacy' };
+
+async function buildThrough(): Promise<void> {
+  fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+  fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+  fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  resetAvatarStoreForTests();
+});
+afterEach(cleanup);
+
+describe('See it on me', () => {
+  it('asks consent before any camera or file input exists', () => {
+    render(<SeeItOnMe {...props} getApi={() => api().api} deps={deps()} />);
+    expect(screen.queryByTestId('see-it-on-me-file')).toBeNull();
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.getByTestId('see-it-on-me-consent')).toHaveTextContent('never the full photo, never your body');
+    expect(screen.queryByTestId('see-it-on-me-file')).toBeNull();
+    fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+    expect(screen.getByTestId('see-it-on-me-file')).toHaveAttribute('capture', 'user');
+  });
+
+  it('builds the avatar, puts the garment on it and shows it labelled; the requests match the strict wire schemas', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    expect(screen.getByTestId('see-it-on-me-label')).toHaveTextContent(t.label);
+    expect(a.avatar).toHaveLength(1);
+    expect(AvatarRenderRequestSchema.safeParse(a.avatar[0]).success).toBe(true);
+    expect(a.avatar[0]).toMatchObject({ face: JPEG('head'), figure: JPEG('figure'), bust: 'medium', family: 'female', withFigureMask: true });
+    expect(WearRenderRequestSchema.safeParse(a.wear[0]).success).toBe(true);
+    // Two pictures shown in this visit (the avatar and the garment): 18 left.
+    expect(screen.getByTestId('see-it-on-me-left')).toHaveTextContent('18 pictures left');
+  });
+
+  it('keeps the avatar and the garment picture on this device: the next visit makes no call', async () => {
+    const first = api();
+    render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-image'));
+    cleanup();
+    const again = api();
+    render(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} />);
+    expect(screen.getByTestId('see-it-on-me-start')).toHaveTextContent(t.title);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    expect(again.api.requestAvatar).not.toHaveBeenCalled();
+    expect(again.api.requestWear).not.toHaveBeenCalled();
+  });
+
+  it('with Remember me off, keeps nothing in storage', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} remember={false} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-image'));
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('curtain.avatar'))).toEqual([]);
+  });
+
+  it('“Delete my avatar” removes it from this device', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-image'));
+    fireEvent.click(screen.getByText(t.forget));
+    expect(screen.getByRole('status')).toHaveTextContent(t.forgotten);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('curtain.avatar'))).toEqual([]);
+  });
+
+  it('says plainly when no face was found, and sends nothing', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ readFace: async () => null })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-error')).toHaveTextContent(t.noFace));
+    expect(a.api.requestAvatar).not.toHaveBeenCalled();
+  });
+
+  it('shows the shop’s monthly limit in words and stops at once', async () => {
+    const a = api({ requestAvatar: vi.fn().mockRejectedValue(new ApiError(402, 'monthly_image_cap', 'cap')) });
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-error')).toHaveTextContent(t.reason('cap')!));
+    expect(a.api.requestAvatar).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show an avatar that slimmed the figure', async () => {
+    const a = api({
+      requestAvatar: vi.fn(async (r: AvatarRenderRequest) => ({ image: JPEG('thin'), mask: mask(0.15, 0.2), ...(r.withFigureMask ? { figureMask: mask(0.2, 0.3) } : {}), label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER })),
+    });
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-error')).toHaveTextContent(t.notKept));
+    expect(a.api.requestAvatar).toHaveBeenCalledTimes(3);
+    expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
+  });
+});

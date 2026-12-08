@@ -9,7 +9,7 @@
  */
 import { mountFigureView, type FigureBody, type FigureView } from '@curtain/garment-viewer/figureView';
 import type { HairOptions } from '@curtain/garment-viewer/hairOptions';
-import type { FaceLook } from './faceScan.ts';
+import type { FaceLook } from '@curtain/avatar/face';
 import { initWardrobe } from './wardrobe.ts';
 
 /** The page's language (D39): what this script shows follows it. */
@@ -250,7 +250,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     if (preview) preview.src = previewSrc;
     say(t('Reading your photo on this device…', 'Je foto wordt op dit toestel gelezen…'));
     try {
-      const { analyseFace } = await import('./faceScan.ts');
+      const { analyseFace } = await import('@curtain/avatar/face');
       const look = await analyseFace(source);
       if (preview) preview.hidden = false;
       apply(look);
@@ -289,7 +289,7 @@ function initFaceScan(root: HTMLElement, apply: (look: FaceLook) => void): void 
     camera.addEventListener('click', async () => {
       try {
         say(t('Opening the camera…', 'De camera gaat open…'));
-        const { takeFacePhoto } = await import('./faceCamera.ts');
+        const { takeFacePhoto } = await import('@curtain/avatar/camera');
         const shot = await takeFacePhoto();
         say('');
         if (shot) await run(shot, shot.toDataURL('image/jpeg', 0.8));

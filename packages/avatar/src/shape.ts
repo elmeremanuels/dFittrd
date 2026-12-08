@@ -1,6 +1,6 @@
 /**
- * The checks on a generated photo of the status page's snapshot flow, as plain functions (no DOM): did the photo keep the
- * figure's shape, and is the head in proportion to the body. `wardrobe.ts` feeds them masks and face points; the numbers
+ * The checks on a generated photo of the avatar (the status page and the shop's Try it on), as plain functions (no DOM): did the photo keep the
+ * figure's shape, and is the head in proportion to the body. `build.ts` feeds them masks and face points; the numbers
  * were calibrated with `spikes/realism-v2/bands.py` and `headratio.py` (docs/reports/claude/photo-real-finish-test.md).
  */
 export interface Bands {
@@ -105,7 +105,9 @@ export function garmentKept(figure: Bands, worn: Bands | null): boolean {
  * girths the figure itself is drawn from: the size chart's rows differ by 17.5 cm, which the figure draws as a modest
  * bust. Only the word leaves the device, never a number.
  */
-export function bustWord(bustCm: number | undefined, waistCm: number | undefined): 'small' | 'medium' | 'full' {
+export type BustWord = 'small' | 'medium' | 'full';
+
+export function bustWord(bustCm: number | undefined, waistCm: number | undefined): BustWord {
   const d = (bustCm ?? 95) - (waistCm ?? 77.5);
   return d < 10 ? 'small' : d > 24 ? 'full' : 'medium';
 }

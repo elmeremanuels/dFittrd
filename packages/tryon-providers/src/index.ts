@@ -62,3 +62,5 @@ export { MockProvider, MOCK_STAMP, stampEstimate } from './providers/mock.js';
 export type { MockProviderConfig } from './providers/mock.js';
 // AI realism layer (D22): render passes of the 3D view → realistic image, checked against the estimate.
 export * from './realism/index.js';
+// Avatar v3 (D42): the shopper's avatar from the 3D figure and a head cut-out, and the shop's garment on it.
+export * from './avatar/index.js';

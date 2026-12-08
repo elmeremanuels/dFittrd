@@ -109,7 +109,8 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const asset = readiness.requires3d ? readiness.asset : await activeAssetRef(db, env, shop, product, garment);
       return {
-        shop: shopBranding(shop),
+        // D42: "See it on me" only with the server's avatar switch and the shop's own, and not for a paused shop.
+        shop: { ...shopBranding(shop), ...(env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop) ? { avatar: true as const } : {}) },
         garment,
         trySession: { id: session.id, expiresAt: session.expiresAt.toISOString(), intentToken: session.intentToken },
         pairing: { created, pairedAt: pairing.pairedAt.toISOString() },

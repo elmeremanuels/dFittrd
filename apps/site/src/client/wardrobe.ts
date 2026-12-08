@@ -6,9 +6,9 @@
  * then put on that photo by the shop's try-on and kept too, so nothing is made twice. The full face photo is never sent.
  * Without the endpoint the buttons stay hidden.
  */
-import type { FaceInPhoto } from './faceScan.ts';
+import { buildAvatar, bustWord, FINAL_ERRORS, wearOnAvatar, type Bands, type ImageTools, type RenderClient } from '@curtain/avatar';
+import { bandsOf, labelled, loadImage, shrinkHead } from '@curtain/avatar/image';
 import { auOf, colourPicks, fits, greeting, morePicks, sizeLine, toneLine, toneOf, type AssistGarment, type Tone } from './assistant.ts';
-import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, snapshotKept, type Bands } from './shape.ts';
 
 interface Body {
   heightCm?: number;
@@ -64,8 +64,6 @@ function whyNot(e: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Answers that another try cannot change: the limits, the budget, a declined picture, a request the endpoint rejects. */
-const FINAL = new Set(['busy', 'balance', 'refused']);
 
 /**
  * One call to the render endpoint. A dropped connection, an answer that takes over two minutes or a render that failed
@@ -81,10 +79,10 @@ async function step(body: Record<string, unknown>): Promise<string> {
       const j = (await r.json().catch(() => ({}))) as { image?: string; error?: string };
       if (r.ok && j.image?.startsWith('data:image/')) return j.image;
       why = j.error ?? `HTTP ${r.status}`;
-      if (FINAL.has(why) || r.status === 400) throw new Error(why);
+      if (FINAL_ERRORS.has(why) || r.status === 400) throw new Error(why);
     } catch (e) {
       const m = (e as Error).message;
-      if (FINAL.has(m) || m === why) throw e;
+      if (FINAL_ERRORS.has(m) || m === why) throw e;
     } finally {
       clearTimeout(timer);
     }
@@ -93,76 +91,19 @@ async function step(body: Record<string, unknown>): Promise<string> {
   }
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => {
-    const im = new Image();
-    im.onload = () => res(im);
-    im.onerror = () => rej(new Error('image'));
-    im.src = src;
-  });
-}
+/** The status page's render proxy as the avatar steps' service (`@curtain/avatar`): one op per call. */
+const PROXY: RenderClient = {
+  portrait: async (r) => ({ image: await step({ op: 'portrait', image: r.figure, description: r.description, face: r.face, family: r.family, bust: r.bust }) }),
+  wear: async (r) => ({ image: await step({ op: 'tryon', garment: r.garment, image: r.avatar, seed: r.seed, family: r.family, bust: r.bust }) }),
+  segment: (image) => step({ op: 'segment', image }),
+};
 
-/**
- * A photo with its head scaled by `k` about the chin (k < 1: smaller), as a JPEG data URL. The image models make heads
- * 15 to 35 % too large more often than not, whatever the prompt says, so the size is set here: every pixel of the head
- * region is read from further out (`headWarpWeight`); the backdrop is plain, so nothing shows where the head was.
- */
-function shrinkHead(im: HTMLImageElement, f: FaceInPhoto, k: number): string {
-  const W = im.naturalWidth;
-  const H = im.naturalHeight;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(im, 0, 0);
-  const d = f.chinY - f.eyeY;
-  const x0 = Math.max(0, Math.floor(f.chinX - 2.3 * f.faceW));
-  const x1 = Math.min(W, Math.ceil(f.chinX + 2.3 * f.faceW));
-  const y1 = Math.min(H, Math.ceil(f.chinY + 0.45 * d));
-  const src = ctx.getImageData(0, 0, W, H).data;
-  const out = ctx.getImageData(x0, 0, x1 - x0, y1);
-  for (let y = 0; y < y1; y++)
-    for (let x = x0; x < x1; x++) {
-      const dx = x - f.chinX;
-      const dy = y - f.chinY;
-      const w = headWarpWeight(dx, dy, f.faceW, d);
-      if (w <= 0) continue;
-      const sx = Math.min(W - 1.001, Math.max(0, x + w * (dx / k - dx)));
-      const sy = Math.min(H - 1.001, Math.max(0, y + w * (dy / k - dy)));
-      const ix = Math.floor(sx);
-      const iy = Math.floor(sy);
-      const fx = sx - ix;
-      const fy = sy - iy;
-      const o = 4 * (y * (x1 - x0) + (x - x0));
-      for (let ch = 0; ch < 3; ch++) {
-        const a = src[4 * (iy * W + ix) + ch]!;
-        const b = src[4 * (iy * W + ix + 1) + ch]!;
-        const e = src[4 * ((iy + 1) * W + ix) + ch]!;
-        const g = src[4 * ((iy + 1) * W + ix + 1) + ch]!;
-        out.data[o + ch] = a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + e * (1 - fx) * fy + g * fx * fy;
-      }
-    }
-  ctx.putImageData(out, x0, 0);
-  const url = c.toDataURL('image/jpeg', 0.93);
-  c.width = 0;
-  return url;
-}
-
-async function bandsOf(maskSrc: string): Promise<Bands | null> {
-  const im = await loadImage(maskSrc);
-  const c = document.createElement('canvas');
-  // 512 rows are plenty for widths of a few per cent.
-  const scale = Math.min(1, 512 / im.naturalHeight);
-  c.width = Math.round(im.naturalWidth * scale);
-  c.height = Math.round(im.naturalHeight * scale);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(im, 0, 0, c.width, c.height);
-  const d = ctx.getImageData(0, 0, c.width, c.height).data;
-  const W = c.width;
-  const out = bandsOfMask((x, y) => d[4 * (y * W + x)]! > 128, W, c.height);
-  c.width = 0;
-  return out;
-}
+const TOOLS: ImageTools = {
+  bandsOf,
+  loadImage,
+  shrinkHead,
+  faceMetrics: async (im) => (await import('@curtain/avatar/face')).faceMetrics(im),
+};
 
 export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   const rail = root.querySelector<HTMLElement>('[data-wear]');
@@ -491,22 +432,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
   // the phone's share sheet where there is one, else as a download.
   share?.addEventListener('click', async () => {
     if (!img.src.startsWith('data:')) return;
-    const im = await loadImage(img.src);
-    const c = document.createElement('canvas');
-    c.width = im.naturalWidth;
-    c.height = im.naturalHeight;
-    const ctx = c.getContext('2d')!;
-    ctx.drawImage(im, 0, 0);
-    const fs = Math.max(14, Math.round(c.width / 40));
-    ctx.font = `600 ${fs}px Inter, Arial, sans-serif`;
-    const label = t('AI estimate · curtain.fit', 'AI-inschatting · curtain.fit');
-    const w = ctx.measureText(label).width + fs * 1.4;
-    ctx.fillStyle = 'rgba(41, 36, 32, 0.72)';
-    ctx.fillRect(fs * 0.8, c.height - fs * 2.6, w, fs * 1.8);
-    ctx.fillStyle = '#f6ede4';
-    ctx.fillText(label, fs * 1.5, c.height - fs * 1.3);
-    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.92));
-    c.width = 0;
+    const blob = await labelled(img.src, t('AI estimate · curtain.fit', 'AI-inschatting · curtain.fit'));
     if (!blob) return;
     const file = new File([blob], 'curtain-avatar.jpg', { type: 'image/jpeg' });
     try {
@@ -543,14 +469,7 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
     sayRail(t(`Putting the ${nameOf(garment)} on your avatar…`, `De ${nameOf(garment)} gaat op je avatar…`));
     try {
       // The try-on may not make the body narrower than the figure: up to two more tries with another seed, else nothing is shown.
-      let worn: string | null = null;
-      for (const seed of [42, 7, 1234]) {
-        const out = await step({ op: 'tryon', garment, image: mine.image, seed, family: mine.family ?? 'female', bust: mine.bust ?? bustOfBody(mine.body) });
-        if (garmentKept(mine.ref, await bandsOf(await step({ op: 'segment', image: out })))) {
-          worn = out;
-          break;
-        }
-      }
+      const worn = await wearOnAvatar(PROXY, TOOLS, { id: mine.id, image: mine.image, ref: mine.ref, family: mine.family ?? 'female', bust: mine.bust ?? bustOfBody(mine.body) }, garment);
       if (!worn) {
         sayRail(
           t(
@@ -642,55 +561,24 @@ export function initWardrobe(root: HTMLElement, host: WardrobeHost): void {
       setTimeout(() => {
         if (busy) sayVeil(t('Building your avatar…', 'Je avatar wordt gemaakt…'));
       }, 1800);
-      // One photo and the figure's outline at the same time. The photo is shown only when it kept the figure's shape.
+      // One photo and the figure's outline at the same time. The photo is shown only when it kept the figure's shape
+      // (`buildAvatar`: up to three tries, the head set to size).
       const family = host.family();
-      // A declined picture is tried again like any other miss: the photo model draws a new one each time.
       const bust = bustWord(host.read().bust, host.read().waist);
-      const attempt = (): Promise<string | Error> => step({ op: 'portrait', image: figure, description, face, family, bust }).catch((e: Error) => e);
-      const [figureMask, first] = await Promise.all([step({ op: 'segment', image: figure }), attempt()]);
-      const ref = await bandsOf(figureMask);
-      if (!ref) throw new Error('figure');
-      const stature = host.read().heightCm ?? 168;
-      const { faceMetrics } = await import('./faceScan.ts');
-      interface Scored {
-        image: string;
-        head: number;
-        im: HTMLImageElement;
-        face: FaceInPhoto | null;
-      }
-      /** The photo with its head's size against the body (1 = in proportion), or null when it did not keep the figure's shape. */
-      const judge = async (image: string): Promise<Scored | null> => {
-        say(t('Checking your shape and proportions…', 'Je vorm en verhoudingen worden gecontroleerd…'));
-        sayVeil(t('Checking your shape and proportions…', 'Je vorm en verhoudingen worden gecontroleerd…'));
-        const b = await bandsOf(await step({ op: 'segment', image }));
-        if (!b || !snapshotKept(ref, b)) return null;
-        const im = await loadImage(image);
-        const f = await faceMetrics(im).catch(() => null);
-        return { image, im, face: f, head: f ? headScale(f.ipd, f.chinY, b.feet * im.naturalHeight, stature) : 1 };
-      };
-      // Not kept, or the service failed: up to two more tries, then stop. The limits and the budget stop it at once.
-      let best: Scored | null = null;
-      let failed: Error | null = null;
-      for (let n = 1, made = first; n <= 3; n++) {
-        if (n > 1) {
-          say(t('One more try…', 'Nog één poging…'));
-          sayVeil(t('One more try…', 'Nog één poging…'));
-          made = await attempt();
+      const built = await buildAvatar(PROXY, TOOLS, { figure, face, description, family, bust, statureCm: host.read().heightCm ?? 168 }, (phase) => {
+        const line =
+          phase === 'checking' ? t('Checking your shape and proportions…', 'Je vorm en verhoudingen worden gecontroleerd…') : phase === 'retry' ? t('One more try…', 'Nog één poging…') : null;
+        if (line) {
+          say(line);
+          sayVeil(line);
         }
-        failed = typeof made === 'string' ? null : made;
-        if (failed && (failed.message === 'busy' || failed.message === 'balance')) throw failed;
-        best = typeof made === 'string' ? await judge(made) : null;
-        if (best) break;
-      }
-      if (!best && failed) throw failed;
-      // The model draws the head a little large (measured 1.09 to 1.17 on 3 Dec 2026): set to size about the chin, gently.
-      if (best?.face && best.head > 1.08) best.image = shrinkHead(best.im, best.face, Math.max(0.86, 1.04 / best.head));
-      if (!best) {
+      });
+      if (!built) {
         say(t('The photo did not keep your shape, so it is not shown. Press the button to try again.', 'De foto hield je vorm niet vast, dus hij wordt niet getoond. Druk op de knop om het opnieuw te proberen.'));
         return;
       }
       store.clearWear();
-      snap = { id: Date.now().toString(36), image: best.image, body: bodyKey(), ref, tone: toneOf(description), family, bust };
+      snap = { id: built.id, image: built.image, body: bodyKey(), ref: built.ref, tone: toneOf(description), family, bust };
       store.set(SNAP_KEY, snap);
       goStep(4);
     } catch (e) {

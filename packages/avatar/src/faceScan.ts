@@ -63,17 +63,27 @@ type Source = HTMLImageElement | HTMLCanvasElement;
 let files: ReturnType<typeof FilesetResolver.forVisionTasks> | null = null;
 let tasks: Promise<{ face: FaceLandmarker; hair: ImageSegmenter }> | null = null;
 
+/**
+ * Where the MediaPipe files are served from, on the page's own origin: `/mp` on the status page (apps/site), `/models`
+ * in the embed (apps/web). Set once, before the first scan.
+ */
+let visionBase = '/mp';
+export function setVisionBase(base: string): void {
+  visionBase = base.replace(/\/+$/, '');
+}
+export const visionAsset = (file: string): string => `${visionBase}/${file}`;
+
 /** The WebAssembly files, loaded once (classic variant: runs on the main thread without a module worker). */
 export function visionFiles(): ReturnType<typeof FilesetResolver.forVisionTasks> {
-  files ??= FilesetResolver.forVisionTasks('/mp/wasm');
+  files ??= FilesetResolver.forVisionTasks(visionAsset('wasm'));
   return files;
 }
 
 function load(): Promise<{ face: FaceLandmarker; hair: ImageSegmenter }> {
   tasks ??= (async () => {
     const vision = await visionFiles();
-    const face = await FaceLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: '/mp/face_landmarker.task', delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 2 });
-    const hair = await ImageSegmenter.createFromOptions(vision, { baseOptions: { modelAssetPath: '/mp/hair_segmenter.tflite', delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: false });
+    const face = await FaceLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: visionAsset('face_landmarker.task'), delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 2 });
+    const hair = await ImageSegmenter.createFromOptions(vision, { baseOptions: { modelAssetPath: visionAsset('hair_segmenter.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: true, outputConfidenceMasks: false });
     return { face, hair };
   })();
   tasks.catch(() => {

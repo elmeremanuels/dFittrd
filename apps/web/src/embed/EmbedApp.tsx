@@ -46,6 +46,7 @@ import { drawnHeadColour } from '@/render/face';
 import { createParentChannel, parseParentMessage, resolveTargetOrigin, type ParentContext } from './protocol';
 import { ringInputsFor } from '@/render/ringInputs';
 import { ResultScreen } from './ResultScreen';
+import { SeeItOnMe } from './SeeItOnMe';
 import { defaultUnits, type Units } from './units';
 
 const CaptureStep = lazy(() => import('@/features/capture/components/CaptureStep'));
@@ -620,6 +621,23 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 </div>
                 <HeroRenderPanel getApi={api} data={data} size={shownSize} getAvatarSvg={getAvatarSvg} />
               </>
+            ) : null}
+            {data.shop.avatar && !mock && !requires3d ? (
+              <SeeItOnMe
+                shopId={data.shop.id}
+                productId={data.garment.id}
+                garmentName={data.garment.name}
+                family={bodyFamilyFor(data.garment) === 'male' ? 'male' : 'female'}
+                body={{
+                  heightCm: profile.measurements.height?.mean,
+                  bust: embedFit.userBody.measurements.bust,
+                  waist: embedFit.userBody.measurements.waist,
+                  hip: embedFit.userBody.measurements.hip,
+                }}
+                getApi={api}
+                remember={remember}
+                termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
+              />
             ) : null}
             <Garment3D
               asset={data.asset}

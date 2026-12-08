@@ -78,6 +78,11 @@ export interface ShopSettings {
    * until 3D pricing is decided. Without it no asset ref is ever handed out.
    */
   garment3d?: boolean;
+  /**
+   * D42: avatar v3 in this shop's Try it on ("See it on me"). Off unless the operator switches it on; for now our demo
+   * shops only, until the privacy texts are cleared by the lawyer (northstar-plan fase A, C).
+   */
+  avatar?: boolean;
   /** Stripe: customer id (the merchant identity for WooCommerce, D6). */
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;

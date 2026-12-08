@@ -35,3 +35,4 @@ apps/site/.tryon/
 
 # curtain.fit: originals of the stock photos, fetched by apps/site/scripts/photos.py
 apps/site/.photo-cache/
+infra/demo-woo/work/

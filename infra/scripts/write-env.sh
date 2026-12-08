@@ -58,8 +58,18 @@ chmod 600 "$TMP"
     eq = index(line, "=")
     if (eq < 2) next
     key = substr(line, 1, eq - 1)
+    v = substr(line, eq + 1)
+    # An unquoted value ends at " #". Drop the comment here: docker compose read `KEY=   # comment`
+    # (an empty value with a comment, as .env.example has them) as the value "# comment", which made
+    # optional keys such as STRIPE_SECRET and the try-on provider keys look set (D41).
+    if (v !~ /^[[:space:]]*["\047]/) {
+      if (v ~ /^[[:space:]]+#/) v = ""
+      sub(/^[[:space:]]+/, "", v)
+      sub(/[[:space:]]+#.*$/, "", v)
+      sub(/[[:space:]]+$/, "", v)
+    }
     if (!(key in val)) order[++n] = key
-    val[key] = line
+    val[key] = key "=" v
   }
   END { for (i = 1; i <= n; i++) print val[order[i]] }
 ' > "$TMP"

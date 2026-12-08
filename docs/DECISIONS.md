@@ -539,3 +539,27 @@ other apps (moved off the old VPS before 30 Dec), so Curtain no longer has a ser
    its own needs no code change: leave the override out.
 4. **The marketing site stays on Hostinger web hosting**, behind its prospect gate; only `api` and `app` point at the
    VPS. No HTTP/3 and no automatic reboots on the shared server (`docs/DEPLOY.md`, "A server shared with other sites").
+
+## D41 — The WooCommerce demo shop woocommerce.curtain.fit
+
+Founder, 8 Dec 2026: two demo shops to send to the first brands, for screenshots and feedback; "make the shop look
+like the current website". This is the WooCommerce one.
+
+1. **On the shared VPS, not on Hostinger web hosting.** The site's `.htaccess` on Hostinger sets a strict CSP
+   (scripts from the site only), `X-Frame-Options: DENY` and same-origin COOP/CORP for everything under it, which
+   would break WordPress, WooCommerce and the Try it on window. The shop runs in Docker (`wordpress:php8.3-apache`,
+   MariaDB 11, WP-CLI) on `127.0.0.1:8081`; nginx terminates TLS on `127.0.0.1:8443` behind the D40 stream router
+   (`infra/demo-woo/`). WooCommerce 11.2.2 and Storefront 4.6.2 are the pinned, sha256-checked zips of the e2e.
+2. **Made-up brand, made-up products, nothing for sale.** Aalter Studio with the 12 WooCommerce pieces of
+   `apps/api/src/demoSeed.ts` (schema fixtures), illustrations from `apps/demo-shop/public/garments.js` as images,
+   no payment methods, checkout sends you back to the bag with a note, `noindex`, no mail out. A black bar on every
+   page says it is a demo. The fit data goes through the plugin's own `Sanitizer`, exactly like a save of the meta box.
+3. **The look of curtain.fit (D37).** A Storefront child theme: Bebas Neue + Poppins self-hosted, paper/ink/orange,
+   pill buttons, kickers in orange brackets, the dashed grid, a dark fitting-room band. Dutch by default with an EN
+   switch (`?lang=`, cookie) for the shop's own texts; the Curtain button and window stay English (D21).
+4. **Connected through the normal Connect path** (manual key, free plan, domain proof via
+   `/wp-json/curtain/v1/verify` from the api), run with WP-CLI instead of the button. That run found a deploy bug:
+   `infra/.env.example` has empty values with a comment behind them and docker compose read the comment as the
+   value, so `STRIPE_SECRET`, `FASHN_API_KEY`, `XAI_API_KEY` and `CORS_ORIGINS` looked set in production.
+   `write-env.sh` now drops comments of unquoted values (test in `deploy-guard.test.ts`); the server's `infra/.env`
+   was rewritten with the same image and the api restarted.

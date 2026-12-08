@@ -242,3 +242,33 @@ echo RESULT=ok`;
     expect(serverDeploy.indexOf('if ! pull_images; then')).toBeLessThan(serverDeploy.indexOf('log "running migrations"'));
   });
 });
+
+describe('write-env.sh: comments after values (D41)', () => {
+  // `stat -c` is GNU: the script runs on the Ubuntu server and in CI, not on macOS.
+  it.skipIf(process.platform !== 'linux')('drops the comment of an empty or unquoted value, keeps quoted values and # inside a value', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'write-env-'));
+    try {
+      mkdirSync(join(dir, 'infra/scripts'), { recursive: true });
+      writeFileSync(join(dir, 'infra/scripts/write-env.sh'), readFileSync(join(root, 'infra/scripts/write-env.sh')));
+      chmodSync(join(dir, 'infra/scripts/write-env.sh'), 0o755);
+      writeFileSync(
+        join(dir, 'infra/.env.example'),
+        ['STRIPE_SECRET=                      # sk_live_… — leave empty', 'XAI_API_KEY=   # xai-…', 'CORS_ORIGINS=', 'LOG_LEVEL=info   # or debug', 'COLOR=#dd340b', 'QUOTED="a # b"', ''].join('\n'),
+      );
+      const secrets = join(dir, 'curtain.env');
+      writeFileSync(secrets, ['POSTGRES_PASSWORD=pw', `JWT_SECRET=${'j'.repeat(40)}`, 'SHOP_KEY_PEPPER=pepper', `ENCRYPTION_KEY=${'a'.repeat(64)}`, 'ACME_EMAIL=ops@curtain.test', ''].join('\n'));
+      chmodSync(secrets, 0o600);
+      const r = spawnSync('bash', [join(dir, 'infra/scripts/write-env.sh'), '--domain', 'curtain.test', '--image', 'img:1', '--secrets', secrets], { encoding: 'utf8' });
+      expect(r.status, r.stderr).toBe(0);
+      const env = readFileSync(join(dir, 'infra/.env'), 'utf8').split('\n');
+      expect(env).toContain('STRIPE_SECRET=');
+      expect(env).toContain('XAI_API_KEY=');
+      expect(env).toContain('CORS_ORIGINS=');
+      expect(env).toContain('LOG_LEVEL=info');
+      expect(env).toContain('COLOR=#dd340b');
+      expect(env).toContain('QUOTED="a # b"');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

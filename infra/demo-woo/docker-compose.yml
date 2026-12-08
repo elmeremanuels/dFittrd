@@ -1,0 +1,59 @@
+# woocommerce.curtain.fit: the WooCommerce demo shop of the fictional brand Aalter Studio (D41).
+# Runs on the shared VPS next to Curtain; nginx terminates TLS and proxies to 127.0.0.1:8081.
+# Secrets live in ./.env on the server only (written by install.sh, mode 600), never in the repo.
+name: demo-woo
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: ${WP_DB_PASSWORD:?}
+      MARIADB_ROOT_PASSWORD: ${WP_DB_ROOT_PASSWORD:?}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      retries: 10
+
+  wp:
+    image: wordpress:php8.3-apache
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8081:80'
+    environment: &wpenv
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:?}
+      WORDPRESS_DB_NAME: wp
+      WORDPRESS_CONFIG_EXTRA: |
+        if (($$_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') { $$_SERVER['HTTPS'] = 'on'; }
+        define('WP_HOME', 'https://${SHOP_HOST:?}');
+        define('WP_SITEURL', 'https://${SHOP_HOST:?}');
+        define('DISALLOW_FILE_EDIT', true);
+        define('WP_ENVIRONMENT_TYPE', 'staging');
+        define('WP_POST_REVISIONS', 5);
+    volumes:
+      - html:/var/www/html
+      - ./uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+
+  cli:
+    image: wordpress:cli-php8.3
+    profiles: [cli]
+    user: '33:33'
+    depends_on: [db]
+    environment: *wpenv
+    volumes:
+      - html:/var/www/html
+      - ./work:/work:ro
+      - ./cache:/cache:ro
+
+volumes:
+  db:
+  html:

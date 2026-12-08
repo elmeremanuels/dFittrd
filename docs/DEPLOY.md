@@ -80,7 +80,7 @@ name had its handshake refused, port 80 of `api` answered Caddy's 308 to https.
 
 #### The WooCommerce demo shop (D41)
 
-`woocommerce.<domain>` is a demo shop (made-up brand Aalter Studio, nothing for sale) on the same server, in Docker
+`woocommerce.<domain>` is a demo shop (made-up brand Aalter Studio with 12 real Printful products, nothing for sale) on the same server, in Docker
 on `127.0.0.1:8081`, behind nginx on `127.0.0.1:8443`. DNS: `A woocommerce` → the server.
 
 ```bash
@@ -90,7 +90,7 @@ sudo ./install.sh --domain curtain.fit --email hello@curtain.fit
 infra/demo-woo/seed/seed.sh deploy@<server> -i ~/.ssh/<key>
 ```
 
-`seed.sh` builds `infra/demo-woo/work/` (products, images, theme, mu-plugin, plugin zip), copies it over and runs
+`seed.sh` builds `infra/demo-woo/work/` (products and images from Printful's public API, theme, mu-plugin, plugin zip), copies it over and runs
 WP-CLI there; it is idempotent. The admin user is `aalter`; its password is generated on the server in
 `/opt/demo-woo/.admin` (mode 600) and never printed. Connect runs once from wp-admin → WooCommerce → Curtain, or with
 WP-CLI as in D41.

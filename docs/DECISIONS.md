@@ -550,10 +550,19 @@ like the current website". This is the WooCommerce one.
    would break WordPress, WooCommerce and the Try it on window. The shop runs in Docker (`wordpress:php8.3-apache`,
    MariaDB 11, WP-CLI) on `127.0.0.1:8081`; nginx terminates TLS on `127.0.0.1:8443` behind the D40 stream router
    (`infra/demo-woo/`). WooCommerce 11.2.2 and Storefront 4.6.2 are the pinned, sha256-checked zips of the e2e.
-2. **Made-up brand, made-up products, nothing for sale.** Aalter Studio with the 12 WooCommerce pieces of
-   `apps/api/src/demoSeed.ts` (schema fixtures), illustrations from `apps/demo-shop/public/garments.js` as images,
-   no payment methods, checkout sends you back to the bag with a note, `noindex`, no mail out. A black bar on every
-   page says it is a demo. The fit data goes through the plugin's own `Sanitizer`, exactly like a save of the meta box.
+2. **Made-up brand, real Printful products, nothing for sale.** Founder, same day: "real products, including
+   Printful's images, so it feels like a real shopping experience". Aalter Studio sells 12 pieces from Printful's
+   public catalogue (`infra/demo-woo/seed/catalogue.mjs`: dresses, tops, a hoodie, a sweater, shorts, a skirt, a
+   denim jacket). `build.mjs` reads the public API without an account (`/products/{id}`, `/products/{id}/sizes`),
+   takes the sizes and colours Printful really sells (variations colour × size), the colour photos (flattened on
+   white, max 1200 px) and the size chart: `measure_yourself` (body bust/waist/hip) for the all-over-print pieces,
+   `product_measure` (flat width × 2 = all round) for the blanks. Fabric, stretch, notes and style tags are ours,
+   from Printful's product text; fields Printful does not publish (ease, shoulder…) stay empty instead of invented,
+   so the scores are 0.74–0.91. Prices and stock are made up. No payment methods, checkout sends you back to the bag
+   with a note, `noindex`, no mail out. A black bar on every page says it is a demo; the footer credits Printful for
+   the photos and size charts. Open point: we use Printful's product photos without a Printful account; if Printful
+   objects, the images are swapped in `catalogue.mjs` and the shop reseeded. The fit data goes through the plugin's
+   own `Sanitizer`, exactly like a save of the meta box.
 3. **The look of curtain.fit (D37).** A Storefront child theme: Bebas Neue + Poppins self-hosted, paper/ink/orange,
    pill buttons, kickers in orange brackets, the dashed grid, a dark fitting-room band. Dutch by default with an EN
    switch (`?lang=`, cookie) for the shop's own texts; the Curtain button and window stay English (D21).

@@ -20,14 +20,14 @@ $cat_link = static function ( string $slug ) use ( $shop ): string {
 <div class="aalter-home">
 	<section class="aalter-hero">
 		<div class="aalter-hero__copy">
-			<p class="aalter-kicker"><?php echo esc_html( aalter_t( 'Zomer · linnen, katoen en zijde', 'Summer · linen, cotton and silk' ) ); ?></p>
+			<p class="aalter-kicker"><?php echo esc_html( aalter_t( 'Zomer · jurken, katoen en denim', 'Summer · dresses, cotton and denim' ) ); ?></p>
 			<h1 class="aalter-display"><?php echo wp_kses( aalter_t( 'Rustige stukken, <em>de juiste maat.</em>', 'Quiet pieces, <em>the right size.</em>' ), array( 'em' => array() ) ); ?></h1>
 			<p class="aalter-lede"><?php echo esc_html( aalter_t( 'Twijfel je tussen twee maten? Klik bij elk stuk op "Try it on": drie korte vragen, en je krijgt een maatadvies uit de maattabel van dat stuk.', 'Between two sizes? Click "Try it on" on any piece: three quick questions, and you get a size from that piece\'s own size chart.' ) ); ?></p>
 			<div class="aalter-actions">
 				<a class="button" href="<?php echo esc_url( $shop ); ?>"><?php echo esc_html( aalter_t( 'Bekijk de collectie', 'Shop the collection' ) ); ?></a>
 				<a class="button aalter-button--ghost" href="<?php echo esc_url( $try ); ?>"><?php echo esc_html( aalter_t( 'Probeer Try it on', 'Try "Try it on"' ) ); ?></a>
 			</div>
-			<p class="aalter-micro"><?php echo esc_html( aalter_t( 'Demowinkel · verzonnen producten · niets te koop', 'Demo shop · made-up products · nothing for sale' ) ); ?></p>
+			<p class="aalter-micro"><?php echo esc_html( aalter_t( 'Demowinkel · echte Printful-producten · niets te koop', 'Demo shop · real Printful products · nothing for sale' ) ); ?></p>
 		</div>
 		<div class="aalter-hero__media">
 			<figure class="aalter-photo">
@@ -70,7 +70,7 @@ $cat_link = static function ( string $slug ) use ( $shop ): string {
 		</a>
 		<a class="aalter-look" href="<?php echo esc_url( $cat_link( 'jassen' ) ); ?>">
 			<img src="<?php echo esc_url( $img . 'street-cream-coat-1200.jpg' ); ?>" width="1200" height="1500" loading="lazy" alt="<?php echo esc_attr( aalter_t( 'Vrouw in een crèmekleurige jas op straat', 'Woman in a cream coat crossing a city street' ) ); ?>">
-			<span class="aalter-look__label"><?php echo esc_html( aalter_t( 'Jassen & blazers', 'Coats & blazers' ) ); ?> →</span>
+			<span class="aalter-look__label"><?php echo esc_html( aalter_t( 'Jassen', 'Jackets' ) ); ?> →</span>
 		</a>
 	</section>
 </div>

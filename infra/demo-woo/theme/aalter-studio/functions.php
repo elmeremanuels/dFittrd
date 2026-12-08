@@ -88,7 +88,7 @@ add_action(
 	static function () {
 		$lang = function_exists( 'aalter_lang' ) ? aalter_lang() : 'nl';
 		echo '<div class="aalter-demobar" role="note"><div class="aalter-demobar__in">';
-		echo '<p><strong>' . esc_html( aalter_t( 'Demowinkel', 'Demo shop' ) ) . '</strong> — ' . esc_html( aalter_t( 'verzonnen merk en producten, niets te koop.', 'made-up brand and products, nothing for sale.' ) ) . ' <a href="https://curtain.fit/">' . esc_html( aalter_t( 'Gemaakt om Curtain te laten zien', 'Built to show Curtain' ) ) . ' →</a></p>';
+		echo '<p><strong>' . esc_html( aalter_t( 'Demowinkel', 'Demo shop' ) ) . '</strong> — ' . esc_html( aalter_t( 'verzonnen merk, echte Printful-producten, niets te koop.', 'made-up brand, real Printful products, nothing for sale.' ) ) . ' <a href="https://curtain.fit/">' . esc_html( aalter_t( 'Gemaakt om Curtain te laten zien', 'Built to show Curtain' ) ) . ' →</a></p>';
 		if ( function_exists( 'aalter_lang_url' ) ) {
 			printf(
 				'<nav class="aalter-lang" aria-label="%s"><a href="%s" lang="nl" %s>NL</a><a href="%s" lang="en" %s>EN</a></nav>',
@@ -109,12 +109,12 @@ function aalter_footer(): void {
 	<div class="aalter-footer">
 		<div class="aalter-footer__brand">
 			<span class="aalter-footer__word">Aalter Studio</span>
-			<p><?php echo esc_html( aalter_t( 'Een verzonnen merk. Deze winkel bestaat om Curtain te laten zien: de knop "Try it on" op elke productpagina.', 'A made-up brand. This shop exists to show Curtain: the "Try it on" button on every product page.' ) ); ?></p>
+			<p><?php echo esc_html( aalter_t( 'Een verzonnen merk met echte producten uit de catalogus van Printful. Deze winkel bestaat om Curtain te laten zien: de knop "Try it on" op elke productpagina.', 'A made-up brand with real products from Printful\'s catalogue. This shop exists to show Curtain: the "Try it on" button on every product page.' ) ); ?></p>
 		</div>
 		<div class="aalter-footer__col">
 			<p class="aalter-kicker"><?php echo esc_html( aalter_t( 'Over deze demo', 'About this demo' ) ); ?></p>
 			<ul>
-				<li><?php echo esc_html( aalter_t( 'Producten, prijzen en voorraad zijn verzonnen.', 'Products, prices and stock are made up.' ) ); ?></li>
+				<li><?php echo esc_html( aalter_t( 'Echte Printful-producten met hun eigen maattabellen; prijzen en voorraad zijn verzonnen.', 'Real Printful products with their own size charts; prices and stock are made up.' ) ); ?></li>
 				<li><?php echo esc_html( aalter_t( 'Afrekenen staat uit; er gaat geen geld rond.', 'Checkout is off; no money changes hands.' ) ); ?></li>
 				<li><?php echo esc_html( aalter_t( 'Maatadvies is een inschatting. Je maten blijven op je toestel.', 'Size advice is an estimate. Your measurements stay on your device.' ) ); ?></li>
 			</ul>
@@ -127,7 +127,7 @@ function aalter_footer(): void {
 			</ul>
 		</div>
 		<p class="aalter-footer__credits">
-			<?php echo esc_html( aalter_t( 'Productbeelden: illustraties. Sfeerfoto\'s via Unsplash (Unsplash-licentie):', 'Product images: illustrations. Mood photos via Unsplash (Unsplash Licence):' ) ); ?>
+			<?php echo esc_html( aalter_t( 'Productfoto\'s en maattabellen: catalogus van Printful. Sfeerfoto\'s via Unsplash (Unsplash-licentie):', 'Product photos and size charts: Printful\'s catalogue. Mood photos via Unsplash (Unsplash Licence):' ) ); ?>
 			<?php
 			$credits = array(
 				array( 'Jason Tran', 'https://unsplash.com/@jasonntran' ),
@@ -168,7 +168,7 @@ add_action(
 		if ( is_shop() || is_product_category() ) {
 			$title = is_shop() ? aalter_t( 'De collectie', 'The collection' ) : single_term_title( '', false );
 			echo '<header class="aalter-pagehead"><p class="aalter-kicker">' . esc_html( aalter_t( 'Zomer · demo', 'Summer · demo' ) ) . '</p><h1 class="aalter-display">' . esc_html( $title ) . '</h1>';
-			echo '<p class="aalter-lede">' . esc_html( aalter_t( 'Twaalf verzonnen stukken. Open er één en klik op "Try it on" voor maatadvies op basis van de maattabel.', 'Twelve made-up pieces. Open one and click "Try it on" for size advice from the size chart.' ) ) . '</p>';
+			echo '<p class="aalter-lede">' . esc_html( aalter_t( 'Twaalf echte stukken uit de Printful-catalogus. Open er één en klik op "Try it on" voor maatadvies uit de echte maattabel.', 'Twelve real pieces from Printful\'s catalogue. Open one and click "Try it on" for size advice from its real size chart.' ) ) . '</p>';
 			$cats = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true, 'exclude' => array( (int) get_option( 'default_product_cat' ) ) ) );
 			if ( is_array( $cats ) && $cats ) {
 				echo '<nav class="aalter-chips" aria-label="' . esc_attr( aalter_t( 'Categorieën', 'Categories' ) ) . '">';

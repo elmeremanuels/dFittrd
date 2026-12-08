@@ -47,15 +47,15 @@ for kv in woocommerce_currency=EUR woocommerce_currency_pos=left_space woocommer
   woocommerce_enable_reviews=no woocommerce_enable_coupons=no woocommerce_calc_taxes=no woocommerce_ship_to_countries=disabled \
   woocommerce_enable_guest_checkout=no woocommerce_enable_checkout_login_reminder=no woocommerce_allow_tracking=no \
   woocommerce_show_marketplace_suggestions=no woocommerce_analytics_enabled=no woocommerce_task_list_hidden=yes \
-  woocommerce_task_list_complete=yes woocommerce_thumbnail_cropping=custom woocommerce_thumbnail_cropping_custom_width=4 \
-  woocommerce_thumbnail_cropping_custom_height=5 woocommerce_single_image_width=900 woocommerce_thumbnail_image_width=600 \
+  woocommerce_task_list_complete=yes woocommerce_thumbnail_cropping=custom woocommerce_thumbnail_cropping_custom_width=7 \
+  woocommerce_thumbnail_cropping_custom_height=10 woocommerce_single_image_width=900 woocommerce_thumbnail_image_width=600 \
   woocommerce_hide_out_of_stock_items=no woocommerce_feature_order_attribution_enabled=no; do
   wp option update "${kv%%=*}" "${kv#*=}" >/dev/null 2>&1 || echo "note: option ${kv%%=*} not changed"
 done
 wp option update woocommerce_onboarding_profile '{"skipped":true}' --format=json >/dev/null
 wp post delete $(wp post list --post_type=post,page --name=hello-world,sample-page,voorbeeld-pagina,hallo-wereld --field=ID --format=ids 2>/dev/null) --force >/dev/null 2>&1 || true
 wp eval-file /work/seed.php
-wp media regenerate --yes --only-missing >/dev/null
+wp media regenerate --yes >/dev/null
 wp rewrite flush --hard >/dev/null 2>&1 || wp rewrite flush
 wp cache flush >/dev/null
 echo "seeded https://$SHOP_HOST"

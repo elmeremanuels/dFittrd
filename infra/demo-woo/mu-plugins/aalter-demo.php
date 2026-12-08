@@ -62,6 +62,21 @@ add_filter(
 	10,
 	2
 );
+// The browser tab title (single_post_title does not pass through the_title).
+add_filter(
+	'single_post_title',
+	static function ( $title, $post ) {
+		if ( $post && 'en' === aalter_lang() && aalter_is_storefront() ) {
+			$en = get_post_meta( (int) $post->ID, '_aalter_en_title', true );
+			if ( is_string( $en ) && '' !== $en ) {
+				return $en;
+			}
+		}
+		return $title;
+	},
+	10,
+	2
+);
 add_filter(
 	'woocommerce_product_get_name',
 	static function ( $name, $product ) {
@@ -103,7 +118,50 @@ add_filter(
 add_filter(
 	'woocommerce_attribute_label',
 	static function ( $label, $name ) {
-		return ( 'pa_size' === $name || 'size' === $name ) && aalter_is_storefront() ? aalter_t( 'Maat', 'Size' ) : $label;
+		if ( ! aalter_is_storefront() ) {
+			return $label;
+		}
+		if ( 'pa_size' === $name || 'size' === $name ) {
+			return aalter_t( 'Maat', 'Size' );
+		}
+		if ( 'pa_color' === $name || 'color' === $name ) {
+			return aalter_t( 'Kleur', 'Colour' );
+		}
+		return $label;
+	},
+	10,
+	2
+);
+// Colour names in English: the variation dropdown, the "Additional information" tab and the cart line.
+$aalter_term_en = static function ( $name, $term = null ) {
+	if ( 'en' === aalter_lang() && aalter_is_storefront() && $term instanceof WP_Term && 'pa_color' === $term->taxonomy ) {
+		$en = get_term_meta( $term->term_id, '_aalter_en_name', true );
+		return is_string( $en ) && '' !== $en ? $en : $name;
+	}
+	return $name;
+};
+add_filter( 'woocommerce_variation_option_name', $aalter_term_en, 10, 2 );
+add_filter(
+	'get_pa_color',
+	static function ( $term ) use ( $aalter_term_en ) {
+		if ( $term instanceof WP_Term ) {
+			$term->name = $aalter_term_en( $term->name, $term );
+		}
+		return $term;
+	}
+);
+add_filter(
+	'woocommerce_attribute',
+	static function ( $html, $attribute ) {
+		if ( 'en' !== aalter_lang() || ! aalter_is_storefront() || 'pa_color' !== $attribute->get_name() ) {
+			return $html;
+		}
+		$names = array();
+		foreach ( $attribute->get_terms() ?: array() as $t ) {
+			$en      = get_term_meta( $t->term_id, '_aalter_en_name', true );
+			$names[] = is_string( $en ) && '' !== $en ? $en : $t->name;
+		}
+		return wpautop( wptexturize( implode( ', ', array_map( 'esc_html', $names ) ) ) );
 	},
 	10,
 	2

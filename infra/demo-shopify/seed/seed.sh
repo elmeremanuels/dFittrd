@@ -10,7 +10,7 @@ TARGET="${1:?usage: seed.sh <handle>.myshopify.com user@host [ssh options]}"; sh
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WOO="$HERE/../../demo-woo"
 node "$WOO/seed/build.mjs"
-ssh "$@" "$TARGET" 'sudo install -d -o deploy -g deploy /opt/demo-shopify/work/images /opt/demo-shopify/out'
+ssh "$@" "$TARGET" 'sudo install -d -o deploy -g deploy /opt/demo-shopify /opt/demo-shopify/work /opt/demo-shopify/work/images /opt/demo-shopify/out'
 rsync -a --delete -e "ssh $*" "$WOO/work/images/" "$TARGET:/opt/demo-shopify/work/images/"
 rsync -a -e "ssh $*" "$WOO/work/products.json" "$HERE/seed.mjs" "$HERE/fit.mjs" "$TARGET:/opt/demo-shopify/work/"
 ssh "$@" "$TARGET" "test -r /etc/curtain/demo-shopify.env || { echo 'missing /etc/curtain/demo-shopify.env (curtain-set-secret)'; exit 1; }

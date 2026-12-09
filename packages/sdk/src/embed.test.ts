@@ -659,6 +659,9 @@ describe('D45: Add to bag, the size mark and the button look', () => {
       'beforeend',
       `<product-component>
          <variant-picker><form class="variant-picker__form">
+           <fieldset class="variant-option"><legend>Colour</legend>
+             <label class="variant-option__button-label"><input type="radio" name="Colour-1__variant_picker" value="Bone" checked>Bone</label>
+           </fieldset>
            <fieldset class="variant-option"><legend>Size</legend>
              ${['XS', 'M', 'XL'].map((s, i) => `<label class="variant-option__button-label"><input type="radio" name="Size-1__variant_picker" value="${s}"${i ? '' : ' checked'}>${s}</label>`).join('')}
            </fieldset>
@@ -689,7 +692,8 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(sent).toBe('XL');
     expect(document.querySelector('input[value="XL"]')!.closest('label')!.getAttribute('data-curtain-fit')).toBe('Your fit');
     // Horizon re-renders the picker after loading the variant: the tag comes back.
-    const fs = document.querySelector('fieldset')!;
+    expect(document.querySelector('input[value="Bone"]')!.closest('label')!.hasAttribute('data-curtain-fit')).toBe(false);
+    const fs = document.querySelectorAll('fieldset')[1]!;
     fs.innerHTML = fs.innerHTML.replace(/ data-curtain-fit="[^"]*"/g, '');
     (fs.querySelector('input[value="XL"]') as HTMLInputElement).checked = true;
     await vi.waitFor(() => expect(document.querySelector('input[value="XL"]')!.closest('label')!.getAttribute('data-curtain-fit')).toBe('Your fit'));

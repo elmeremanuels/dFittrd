@@ -154,14 +154,14 @@ export function clearSizeMark(): void {
   document.querySelectorAll(`.${NOTE_CLASS}`).forEach((el) => el.remove());
 }
 
-/** The swatch of the selected size: the label of the checked radio (Dawn, Horizon), or the select itself. */
-function chosenSwatch(scope?: Element | null): HTMLElement | null {
+/** The swatch of the selected size: the label of the checked radio of that size (Dawn, Horizon; not the colour's). */
+function chosenSwatch(size: string, scope?: Element | null): HTMLElement | null {
   const inScope = (el: Element): boolean => {
     if (!scope) return true;
     for (let a = scope.parentElement; a; a = a.parentElement) if (a.contains(el)) return a.querySelector(SIZE_CONTROLS) !== null;
     return false;
   };
-  const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=radio]:checked')).filter((r) => inScope(r));
+  const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=radio]:checked')).filter((r) => r.value.trim().toLowerCase() === size.toLowerCase() && inScope(r));
   for (const r of radios) {
     const label = r.labels?.[0] ?? r.closest('label');
     if (label) return label;
@@ -177,7 +177,7 @@ export function markSize(size: string, tag: string, line: string, scope?: Elemen
   clearSizeMark();
   // Horizon re-renders the picker once the variant is loaded: put the tag back for a few seconds.
   const put = (): void => {
-    const s = chosenSwatch(scope);
+    const s = chosenSwatch(size, scope);
     if (s && !s.hasAttribute(MARK_ATTR)) s.setAttribute(MARK_ATTR, tag);
   };
   put();

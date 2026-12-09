@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BUDGET = 8 * 1024;
+const BUDGET = 10 * 1024; // D45: 8 KB until Add to bag and the size mark
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 let failed = false;
 for (const file of ['sdk.v1.js', 'sdk.v1.esm.js']) {

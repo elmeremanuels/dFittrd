@@ -228,6 +228,9 @@ describe('EmbedApp', () => {
     const size = add.textContent!.trim().replace(/^Add size (.+) to bag$/, '$1');
     expect(screen.getByTestId('choose-size')).toHaveTextContent(`Only select size ${size}`);
     await user.click(add);
+    // D47: counted first, then the page is told to add (a reloading cart form would end the count otherwise).
+    await waitFor(() => expect(parent.postMessage.mock.calls.some((c) => (c[0] as { type: string }).type === 'curtain:size-selected')).toBe(true));
+    expect(api.bagAdded!.mock.invocationCallOrder[0]!).toBeLessThan(parent.postMessage.mock.invocationCallOrder.at(-1)!);
     const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
     expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, addToCart: true }, SHOP_ORIGIN]);
     // D47: counted for the shop (the size label only).

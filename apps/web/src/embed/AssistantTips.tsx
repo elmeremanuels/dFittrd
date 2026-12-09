@@ -117,7 +117,7 @@ export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember
           {shown === 'more' ? (
             <>
               <p>{t.pairs}:</p>
-              <ul className="grid grid-cols-2 gap-2">
+              <ul className="grid grid-cols-1 gap-1.5">
                 {links.map((p) => {
                   // The shop's photo through the api's media proxy (the popup's image policy allows only its own hosts).
                   const thumb = mediaProxyUrl(shopId, p.image);

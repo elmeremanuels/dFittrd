@@ -335,14 +335,19 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     dispatch({ type: 'submitAbout', scan });
   };
 
-  const choose = (addToCart = false): void => {
+  const choose = async (addToCart = false): Promise<void> => {
     if (!data || !shownSize) return;
+    const size = shownSize;
     const bag = addToCart && context.cart;
-    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size: shownSize, ...(bag ? { addToCart: true as const } : {}) });
-    // D47: counted for the shop's dashboard (the size label only); a miss changes nothing for the shopper.
-    if (sent && bag && !mock) void api().bagAdded?.(token, { intentToken: data.trySession.intentToken, size: shownSize.slice(0, 16) }).catch(() => undefined);
-    setChosen(sent ? shownSize : null);
-    setChooseFallback(sent ? null : shownSize);
+    // D47: counted for the shop's dashboard (the size label only) BEFORE the page adds to its cart: a cart form that
+    // reloads the page (WooCommerce) would otherwise end this request. At most 1.2 s; a miss changes nothing for the shopper.
+    if (bag && !mock && api().bagAdded) {
+      const counted = api().bagAdded!(token, { intentToken: data.trySession.intentToken, size: size.slice(0, 16) }).catch(() => undefined);
+      await Promise.race([counted, new Promise((r) => setTimeout(r, 1200))]);
+    }
+    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size, ...(bag ? { addToCart: true as const } : {}) });
+    setChosen(sent ? size : null);
+    setChooseFallback(sent ? null : size);
   };
 
   const onRemember = async (on: boolean): Promise<void> => {
@@ -590,8 +595,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           setChosen(null);
           setChooseFallback(null);
         }}
-        onChoose={() => choose(false)}
-        onAddToBag={context.cart ? () => choose(true) : undefined}
+        onChoose={() => void choose(false)}
+        onAddToBag={context.cart ? () => void choose(true) : undefined}
         onEdit={() => {
           // A required 3D view is mounted again when the shopper comes back to the result.
           setView3dReady(false);

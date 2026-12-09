@@ -727,3 +727,19 @@ two coral buttons, the size stated twice.
    away (NN/g: no non-essential asks in a modal).
 7. **Unchanged**: every estimate label (AGENTS.md), the privacy line, the men's gate (D20), the size marks on the page
    (D45), and the popup in its own frame, so no theme CSS reaches it.
+
+## D50 — The avatar's figure is the shopper's own, never the garment's
+
+Founder, 9 Dec 2026: "I made an avatar of myself and it turned into a woman; the clothes stayed sharp." Cause: "See it on
+me" took the figure (and the AI prompt's wording) from the garment's audience, so on a women's item every avatar was
+made with a women's figure, the shopper's face included.
+
+1. **From the shopper**: "Body type" on About you when given (Women's / Men's sizing). When it was left open, the
+   consent step asks one question, "Your avatar's figure: Women's figure · Men's figure", and "Yes, use my face" waits
+   for the answer. Never guessed from the garment or from the face.
+2. **Kept with the avatar**: once made, the avatar's own figure is used for every garment put on it, and the bottoms
+   offered with a top (D44) follow that figure.
+3. **Old avatars**: one kept on the device whose figure contradicts "Body type" is not shown; the next one made
+   replaces it ("New avatar" does so at any time). Nothing else on the device is deleted.
+4. **Not changed here**: the drawn 2D figure on the result keeps the women's figure for non-men's garments (the men's
+   2D figure stays tied to the men's 3D view, D20).

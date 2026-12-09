@@ -44,7 +44,11 @@ export interface SeeItOnMeProps {
   garmentName: string;
   /** The garment's category: a top or a jacket offers what it is worn with (D44). */
   category?: string | null;
-  family: 'female' | 'male';
+  /**
+   * D50: the shopper's own figure, from "Body type" on About you (null: not given). Never the garment's audience: a man
+   * trying a women's top keeps a man's avatar. Without it the shopper picks the figure before the avatar is made.
+   */
+  bodyType: 'female' | 'male' | null;
   body: FigureBody;
   getApi: () => EmbedApi;
   /** "Remember me" is on: the avatar is kept on this device between visits. */
@@ -130,18 +134,27 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, family, body, getApi, remember, termsUrl, deps }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
-  const [avatar, setAvatar] = useState<Avatar | null>(() => loadAvatar(shopId, remember));
+  // D50: an avatar kept from before whose figure contradicts "Body type" (made when the garment chose it) is not shown;
+  // the next one made replaces it.
+  const [avatar, setAvatar] = useState<Avatar | null>(() => {
+    const kept = loadAvatar(shopId, remember);
+    return kept && bodyType && kept.family !== bodyType ? null : kept;
+  });
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [left, setLeft] = useState(() => picturesLeft(shopId));
   const [note, setNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = phase.s === 'working';
+  // D50: the avatar's figure is the shopper's: the avatar's own once made, else "Body type", else what they pick here.
+  const [picked, setPicked] = useState<'female' | 'male' | null>(null);
+  const family: 'female' | 'male' | null = avatar?.family ?? bodyType ?? picked;
   // D44: a top or a jacket is shown with a plain bottom the shopper picks; the family's first one is the default.
-  const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family] : [];
-  const [bottom, setBottom] = useState<WearWith | null>(choices[0] ?? null);
+  const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family ?? 'female'] : [];
+  const [bottomPick, setBottom] = useState<WearWith | null>(null);
+  const bottom: WearWith | null = bottomPick && choices.includes(bottomPick) ? bottomPick : (choices[0] ?? null);
   /** The device's key for this garment's picture: the default keeps the plain product key (pictures made before D44). */
   const wearKey = (w: WearWith | null): string => (w && w !== choices[0] ? `${productId}~${w}` : productId);
 
@@ -246,7 +259,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
   };
 
   const build = async (look: FaceRead): Promise<void> => {
-    if (!look.headJpeg) return;
+    if (!look.headJpeg || !family) return;
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.building, step: 2 });
     try {
@@ -424,8 +437,22 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
               {embedStrings().header.privacy}
             </a>
           </p>
+          {bodyType ? null : (
+            // D50: one question, only when "Body type" was left open: the figure is never guessed from the garment or the face.
+            <fieldset className="mt-2" data-testid="see-it-on-me-figure">
+              <legend className="font-semibold text-ink">{t.figureQuestion}</legend>
+              <div className="mt-1 grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-cream p-1">
+                {(['female', 'male'] as const).map((f) => (
+                  <label key={f} className={`flex min-h-9 cursor-pointer items-center justify-center rounded-full text-xs font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-coral ${picked === f ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-white'}`}>
+                    <input type="radio" name="see-it-on-me-figure" value={f} checked={picked === f} onChange={() => setPicked(f)} className="sr-only" />
+                    {t.figure[f]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-primary flex-1 text-sm" onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
+            <button type="button" className="btn-primary flex-1 text-sm" disabled={!family} onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
               {t.consentYes}
             </button>
             <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'idle' })}>

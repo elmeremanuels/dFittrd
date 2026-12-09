@@ -431,6 +431,9 @@ export interface EmbedCatalogue {
     consentPoints: string[];
     consentYes: string;
     consentNo: string;
+    /** D50: asked before the avatar is made when "Body type" was left open. */
+    figureQuestion: string;
+    figure: { female: string; male: string };
     privacy: string;
     selfie: string;
     selfieHint: string;
@@ -945,6 +948,8 @@ export const EN: EmbedCatalogue = {
     ],
     consentYes: 'Yes, use my face',
     consentNo: 'Not now',
+    figureQuestion: 'Your avatar’s figure',
+    figure: { female: 'Women’s figure', male: 'Men’s figure' },
     privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',
     selfie: 'Take a selfie',
     selfieHint: 'Face the light, look straight at the camera, hair as you wear it.',

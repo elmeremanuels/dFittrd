@@ -53,10 +53,16 @@ function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRende
   return { api: a, avatar, wear };
 }
 
-const props = { shopId: SHOP, productId: 'p1', garmentName: 'Linen Dress', family: 'female' as const, body: { heightCm: 168, bust: 92, waist: 74, hip: 100 }, remember: true, termsUrl: 'https://app.curtain.test/privacy' };
+const props = { shopId: SHOP, productId: 'p1', garmentName: 'Linen Dress', bodyType: 'female' as const, body: { heightCm: 168, bust: 92, waist: 74, hip: 100 }, remember: true, termsUrl: 'https://app.curtain.test/privacy' };
 
 function selfieThrough(): void {
   fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+  fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+  fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
+}
+
+/** After the start and a figure pick: the yes and a selfie. */
+function selfieThroughAfterStart(): void {
   fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
   fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
 }
@@ -147,6 +153,50 @@ describe('See it on me', () => {
     expect(screen.getByTestId('see-it-on-me-left')).toHaveTextContent('18 pictures left');
   });
 
+  it('D50: without a body type the shopper picks the figure first; the garment never decides it', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} bodyType={null} category="top" getApi={() => a.api} deps={deps()} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    const figure = screen.getByTestId('see-it-on-me-figure');
+    expect(figure).toHaveTextContent(t.figureQuestion);
+    expect(screen.getByTestId('see-it-on-me-yes')).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    expect(screen.getByTestId('see-it-on-me-yes')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+    fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    expect(a.avatar[0]).toMatchObject({ family: 'male' });
+    // the bottoms offered with a top follow the avatar's figure too
+    expect(screen.queryByRole('radio', { name: /skirt/i })).toBeNull();
+    fireEvent.click(screen.getByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(a.wear).toHaveLength(1));
+    expect(a.wear[0]).toMatchObject({ family: 'male' });
+  });
+
+  it('D50: a kept avatar whose figure contradicts the body type is not shown', async () => {
+    const a = api();
+    const { unmount } = render(<SeeItOnMe {...props} bodyType={null} getApi={() => a.api} deps={deps()} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.female }));
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    unmount();
+    render(<SeeItOnMe {...props} bodyType="male" getApi={() => a.api} deps={deps()} />);
+    // no kept avatar: the start asks again (consent first), it does not put the garment on the old one
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.getByTestId('see-it-on-me-consent')).toBeInTheDocument();
+    expect(a.wear).toHaveLength(0);
+  });
+
+  it('D50: a body type given on About you is used without asking', () => {
+    render(<SeeItOnMe {...props} bodyType="male" getApi={() => api().api} deps={deps()} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.queryByTestId('see-it-on-me-figure')).toBeNull();
+    expect(screen.getByTestId('see-it-on-me-yes')).toBeEnabled();
+  });
+
   it('offers a top with jeans, a skirt or trousers; a pick makes one new picture and an earlier one comes back free (D44)', async () => {
     const a = api();
     render(<SeeItOnMe {...props} category="top" getApi={() => a.api} deps={deps()} />);
@@ -165,7 +215,7 @@ describe('See it on me', () => {
 
   it('offers a man long or short trousers with a top, and no choice with a dress', async () => {
     const a = api();
-    render(<SeeItOnMe {...props} family="male" category="outerwear" getApi={() => a.api} deps={deps()} />);
+    render(<SeeItOnMe {...props} bodyType="male" category="outerwear" getApi={() => a.api} deps={deps()} />);
     await buildThrough();
     await waitFor(() => screen.getByTestId('see-it-on-me-with-shorts'));
     expect(screen.queryByTestId('see-it-on-me-with-skirt')).toBeNull();

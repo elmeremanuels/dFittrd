@@ -627,6 +627,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 shopId={data.shop.id}
                 productId={data.garment.id}
                 garmentName={data.garment.name}
+                category={data.garment.category}
                 family={bodyFamilyFor(data.garment) === 'male' ? 'male' : 'female'}
                 body={{
                   heightCm: profile.measurements.height?.mean,

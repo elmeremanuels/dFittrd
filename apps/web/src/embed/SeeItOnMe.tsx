@@ -11,7 +11,8 @@
 import { Camera, Download, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
-import { buildAvatar, bustWord, FINAL_ERRORS, RenderError, wearOnAvatar, type Avatar, type ImageTools, type RenderClient } from '@curtain/avatar';
+import { WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
+import { buildAvatar, bustWord, FINAL_ERRORS, RenderError, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type WearWith } from '@curtain/avatar';
 import type * as ImageModule from '@curtain/avatar/image';
 import type { FigureBody } from '@curtain/garment-viewer/figureView';
 import type { EmbedApi } from './deps';
@@ -31,6 +32,8 @@ export interface SeeItOnMeProps {
   shopId: string;
   productId: string;
   garmentName: string;
+  /** The garment's category: a top or a jacket offers what it is worn with (D44). */
+  category?: string | null;
   family: 'female' | 'male';
   body: FigureBody;
   getApi: () => EmbedApi;
@@ -99,7 +102,7 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, family, body, getApi, remember, termsUrl, deps }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, family, body, getApi, remember, termsUrl, deps }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
   const [avatar, setAvatar] = useState<Avatar | null>(() => loadAvatar(shopId, remember));
@@ -108,6 +111,11 @@ export function SeeItOnMe({ shopId, productId, garmentName, family, body, getApi
   const [note, setNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = phase.s === 'working';
+  // D44: a top or a jacket is shown with a plain bottom the shopper picks; the family's first one is the default.
+  const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family] : [];
+  const [bottom, setBottom] = useState<WearWith | null>(choices[0] ?? null);
+  /** The device's key for this garment's picture: the default keeps the plain product key (pictures made before D44). */
+  const wearKey = (w: WearWith | null): string => (w && w !== choices[0] ? `${productId}~${w}` : productId);
 
   // The shrinkHead helper is synchronous in the steps; load the module once so it can be called directly.
   const imageMod = useRef<typeof ImageModule | null>(null);
@@ -136,7 +144,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, family, body, getApi
         const api = getApi();
         if (!api.requestWear) throw new RenderError('off');
         try {
-          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, consent: consent() });
+          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), consent: consent() });
           return { image: res.image, mask: res.mask };
         } catch (e) {
           throw new RenderError(wordOf(e));
@@ -157,15 +165,16 @@ export function SeeItOnMe({ shopId, productId, garmentName, family, body, getApi
   };
 
   /** The garment on the avatar: from this device when it was made before, else one call (three at most). */
-  const wear = async (a: Avatar): Promise<void> => {
-    const kept = loadWear(shopId, a.id, productId, remember);
+  const wear = async (a: Avatar, w: WearWith | null = bottom): Promise<void> => {
+    const key = wearKey(w);
+    const kept = loadWear(shopId, a.id, key, remember);
     if (kept) return setPhase({ s: 'shown', image: kept, worn: true });
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.wearing(garmentName) });
     try {
-      const image = await wearOnAvatar(client, tools, a, productId);
+      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined);
       if (!image) return setPhase({ s: 'error', line: t.garmentNotKept(garmentName) });
-      saveWear(shopId, a.id, productId, image, remember);
+      saveWear(shopId, a.id, key, image, remember);
       shown();
       setPhase({ s: 'shown', image, worn: true });
     } catch (e) {
@@ -243,6 +252,33 @@ export function SeeItOnMe({ shopId, productId, garmentName, family, body, getApi
             <Sparkles className="h-3 w-3" aria-hidden /> {t.label}
           </span>
           <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">{phase.worn ? t.caption(garmentName) : t.avatarCaption}</figcaption>
+          {phase.worn && avatar && choices.length > 1 ? (
+            <div className="mt-2" data-testid="see-it-on-me-with">
+              <p id="see-it-on-me-with-title" className="text-[11px] font-semibold text-ink">
+                {t.withTitle}
+              </p>
+              <div role="radiogroup" aria-labelledby="see-it-on-me-with-title" className="mt-1 flex flex-wrap gap-1.5">
+                {choices.map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    role="radio"
+                    aria-checked={bottom === w}
+                    className={`chip text-xs ${bottom === w ? 'bg-ink text-cream' : 'border border-line bg-white text-ink'}`}
+                    onClick={() => {
+                      if (bottom === w) return;
+                      setBottom(w);
+                      void wear(avatar, w);
+                    }}
+                    data-testid={`see-it-on-me-with-${w}`}
+                  >
+                    {t.withNames[w]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] text-ink-mute">{t.withHint}</p>
+            </div>
+          ) : null}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn-ghost text-xs" onClick={() => void save(phase.image)}>
               <Download className="h-3.5 w-3.5" aria-hidden /> {t.save}

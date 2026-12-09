@@ -13,6 +13,8 @@ import type { FaceInPhoto } from './faceScan';
 import { garmentKept, headScale, snapshotKept, type Bands, type BustWord } from './shape';
 
 export type Family = 'female' | 'male';
+/** What a top or a jacket is worn with (D44; the api's `WEAR_WITH`). */
+export type WearWith = 'jeans' | 'skirt' | 'trousers' | 'shorts';
 
 /** What the render service answered: the picture, and its outline when the service made that in the same call. */
 export interface Rendered {
@@ -44,6 +46,8 @@ export interface WearRequest {
   seed: number;
   family: Family;
   bust: BustWord;
+  /** D44: what a top or a jacket is worn with; left out means the family's default. */
+  with?: WearWith;
 }
 
 /** The render service: the status page's PHP proxy or the api. `segment` only where the service offers it. */
@@ -152,9 +156,9 @@ export const WEAR_SEEDS = [42, 7, 1234] as const;
  * Put a garment on the avatar. Resolves to the picture, or null when it came out narrower than the figure three times
  * (not shown then).
  */
-export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string): Promise<string | null> {
+export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string, withBottom?: WearWith): Promise<string | null> {
   for (const seed of WEAR_SEEDS) {
-    const out = await client.wear({ avatar: avatar.image, garment, seed, family: avatar.family, bust: avatar.bust });
+    const out = await client.wear({ avatar: avatar.image, garment, seed, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}) });
     if (garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)))) return out.image;
   }
   return null;

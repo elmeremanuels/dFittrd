@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findBanned } from '../registry.js';
-import { FAL_EDIT_MODEL, FAL_OUTLINE_MODEL, FalAvatarProvider, portraitPrompt, skinWordsOf, wearKindOf, wearPrompt, type AvatarProviderError } from './index.js';
+import { FAL_EDIT_MODEL, FAL_OUTLINE_MODEL, FalAvatarProvider, portraitPrompt, skinWordsOf, wearKindOf, wearPrompt, wearWithFor, type AvatarProviderError } from './index.js';
 import type { FetchLike, FetchRequestInit } from '../types.js';
 
 describe('avatar wording (moved from the status page proxy)', () => {
@@ -26,6 +26,19 @@ describe('avatar wording (moved from the status page proxy)', () => {
     expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'bottom' })).toContain('does not cinch her in');
     expect(wearKindOf('shoes')).toBeNull();
     expect(wearKindOf('dress')).toBe('dress');
+  });
+
+  it('wears a top with the chosen bottom, and falls back to jeans for a choice the family does not offer (D44)', () => {
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'top' })).toContain('worn with plain mid-blue straight jeans');
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'top', with: 'skirt' })).toContain('A-line midi skirt');
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'outerwear', with: 'trousers' })).toContain('black straight-leg tailored trousers');
+    expect(wearPrompt({ family: 'male', bust: null, kind: 'top', with: 'shorts' })).toContain('chino shorts');
+    expect(wearPrompt({ family: 'male', bust: null, kind: 'top', with: 'skirt' })).toContain('straight jeans');
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'top', with: 'shorts' })).toContain('straight jeans');
+    // A dress or a bottom from the shop takes no choice.
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'dress', with: 'skirt' })).not.toContain('skirt');
+    expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'bottom', with: 'trousers' })).toContain('plain white t-shirt tucked in');
+    expect(wearWithFor('male', undefined)).toBe('jeans');
   });
 });
 

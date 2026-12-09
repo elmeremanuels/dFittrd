@@ -1111,16 +1111,34 @@ export const AvatarRenderRequestSchema = z.strictObject({
 });
 export type AvatarRenderRequest = z.infer<typeof AvatarRenderRequestSchema>;
 
+/**
+ * What a top or a jacket is worn with on the avatar (D44): the shopper picks it under the picture. Women: jeans, a plain
+ * skirt or plain trousers; men: long jeans or shorts. The first of each list is the default. A skirt or trousers from the
+ * shop is always worn with a plain white t-shirt, and a dress with nothing: no choice there.
+ */
+export const WEAR_WITH = ['jeans', 'skirt', 'trousers', 'shorts'] as const;
+export type WearWith = (typeof WEAR_WITH)[number];
+export const WEAR_WITH_BY_FAMILY: Record<'female' | 'male', readonly WearWith[]> = {
+  female: ['jeans', 'skirt', 'trousers'],
+  male: ['jeans', 'shorts'],
+};
+/** The garment categories the choice applies to. */
+export const WEAR_WITH_CATEGORIES: readonly string[] = ['top', 'outerwear'];
+
 /** POST /v1/renders/wear: the shop's garment on the avatar. The garment's photo is fetched by the api from the shop. */
-export const WearRenderRequestSchema = z.strictObject({
-  shopId: uuid,
-  productId: z.string().min(1).max(128),
-  avatar: jpegDataUrl(2_600_000),
-  seed: z.number().int().min(0).max(9999),
-  family: z.enum(['female', 'male']),
-  bust: z.enum(['small', 'medium', 'full']),
-  consent: avatarConsent,
-});
+export const WearRenderRequestSchema = z
+  .strictObject({
+    shopId: uuid,
+    productId: z.string().min(1).max(128),
+    avatar: jpegDataUrl(2_600_000),
+    seed: z.number().int().min(0).max(9999),
+    family: z.enum(['female', 'male']),
+    bust: z.enum(['small', 'medium', 'full']),
+    /** D44: what a top or a jacket is worn with; left out means the family's default (jeans). */
+    with: z.enum(WEAR_WITH).optional(),
+    consent: avatarConsent,
+  })
+  .refine((r) => !r.with || WEAR_WITH_BY_FAMILY[r.family].includes(r.with), { message: 'this choice is not offered for this figure', path: ['with'] });
 export type WearRenderRequest = z.infer<typeof WearRenderRequestSchema>;
 
 /** 200 from either route: the picture and its outline inline; nothing is stored. Always labelled. */

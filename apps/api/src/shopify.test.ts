@@ -198,6 +198,16 @@ describe('Shopify: webhooks (HMAC + GDPR), token exchange, sync job', () => {
     if (before) await t.handle.db.update(shops).set({ settings: { ...s.settings, primaryDomain: before } }).where(eq(shops.id, shop.id));
   });
 
+  it('shop/update also keeps the shop’s own name (the popup header), not the store handle', async () => {
+    const read = async () => (await t.handle.db.query.shops.findFirst({ where: eq(shops.id, shop.id) }))!;
+    const before = (await read()).name;
+    await webhook('shop/update', { id: 1, domain: SHOP, name: '  Aalter   Studio ' });
+    expect((await read()).name).toBe('Aalter Studio');
+    await webhook('shop/update', { id: 1, domain: SHOP, name: '' });
+    expect((await read()).name).toBe('Aalter Studio');
+    await t.handle.db.update(shops).set({ name: before }).where(eq(shops.id, shop.id));
+  });
+
   it('products/delete archives; app_subscriptions/update sets plan + paused; app/uninstalled pauses and drops the token', async () => {
     await webhook('products/delete', { id: 7001 });
     const archived = await t.handle.db.query.products.findFirst({ where: eq(products.externalId, '7001') });

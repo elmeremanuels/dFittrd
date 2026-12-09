@@ -6,7 +6,7 @@
 import type { AdminGraphqlClient } from './client';
 
 export const PRIMARY_DOMAIN_QUERY = /* GraphQL */ `
-  query CurtainPrimaryDomain { shop { primaryDomain { host } } }
+  query CurtainPrimaryDomain { shop { name primaryDomain { host } } }
 `;
 
 /**
@@ -22,9 +22,15 @@ const HOST_RE = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/;
 
 /** The storefront's primary domain host (e.g. `shop.example`), lower-cased, or null. */
 export async function fetchPrimaryDomainHost(client: AdminGraphqlClient): Promise<string | null> {
-  const data = await client.request<{ shop?: { primaryDomain?: { host?: string | null } | null } | null }>(PRIMARY_DOMAIN_QUERY);
+  return (await fetchShopProfile(client)).host;
+}
+
+/** The primary domain host (as above) and the shop's own name as the merchant typed it (null when missing). */
+export async function fetchShopProfile(client: AdminGraphqlClient): Promise<{ host: string | null; name: string | null }> {
+  const data = await client.request<{ shop?: { name?: string | null; primaryDomain?: { host?: string | null } | null } | null }>(PRIMARY_DOMAIN_QUERY);
   const host = data.shop?.primaryDomain?.host?.toLowerCase() ?? null;
-  return host && HOST_RE.test(host) ? host : null;
+  const name = data.shop?.name?.trim() || null;
+  return { host: host && HOST_RE.test(host) ? host : null, name };
 }
 
 export interface BillingCurrencyInfo {

@@ -48,8 +48,8 @@ import {
   assignChartToTargets,
   countSelection,
   deleteProductMetafields,
-  fetchPrimaryDomainHost,
   fetchProductDetail,
+  fetchShopProfile,
   fetchSelectionPage,
   productChecklist,
   productGid,
@@ -66,7 +66,7 @@ import { JOB } from '../jobs/queue.js';
 import { HttpError, badRequest, notFound, unauthorized, unprocessable } from '../lib/errors.js';
 import type { ShopRow } from '../services/shops.js';
 import { merchantSetup } from '../services/setup.js';
-import { DomainCheckThrottle, storePrimaryDomain } from './primaryDomain.js';
+import { DomainCheckThrottle, storePrimaryDomain, storeShopName } from './primaryDomain.js';
 
 const ProductIdParams = z.object({ id: z.string().regex(/^\d{1,20}$/, 'numeric Shopify product id') });
 
@@ -101,8 +101,11 @@ export const shopifyChartRoutes: FastifyPluginAsyncZod = async (app) => {
     const { shop, client } = await adminFor(req.shop);
     // The shop may have connected its own domain since install: the embed must answer there too (primaryDomain.ts).
     if (domainChecks.due(shop.id, now().getTime())) {
-      await fetchPrimaryDomainHost(client)
-        .then((host) => storePrimaryDomain(db, shop, host))
+      await fetchShopProfile(client)
+        .then(async ({ host, name }) => {
+          await storePrimaryDomain(db, shop, host);
+          await storeShopName(db, shop, name);
+        })
         .catch((err: unknown) => req.log.warn({ err, shopId: shop.id }, 'primary domain could not be refreshed'));
     }
     const state = await readOnboardingState(client).catch(upstream);

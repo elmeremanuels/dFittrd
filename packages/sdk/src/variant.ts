@@ -28,11 +28,14 @@ function isSizeControl(c: Control, sizeOption?: string): boolean {
   return (sizeOption ? [sizeOption, ...SIZE_OPTION_NAMES] : SIZE_OPTION_NAMES).some((n) => text.includes(words(n)));
 }
 
-/** Shopify: radios / selects owned by a `/cart/add` form (Dawn uses the `form` attribute) or inside Dawn's variant pickers. */
+/**
+ * Shopify: radios / selects owned by a `/cart/add` form (Dawn uses the `form` attribute), inside Dawn's variant pickers,
+ * or inside Horizon's `<variant-picker>` (its own form; a bubbling change makes Horizon switch the cart form's variant).
+ */
 function shopifyControls(sizeOption?: string): Control[] {
   return Array.from(document.querySelectorAll<Control>('input[type=radio],select')).filter(
     (c) =>
-      (/\/cart\/add/.test(c.form?.getAttribute('action') || '') || !!c.closest('variant-radios,variant-selects')) &&
+      (/\/cart\/add/.test(c.form?.getAttribute('action') || '') || !!c.closest('variant-radios,variant-selects,variant-picker')) &&
       isSizeControl(c, sizeOption),
   );
 }

@@ -38,7 +38,7 @@ import { badRequest, conflict, forbidden, serviceUnavailable, unauthorized } fro
 import { HOUR } from '../lib/time.js';
 import { archiveProduct } from '../services/products.js';
 import { merchantSettings, updateMerchantSettings } from '../services/settings.js';
-import { storePrimaryDomain } from './primaryDomain.js';
+import { storePrimaryDomain, storeShopName } from './primaryDomain.js';
 import { clearSettings, createShop, endConsoleAccess, findShopByDomain, issueMerchantKeys, updateSettings, type ShopRow } from '../services/shops.js';
 import { shopifyChartRoutes } from './charts.js';
 import { shopifyFabricFormRoutes } from './fabricForm.js';
@@ -144,7 +144,10 @@ export const shopifyRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       // Standalone embed (docs/STANDALONE.md §2): the primary domain is a postMessage target.
       try {
-        await storePrimaryDomain(db, (await findShopByDomain(db, shopDomain)) ?? shop, await shopify.fetchPrimaryDomainHost(shopDomain, accessToken));
+        const profile = await shopify.fetchShopProfile(shopDomain, accessToken);
+        const row = (await findShopByDomain(db, shopDomain)) ?? shop;
+        await storePrimaryDomain(db, row, profile.host);
+        await storeShopName(db, row, profile.name);
       } catch (err) {
         req.log.warn({ err, shopDomain }, 'primary domain could not be read; the embed posts to the myshopify.com origin only (continuing)');
       }
@@ -323,6 +326,7 @@ export const shopifyRoutes: FastifyPluginAsyncZod = async (app) => {
           // The shop connected, changed or removed its own domain: the embed must answer on it (primaryDomain.ts).
           if (!shop) break;
           await storePrimaryDomain(db, shop, payload.domain);
+          await storeShopName(db, shop, payload.name);
           break;
         }
         case 'app_subscriptions/update': {

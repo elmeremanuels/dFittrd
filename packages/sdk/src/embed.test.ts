@@ -653,6 +653,43 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(document.querySelector('[data-curtain-fit]')).toBeNull();
   });
 
+  it('Horizon (Shopify 2025+): radios in <variant-picker> with its own form; selects, adds and marks', async () => {
+    mockFetch();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<product-component>
+         <variant-picker><form class="variant-picker__form">
+           <fieldset class="variant-option"><legend>Size</legend>
+             ${['XS', 'M', 'XL'].map((s, i) => `<label class="variant-option__button-label"><input type="radio" name="Size-1__variant_picker" value="${s}"${i ? '' : ' checked'}>${s}</label>`).join('')}
+           </fieldset>
+         </form></variant-picker>
+         <form action="/cart/add" method="post" data-type="add-to-cart-form"><input type="hidden" name="id" value="1">
+           <add-to-cart-component><button type="submit" name="add">Add to cart</button></add-to-cart-component>
+         </form>
+       </product-component>`,
+    );
+    const add = document.querySelector<HTMLButtonElement>('button[name="add"]')!;
+    let sent: string | null = null;
+    add.addEventListener('click', (e) => {
+      e.preventDefault();
+      sent = new FormData(add.form!).get('properties[_Curtain fit]') as string | null;
+    });
+    const b = button();
+    document.querySelector('product-component')!.append(b);
+    init({ shop: SHOP, api: API });
+    b.click();
+    await flush();
+    await flush();
+    const seen: SizeSelectedDetail[] = [];
+    document.addEventListener('curtain:size-selected', (e) => seen.push((e as CustomEvent<SizeSelectedDetail>).detail), { once: true });
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'XL', addToCart: true }));
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]).toMatchObject({ via: 'shopify', added: 'theme' });
+    expect(document.querySelector<HTMLInputElement>('input[value="XL"]')!.checked).toBe(true);
+    expect(sent).toBe('XL');
+    expect(document.querySelector('input[value="XL"]')!.closest('label')!.getAttribute('data-curtain-fit')).toBe('Your fit');
+  });
+
   it('a theme button that stays off: the size is selected and the toast says the size', async () => {
     mockFetch();
     const radios = dawnRadios();

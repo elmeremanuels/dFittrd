@@ -259,7 +259,7 @@ describe('Shopify size chart builder routes', () => {
   it('opening the admin picks up a domain the shop connected after install, once per ten minutes', async () => {
     handler = (q) =>
       q.query.includes('CurtainPrimaryDomain')
-        ? { shop: { primaryDomain: { host: 'Shop.BohoHippyChic.com.au' } } }
+        ? { shop: { name: 'Aalter Studio', primaryDomain: { host: 'Shop.BohoHippyChic.com.au' } } }
         : q.query.includes('CurtainOnboarding')
           ? { currentAppInstallation: { id: 'gid://shopify/AppInstallation/9', metafield: null } }
           : {};
@@ -267,6 +267,7 @@ describe('Shopify size chart builder routes', () => {
     expect(first.statusCode).toBe(200);
     const row = await t.handle.db.query.shops.findFirst({ where: eq(shops.id, shopId) });
     expect(row?.settings.primaryDomain).toBe('shop.bohohippychic.com.au');
+    expect(row?.name).toBe('Aalter Studio');
     const asked = calls.filter((c) => c.query.includes('CurtainPrimaryDomain')).length;
     expect(asked).toBe(1);
     await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });

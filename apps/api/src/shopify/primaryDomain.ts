@@ -6,7 +6,9 @@
  * later (most do, some only after trying the app) then had a button that opened and never answered. Now it is
  * also read from Shopify's `shop/update` webhook and, at most every ten minutes, when the merchant opens the app.
  */
+import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
+import { shops } from '../db/schema.js';
 import { patchSettings, type ShopRow } from '../services/shops.js';
 
 const HOST_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
@@ -29,6 +31,18 @@ export async function storePrimaryDomain(db: Db, shop: ShopRow, raw: unknown): P
   const current = shop.settings.primaryDomain ?? null;
   if (next === current) return false;
   await patchSettings(db, shop.id, next ? { set: { primaryDomain: next } } : { remove: ['primaryDomain'] });
+  return true;
+}
+
+/**
+ * The shop's own name as the merchant set it in Shopify (the popup's header shows it). Installed shops started with
+ * the store handle ("aalter-studio"); the webhook and the admin-open refresh put the real name in ("Aalter Studio").
+ */
+export async function storeShopName(db: Db, shop: ShopRow, raw: unknown): Promise<boolean> {
+  if (typeof raw !== 'string') return false;
+  const name = raw.replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!name || name === shop.name) return false;
+  await db.update(shops).set({ name }).where(eq(shops.id, shop.id));
   return true;
 }
 

@@ -416,6 +416,22 @@ export interface EmbedCatalogue {
     privacy: string;
     selfie: string;
     selfieHint: string;
+    /** The live face scan with the camera (as on the status page): the first choice where the browser has a camera. */
+    scanFace: string;
+    /** Next to it at all times: a photo from the phone's own camera or library. */
+    uploadSelfie: string;
+    cameraOpening: string;
+    cameraFailed: string;
+    /** After the scan, before anything is sent: the shopper sees the photo and presses Build. */
+    scanned: string;
+    scanAgain: string;
+    build: string;
+    /** The avatar on its own, before a garment is put on (status page: "Meet your avatar"). */
+    meetTitle: string;
+    putOn: (garment: string) => string;
+    /** The three steps: scan, avatar, try on. */
+    steps: [string, string, string];
+    stepsLabel: string;
     reading: string;
     noFace: string;
     building: string;
@@ -898,6 +914,17 @@ export const EN: EmbedCatalogue = {
     privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',
     selfie: 'Take a selfie',
     selfieHint: 'Face the light, look straight at the camera, hair as you wear it.',
+    scanFace: 'Scan my face',
+    uploadSelfie: 'Upload a selfie',
+    cameraOpening: 'Opening the camera…',
+    cameraFailed: 'The camera could not be opened. Allow camera access and try again, or upload a selfie.',
+    scanned: 'Face scanned, on this device. Nothing is sent until you press “Build my avatar”.',
+    scanAgain: 'Scan again',
+    build: 'Build my avatar',
+    meetTitle: 'Meet your avatar',
+    putOn: (garment) => `Put the ${garment} on me`,
+    steps: ['Scan', 'Avatar', 'Try on'],
+    stepsLabel: 'Steps',
     reading: 'Reading your face, on this device…',
     noFace: 'We could not find one clear face. Try again in good light, looking straight at the camera.',
     building: 'Building your avatar with your proportions… about 20 seconds.',

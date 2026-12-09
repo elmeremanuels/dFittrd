@@ -8,7 +8,7 @@
  * Shown only when the shop offers it (`shop.avatar`, operator switch, D42). Consent first, in plain words; the full
  * photo never leaves the device.
  */
-import { Camera, Download, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Camera, CheckCircle2, Download, RefreshCw, ScanFace, Shirt, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
@@ -20,11 +20,20 @@ import { figureSnapshot } from './avatarFigure';
 import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear } from './avatarStore';
 import { embedStrings } from './strings';
 
+interface FaceRead {
+  headJpeg: string | null;
+  description: string;
+  skinHex: string;
+  warnings?: string[];
+}
+
 type Phase =
   | { s: 'idle' }
   | { s: 'consent' }
-  | { s: 'selfie' }
-  | { s: 'working'; line: string }
+  | { s: 'selfie'; line?: string }
+  /** The face is read on this device; nothing is sent until "Build my avatar" (as on the status page). */
+  | { s: 'scanned'; look: FaceRead; preview: string }
+  | { s: 'working'; line: string; step: 1 | 2 | 3 }
   | { s: 'shown'; image: string; worn: boolean }
   | { s: 'error'; line: string };
 
@@ -45,7 +54,10 @@ export interface SeeItOnMeProps {
 }
 
 export interface SeeItOnMeDeps {
-  readFace(file: Blob): Promise<{ headJpeg: string | null; description: string; skinHex: string } | null>;
+  readFace(source: Blob | HTMLCanvasElement): Promise<FaceRead | null>;
+  /** The live face scan (`@curtain/avatar/camera`): an oval guide, one instruction at a time, the photo taken by itself. */
+  takePhoto(): Promise<HTMLCanvasElement | null>;
+  hasCamera(): boolean;
   snapshot(input: { family: 'female' | 'male'; body: FigureBody; skinHex: string | null }): Promise<string>;
   tools: ImageTools;
 }
@@ -68,10 +80,18 @@ function wordOf(err: unknown): string {
 }
 
 const defaultDeps: SeeItOnMeDeps = {
-  async readFace(file) {
+  async readFace(source) {
     const face = await import('@curtain/avatar/face');
     face.setVisionBase('/models');
-    const url = URL.createObjectURL(file);
+    if (!(source instanceof Blob)) {
+      try {
+        const look = await face.analyseFace(source);
+        return { headJpeg: look.headJpeg, description: look.description, skinHex: look.skinHex, warnings: look.warnings };
+      } catch {
+        return null;
+      }
+    }
+    const url = URL.createObjectURL(source);
     try {
       const im = await new Promise<HTMLImageElement>((res, rej) => {
         const i = new Image();
@@ -80,13 +100,20 @@ const defaultDeps: SeeItOnMeDeps = {
         i.src = url;
       });
       const look = await face.analyseFace(im);
-      return { headJpeg: look.headJpeg, description: look.description, skinHex: look.skinHex };
+      return { headJpeg: look.headJpeg, description: look.description, skinHex: look.skinHex, warnings: look.warnings };
     } catch {
       return null;
     } finally {
       URL.revokeObjectURL(url);
     }
   },
+  async takePhoto() {
+    const face = await import('@curtain/avatar/face');
+    face.setVisionBase('/models');
+    const { takeFacePhoto } = await import('@curtain/avatar/camera');
+    return takeFacePhoto();
+  },
+  hasCamera: () => typeof navigator !== 'undefined' && typeof (navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia === 'function',
   snapshot: (input) => figureSnapshot(input),
   tools: {
     bandsOf: async (m) => (await import('@curtain/avatar/image')).bandsOf(m),
@@ -170,7 +197,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
     const kept = loadWear(shopId, a.id, key, remember);
     if (kept) return setPhase({ s: 'shown', image: kept, worn: true });
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
-    setPhase({ s: 'working', line: t.wearing(garmentName) });
+    setPhase({ s: 'working', line: t.wearing(garmentName), step: 3 });
     try {
       const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined);
       if (!image) return setPhase({ s: 'error', line: t.garmentNotKept(garmentName) });
@@ -182,31 +209,62 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
     }
   };
 
-  const onSelfie = async (file: File | undefined): Promise<void> => {
-    if (!file) return;
-    if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
-    setPhase({ s: 'working', line: t.reading });
+  /** Read the face on this device; the shopper sees the photo and presses "Build my avatar" (nothing is sent before). */
+  const readLook = async (source: Blob | HTMLCanvasElement, preview: string): Promise<void> => {
+    setPhase({ s: 'working', line: t.reading, step: 1 });
     try {
-      const look = await d.readFace(file);
+      const look = await d.readFace(source);
       if (!look?.headJpeg) return setPhase({ s: 'error', line: t.noFace });
+      setPhase({ s: 'scanned', look, preview });
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const onSelfie = async (file: File | undefined): Promise<void> => {
+    if (fileRef.current) fileRef.current.value = '';
+    if (!file) return;
+    const preview = await new Promise<string>((res) => {
+      const r = new FileReader();
+      r.onload = () => res(typeof r.result === 'string' ? r.result : '');
+      r.onerror = () => res('');
+      r.readAsDataURL(file);
+    });
+    await readLook(file, preview);
+  };
+
+  const onCamera = async (): Promise<void> => {
+    setPhase({ s: 'selfie', line: t.cameraOpening });
+    try {
+      const shot = await d.takePhoto();
+      if (!shot) return setPhase({ s: 'selfie' });
+      await readLook(shot, shot.toDataURL('image/jpeg', 0.8));
+    } catch {
+      setPhase({ s: 'selfie', line: t.cameraFailed });
+    }
+  };
+
+  const build = async (look: FaceRead): Promise<void> => {
+    if (!look.headJpeg) return;
+    if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
+    setPhase({ s: 'working', line: t.building, step: 2 });
+    try {
       const figure = await d.snapshot({ family, body, skinHex: look.skinHex }).catch(() => null);
       if (!figure) return setPhase({ s: 'error', line: t.reason('webgl') ?? t.failed });
-      setPhase({ s: 'working', line: t.building });
       const built = await buildAvatar(
         client,
         tools,
         { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(body.bust, body.waist), statureCm: body.heightCm ?? 168 },
-        (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building }),
+        (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 }),
       );
       if (!built) return setPhase({ s: 'error', line: t.notKept });
       saveAvatar(shopId, built, remember);
       setAvatar(built);
       shown();
-      await wear(built);
+      // Meet the avatar first (status page, founder 3 Dec 2026: build first, then meet); the garment is one press away.
+      setPhase({ s: 'shown', image: built.image, worn: false });
     } catch (e) {
       fail(e);
-    } finally {
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -228,6 +286,11 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
+  const camera = useMemo(() => d.hasCamera(), [d]);
+  /** Where the shopper is in the three steps (scan, avatar, try on); none before the yes or after an error. */
+  const step: 1 | 2 | 3 | null =
+    phase.s === 'consent' || phase.s === 'selfie' || phase.s === 'scanned' ? 1 : phase.s === 'working' ? phase.step : phase.s === 'shown' ? (phase.worn ? 3 : 2) : null;
+
   const start = (): void => {
     setNote(null);
     if (avatar) void wear(avatar);
@@ -244,6 +307,18 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
           {t.left(left)}
         </span>
       </div>
+      {step ? (
+        <ol aria-label={t.stepsLabel} className="mt-2 flex items-center gap-1.5 text-[10px]" data-testid="see-it-on-me-steps">
+          {t.steps.map((name, i) => {
+            const n = i + 1;
+            return (
+              <li key={name} aria-current={n === step ? 'step' : undefined} className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${n === step ? 'bg-ink text-cream' : n < step ? 'bg-ok/15 text-ink' : 'bg-ink/5 text-ink-mute'}`}>
+                <span aria-hidden>{n < step ? '✓' : n}</span> {name}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
 
       {phase.s === 'shown' ? (
         <figure className="relative mt-2 overflow-hidden rounded-lg bg-cream">
@@ -251,7 +326,17 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
           <span className="chip pointer-events-none absolute top-2 left-2 bg-ink/85 text-[10px] text-cream shadow" data-testid="see-it-on-me-label">
             <Sparkles className="h-3 w-3" aria-hidden /> {t.label}
           </span>
+          {!phase.worn ? (
+            <p className="mt-2 font-display text-lg" data-testid="see-it-on-me-meet">
+              {t.meetTitle}
+            </p>
+          ) : null}
           <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">{phase.worn ? t.caption(garmentName) : t.avatarCaption}</figcaption>
+          {!phase.worn && avatar ? (
+            <button type="button" className="btn-coral mt-2 w-full text-sm" onClick={() => void wear(avatar)} data-testid="see-it-on-me-put-on">
+              <Shirt className="h-4 w-4" aria-hidden /> {t.putOn(garmentName)}
+            </button>
+          ) : null}
           {phase.worn && avatar && choices.length > 1 ? (
             <div className="mt-2" data-testid="see-it-on-me-with">
               <p id="see-it-on-me-with-title" className="text-[11px] font-semibold text-ink">
@@ -350,11 +435,48 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
       {phase.s === 'selfie' ? (
         <div className="mt-2" data-testid="see-it-on-me-selfie">
           <p className="text-xs text-ink-soft">{t.selfieHint}</p>
-          {/* The file input exists only after the yes; on a phone `capture="user"` opens the front camera. */}
-          <label className="btn-coral mt-2 flex w-full cursor-pointer items-center justify-center gap-2 text-sm">
-            <Camera className="h-4 w-4" aria-hidden /> {t.selfie}
+          {/* The live scan first (status page, D31), "Upload a selfie" next to it at all times. Neither exists before the yes. */}
+          {camera ? (
+            <button type="button" className="btn-coral mt-2 flex w-full items-center justify-center gap-2 text-sm" onClick={() => void onCamera()} data-testid="see-it-on-me-camera">
+              <ScanFace className="h-4 w-4" aria-hidden /> {t.scanFace}
+            </button>
+          ) : null}
+          {/* On a phone `capture="user"` opens the front camera. */}
+          <label className={`${camera ? 'btn-ghost' : 'btn-coral'} mt-2 flex w-full cursor-pointer items-center justify-center gap-2 text-sm`}>
+            <Camera className="h-4 w-4" aria-hidden /> {camera ? t.uploadSelfie : t.selfie}
             <input ref={fileRef} type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => void onSelfie(e.target.files?.[0])} data-testid="see-it-on-me-file" />
           </label>
+          {phase.line ? (
+            <p role="status" className="mt-1.5 text-xs text-ink-soft" data-testid="see-it-on-me-camera-status">
+              {phase.line}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {phase.s === 'scanned' ? (
+        <div className="mt-2" data-testid="see-it-on-me-scanned">
+          <div className="flex items-start gap-3">
+            {phase.preview ? <img src={phase.preview} alt="" className="h-20 w-16 shrink-0 rounded-lg object-cover" /> : null}
+            <div className="space-y-1 text-xs text-ink-soft">
+              <p className="flex items-center gap-1 font-medium text-ink">
+                <CheckCircle2 className="h-3.5 w-3.5 text-ok" aria-hidden /> {t.scanned}
+              </p>
+              {(phase.look.warnings ?? []).map((w) => (
+                <p key={w} className="text-warn">
+                  {w}
+                </p>
+              ))}
+            </div>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="btn-coral flex-1 text-sm" onClick={() => void build(phase.look)} data-testid="see-it-on-me-build">
+              <Sparkles className="h-4 w-4" aria-hidden /> {t.build}
+            </button>
+            <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'selfie' })}>
+              {t.scanAgain}
+            </button>
+          </div>
         </div>
       ) : null}
 

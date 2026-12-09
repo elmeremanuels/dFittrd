@@ -1,3 +1,4 @@
+import { clearSizeMark } from './cart';
 import { openEmbed } from './embed';
 import { localeTag, pickStrings } from './i18n';
 import { closeModal, openModal } from './modal';
@@ -428,6 +429,7 @@ export function destroy(): void {
   observer = null;
   closeModal();
   destroyPeeks();
+  clearSizeMark();
   for (const elm of Array.from(bound)) unbind(elm);
   document.getElementById(STYLE_ID)?.remove();
   document.querySelector('.pk-toast')?.remove();

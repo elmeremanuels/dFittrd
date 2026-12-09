@@ -11,7 +11,7 @@
  * the size's swatch, and one line by the button. It is gone after a reload: nothing is stored on the page.
  */
 import type { SizeSelectedVia } from './types';
-import { selectSize } from './variant';
+import { currentSize, selectSize } from './variant';
 
 const ADD_SELECTORS = [
   // WooCommerce
@@ -116,9 +116,15 @@ async function addThroughShopifyCart(size: string, scope?: Element | null): Prom
  * added); `added` how it went into the cart (null: it did not).
  */
 export async function addSizeToCart(size: string, productExternalId: string, sizeOption?: string, scope?: Element | null, waitMs = 2500): Promise<{ via: SizeSelectedVia; added: AddedVia }> {
+  const idNow = (): string | undefined => findAddButton(scope)?.form?.querySelector<HTMLInputElement>('[name="id"]')?.value;
+  const was = currentSize(sizeOption, scope);
+  const id0 = idNow();
   const via = selectSize(size, productExternalId, sizeOption, scope);
   if (via === 'toast') return { via, added: null };
   try {
+    // Horizon loads the new variant before its form is whole again; pressed earlier, it sends the bare variant
+    // without the order line property. Wait (briefly) until the cart form carries the new variant.
+    if (was !== size && id0) for (const until = Date.now() + Math.min(waitMs, 1500); idNow() === id0 && Date.now() < until; ) await new Promise((r) => setTimeout(r, 60));
     const button = findAddButton(scope);
     if (button && (await whenUsable(button, waitMs))) {
       tagLine(button.form ?? button.closest('form'), size);
@@ -140,7 +146,10 @@ const MARK_ATTR = 'data-curtain-fit';
 const NOTE_CLASS = 'pk-fitnote';
 
 /** Remove every mark this script set (a new choice replaces the old one). */
+let watch: MutationObserver | undefined;
+
 export function clearSizeMark(): void {
+  watch?.disconnect();
   document.querySelectorAll(`[${MARK_ATTR}]`).forEach((el) => el.removeAttribute(MARK_ATTR));
   document.querySelectorAll(`.${NOTE_CLASS}`).forEach((el) => el.remove());
 }
@@ -166,8 +175,15 @@ function chosenSwatch(scope?: Element | null): HTMLElement | null {
  */
 export function markSize(size: string, tag: string, line: string, scope?: Element | null): void {
   clearSizeMark();
-  const swatch = chosenSwatch(scope);
-  if (swatch) swatch.setAttribute(MARK_ATTR, tag);
+  // Horizon re-renders the picker once the variant is loaded: put the tag back for a few seconds.
+  const put = (): void => {
+    const s = chosenSwatch(scope);
+    if (s && !s.hasAttribute(MARK_ATTR)) s.setAttribute(MARK_ATTR, tag);
+  };
+  put();
+  const o = (watch = new MutationObserver(put));
+  o.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => o.disconnect(), 4000);
   if (!scope) return;
   const note = document.createElement('p');
   note.className = NOTE_CLASS;

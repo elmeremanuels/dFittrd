@@ -291,6 +291,34 @@ export async function listActiveGarments(
   return { items, nextCursor: rows.length > q.limit && last ? encodeIdCursor(last.externalId) : null };
 }
 
+/**
+ * D46: what the shopping assistant may suggest next to this product: other active products of the same shop, for the
+ * same audience, with an https product page. Another kind of garment first ("goes well with"), then the same kind.
+ * Only the shop's own products and links; the assistant never invents one.
+ */
+export async function assistantPairs(db: Db, shopId: string, product: ProductRow, max = 4): Promise<{ name: string; url: string; kind?: string; image?: string }[]> {
+  const rows = await db
+    .select({ id: products.id, payload: products.payload, category: products.category })
+    .from(products)
+    .where(and(eq(products.shopId, shopId), eq(products.status, 'active')))
+    .orderBy(desc(products.updatedAt))
+    .limit(40);
+  const audience = product.payload.audience;
+  const https = (u: unknown): u is string => typeof u === 'string' && u.startsWith('https://') && u.length <= 2048;
+  const usable = rows.filter((r) => r.id !== product.id && https(r.payload.productUrl) && typeof r.payload.name === 'string' && (!audience || !r.payload.audience || r.payload.audience === audience));
+  const other = usable.filter((r) => r.category !== product.category);
+  const same = usable.filter((r) => r.category === product.category);
+  return [...other, ...same].slice(0, max).map((r) => {
+    const image = r.payload.productPhotos?.[0];
+    return {
+      name: String(r.payload.name).slice(0, 200),
+      url: r.payload.productUrl as string,
+      ...(r.category ? { kind: r.category.slice(0, 64) } : {}),
+      ...(https(image) ? { image } : {}),
+    };
+  });
+}
+
 export async function listMerchantProducts(
   db: Db,
   shopId: string,

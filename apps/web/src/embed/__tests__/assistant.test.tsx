@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MOCK_GARMENTS } from '@curtain/schema';
 import { adviseSize, EMPTY_ABOUT, fitForProfile, profileFromAbout, type AboutForm } from '../aboutYou';
-import { assistantTips } from '../assistant';
+import { assistantTips, colourFamily, coloursFor, toneOf } from '../assistant';
+import { resetAvatarStoreForTests, saveTone } from '../avatarStore';
 import { ASSISTANT_HIDDEN_KEY, AssistantTips } from '../AssistantTips';
 
 const form = (over: Partial<AboutForm> = {}): AboutForm => ({ ...EMPTY_ABOUT, height: '168', weight: '62', ...over });
@@ -21,7 +22,10 @@ function setup(selectedOffset = 0) {
 }
 
 describe('shopping assistant tips', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    resetAvatarStoreForTests();
+  });
   afterEach(cleanup);
 
   it('names the advised size from the fit result, and at most two of the shop’s own pairings', () => {
@@ -45,18 +49,58 @@ describe('shopping assistant tips', () => {
     expect(tips.some((t) => t.kind === 'pair')).toBe(false);
   });
 
-  it('the card is text only, can be hidden, and remembers that', () => {
+  it('the card can be hidden, and remembers that', () => {
     const { fit, advice } = setup();
     const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [pair(1)] });
-    const { unmount } = render(<AssistantTips tips={tips} />);
-    expect(screen.getByTestId('assistant').querySelector('img')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Linen trousers 1' })).toHaveAttribute('href', 'https://shop.example/products/linen-1');
+    const { unmount } = render(<AssistantTips tips={tips} pairs={[pair(1)]} />);
     fireEvent.click(screen.getByTestId('assistant-toggle'));
     expect(screen.getByText(/is the one for you here/)).not.toBeVisible();
     expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
     unmount();
     render(<AssistantTips tips={tips} />);
     expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Show tips');
+  });
+
+  it('D46: three questions, one answer at a time; "What goes with it?" links the shop’s own products', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [] });
+    render(<AssistantTips tips={tips} pairs={[pair(1), { ...pair(2), url: 'http://shop.example/x' }]} colours={[{ name: 'Rust', hex: '#B7410E' }]} shopId="s1" />);
+    expect(screen.getByTestId('assistant-answer')).toHaveTextContent(/is the one for you here/);
+    fireEvent.click(screen.getByTestId('assistant-ask-more'));
+    expect(screen.getByTestId('assistant-answer')).not.toHaveTextContent(/is the one for you here/);
+    expect(screen.getAllByTestId('assistant-pair')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Linen trousers 1' })).toHaveAttribute('href', 'https://shop.example/products/linen-1');
+  });
+
+  it('D46: colours need the face scan; after it, the item’s colours that suit the undertone', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [] });
+    const colours = [
+      { name: 'Rust', hex: '#B7410E' },
+      { name: 'Sky', hex: '#7FB3E0' },
+      { name: 'Black', hex: '#111111' },
+    ];
+    render(<AssistantTips tips={tips} colours={colours} shopId="s1" scan />);
+    fireEvent.click(screen.getByTestId('assistant-ask-colour'));
+    expect(screen.getByTestId('assistant-answer')).toHaveTextContent('For colours I need your face scan');
+    act(() => saveTone('s1', 'warm', false));
+    expect(screen.getByTestId('assistant-colours')).toHaveTextContent('Of this item’s colours, Rust suit you best.');
+    act(() => saveTone('s1', 'rosy', false));
+    expect(screen.getByTestId('assistant-colours')).toHaveTextContent('Sky');
+    act(() => saveTone('s1', null, false));
+    expect(screen.getByTestId('assistant-answer')).toHaveTextContent('For colours I need your face scan');
+  });
+
+  it('D46: reads a colour in one word', () => {
+    expect(colourFamily('#B7410E')).toBe('warm');
+    expect(colourFamily('#7FB3E0')).toBe('cool');
+    expect(colourFamily('#556B2F')).toBe('earthy');
+    expect(colourFamily('#F5F5F0')).toBe('neutral');
+    expect(colourFamily('#111111')).toBe('neutral');
+    expect(toneOf('light skin with a warm undertone, brown eyes')).toBe('warm');
+    expect(toneOf('medium skin with an olive undertone')).toBe('olive');
+    expect(toneOf(null)).toBeNull();
+    expect(coloursFor('olive', [{ name: 'White', hex: '#FFFFFF' }])).toEqual(['White']);
   });
 
   it('renders nothing without tips', () => {

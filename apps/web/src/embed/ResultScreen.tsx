@@ -3,7 +3,7 @@
  * per-point fit for the size on screen, the avatar with the garment overlay, the confidence and
  * the estimate disclaimer, and the "Choose size X" action.
  */
-import { CheckCircle2, Pencil, Sparkles } from 'lucide-react';
+import { CheckCircle2, Pencil, ShoppingBag, Sparkles } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { BodyProfile, GarmentPayload } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
@@ -48,6 +48,8 @@ export interface ResultScreenProps {
   selected: string;
   onSelect: (size: string) => void;
   onChoose: () => void;
+  /** D45: present when the shop page can put the size in the cart; the primary button then adds it. */
+  onAddToBag?: () => void;
   onEdit: () => void;
   returning: boolean;
   /** Set after "Choose" when the size could not be posted to the shop page. */
@@ -80,7 +82,7 @@ export interface ResultScreenProps {
    */
   face?: { url: string; label: string } | null;
   /** The shopping assistant, when the shop has it on (`TryResolveResponse.assistant`); absent: no tips. */
-  assistant?: { pairsWith: readonly AssistantPair[] } | undefined;
+  assistant?: { pairsWith: readonly AssistantPair[]; shopId?: string; remember?: boolean; scan?: boolean } | undefined;
 }
 
 export function ResultScreen({
@@ -92,6 +94,7 @@ export function ResultScreen({
   selected,
   onSelect,
   onChoose,
+  onAddToBag,
   onEdit,
   returning,
   chooseFallback,
@@ -371,7 +374,16 @@ export function ResultScreen({
               ) : null}
             </section>
           ) : null}
-          <AssistantTips tips={tips} />
+          {assistant ? (
+            <AssistantTips
+              tips={tips}
+              pairs={assistant.pairsWith}
+              colours={garment.colorways?.length ? garment.colorways.map((c) => ({ name: c.name, hex: c.hex })) : [{ name: '', hex: garment.primaryColorHex }]}
+              shopId={assistant.shopId}
+              remember={assistant.remember ?? false}
+              scan={assistant.scan === true}
+            />
+          ) : null}
         </div>
         </div>
         <div role="tabpanel" id={`${tabsId}-panel-chart`} aria-labelledby={`${tabsId}-tab-chart`} hidden={tab !== 'chart'}>
@@ -397,7 +409,16 @@ export function ResultScreen({
             {chooseAfter}
           </p>
         ) : null}
-        {advice.size ? (
+        {advice.size && onAddToBag ? (
+          <>
+            <button type="button" className="btn-coral w-full" onClick={onAddToBag} data-testid="add-to-bag">
+              <ShoppingBag className="h-4 w-4" aria-hidden /> {t.addToBag(selected)}
+            </button>
+            <button type="button" className="btn-ghost w-full" onClick={onChoose} data-testid="choose-size">
+              {t.selectOnly(selected)}
+            </button>
+          </>
+        ) : advice.size ? (
           <button type="button" className="btn-coral w-full" onClick={onChoose} data-testid="choose-size">
             {t.choose(selected)}
           </button>

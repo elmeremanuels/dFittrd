@@ -55,10 +55,21 @@ function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRende
 
 const props = { shopId: SHOP, productId: 'p1', garmentName: 'Linen Dress', family: 'female' as const, body: { heightCm: 168, bust: 92, waist: 74, hip: 100 }, remember: true, termsUrl: 'https://app.curtain.test/privacy' };
 
-async function buildThrough(): Promise<void> {
+function selfieThrough(): void {
   fireEvent.click(screen.getByTestId('see-it-on-me-start'));
   fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
   fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
+}
+
+/** Consent, selfie, the scanned step, Build, and (when the avatar was shown) "Put the … on me". */
+async function buildThrough(): Promise<void> {
+  selfieThrough();
+  const next = await screen.findByTestId('see-it-on-me-build').catch(() => null);
+  if (!next) return;
+  fireEvent.click(next);
+  await waitFor(() => expect(screen.queryByTestId('see-it-on-me-put-on') ?? screen.queryByTestId('see-it-on-me-error')).not.toBeNull());
+  const putOn = screen.queryByTestId('see-it-on-me-put-on');
+  if (putOn) fireEvent.click(putOn);
 }
 
 beforeEach(() => {
@@ -77,6 +88,49 @@ describe('See it on me', () => {
     expect(screen.queryByTestId('see-it-on-me-file')).toBeNull();
     fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
     expect(screen.getByTestId('see-it-on-me-file')).toHaveAttribute('capture', 'user');
+  });
+
+  it('scans first, shows the scan and its warnings, and sends nothing until Build; then meets the avatar before the garment', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ readFace: async () => ({ headJpeg: JPEG('head'), description: 'd', skinHex: '#d7bd96', warnings: ['The light is uneven across the face.'] }) })} />);
+    selfieThrough();
+    const scanned = await screen.findByTestId('see-it-on-me-scanned');
+    expect(scanned).toHaveTextContent(t.scanned);
+    expect(scanned).toHaveTextContent('The light is uneven across the face.');
+    expect(screen.getByTestId('see-it-on-me-steps').querySelector('[aria-current="step"]')).toHaveTextContent(t.steps[0]);
+    expect(a.api.requestAvatar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-meet');
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('avatar'));
+    expect(screen.getByTestId('see-it-on-me-steps').querySelector('[aria-current="step"]')).toHaveTextContent(t.steps[1]);
+    expect(a.api.requestWear).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    expect(screen.getByTestId('see-it-on-me-steps').querySelector('[aria-current="step"]')).toHaveTextContent(t.steps[2]);
+  });
+
+  it('offers the live face scan where there is a camera, with "Upload a selfie" next to it', async () => {
+    const shot = document.createElement('canvas');
+    const readFace = vi.fn(async () => ({ headJpeg: JPEG('head'), description: 'd', skinHex: '#d7bd96' }));
+    const takePhoto = vi.fn(async () => shot);
+    render(<SeeItOnMe {...props} getApi={() => api().api} deps={deps({ hasCamera: () => true, takePhoto, readFace })} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.queryByTestId('see-it-on-me-camera')).toBeNull();
+    fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+    expect(screen.getByTestId('see-it-on-me-file').closest('label')).toHaveTextContent(t.uploadSelfie);
+    fireEvent.click(screen.getByTestId('see-it-on-me-camera'));
+    await screen.findByTestId('see-it-on-me-scanned');
+    expect(takePhoto).toHaveBeenCalledTimes(1);
+    expect(readFace).toHaveBeenCalledWith(shot);
+  });
+
+  it('a camera that will not open says so and keeps the upload', async () => {
+    render(<SeeItOnMe {...props} getApi={() => api().api} deps={deps({ hasCamera: () => true, takePhoto: async () => Promise.reject(new Error('NotAllowedError')) })} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-camera'));
+    expect(await screen.findByTestId('see-it-on-me-camera-status')).toHaveTextContent(t.cameraFailed);
+    expect(screen.getByTestId('see-it-on-me-file')).toBeInTheDocument();
   });
 
   it('builds the avatar, puts the garment on it and shows it labelled; the requests match the strict wire schemas', async () => {

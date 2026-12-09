@@ -157,6 +157,21 @@
     .score .meter { width: 64px; height: 6px; }
     /* Settings: a switch drawn as a track with a knob, and the notices under a product's name */
     .switch-row { display: flex; gap: 10px; align-items: flex-start; }
+    /* D45: the button's look */
+    .look-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); gap: 16px; align-items: start; }
+    @media (max-width: 640px) { .look-grid { grid-template-columns: 1fr; } }
+    .look-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+    .look-row > label { min-width: 110px; font-weight: 550; }
+    .look-row input[type=color] { width: 36px; height: 28px; padding: 0; border: 1px solid var(--p-border); border-radius: 6px; background: #fff; cursor: pointer; }
+    .look-row code { font-size: 12px; color: var(--p-text-subdued); min-width: 60px; }
+    .seg { display: inline-flex; border: 1px solid var(--p-border); border-radius: 8px; overflow: hidden; }
+    .seg label { padding: 5px 10px; cursor: pointer; border-left: 1px solid var(--p-border); }
+    .seg label:first-of-type { border-left: 0; }
+    .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .seg input:checked + label { background: var(--p-text); color: #fff; }
+    .seg input:focus-visible + label { outline: 2px solid var(--p-primary); outline-offset: -2px; }
+    .look-preview { border: 1px dashed var(--p-border); border-radius: 10px; padding: 18px 12px; text-align: center; background: #fbfaf8; }
+    .look-preview .pk-btn-preview { display: inline-flex; align-items: center; justify-content: center; border: 0; font: inherit; font-weight: 600; line-height: 1.2; cursor: default; }
     .switch { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 1px 0 0; border-radius: 10px; background: #8a8a8a; cursor: pointer; transition: background .15s; }
     .switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
     .switch:checked { background: var(--p-text); }
@@ -435,6 +450,59 @@
         <div class="switch-row">
           <input type="checkbox" role="switch" class="switch" id="settings-wordmark" aria-describedby="settings-wordmark-text" />
           <div><label for="settings-wordmark" id="settings-wordmark-label" style="font-weight:550"></label><p class="subdued" id="settings-wordmark-text" style="margin:2px 0 0"></p></div>
+        </div>
+        <div class="look-row" style="margin-top:10px">
+          <label for="settings-popup-color" id="settings-popup-color-label"></label>
+          <input type="color" id="settings-popup-color" aria-describedby="settings-popup-color-text" />
+          <code id="settings-popup-color-value"></code>
+          <button type="button" class="btn" id="settings-popup-color-reset"></button>
+        </div>
+        <p class="subdued" id="settings-popup-color-text" style="margin:-4px 0 0"></p>
+
+        <h3 id="settings-look-h" style="font-size:13px;margin:16px 0 6px"></h3>
+        <p class="subdued" id="settings-look-intro" style="margin:0 0 10px"></p>
+        <div class="look-grid">
+          <div>
+            <div class="look-row">
+              <label for="settings-btn-color" id="settings-btn-color-label"></label>
+              <input type="color" id="settings-btn-color" />
+              <code id="settings-btn-color-value"></code>
+              <button type="button" class="btn" id="settings-btn-color-reset"></button>
+            </div>
+            <div class="look-row">
+              <label for="settings-btn-text" id="settings-btn-text-label"></label>
+              <input type="color" id="settings-btn-text" />
+              <code id="settings-btn-text-value"></code>
+              <button type="button" class="btn" id="settings-btn-text-reset"></button>
+            </div>
+            <div class="look-row" role="radiogroup" aria-labelledby="settings-btn-shape-label">
+              <label id="settings-btn-shape-label"></label>
+              <span class="seg" id="settings-btn-shapes"></span>
+            </div>
+            <div class="look-row" role="radiogroup" aria-labelledby="settings-btn-size-label">
+              <label id="settings-btn-size-label"></label>
+              <span class="seg" id="settings-btn-sizes"></span>
+            </div>
+          </div>
+          <div class="look-preview" aria-labelledby="settings-preview-label">
+            <p class="subdued" id="settings-preview-label" style="margin:0 0 10px"></p>
+            <span class="pk-btn-preview" id="settings-preview-btn" aria-hidden="true"></span>
+            <p class="bad hidden" id="settings-contrast" style="margin:10px 0 0;font-size:12px"></p>
+          </div>
+        </div>
+
+        <h3 id="settings-cart-h" style="font-size:13px;margin:16px 0 6px"></h3>
+        <div class="switch-row">
+          <input type="checkbox" role="switch" class="switch" id="settings-cart" aria-describedby="settings-cart-text" />
+          <div><label for="settings-cart" id="settings-cart-label" style="font-weight:550"></label><p class="subdued" id="settings-cart-text" style="margin:2px 0 0"></p></div>
+        </div>
+        <div class="switch-row" style="margin-top:10px">
+          <input type="checkbox" role="switch" class="switch" id="settings-marker" aria-describedby="settings-marker-text" />
+          <div><label for="settings-marker" id="settings-marker-label" style="font-weight:550"></label><p class="subdued" id="settings-marker-text" style="margin:2px 0 0"></p></div>
+        </div>
+        <div class="switch-row" style="margin-top:10px">
+          <input type="checkbox" role="switch" class="switch" id="settings-assistant" aria-describedby="settings-assistant-text" />
+          <div><label for="settings-assistant" id="settings-assistant-label" style="font-weight:550"></label><p class="subdued" id="settings-assistant-text" style="margin:2px 0 0"></p></div>
         </div>
       </div>
       <h3 id="console-link-h" style="font-size:13px;margin:16px 0 6px"></h3>
@@ -758,7 +826,42 @@
         mark.checked = v.showFitByCurtain !== false;
         mark.setAttribute('aria-checked', String(mark.checked));
         mark.disabled = settings.busy;
+        renderLook();
         renderHeldNow();
+      }
+      // ---- D45: the button's look, "Add to bag" and the size mark ----------------------------------
+      var LOOK = { color: '#FF5A3C', text: '#F5EFE7', brand: '#FF5A3C' };
+      var RADII = { pill: '999px', rounded: '10px', square: '0' };
+      var PADS = { small: ['7px 14px', '12px'], medium: ['10px 20px', '14px'], large: ['13px 26px', '16px'] };
+      function lum(hex) {
+        var h = hex.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&');
+        var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+      function renderLook() {
+        var v = settings.value; if (!v) return;
+        var bg = v.buttonColor || LOOK.color, fg = v.buttonTextColor || LOOK.text, shape = v.buttonShape || 'pill', size = v.buttonSize || 'medium';
+        $('settings-btn-color').value = bg.length === 4 ? bg.replace(/[0-9a-f]/gi, '$&$&') : bg;
+        $('settings-btn-text').value = fg.length === 4 ? fg.replace(/[0-9a-f]/gi, '$&$&') : fg;
+        $('settings-popup-color').value = v.brandColor || LOOK.brand;
+        text('settings-btn-color-value', v.buttonColor || '');
+        text('settings-btn-text-value', v.buttonTextColor || '');
+        text('settings-popup-color-value', v.brandColor || '');
+        $('settings-btn-color-reset').classList.toggle('hidden', !v.buttonColor);
+        $('settings-btn-text-reset').classList.toggle('hidden', !v.buttonTextColor);
+        $('settings-popup-color-reset').classList.toggle('hidden', !v.brandColor);
+        setRadio('settings-btn-shape', shape);
+        setRadio('settings-btn-size', size);
+        var p = $('settings-preview-btn');
+        p.style.background = bg; p.style.color = fg; p.style.borderRadius = RADII[shape]; p.style.padding = PADS[size][0]; p.style.fontSize = PADS[size][1];
+        var low = contrast(bg, fg) < 4.5;
+        $('settings-contrast').classList.toggle('hidden', !low);
+        var cart = $('settings-cart'); cart.checked = v.addToCart !== false; cart.setAttribute('aria-checked', String(cart.checked));
+        var marker = $('settings-marker'); marker.checked = v.sizeMarker !== false; marker.setAttribute('aria-checked', String(marker.checked));
+        var helper = $('settings-assistant'); helper.checked = v.assistant !== false; helper.setAttribute('aria-checked', String(helper.checked));
+        ['settings-btn-color', 'settings-btn-text', 'settings-popup-color', 'settings-cart', 'settings-marker', 'settings-assistant', 'settings-btn-color-reset', 'settings-btn-text-reset', 'settings-popup-color-reset'].forEach(function (id) { $(id).disabled = settings.busy; });
+        document.querySelectorAll('input[name="settings-btn-shape"],input[name="settings-btn-size"]').forEach(function (r) { r.disabled = settings.busy; });
       }
       async function saveSettings(patch) {
         if (settings.busy) return;
@@ -800,6 +903,51 @@
           $('settings-choices').appendChild(el('div', { class: 'tpl' }, [radio, el('div', null, [label, el('small', { id: id + '-text', text: c.text })])]));
         });
         $('settings-wordmark').addEventListener('change', function () { saveSettings({ showFitByCurtain: $('settings-wordmark').checked }); });
+        // D45
+        text('settings-popup-color-label', ST.popup.color);
+        text('settings-popup-color-text', ST.popup.colorText);
+        text('settings-look-h', ST.look.title);
+        text('settings-look-intro', ST.look.intro);
+        text('settings-btn-color-label', ST.look.color);
+        text('settings-btn-text-label', ST.look.textColor);
+        text('settings-btn-shape-label', ST.look.shape);
+        text('settings-btn-size-label', ST.look.size);
+        text('settings-preview-label', ST.look.preview);
+        text('settings-preview-btn', ST.look.previewLabel);
+        text('settings-contrast', ST.look.lowContrast);
+        ['settings-btn-color-reset', 'settings-btn-text-reset', 'settings-popup-color-reset'].forEach(function (id) { text(id, ST.look.reset); });
+        text('settings-cart-h', ST.cart.title);
+        text('settings-cart-label', ST.cart.addToCart);
+        text('settings-cart-text', ST.cart.addToCartText);
+        text('settings-marker-label', ST.cart.sizeMarker);
+        text('settings-marker-text', ST.cart.sizeMarkerText);
+        text('settings-assistant-label', ST.cart.assistant);
+        text('settings-assistant-text', ST.cart.assistantText);
+        function segment(box, name, values, labels, key) {
+          values.forEach(function (value) {
+            var id = name + '-' + value;
+            var r = el('input', { type: 'radio', name: name, id: id, value: value });
+            r.addEventListener('change', function () { if (r.checked) { var patch = {}; patch[key] = value; saveSettings(patch); } });
+            $(box).appendChild(r);
+            $(box).appendChild(el('label', { for: id, text: labels[value] }));
+          });
+        }
+        segment('settings-btn-shapes', 'settings-btn-shape', ['pill', 'rounded', 'square'], ST.look.shapes, 'buttonShape');
+        segment('settings-btn-sizes', 'settings-btn-size', ['small', 'medium', 'large'], ST.look.sizes, 'buttonSize');
+        // A colour picker fires `input` while it is dragged (preview only) and `change` when it is closed (saved).
+        [['settings-btn-color', 'buttonColor'], ['settings-btn-text', 'buttonTextColor'], ['settings-popup-color', 'brandColor']].forEach(function (pair) {
+          var input = $(pair[0]);
+          input.addEventListener('input', function () {
+            if (!settings.value || pair[1] === 'brandColor') return;
+            var preview = Object.assign({}, settings.value); preview[pair[1]] = input.value.toUpperCase();
+            var saved = settings.value; settings.value = preview; renderLook(); settings.value = saved;
+          });
+          input.addEventListener('change', function () { var patch = {}; patch[pair[1]] = input.value.toUpperCase(); saveSettings(patch); });
+          $(pair[0] + '-reset').addEventListener('click', function () { var patch = {}; patch[pair[1]] = null; saveSettings(patch); });
+        });
+        $('settings-cart').addEventListener('change', function () { saveSettings({ addToCart: $('settings-cart').checked }); });
+        $('settings-marker').addEventListener('change', function () { saveSettings({ sizeMarker: $('settings-marker').checked }); });
+        $('settings-assistant').addEventListener('change', function () { saveSettings({ assistant: $('settings-assistant').checked }); });
       })();
 
       // ---- the full console (inventory row S2) ------------------------------------------------------

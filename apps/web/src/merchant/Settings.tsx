@@ -5,7 +5,7 @@
  * and the shop's name, colour and logo. Every string is in `strings.ts` (D21).
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { INCOMPLETE_PRODUCT_DATA_POLICIES, type MerchantSettingsUpdateRequest } from '@curtain/schema';
+import { BUTTON_SHAPES, BUTTON_SIZES, INCOMPLETE_PRODUCT_DATA_POLICIES, type MerchantSettingsResponse, type MerchantSettingsUpdateRequest } from '@curtain/schema';
 import { useMerchantData } from './MerchantConsole';
 import { merchantStrings } from './strings';
 
@@ -24,6 +24,131 @@ function isHttpsUrl(v: string): boolean {
 }
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
+
+/** D45: Curtain's own button colours (packages/sdk styles.ts). */
+const CURTAIN_BUTTON = { color: '#FF5A3C', text: '#F5EFE7' };
+const RADIUS = { pill: '999px', rounded: '10px', square: '0' } as const;
+const PAD = { small: ['7px 14px', '12px'], medium: ['10px 20px', '14px'], large: ['13px 26px', '16px'] } as const;
+
+function luminance(hex: string): number {
+  const h = sixDigits(hex).slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** WCAG contrast ratio of two hex colours. */
+export function contrastRatio(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** D45: the "Try it on" button's look with a live preview, and the two switches for after the advice. */
+function ButtonLook({ s, busy, save }: { s: MerchantSettingsResponse; busy: boolean; save: (p: MerchantSettingsUpdateRequest) => Promise<void> }): ReactNode {
+  const t = merchantStrings().console.settings;
+  const id = useId();
+  const [draft, setDraft] = useState<{ buttonColor?: string; buttonTextColor?: string }>({});
+  const bg = draft.buttonColor ?? s.buttonColor ?? CURTAIN_BUTTON.color;
+  const fg = draft.buttonTextColor ?? s.buttonTextColor ?? CURTAIN_BUTTON.text;
+  const shape = s.buttonShape ?? 'pill';
+  const size = s.buttonSize ?? 'medium';
+  const colour = (key: 'buttonColor' | 'buttonTextColor', label: string, value: string, set: string | null | undefined) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor={`${id}-${key}`} className="w-28 text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={`${id}-${key}`}
+        type="color"
+        value={sixDigits(value)}
+        disabled={busy}
+        onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value.toUpperCase() }))}
+        onBlur={(e) => {
+          const v = e.target.value.toUpperCase();
+          setDraft((d) => ({ ...d, [key]: undefined }));
+          if (v !== (set ?? '').toUpperCase()) void save({ [key]: v });
+        }}
+        className="h-9 w-11 cursor-pointer rounded-lg border border-ink/15 bg-white p-1"
+        data-testid={`look-${key}`}
+      />
+      <code className="text-xs text-ink-mute">{set ?? ''}</code>
+      {set ? (
+        <button type="button" className="btn-ghost min-h-8 px-3 text-xs" disabled={busy} onClick={() => void save({ [key]: null })}>
+          {t.look.reset}
+        </button>
+      ) : null}
+    </div>
+  );
+  const segment = <V extends string>(name: string, label: string, values: readonly V[], names: Readonly<Record<V, string>>, current: V, key: 'buttonShape' | 'buttonSize') => (
+    <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-labelledby={`${id}-${name}`}>
+      <span id={`${id}-${name}`} className="w-28 text-sm font-medium">
+        {label}
+      </span>
+      <span className="inline-flex overflow-hidden rounded-xl border border-ink/15">
+        {values.map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={current === v} disabled={busy} onClick={() => current !== v && void save({ [key]: v })} className={`px-3 py-1.5 text-xs ${current === v ? 'bg-ink text-cream' : 'bg-white'}`} data-testid={`look-${key}-${v}`}>
+            {names[v]}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+  const low = contrastRatio(bg, fg) < 4.5;
+  return (
+    <>
+      <section className="card space-y-3 bg-white/80" aria-labelledby={`${id}-look`} data-testid="button-look">
+        <h3 id={`${id}-look`} className="font-display text-xl">
+          {t.look.title}
+        </h3>
+        <p className="text-sm text-ink-soft">{t.look.intro}</p>
+        <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
+          <div className="space-y-3">
+            {colour('buttonColor', t.look.color, bg, s.buttonColor)}
+            {colour('buttonTextColor', t.look.textColor, fg, s.buttonTextColor)}
+            {segment('shape', t.look.shape, BUTTON_SHAPES, t.look.shapes, shape, 'buttonShape')}
+            {segment('size', t.look.size, BUTTON_SIZES, t.look.sizes, size, 'buttonSize')}
+          </div>
+          <div className="rounded-2xl border border-dashed border-ink/20 bg-cream/60 p-4 text-center">
+            <p className="eyebrow mb-3">{t.look.preview}</p>
+            <span aria-hidden className="inline-flex items-center justify-center font-semibold" style={{ background: bg, color: fg, borderRadius: RADIUS[shape], padding: PAD[size][0], fontSize: PAD[size][1] }} data-testid="look-preview">
+              {t.look.previewLabel}
+            </span>
+            {low ? (
+              <p className="mt-3 text-xs text-bad" role="status">
+                {t.look.lowContrast}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </section>
+      <section className="card space-y-3 bg-white/80" aria-labelledby={`${id}-cart`}>
+        <h3 id={`${id}-cart`} className="font-display text-xl">
+          {t.cart.title}
+        </h3>
+        {(
+          [
+            ['addToCart', t.cart.addToCart, t.cart.addToCartText, s.addToCart !== false],
+            ['sizeMarker', t.cart.sizeMarker, t.cart.sizeMarkerText, s.sizeMarker !== false],
+            ['assistant', t.cart.assistant, t.cart.assistantText, s.assistant !== false],
+          ] as const
+        ).map(([key, label, text, on]) => (
+          <div key={key} className="flex items-start gap-3">
+            <input id={`${id}-${key}`} type="checkbox" role="switch" aria-checked={on} checked={on} disabled={busy} onChange={(e) => void save({ [key]: e.target.checked })} className={"relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-ink/25 transition-colors before:absolute before:left-0.5 before:top-0.5 before:h-5 before:w-5 before:rounded-full before:bg-white before:shadow before:transition-transform before:content-[''] checked:bg-ink checked:before:translate-x-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none motion-reduce:before:transition-none"} aria-describedby={`${id}-${key}-text`} data-testid={`switch-${key}`} />
+            <div className="space-y-1">
+              <label htmlFor={`${id}-${key}`} className="block cursor-pointer font-medium">
+                {label}
+              </label>
+              <p id={`${id}-${key}-text`} className="text-sm text-ink-soft">
+                {text}
+              </p>
+            </div>
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
 
 export function MerchantSettings(): ReactNode {
   const d = useMerchantData();
@@ -134,6 +259,8 @@ export function MerchantSettings(): ReactNode {
           </div>
         </div>
       </section>
+
+      <ButtonLook s={s} busy={busy} save={save} />
 
       <section className="card bg-white/80" aria-labelledby={`${id}-shop`}>
         <form className="space-y-4" onSubmit={saveShop} noValidate>

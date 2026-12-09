@@ -174,6 +174,9 @@ export interface ConsoleCatalogue {
       heldNow: (n: number) => string;
     };
     popup: { title: string; wordmark: string; wordmarkText: string };
+    /** D45: the button's look and what happens after the advice (the Shopify admin says the same). */
+    look: typeof SHOP_SETTINGS_TEXT.look;
+    cart: typeof SHOP_SETTINGS_TEXT.cart;
     shop: {
       title: string;
       name: string;
@@ -406,6 +409,8 @@ export const CONSOLE_EN: ConsoleCatalogue = {
       heldNow: heldNowText,
     },
     popup: SHOP_SETTINGS_TEXT.popup,
+    look: SHOP_SETTINGS_TEXT.look,
+    cart: SHOP_SETTINGS_TEXT.cart,
     shop: {
       title: 'Your shop in the popup',
       name: 'Shop name',

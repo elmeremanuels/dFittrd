@@ -625,3 +625,42 @@ three options with a top (jeans, a plain skirt), a man two (long and short)."
 3. **Cost.** Each pick is one new picture (it counts against the 20 per visit and the shop's images); a pick made
    before comes back from the device without a call. The api refuses a choice the figure is not offered (a skirt
    for a man: 400) and the ledger line names the field.
+
+## D45 — Add to bag from the popup, the chosen size marked on the page, the button's look in the merchant's hands
+
+Founder, 9 Dec 2026: "I want the recommended size to go straight into the cart", "once your sizing is given, a
+pointer or text around the advised size on the product page", "the merchant dashboard misses styling options".
+
+1. **Add to bag.** When the page can take a size into the cart, the popup's main button is "Add size M to bag" and
+   "Only select size M" sits under it. The SDK selects the size as before, then presses the theme's own add-to-cart
+   button of the same product (so the theme's cart drawer, counter and notifications work as always). A Shopify page
+   without a usable button gets `/cart/add.js` with the selected variant and then the cart page. A button that stays
+   off (sold out) adds nothing: the size is selected and the toast says it. The SDK tells the popup `cart: true` in
+   `curtain:context`; without it the popup offers only "Choose size M", as before.
+2. **The mark.** After the shopper chose a size in the popup, the SDK puts a "Your fit" tag on that size's swatch and
+   one line under the button ("Size M is Curtain's advice for you (an estimate)"). This keeps D3: the size reaches
+   the page only through the shopper's own press, nothing is stored on the page, and a reload removes it. A returning
+   shopper still sees their size in the size peek, which the page cannot read.
+3. **The button's look.** The merchant sets the button colour, text colour, shape (round ends, rounded, square) and
+   size (small, medium, large) in the Shopify admin and the console, with a live preview and a warning when the text
+   colour is too close to the button colour (contrast under 4.5:1). The popup colour (brand colour) is in the Shopify
+   admin too now. `GET /v1/sdk/shop` hands the SDK only what differs from Curtain's own; the SDK accepts only hex
+   colours and the known words. The block's "Use my theme's button styling" still wins.
+4. **Switches.** "Add to bag from the popup" and "Mark the advised size on the page", both on by default. A page can
+   also turn Add to bag off with `data-add-to-cart="off"`.
+5. **SDK budget.** 10 KB gzipped instead of 8 KB: this adds 1.6 KB (7.8 → 9.4 KB).
+
+## D46 — The shopping assistant in the popup: three questions, on by default
+
+Founder, 9 Dec 2026: "I still miss the shopping assistant" (the one on the status page). The popup had a tips card,
+but the api never switched it on, so no shop showed it.
+
+1. **Three fixed questions**, one answer on screen at a time (as on the status page): "Which size for me?" (the fit
+   engine's own result, as before), "Which colours suit me?" and "What goes with it?". No chat model, nothing sent.
+2. **Colours.** The face scan of "See it on me" gives the skin's undertone in one word (warm, rosy, olive), kept on the
+   device like the avatar (Remember me) and removed with "Delete my avatar". The answer names which of this item's own
+   colourways tend to suit it, worded as a guideline. Without a scan it points to the scan, or, where the shop has no
+   avatar, gives one plain tip.
+3. **What goes with it**: up to four other active products of the same shop and audience with an https product page,
+   another kind of garment first; thumbnails through the api's media proxy. Only the shop's own products and links.
+4. **On by default**, with a switch "Shopping assistant in the popup" in the Shopify admin and the console.

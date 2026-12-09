@@ -296,6 +296,10 @@ export interface EmbedCatalogue {
     chooseOnPage: string;
     choose: (size: string) => string;
     chooseAnyway: (size: string) => string;
+    /** D45: the primary button when the shop page can take the size into the cart. */
+    addToBag: (size: string) => string;
+    /** D45: the secondary button next to it: only select the size on the page. */
+    selectOnly: (size: string) => string;
   };
   chart: {
     title: string;
@@ -371,6 +375,18 @@ export interface EmbedCatalogue {
     roomAt: (point: string, smaller: string) => string;
     pairs: string;
     note: string;
+    /** D46: three fixed questions, one answer on screen at a time (as on the status page). */
+    askSize: string;
+    askColour: string;
+    askMore: string;
+    toneLine: Record<'warm' | 'rosy' | 'olive', string>;
+    colourSuits: (names: string) => string;
+    colourOne: (name: string) => string;
+    colourThis: string;
+    colourNone: string;
+    colourScan: string;
+    colourNoScan: string;
+    moreNone: string;
   };
   hero: {
     title: string;
@@ -412,6 +428,22 @@ export interface EmbedCatalogue {
     privacy: string;
     selfie: string;
     selfieHint: string;
+    /** The live face scan with the camera (as on the status page): the first choice where the browser has a camera. */
+    scanFace: string;
+    /** Next to it at all times: a photo from the phone's own camera or library. */
+    uploadSelfie: string;
+    cameraOpening: string;
+    cameraFailed: string;
+    /** After the scan, before anything is sent: the shopper sees the photo and presses Build. */
+    scanned: string;
+    scanAgain: string;
+    build: string;
+    /** The avatar on its own, before a garment is put on (status page: "Meet your avatar"). */
+    meetTitle: string;
+    putOn: (garment: string) => string;
+    /** The three steps: scan, avatar, try on. */
+    steps: [string, string, string];
+    stepsLabel: string;
     reading: string;
     noFace: string;
     building: string;
@@ -758,6 +790,8 @@ export const EN: EmbedCatalogue = {
     chooseOnPage: 'Choose size {size} on the shop page.',
     choose: (size) => `Choose size ${size}`,
     chooseAnyway: (size) => `Select size ${size} anyway`,
+    addToBag: (size) => `Add size ${size} to bag`,
+    selectOnly: (size) => `Only select size ${size}`,
   },
   chart: {
     title: 'Size chart',
@@ -839,6 +873,21 @@ export const EN: EmbedCatalogue = {
     roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
     pairs: 'Goes well with',
     note: 'Suggestions from the shop. Your measurements are not shared.',
+    askSize: 'Which size for me?',
+    askColour: 'Which colours suit me?',
+    askMore: 'What goes with it?',
+    toneLine: {
+      warm: 'Your skin has a warm undertone: warm colours tend to suit it, like coral, peach, cream and deep red.',
+      rosy: 'Your skin has a rosy undertone: cooler, softer colours tend to suit it, like blue, aqua, soft white and blush.',
+      olive: 'Your skin has an olive undertone: earthy, deep colours tend to suit it, like deep red, cream, khaki and green.',
+    },
+    colourSuits: (names) => `Of this item’s colours, ${names} suit you best.`,
+    colourOne: (name) => `This colour, ${name}, suits your undertone.`,
+    colourThis: 'This item’s colour suits your undertone.',
+    colourNone: 'This item’s colours are not the classic match for your undertone. That is a guideline, not a rule.',
+    colourScan: 'For colours I need your face scan in “See it on me”: it reads your skin’s undertone on this device.',
+    colourNoScan: 'This shop does not offer the face scan, so I cannot read your undertone. A tip: hold the colour near your face in daylight.',
+    moreNone: 'The shop has not linked other items to this one yet.',
   },
   hero: {
     title: 'See it on me',
@@ -892,6 +941,17 @@ export const EN: EmbedCatalogue = {
     privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',
     selfie: 'Take a selfie',
     selfieHint: 'Face the light, look straight at the camera, hair as you wear it.',
+    scanFace: 'Scan my face',
+    uploadSelfie: 'Upload a selfie',
+    cameraOpening: 'Opening the camera…',
+    cameraFailed: 'The camera could not be opened. Allow camera access and try again, or upload a selfie.',
+    scanned: 'Face scanned, on this device. Nothing is sent until you press “Build my avatar”.',
+    scanAgain: 'Scan again',
+    build: 'Build my avatar',
+    meetTitle: 'Meet your avatar',
+    putOn: (garment) => `Put the ${garment} on me`,
+    steps: ['Scan', 'Avatar', 'Try on'],
+    stepsLabel: 'Steps',
     reading: 'Reading your face, on this device…',
     noFace: 'We could not find one clear face. Try again in good light, looking straight at the camera.',
     building: 'Building your avatar with your proportions… about 20 seconds.',

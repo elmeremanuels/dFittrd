@@ -39,6 +39,34 @@ let shopState: ShopState = 0;
 let checkedFor = '';
 /** Hidden elements and the inline `display` they had. */
 const hiddenTargets = new Map<HTMLElement, string>();
+/** D45, from the shop status: "Add to bag" in the popup and the mark on the chosen size (both on unless the merchant turned them off). */
+let shopCart = true;
+let shopMarker = true;
+const LOOK_ID = 'curtain-sdk-look';
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const RADIUS: Record<string, string> = { pill: '999px', rounded: '10px', square: '0' };
+const SIZE: Record<string, [string, string]> = { small: ['.55em 1.1em', '.9em'], large: ['.95em 1.9em', '1.1em'] };
+
+/**
+ * The merchant's button look (D45) as CSS variables of `.pk-btn`. Only checked values reach the stylesheet: a colour
+ * is a hex colour, a shape and a size one of the known words; anything else keeps Curtain's own.
+ */
+export function applyLook(look: unknown): void {
+  if (typeof document === 'undefined') return;
+  document.getElementById(LOOK_ID)?.remove();
+  if (!look || typeof look !== 'object') return;
+  const l = look as Record<string, unknown>;
+  const vars: string[] = [];
+  if (typeof l.color === 'string' && HEX.test(l.color)) vars.push(`--pk-btn-bg:${l.color}`);
+  if (typeof l.textColor === 'string' && HEX.test(l.textColor)) vars.push(`--pk-btn-fg:${l.textColor}`);
+  if (typeof l.shape === 'string' && RADIUS[l.shape]) vars.push(`--pk-btn-radius:${RADIUS[l.shape]}`);
+  if (typeof l.size === 'string' && SIZE[l.size]) vars.push(`--pk-btn-pad:${SIZE[l.size]![0]}`, `--pk-btn-font:${SIZE[l.size]![1]}`);
+  if (!vars.length) return;
+  const style = document.createElement('style');
+  style.id = LOOK_ID;
+  style.textContent = `:root{${vars.join(';')}}`;
+  (document.head || document.documentElement).appendChild(style);
+}
 
 const warn = (msg: string): void => {
   try {
@@ -192,7 +220,14 @@ function checkShop(): void {
   setTimeout(settle, STATUS_TIMEOUT);
   fetch(key, { credentials: 'omit' })
     .then((res) => res.ok && res.json())
-    .then((json: { paused?: unknown } | null) => settle(json && json.paused), settle);
+    .then((json: { paused?: unknown; look?: unknown; addToCart?: unknown; sizeMarker?: unknown } | null) => {
+      if (json && checkedFor === key) {
+        shopCart = json.addToCart !== false;
+        shopMarker = json.sizeMarker !== false;
+        if (!cfg.unstyled) applyLook(json.look);
+      }
+      settle(json && json.paused);
+    }, settle);
 }
 
 function showMessage(message: string, trigger?: Element | null): void {
@@ -247,6 +282,8 @@ export async function open(productId: string, opts: OpenOptions = {}): Promise<O
         strings,
         locale: localeTag(cfg.locale),
         sizeOption: cfg.sizeOption,
+        addToCart: shopCart && cfg.addToCart !== false,
+        sizeMarker: shopMarker,
       });
       return { kind: 'embed', session };
     }
@@ -394,6 +431,9 @@ export function destroy(): void {
   for (const elm of Array.from(bound)) unbind(elm);
   document.getElementById(STYLE_ID)?.remove();
   document.querySelector('.pk-toast')?.remove();
+  document.getElementById(LOOK_ID)?.remove();
+  shopCart = true;
+  shopMarker = true;
   if (window.Curtain === api) delete window.Curtain;
   cfg = {};
   inFlight = false;
@@ -449,6 +489,7 @@ export function configFromScript(script: HTMLScriptElement): CurtainConfig {
   if (d.mode && /^(embed|app|auto|redirect|modal)$/.test(d.mode)) out.mode = d.mode as OpenMode;
   if (d.sizeOption) out.sizeOption = d.sizeOption;
   if (d.peek === 'off') out.peek = false;
+  if (d.addToCart === 'off') out.addToCart = false;
   if (d.preview !== undefined) out.preview = true;
   if (d.app) out.app = d.app;
   if (d.curtainUnstyled !== undefined || d.unstyled !== undefined) out.unstyled = true;

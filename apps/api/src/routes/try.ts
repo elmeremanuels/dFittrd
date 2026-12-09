@@ -50,7 +50,7 @@ import { conflict, forbidden, gone, HttpError, notFound, unauthorized, unprocess
 import { embedAllowedOrigins, originOf } from '../services/embed.js';
 import { byteLength, fieldNames, writeLedger } from '../services/ledger.js';
 import { activeAssetRef } from '../services/assets.js';
-import { asTryGarment, findProduct, findProductById, tryGarment } from '../services/products.js';
+import { assistantPairs, asTryGarment, findProduct, findProductById, tryGarment } from '../services/products.js';
 import { menComingSoon, shopperReadiness, surfaceOfSession } from '../services/readiness.js';
 import { findShopById, findShopByPrefix, isPaused, shopBranding } from '../services/shops.js';
 import { billFitSession } from '../services/usage.js';
@@ -108,6 +108,8 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
         await db.update(trySessions).set({ deviceId, resolvedAt: t }).where(eq(trySessions.id, session.id));
       }
       const asset = readiness.requires3d ? readiness.asset : await activeAssetRef(db, env, shop, product, garment);
+      // D46: the shopping assistant, on unless the shop turned it off; it only suggests the shop's own products.
+      const assistant = shop.settings.assistant !== false ? { pairsWith: await assistantPairs(db, shop.id, product) } : null;
       return {
         // D42: "See it on me" only with the server's avatar switch and the shop's own, and not for a paused shop.
         shop: { ...shopBranding(shop), ...(env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop) ? { avatar: true as const } : {}) },
@@ -123,6 +125,7 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
         ...(env.AI_REALISM && asset ? { aiRealism: true as const } : {}),
         // The shop gave no fabric stretch: the embed says size advice did not take stretch into account.
         ...(resolved.stretchAssumed ? { stretchAssumed: true as const } : {}),
+        ...(assistant ? { assistant } : {}),
       };
     },
   );

@@ -4,7 +4,7 @@
  * keys, each named in the DTOs: nothing else of the shop's stored settings (billing, operator
  * switches) is read or written here.
  */
-import type { MerchantSettingsResponse, MerchantSettingsUpdateRequest } from '@curtain/schema';
+import type { ButtonLook, MerchantSettingsResponse, MerchantSettingsUpdateRequest } from '@curtain/schema';
 import type { Db } from '../db/client.js';
 import { notFound } from '../lib/errors.js';
 import { reapplyIncompleteProductData } from './products.js';
@@ -18,6 +18,29 @@ export function merchantSettings(shop: ShopRow): MerchantSettingsResponse {
     platform: shop.platform,
     brandColor: shop.settings.brandColor ?? null,
     logoUrl: shop.settings.logoUrl ?? null,
+    buttonColor: shop.settings.buttonColor ?? null,
+    buttonTextColor: shop.settings.buttonTextColor ?? null,
+    buttonShape: shop.settings.buttonShape ?? 'pill',
+    buttonSize: shop.settings.buttonSize ?? 'medium',
+    addToCart: shop.settings.addToCart !== false,
+    sizeMarker: shop.settings.sizeMarker !== false,
+    assistant: shop.settings.assistant !== false,
+  };
+}
+
+/** What the SDK on the shop page needs of the merchant's choices (D45): only what differs from Curtain's own. */
+export function sdkShopLook(shop: ShopRow): { look?: ButtonLook; addToCart?: false; sizeMarker?: false } {
+  const s = shop.settings;
+  const look: ButtonLook = {
+    ...(s.buttonColor ? { color: s.buttonColor } : {}),
+    ...(s.buttonTextColor ? { textColor: s.buttonTextColor } : {}),
+    ...(s.buttonShape && s.buttonShape !== 'pill' ? { shape: s.buttonShape } : {}),
+    ...(s.buttonSize && s.buttonSize !== 'medium' ? { size: s.buttonSize } : {}),
+  };
+  return {
+    ...(Object.keys(look).length ? { look } : {}),
+    ...(s.addToCart === false ? { addToCart: false as const } : {}),
+    ...(s.sizeMarker === false ? { sizeMarker: false as const } : {}),
   };
 }
 
@@ -32,9 +55,18 @@ export async function updateMerchantSettings(input: { db: Db; shop: ShopRow; bod
   else if (b.brandColor !== undefined) set.brandColor = b.brandColor;
   if (b.logoUrl === null) remove.push('logoUrl');
   else if (b.logoUrl !== undefined) set.logoUrl = b.logoUrl;
+  for (const key of ['buttonColor', 'buttonTextColor'] as const) {
+    if (b[key] === null) remove.push(key);
+    else if (b[key] !== undefined) set[key] = b[key];
+  }
+  if (b.buttonShape !== undefined) set.buttonShape = b.buttonShape;
+  if (b.buttonSize !== undefined) set.buttonSize = b.buttonSize;
+  if (b.addToCart !== undefined) set.addToCart = b.addToCart;
+  if (b.sizeMarker !== undefined) set.sizeMarker = b.sizeMarker;
+  if (b.assistant !== undefined) set.assistant = b.assistant;
   const policy = b.incompleteProductData;
   const policyChanged = policy !== undefined && policy !== shop.incompleteProductData;
-  const settingsChanged = b.showFitByCurtain !== undefined || b.brandColor !== undefined || b.logoUrl !== undefined;
+  const settingsChanged = Object.keys(b).some((k) => k !== 'incompleteProductData' && b[k as keyof typeof b] !== undefined);
   if (!policyChanged && !settingsChanged) return merchantSettings(shop);
   const row = await patchSettings(db, shop.id, { set, remove }, { ...(policyChanged ? { incompleteProductData: policy } : {}), updatedAt: now });
   if (!row) throw notFound('shop');

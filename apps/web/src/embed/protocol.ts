@@ -23,7 +23,8 @@ export interface Envelope {
 export type OutboundMessage =
   | { type: 'curtain:ready' }
   | { type: 'curtain:resize'; height: number }
-  | { type: 'curtain:size-selected'; productExternalId: string; size: string }
+  // D45: `addToCart` asks the page to put the size in the cart too (only after the page said it can, `cart`).
+  | { type: 'curtain:size-selected'; productExternalId: string; size: string; addToCart?: true }
   | { type: 'curtain:close' }
   // The size peek (`/embed/peek`, a small iframe next to the button). Neither message carries a
   // size, a measurement or anything else about the shopper: only the frame height, and a request
@@ -34,6 +35,8 @@ export type OutboundMessage =
 export interface ParentContext {
   locale: string | null;
   currentVariantSize: string | null;
+  /** D45: the page can put the size in the cart ("Add to bag"). */
+  cart?: boolean;
 }
 
 export function envelope<M extends OutboundMessage>(msg: M): { source: typeof PROTOCOL_SOURCE; v: typeof PROTOCOL_VERSION } & M {
@@ -98,6 +101,7 @@ export function parseParentMessage(
   return {
     locale: cleanString(event.data.locale, 35),
     currentVariantSize: cleanString(event.data.currentVariantSize, 64),
+    ...(event.data.cart === true ? { cart: true } : {}),
   };
 }
 

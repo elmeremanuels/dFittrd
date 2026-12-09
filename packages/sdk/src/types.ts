@@ -44,6 +44,8 @@ export interface EmbedContextMessage extends Envelope {
   type: 'curtain:context';
   locale: string;
   currentVariantSize?: string;
+  /** D45: the page can take the size into the cart ("Add to bag" in the popup). */
+  cart?: true;
 }
 
 /**
@@ -77,6 +79,8 @@ export interface CurtainConfig {
   app?: string;
   /** Skip the built-in button styling (same as `data-curtain-unstyled`). */
   unstyled?: boolean;
+  /** D45: `false` (`data-add-to-cart="off"`) keeps "Add to bag" out of the popup on this page; the shop setting decides otherwise. */
+  addToCart?: boolean;
   /** Text used for empty buttons. Defaults to "Try it on". */
   label?: string;
   /**
@@ -118,6 +122,8 @@ export interface SizeSelectedDetail {
   size: string;
   productExternalId: string;
   via: SizeSelectedVia;
+  /** D45: how the size went into the cart, when the shopper pressed "Add to bag". */
+  added?: 'theme' | 'cart-page' | null;
 }
 
 /** Merchant hooks: `window.CurtainHooks = { onSizeSelected({ size }) { …; return true } }`. */

@@ -43,6 +43,17 @@ export type Plan = (typeof PLANS)[number];
 export interface ShopSettings {
   brandColor?: string;
   logoUrl?: string;
+  /** D45: the "Try it on" button's look on the shop page (merchant settings). */
+  buttonColor?: string;
+  buttonTextColor?: string;
+  buttonShape?: 'pill' | 'rounded' | 'square';
+  buttonSize?: 'small' | 'medium' | 'large';
+  /** D45: `false` turns "Add to bag" in the popup off (default on). */
+  addToCart?: boolean;
+  /** D45: `false` turns the size marker on the page off (default on). */
+  sizeMarker?: boolean;
+  /** D46: `false` turns the shopping assistant in the popup off (default on). */
+  assistant?: boolean;
   adsEnabled?: boolean;
   siteUrl?: string;
   /** Shopify: the storefront's primary domain host (e.g. `shop.example`), read at token exchange. */

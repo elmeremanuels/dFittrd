@@ -73,7 +73,35 @@ describe('slice 1: console settings, product-list notices, popup flags, paused s
   describe('settings the console can change', () => {
     it('shows the wordmark by default and returns the shop name, platform, colour and logo', async () => {
       const res = await t.app.inject({ method: 'GET', url: '/v1/merchant/settings', headers: auth() });
-      expect(res.json()).toEqual({ incompleteProductData: 'let-through', showFitByCurtain: true, shopName: s.shop.name, platform: s.shop.platform, brandColor: s.shop.settings.brandColor ?? null, logoUrl: null });
+      expect(res.json()).toEqual({
+        incompleteProductData: 'let-through',
+        showFitByCurtain: true,
+        shopName: s.shop.name,
+        platform: s.shop.platform,
+        brandColor: s.shop.settings.brandColor ?? null,
+        logoUrl: null,
+        // D45: Curtain's own button and both switches on until the merchant changes them.
+        buttonColor: null,
+        buttonTextColor: null,
+        buttonShape: 'pill',
+        buttonSize: 'medium',
+        addToCart: true,
+        sizeMarker: true,
+        assistant: true,
+      });
+    });
+
+    it('D45: stores the button look and the two switches, hands only the changes to the SDK, null goes back', async () => {
+      const status = () => t.app.inject({ method: 'GET', url: `/v1/sdk/shop?shop=${s.publicKeyPrefix}&preview=1` });
+      expect((await status()).json()).toEqual({ paused: false });
+      const res = await settings({ buttonColor: '#2F4F3A', buttonTextColor: '#FFFFFF', buttonShape: 'square', buttonSize: 'large', addToCart: false, sizeMarker: false });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({ buttonColor: '#2F4F3A', buttonTextColor: '#FFFFFF', buttonShape: 'square', buttonSize: 'large', addToCart: false, sizeMarker: false });
+      expect((await status()).json()).toEqual({ paused: false, look: { color: '#2F4F3A', textColor: '#FFFFFF', shape: 'square', size: 'large' }, addToCart: false, sizeMarker: false });
+      expect((await settings({ buttonColor: 'red' })).statusCode).toBe(400);
+      expect((await settings({ buttonShape: 'blob' })).statusCode).toBe(400);
+      await settings({ buttonColor: null, buttonTextColor: null, buttonShape: 'pill', buttonSize: 'medium', addToCart: true, sizeMarker: true });
+      expect((await status()).json()).toEqual({ paused: false });
     });
 
     it('stores colour, logo and the wordmark switch, keeps the other stored settings, and null removes', async () => {

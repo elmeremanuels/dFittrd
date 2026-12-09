@@ -26,6 +26,7 @@ import { safeFetch, UnsafeUrlError } from '../lib/safeFetch.js';
 import { originOf } from '../services/embed.js';
 import { findProduct } from '../services/products.js';
 import { shopperReadiness, surfaceOfSession } from '../services/readiness.js';
+import { sdkShopLook } from '../services/settings.js';
 import { findShopById, findShopByPrefix, isPaused, type ShopRow } from '../services/shops.js';
 
 /** At most one `shops.button_seen_at` write an hour per shop. */
@@ -109,7 +110,7 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       // Short, so the button is back within a minute of the plan becoming active again.
       reply.header('cache-control', 'public, max-age=60');
-      return { paused: isPaused(shop) };
+      return { paused: isPaused(shop), ...sdkShopLook(shop) };
     },
   );
 

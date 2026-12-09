@@ -335,9 +335,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     dispatch({ type: 'submitAbout', scan });
   };
 
-  const choose = (): void => {
+  const choose = (addToCart = false): void => {
     if (!data || !shownSize) return;
-    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size: shownSize });
+    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size: shownSize, ...(addToCart && context.cart ? { addToCart: true as const } : {}) });
     setChosen(sent ? shownSize : null);
     setChooseFallback(sent ? null : shownSize);
   };
@@ -587,7 +587,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           setChosen(null);
           setChooseFallback(null);
         }}
-        onChoose={choose}
+        onChoose={() => choose(false)}
+        onAddToBag={context.cart ? () => choose(true) : undefined}
         onEdit={() => {
           // A required 3D view is mounted again when the shopper comes back to the result.
           setView3dReady(false);
@@ -598,7 +599,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         chooseFallback={chooseFallback}
         currentVariantSize={context.currentVariantSize}
         stretchAssumed={data.stretchAssumed === true}
-        assistant={data.assistant}
+        assistant={data.assistant ? { ...data.assistant, shopId: data.shop.id, remember, scan: data.shop.avatar === true && !mock && !requires3d } : undefined}
         avatarRef={avatarRef}
         units={units}
         onUnits={changeUnits}

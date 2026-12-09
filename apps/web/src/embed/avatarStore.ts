@@ -77,9 +77,30 @@ export function saveWear(shopId: string, avatarId: string, productId: string, im
 }
 
 /** "Delete my avatar": the avatar and every picture of it, from memory and storage. */
+const TONE = (shopId: string) => `curtain.avatar.tone.v1.${shopId}`;
+/** The page event the shopping assistant listens to when a scan gives (or "Delete my avatar" removes) the undertone. */
+export const TONE_EVENT = 'curtain:tone';
+export type SkinTone = 'warm' | 'rosy' | 'olive';
+
+/** D46: the skin's undertone in one word, read from the face scan on this device, kept like the avatar. */
+export function saveTone(shopId: string, tone: SkinTone | null, persist: boolean): void {
+  write(TONE(shopId), tone, persist);
+  try {
+    globalThis.dispatchEvent?.(new CustomEvent(TONE_EVENT, { detail: tone }));
+  } catch {
+    /* no window */
+  }
+}
+
+export function loadTone(shopId: string, persist: boolean): SkinTone | null {
+  const v = read(TONE(shopId), persist);
+  return v === 'warm' || v === 'rosy' || v === 'olive' ? v : null;
+}
+
 export function forgetAvatar(shopId: string): void {
   write(KEY(shopId), null, false);
   write(WEAR(shopId), null, false);
+  saveTone(shopId, null, false);
 }
 
 /** Pictures still to be shown in this visit. */

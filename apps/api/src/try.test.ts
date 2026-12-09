@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pairings, shops, trySessions } from './db/schema.js';
+import { pairings, products, shops, trySessions } from './db/schema.js';
 import { pseudonymFor } from './lib/crypto.js';
 import { createDevice, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
@@ -122,5 +122,46 @@ describe('SDK per-shop rate limit', () => {
     } finally {
       await t.close();
     }
+  });
+});
+
+describe('D46: the shopping assistant in the try response', () => {
+  let t: TestApp;
+  let seeded: Awaited<ReturnType<typeof seedShop>>;
+  beforeAll(async () => {
+    t = await makeApp();
+    seeded = await seedShop(t);
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+  const resolve = async () => {
+    const d = await createDevice(t);
+    const s = await t.app.inject({ method: 'POST', url: '/v1/sdk/sessions', headers: { origin: 'https://merchant.example' }, payload: { shopKeyPrefix: seeded.publicKeyPrefix, productExternalId: 'aalter-studio-1', pageUrl: 'https://merchant.example/p' } });
+    const token = s.json<{ tryUrl: string }>().tryUrl.split('/try/')[1]!;
+    const res = await t.app.inject({ method: 'GET', url: `/v1/try/${token}`, headers: d.auth });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json<{ assistant?: { pairsWith: { name: string; url: string; kind?: string; image?: string }[] } }>();
+  };
+
+  it('suggests only the shop’s other products with an https page, never this one; off when the shop turns it off', async () => {
+    // Without a product page there is nothing to link: an empty list.
+    expect((await resolve()).assistant).toEqual({ pairsWith: [] });
+    for (const [id, url] of [
+      ['monochrome-02', 'https://merchant.example/products/monochrome'],
+      ['raw-denim-01', 'http://merchant.example/products/denim'],
+      ['aalter-studio-1', 'https://merchant.example/products/wrap'],
+    ] as const) {
+      const row = (await t.handle.db.query.products.findFirst({ where: (p, { eq }) => eq(p.id, seeded.productIds[id]!) }))!;
+      await t.handle.db
+        .update(products)
+        .set({ payload: { ...row.payload, productUrl: url, productPhotos: ['https://cdn.merchant.example/m.jpg'] } })
+        .where(eq(products.id, row.id));
+    }
+    const pairs = (await resolve()).assistant!.pairsWith;
+    expect(pairs.map((p) => p.url)).toEqual(['https://merchant.example/products/monochrome']);
+    expect(pairs[0]).toMatchObject({ image: 'https://cdn.merchant.example/m.jpg' });
+    await t.handle.db.update(shops).set({ settings: { ...seeded.shop.settings, assistant: false } }).where(eq(shops.id, seeded.shop.id));
+    expect((await resolve()).assistant).toBeUndefined();
   });
 });

@@ -152,7 +152,7 @@ api.{$DOMAIN} {
 	header >Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	# The merchant SDK is cached for an hour and may be embedded cross-origin (merchant pages).
-	@sdk path /sdk/v1.js
+	@sdk path /sdk/v1.js /sdk/look.v1.js
 	header @sdk >Cache-Control "public, max-age=3600"
 	header @sdk >Cross-Origin-Resource-Policy "cross-origin"
 

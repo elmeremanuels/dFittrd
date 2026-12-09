@@ -86,6 +86,8 @@ export interface Avatar {
   ref: Bands;
   family: Family;
   bust: BustWord;
+  /** D52: the skin colour read from the face scan (`#RRGGBB`), so the drawing matches the avatar. Absent before D52. */
+  skinHex?: string;
 }
 
 async function maskOf(client: RenderClient, r: Rendered): Promise<string> {

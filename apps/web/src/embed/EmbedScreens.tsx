@@ -19,7 +19,8 @@ import { UNIT_SYSTEMS, type Units } from './units';
 export function EmbedFrame({ children }: { children: ReactNode }): ReactNode {
   return (
     <div className="min-h-dvh w-full bg-cream text-ink">
-      <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col">{children}</div>
+      {/* D53: as wide as the shop's popup allows (the SDK's sheet is up to 1040px); forms keep a readable 560px (EmbedApp). */}
+      <div className="mx-auto flex min-h-dvh w-full max-w-[960px] flex-col">{children}</div>
     </div>
   );
 }

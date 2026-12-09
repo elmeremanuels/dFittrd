@@ -774,3 +774,26 @@ me") sat at the very bottom, under the details and the estimate line: two things
    drawing" under the card opens the colour sheet. A shop without "See it on me" keeps today's chip and sheet.
 4. **The order on the result**: the answer (size, one line) → compare sizes → figure with "Make my avatar" and the fit
    → the avatar card → ask about this item → size chart and details → the estimate line → Add to bag.
+
+## D52 — The avatar on the device leads; it is never hidden
+
+Founder, 10 Dec 2026: "again it does not remember my avatar: it goes from a dark man to a white woman". Cause: D50
+hid a kept avatar whose figure disagreed with "Body type"; the founder's profile still said "Women's figure", so his
+man's avatar was hidden and the popup drew the default figure (a woman, default skin).
+
+1. **A kept avatar is always shown** (`SeeItOnMe`), whatever the profile says.
+2. **The avatar's figure becomes "Body type"** for avatars made since the figure question was always asked
+   (`figureChosen`: made at or after 2026-12-09T16:13:25Z, the D50 follow-up 07660d4): at the start of the popup and
+   when a new avatar is made (`withFigure`). A profile from the form is estimated again with that figure; one from the
+   camera scan keeps its measurements. Older avatars change nothing.
+3. **The skin goes with the avatar**: the face scan's colour is stored on it (`Avatar.skinHex`), and without a colour
+   of the shopper's own the drawing takes the nearest Monk swatch (`lookForAvatarSkin`, marked "photo").
+4. Still per shop (D42) and apart from /status. One avatar for every Curtain shop is the founder's call (privacy, counsel).
+
+## D53 — The result uses the popup's width
+
+Founder, 10 Dec 2026: "make the content of the popup wider". The SDK's sheet is up to 1040px; the content was 560px.
+The frame is now up to 960px. The result uses it: from 760px the figure is 17rem, and from 860px the fit and the avatar
+card sit side by side next to it. Questions and messages (About you, errors) keep a 560px column. Phones unchanged.
+
+Comparison with /status and the plan: `docs/research/avatar-route-2026-12-10.md`.

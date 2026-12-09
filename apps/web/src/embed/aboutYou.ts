@@ -280,6 +280,18 @@ export function switchUnits(form: AboutForm, units: Units): AboutForm {
  * D50: the drawn figure is the shopper's own: "Men's figure" draws the male figure, anything else today's figure. A men's
  * product with the required 3D view draws the male figure whatever was picked (its 3D body is male; EmbedApp).
  */
+/**
+ * D52: the shopper's figure from their avatar becomes "Body type" too, so the advice, the drawing and the next avatar
+ * agree. A profile from the camera scan keeps its measurements (only the answer changes); one from the form is
+ * estimated again with the figure.
+ */
+export function withFigure(form: AboutForm, profile: BodyProfile, figure: 'female' | 'male', category: GarmentCategory, garment?: AboutGarment): { about: AboutForm; profile: BodyProfile } {
+  if (form.sex === figure) return { about: form, profile };
+  const about: AboutForm = { ...form, sex: figure };
+  const scanned = Object.values(profile.measurements).some((m) => m?.source === 'scan');
+  return { about, profile: scanned ? profile : profileFromAbout(about, category, Date.now(), garment) };
+}
+
 export function figureOf(sex: AboutForm['sex'] | undefined): 'female' | 'male' {
   return sex === 'male' ? 'male' : 'female';
 }

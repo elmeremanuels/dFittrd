@@ -174,20 +174,23 @@ describe('See it on me', () => {
     expect(a.wear[0]).toMatchObject({ family: 'male' });
   });
 
-  it('D50: a kept avatar whose figure contradicts the body type is not shown', async () => {
+  it('D52: a kept avatar is always shown, also when "Body type" says otherwise; it carries the scan’s skin colour', async () => {
     const a = api();
     const { unmount } = render(<SeeItOnMe {...props} bodyType={null} getApi={() => a.api} deps={deps()} />);
     fireEvent.click(screen.getByTestId('see-it-on-me-start'));
-    fireEvent.click(screen.getByRole('radio', { name: t.figure.female }));
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
     selfieThroughAfterStart();
     fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
     await screen.findByTestId('see-it-on-me-put-on');
     unmount();
-    render(<SeeItOnMe {...props} bodyType="male" getApi={() => a.api} deps={deps()} />);
-    // no kept avatar: the start asks again (consent first), it does not put the garment on the old one
+    const reported = vi.fn();
+    // the profile still says "Women's figure" (the founder's case, 10 Dec 2026): the man's avatar stays
+    render(<SeeItOnMe {...props} bodyType="female" getApi={() => a.api} deps={deps()} onAvatar={reported} />);
+    expect(reported).toHaveBeenLastCalledWith(expect.objectContaining({ family: 'male', skinHex: expect.stringMatching(/^#[0-9a-f]{6}$/i) }));
     fireEvent.click(screen.getByTestId('see-it-on-me-start'));
-    expect(screen.getByTestId('see-it-on-me-consent')).toBeInTheDocument();
-    expect(a.wear).toHaveLength(0);
+    expect(screen.queryByTestId('see-it-on-me-consent')).toBeNull();
+    await waitFor(() => expect(a.wear.length).toBeGreaterThan(0));
+    expect(a.wear.at(-1)).toMatchObject({ family: 'male' });
   });
 
   it('D50: a body type given on About you is preselected, and the shopper can still change it', async () => {
@@ -253,14 +256,14 @@ describe('See it on me', () => {
     const first = api();
     const has = vi.fn();
     const colour = vi.fn();
-    const { rerender } = render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={0} onHasAvatar={has} onColourDrawing={colour} />);
+    const { rerender } = render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={0} onAvatar={has} onColourDrawing={colour} />);
     expect(screen.queryByTestId('see-it-on-me-consent')).toBeNull();
-    expect(has).toHaveBeenLastCalledWith(false);
+    expect(has).toHaveBeenLastCalledWith(null);
     // the no-selfie way: colour the drawing instead
     fireEvent.click(screen.getByTestId('see-it-on-me-colour-drawing'));
     expect(colour).toHaveBeenCalledOnce();
     // a tap on the figure's chip: the privacy step with the figure question, no camera yet
-    rerender(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={1} onHasAvatar={has} onColourDrawing={colour} />);
+    rerender(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={1} onAvatar={has} onColourDrawing={colour} />);
     expect(screen.getByTestId('see-it-on-me-consent')).toBeInTheDocument();
     expect(screen.getByTestId('see-it-on-me-figure')).toBeInTheDocument();
     expect(document.querySelector('input[type="file"]')).toBeNull();
@@ -272,10 +275,10 @@ describe('See it on me', () => {
     cleanup();
     const again = api();
     const has2 = vi.fn();
-    const r2 = render(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={0} onHasAvatar={has2} onColourDrawing={colour} />);
-    expect(has2).toHaveBeenLastCalledWith(true);
+    const r2 = render(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={0} onAvatar={has2} onColourDrawing={colour} />);
+    expect(has2).toHaveBeenLastCalledWith(expect.objectContaining({ family: "female" }));
     expect(screen.queryByTestId('see-it-on-me-colour-drawing')).toBeNull();
-    r2.rerender(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={1} onHasAvatar={has2} onColourDrawing={colour} />);
+    r2.rerender(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={1} onAvatar={has2} onColourDrawing={colour} />);
     await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
     expect(again.api.requestAvatar).not.toHaveBeenCalled();
   });

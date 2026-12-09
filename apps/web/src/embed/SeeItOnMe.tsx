@@ -58,8 +58,8 @@ export interface SeeItOnMeProps {
   deps?: Partial<SeeItOnMeDeps>;
   /** D51: raised by "Make my avatar" on the figure: the card scrolls into view and opens its first step. */
   startSignal?: number;
-  /** D51: whether a kept avatar is in use (the figure's chip then says "See it on my avatar"). */
-  onHasAvatar?: (has: boolean) => void;
+  /** D51/D52: the avatar in use (null: none). The popup then says "See it on my avatar" and follows its figure and skin. */
+  onAvatar?: (avatar: Avatar | null) => void;
   /** D51: "No selfie? Colour the drawing": opens the drawing's colour sheet. Absent: not shown. */
   onColourDrawing?: () => void;
 }
@@ -140,15 +140,12 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onHasAvatar, onColourDrawing }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
-  // D50: an avatar kept from before whose figure contradicts "Body type" (made when the garment chose it) is not shown;
-  // the next one made replaces it.
-  const [avatar, setAvatar] = useState<Avatar | null>(() => {
-    const kept = loadAvatar(shopId, remember);
-    return kept && bodyType && kept.family !== bodyType ? null : kept;
-  });
+  // D52: the avatar kept on this device is always the one shown, whatever "Body type" says: hiding it when the two
+  // disagreed (D50) lost a man's avatar to a profile still on "Women's figure". The popup follows the avatar instead.
+  const [avatar, setAvatar] = useState<Avatar | null>(() => loadAvatar(shopId, remember));
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [left, setLeft] = useState(() => picturesLeft(shopId));
   const [note, setNote] = useState<string | null>(null);
@@ -279,13 +276,15 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 }),
       );
       if (!built) return setPhase({ s: 'error', line: t.notKept });
-      saveAvatar(shopId, built, remember);
+      // D52: the scan's skin colour goes with the avatar, so the drawing in the popup can match it.
+      const made: Avatar = look.skinHex ? { ...built, skinHex: look.skinHex } : built;
+      saveAvatar(shopId, made, remember);
       // D46: the undertone in one word for the assistant's colour answer (the description stays on this device too).
       saveTone(shopId, toneOf(look.description), remember);
-      setAvatar(built);
+      setAvatar(made);
       shown();
       // Meet the avatar first (status page, founder 3 Dec 2026: build first, then meet); the garment is one press away.
-      setPhase({ s: 'shown', image: built.image, worn: false });
+      setPhase({ s: 'shown', image: made.image, worn: false });
     } catch (e) {
       fail(e);
     }
@@ -332,8 +331,8 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new signal starts it
   }, [startSignal]);
   useEffect(() => {
-    onHasAvatar?.(avatar !== null);
-  }, [avatar, onHasAvatar]);
+    onAvatar?.(avatar);
+  }, [avatar, onAvatar]);
 
   return (
     <section ref={sectionRef} className="scroll-mt-4 rounded-xl border border-line bg-white/70 p-3" data-testid="see-it-on-me" aria-labelledby="see-it-on-me-title">

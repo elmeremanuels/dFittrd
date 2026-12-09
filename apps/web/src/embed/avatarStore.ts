@@ -38,6 +38,16 @@ function write(key: string, value: string | null, persist: boolean): void {
   }
 }
 
+/**
+ * D52: avatars made since the figure question was always asked (D50 follow-up 07660d4, 10 Dec 2026 00:13 +08:00) carry
+ * the shopper's own answer in `family`; older ones may carry a figure chosen for them (by the garment or a sizing habit).
+ */
+const FIGURE_ASKED_SINCE = Date.parse('2026-12-09T16:13:25Z');
+export function figureChosen(avatar: Pick<Avatar, 'id'>): boolean {
+  const made = parseInt(avatar.id, 36);
+  return Number.isFinite(made) && made >= FIGURE_ASKED_SINCE;
+}
+
 export function loadAvatar(shopId: string, persist: boolean): Avatar | null {
   try {
     const v = read(KEY(shopId), persist);

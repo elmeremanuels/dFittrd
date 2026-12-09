@@ -57,6 +57,25 @@ export function lookForSlider(slider: number): SkinLook {
   return { slider: clamped, hex: hexOnClass ?? hex, source: 'picked', ...(monk !== undefined ? { monk } : {}) };
 }
 
+/**
+ * D52: the drawing's colour for an avatar: the Monk swatch nearest the colour read from the face scan (by RGB distance),
+ * marked as from the photo. Null for anything that is not `#RRGGBB`.
+ */
+export function lookForAvatarSkin(hex: string | undefined): SkinLook | null {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? '');
+  if (!m) return null;
+  const rgb = m.slice(1).map((h) => parseInt(h, 16));
+  let best = 1;
+  let bestD = Infinity;
+  MONK_SWATCHES.forEach((sw, i) => {
+    const c = [1, 3, 5].map((o) => parseInt(sw.replace('#', '').slice(o - 1, o + 1), 16));
+    const d = c.reduce((sum, v, k) => sum + (v - rgb[k]!) ** 2, 0);
+    if (d < bestD) [bestD, best] = [d, i + 1];
+  });
+  const look = lookForMonk(best);
+  return look ? { ...look, source: 'photo' } : null;
+}
+
 /** The (integer) monk class at a slider position, if the position falls on a class; null otherwise. */
 function monkAtSlider(slider: number): number | null {
   const scaled = slider * 9;

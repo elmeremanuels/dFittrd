@@ -26,7 +26,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, us
 import type { BodyProfile, TryResolveResponse } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { ApiError } from '@/api/client';
-import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, type AboutField, type AboutForm } from './aboutYou';
+import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, withFigure, type AboutField, type AboutForm } from './aboutYou';
 import { embedStrings } from './strings';
 import { AvatarPrompt } from './AvatarPrompt';
 import { isMockToken, mockTokensEnabled, resolveMock, type EmbedApi, type EmbedDeps } from './deps';
@@ -34,7 +34,9 @@ import { AboutScreen, BlockedScreen, EmbedFooter, EmbedFrame, LoadingScreen, Pro
 import { classifyError, flowReducer, INITIAL_FLOW } from './flow';
 import { bodyFamilyFor, Garment3D, hasWebGL2 } from './Garment3D';
 import { HeroRenderPanel, heroRendersEnabled } from './HeroRender';
-import { facePhotoEnabled, facePhotoMode, realisticBodyFlag, type SkinLook } from './look';
+import { facePhotoEnabled, facePhotoMode, lookForAvatarSkin, realisticBodyFlag, type SkinLook } from './look';
+import { figureChosen, loadAvatar } from './avatarStore';
+import type { Avatar } from '@curtain/avatar';
 import { HAIR_PALETTE, hairPickToOptions, type HairPick } from './hair';
 import { nearestPaletteId } from '@/features/capture/faceFeatures';
 import type { FaceFeaturesView } from './FacePhotoRows';
@@ -96,6 +98,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const [chosenUnits, setChosenUnits] = useState<Units | null>(null);
   /** The skin colour the shopper picked for the avatar (null: the standard colour). Never sent. */
   const [look, setLook] = useState<SkinLook | null>(null);
+  // D52: the shopper's avatar on this device (from "See it on me"); it leads the figure and, by default, the skin.
+  const [keptAvatar, setKeptAvatar] = useState<Avatar | null>(null);
+  const hasAvatar = keptAvatar !== null;
   const [promptOpen, setPromptOpen] = useState(false);
   // Slices 4 and 5 (VITE_AVATAR_FACE_PHOTO=live only): the face tile drawn from the shopper's photo,
   // the URL of it as drawn (matched to the colour on the body), and the state of the photo steps.
@@ -160,8 +165,12 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         const storedHair = realistic ? await store.loadHair(resolved.shop.id) : null;
         // D20.2: the face is back at once for a returning shopper who said "Remember my photo".
         const storedFace = faceLive ? await store.loadFace(resolved.shop.id) : null;
+        // D52: the avatar kept on this device leads: its figure is the shopper's "Body type" (when they chose it), and
+        // without a colour of their own the drawing takes the avatar's skin.
+        const kept = resolved.shop.avatar ? loadAvatar(resolved.shop.id, store.remember) : null;
         if (cancelled) return;
-        setLook(storedLook ?? storedFace?.look ?? null);
+        setKeptAvatar(kept);
+        setLook(storedLook ?? storedFace?.look ?? lookForAvatarSkin(kept?.skinHex));
         if (storedHair) setHairPick(storedHair);
         if (storedFace) {
           setFaceTile(storedFace.tile);
@@ -170,8 +179,11 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         setData(resolved);
         if (storedUnits) setChosenUnits(storedUnits);
         if (remembered) {
-          setAbout(normalizeAbout(remembered.about));
-          setProfile(remembered.profile);
+          const led = kept && figureChosen(kept) ? withFigure(normalizeAbout(remembered.about), remembered.profile, kept.family, resolved.garment.category, resolved.garment) : null;
+          setAbout(led?.about ?? normalizeAbout(remembered.about));
+          setProfile(led?.profile ?? remembered.profile);
+        } else if (kept && figureChosen(kept)) {
+          setAbout((a) => ({ ...a, sex: kept.family }));
         }
         dispatch({ type: 'resolved', paused: resolved.shop.paused, remembered: !!remembered });
       } catch (e) {
@@ -388,8 +400,22 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const openPrompt = (): void => setPromptOpen(true);
   // D51: "Make my avatar" on the figure starts the avatar card; the card says whether a kept avatar is in use.
   const [avatarStart, setAvatarStart] = useState(0);
-  const [hasAvatar, setHasAvatar] = useState(false);
+
   const startAvatar = (): void => setAvatarStart((n) => n + 1);
+  // D52: a new avatar (or "Delete my avatar"): its figure becomes "Body type" (the advice follows), its skin the drawing's.
+  const onAvatar = (a: Avatar | null): void => {
+    if (a === keptAvatar) return;
+    setKeptAvatar(a);
+    if (!a || !data) return;
+    if (figureChosen(a) && profile) {
+      const led = withFigure(about, profile, a.family, data.garment.category, data.garment);
+      if (led.about !== about) {
+        setAbout(led.about);
+        setProfile(led.profile);
+      }
+    }
+    if (a.skinHex && (!look || look.source === 'photo')) setLook(lookForAvatarSkin(a.skinHex));
+  };
   const closePrompt = (refocus = true): void => {
     if (!promptOpen) return;
     setPromptOpen(false);
@@ -639,7 +665,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 remember={remember}
                 termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
                 startSignal={avatarStart}
-                onHasAvatar={setHasAvatar}
+                onAvatar={onAvatar}
                 onColourDrawing={openPrompt}
               />
           ) : null
@@ -736,7 +762,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       {/* Behind the open prompt the page is inert: no focus, no clicks, not read out. */}
       <div className="contents" inert={showPrompt}>
         <ProductHeader shop={data?.shop ?? null} garment={flow.blocked === 'comingSoon' ? null : (data?.garment ?? null)} />
-        <main ref={mainRef} className="flex flex-1 flex-col px-4 py-4" aria-live="off">
+        {/* D53: the result uses the popup's width; questions and messages stay in a readable column. */}
+        <main ref={mainRef} className={`mx-auto flex w-full flex-1 flex-col px-4 py-4 sm:px-6 ${flow.step === 'result' ? '' : 'max-w-[560px] sm:px-4'}`} aria-live="off">
           {body}
         </main>
         <EmbedFooter remember={remember} onRemember={(on) => void onRemember(on)} onForget={() => void forget()} forgetStatus={forgetStatus} wordmark={data?.shop.hideWordmark !== true} />

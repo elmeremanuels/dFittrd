@@ -263,8 +263,9 @@ export function ResultScreen({
       ) : null}
 
       <div className="space-y-4">
-        <div className="grid items-start gap-4 min-[500px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-[15rem] space-y-1.5">
+        {/* D53: on a wide popup the figure grows, and the fit and the avatar sit side by side next to it. */}
+        <div className="grid items-start gap-4 min-[500px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] min-[760px]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] min-[760px]:gap-5">
+          <div className="mx-auto w-full max-w-[15rem] space-y-1.5 min-[760px]:max-w-[17rem]">
             {/* The chip that says what tapping the figure does sits above it, so it is on screen
                 with the head at phone height (under the figure it was below the fold). */}
             <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
@@ -315,7 +316,7 @@ export function ResultScreen({
               </div>
             ) : null}
           </div>
-          <div className="min-w-0 space-y-4">
+          <div className={`min-w-0 space-y-4 ${avatarCard ? 'min-[860px]:grid min-[860px]:grid-cols-2 min-[860px]:items-start min-[860px]:gap-4 min-[860px]:space-y-0' : ''}`}>
             {points.length > 0 ? (
               <section className="card space-y-2 p-3" aria-labelledby="points-title">
                 <h3 id="points-title" className="eyebrow">

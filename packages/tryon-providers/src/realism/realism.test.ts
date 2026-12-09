@@ -87,6 +87,21 @@ describe('fidelity checks: the AI image may not lie about the estimate', () => {
     expect(r.metrics!.hemShiftCm).toBeGreaterThan(3);
   });
 
+  it('does not count warm skin as a warm garment (terracotta dress on warm-brown legs, 2 Dec 2026)', async () => {
+    // A real fal run measured the hem 27 cm too low: the bare legs under a terracotta dress fell inside the hue key.
+    // The skin here is within the hue window of the garment (about 10° apart), as on that image.
+    const passes = syntheticPasses({ garmentHex: '#B5523B', skinHex: '#B87556', neighbour: { size: 'L', grow: 10, longer: 14 } });
+    const faithful = await new FakeRealismProvider().enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });
+    const r = checkFidelity(passes, faithful.image);
+    expect(r.reasons).toEqual([]);
+    expect(r.metrics!.hemShiftCm).toBeLessThan(0.5);
+    // A hem that really moved is still refused with the same colours.
+    const moved = await new FakeRealismProvider({ mode: 'move-hem', cm: 4 }).enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });
+    const m = checkFidelity(passes, moved.image);
+    expect(m.reasons).toContain('hem');
+    expect(m.metrics!.hemShiftCm).toBeGreaterThan(3);
+  });
+
   it('rejects an image that changed the colour', async () => {
     const passes = syntheticPasses({ garmentHex: '#B0303A' });
     const out = await new FakeRealismProvider({ mode: 'recolour' }).enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });
@@ -104,6 +119,17 @@ describe('fidelity checks: the AI image may not lie about the estimate', () => {
     expect(r.reasons).toContain('size_difference');
     const wide = await new FakeRealismProvider({ mode: 'widen', cm: 2 }).enhance({ kind: 'renderPasses', passes, png: {} as never, prompt: '', strength: 0.3 });
     expect(checkFidelity(passes, wide.image).reasons).toContain('width');
+  });
+
+  it('does not refuse a finely-graded garment the render cannot distinguish by size (D36)', async () => {
+    // A tiny shown→neighbour grade (below minSeparableGapCm): a realism render cannot be pinned to the
+    // shown size, so even a render that drew the neighbour's shape is garment-correct, not a size_difference.
+    const fine = syntheticPasses({ neighbour: { size: 'L', grow: 1, longer: 1 } });
+    const nb = await new FakeRealismProvider({ mode: 'neighbour-size' }).enhance({ kind: 'renderPasses', passes: fine, png: {} as never, prompt: '', strength: 0.3 });
+    const r = checkFidelity(fine, nb.image);
+    expect(r.sizeSeparation).toMatchObject({ separable: false });
+    expect(r.sizeSeparation!.features.some((f) => f.gapCm >= r.thresholds.minVisibleGapCm)).toBe(true); // visible, just not separable
+    expect(r.reasons).not.toContain('size_difference');
   });
 
   it('rejects a repainted backdrop (silhouette) and a garment it cannot tell from the backdrop (unverifiable)', async () => {

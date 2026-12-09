@@ -7,9 +7,10 @@ import { MEN_COMING_SOON_CODE, MOCK_GARMENTS_BY_ID, SYNTHETIC_MENS_CHINO_WL, SYN
 import { ApiClient, ApiError, NetworkError, apiBaseUrl } from '@/api/client';
 import type { ClientLedgerEntry } from '@/db/db';
 import { originOf, type ParentWindowLike } from './protocol';
+import type { FaceFeaturesView } from './FacePhotoRows';
 import { createEmbedStore, lookStorageEnabled, type EmbedStore } from './storage';
 
-export type EmbedApi = Pick<ApiClient, 'resolveTry' | 'resolvePeek' | 'fitShown' | 'deleteMe' | 'requestHeroRender' | 'heroRenderStatus'> & Partial<Pick<ApiClient, 'requestRealism'>>;
+export type EmbedApi = Pick<ApiClient, 'resolveTry' | 'resolvePeek' | 'fitShown' | 'deleteMe' | 'requestHeroRender' | 'heroRenderStatus'> & Partial<Pick<ApiClient, 'requestRealism' | 'requestAvatar' | 'requestWear'>>;
 
 /** What the on-device face step returns (the type of `faceLookFromPhoto`, without importing the worker code). */
 export interface FaceLookResultLike {
@@ -17,6 +18,8 @@ export interface FaceLookResultLike {
   tile: { width: number; height: number; rgba: Uint8ClampedArray; skinLab: { L: number; a: number; b: number } } | null;
   suggestion: { monk: number } | null;
   notices: ('turned' | 'small' | 'bright' | 'dark' | 'side' | 'cast')[];
+  /** Hair and eye colour and the hairstyle indication (asked with `features`); absent or null: none. */
+  features?: FaceFeaturesView | null;
 }
 
 export interface EmbedDeps {
@@ -40,9 +43,11 @@ export interface EmbedDeps {
   /** The live face photo rows, slices 4 and 5 (default: `VITE_AVATAR_FACE_PHOTO=live`, off). */
   facePhotoLive?: boolean;
   /** Reads one face photo on the device (default: the scan worker, loaded on first use). Tests inject it. */
-  faceLook?: (photo: Blob, opts: { tile: boolean; skin: boolean; aspect?: number }) => Promise<FaceLookResultLike>;
+  faceLook?: (photo: Blob, opts: { tile: boolean; skin: boolean; aspect?: number; features?: boolean }) => Promise<FaceLookResultLike>;
   /** A tile's pixels as a `blob:` URL of this page (default: canvas → PNG). Tests inject it. */
   tileUrl?: (tile: { width: number; height: number; rgba: Uint8ClampedArray }) => Promise<string>;
+  /** The realistic 3D body with hair (default `realisticBodyFlag()`, off in normal builds). Tests set it. */
+  realisticBody?: boolean;
   /** Resolve `mock:` tokens (default: `mockTokensEnabled()`, i.e. dev builds or VITE_DEMO=1 only). */
   allowMock?: boolean;
 }

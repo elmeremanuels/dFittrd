@@ -14,12 +14,13 @@ import { MAX_HEIGHT, MAX_WIDTH } from '@curtain/tryon-providers';
 import { requireDevice } from '../auth/device.js';
 import { renderJobs } from '../db/schema.js';
 import { JOB } from '../jobs/queue.js';
-import { badRequest, forbidden, notFound, tooLarge, unprocessable } from '../lib/errors.js';
+import { badRequest, forbidden, HttpError, notFound, tooLarge, unprocessable } from '../lib/errors.js';
 import { HOUR } from '../lib/time.js';
 import { asGarment, findProduct, findProductById } from '../services/products.js';
 import { menComingSoon, shopperReadiness } from '../services/readiness.js';
 import { signedRenderUrl } from '../services/renders.js';
 import { findShopById } from '../services/shops.js';
+import { checkImageCap } from '../services/usage.js';
 
 const MAX_DECODED_BYTES = 7 * 1024 * 1024;
 
@@ -75,6 +76,10 @@ export const renderRoutes: FastifyPluginAsyncZod = async (app) => {
       // surface), so a gated men's product never gets one; the male 2D figure is a later slice.
       if ((await shopperReadiness({ db, env }, product, { surface: 'flat', shop })).state === 'coming_soon') throw menComingSoon();
       if (!asGarment(product)) throw unprocessable('product_incomplete', 'product is not complete enough to render');
+      // Picture cap (STATUS.md prerequisite): shared with the realism estimate over the `hero_render`
+      // usage kind. Checked before enqueue; renderHero.ts records the image when the job succeeds.
+      const gate = await checkImageCap(db, env, shop, now());
+      if (!gate.allowed) throw new HttpError(402, 'monthly_image_cap', 'this shop has reached its AI-image limit for the period', { cap: gate.cap, used: gate.used, periodEnd: gate.period.end });
 
       const createdAt = now();
       const retentionHours = Math.min(env.RENDER_RETENTION_HOURS, 24);

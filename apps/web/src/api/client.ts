@@ -22,6 +22,9 @@ import type {
   HeroRenderRequest,
   HeroRenderStatus,
   RealismRequest,
+  AvatarRenderRequest,
+  AvatarRenderResponse,
+  WearRenderRequest,
   RealismResponse,
   LedgerListResponse,
   MeDeleteResponse,
@@ -130,6 +133,9 @@ const WRITE_KIND: Record<string, ClientLedgerEntry['kind']> = {
   '/v1/swipes': 'swipe_batch',
   '/v1/me': 'erase',
   '/v1/renders/hero': 'hero_render',
+  '/v1/renders/avatar': 'hero_render',
+  '/v1/renders/wear': 'hero_render',
+  '/v1/renders/realism': 'hero_render',
 };
 
 function ledgerKind(path: string, method?: HttpMethod): ClientLedgerEntry['kind'] {
@@ -172,7 +178,7 @@ export class ApiClient {
     method: HttpMethod,
     path: string,
     body?: unknown,
-    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean } = {},
+    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number } = {},
   ): Promise<T> {
     const auth = init.auth ?? 'device';
     const headers: Record<string, string> = { Accept: 'application/json' };
@@ -186,7 +192,7 @@ export class ApiClient {
 
     const fetchImpl = this.opts.fetchImpl ?? globalThis.fetch;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), this.opts.timeoutMs) : null;
+    const timer = controller ? setTimeout(() => controller.abort(), init.timeoutMs ?? this.opts.timeoutMs) : null;
     const isWrite = method !== 'GET';
     let res: Response;
     try {
@@ -429,6 +435,17 @@ export class ApiClient {
   /** AI realism layer (D22): the 3D view's render passes only (`passes.kind` is 'renderPasses'); never a photo. */
   requestRealism(req: RealismRequest): Promise<RealismResponse> {
     return this.request('POST', '/v1/renders/realism', req);
+  }
+
+  /** D42: the shopper's avatar from the 3D figure and a head-and-neck crop. Only where the shop offers it. */
+  requestAvatar(req: AvatarRenderRequest): Promise<AvatarRenderResponse> {
+    // A picture and its outlines take 15 to 40 s at the provider.
+    return this.request('POST', '/v1/renders/avatar', req, { timeoutMs: 120_000 });
+  }
+
+  /** D42: this shop's garment on the avatar (the api fetches the product photo from the shop). */
+  requestWear(req: WearRenderRequest): Promise<AvatarRenderResponse> {
+    return this.request('POST', '/v1/renders/wear', req, { timeoutMs: 120_000 });
   }
 
   // ---------------------------------------------------------------------------

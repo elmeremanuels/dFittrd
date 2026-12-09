@@ -197,6 +197,11 @@ export const ShopBrandingSchema = z.object({
    * rule 3). Absent: the wordmark is shown.
    */
   hideWordmark: z.literal(true).optional(),
+  /**
+   * D42: the shop offers "See it on me" (avatar v3) after the size advice. Set by the operator per shop, only with the
+   * server's avatar switch on. Absent: not offered.
+   */
+  avatar: z.literal(true).optional(),
 });
 export type ShopBranding = z.infer<typeof ShopBrandingSchema>;
 
@@ -253,8 +258,21 @@ export const TryResolveResponseSchema = z.object({
    * stretch was not taken into account. Absent: the stretch comes from the shop.
    */
   stretchAssumed: z.literal(true).optional(),
+  /**
+   * The shopping assistant: short, text-only tips on the result screen (the size, what the product goes with). Present
+   * only when the shop has the assistant switched on; absent: off, nothing is shown. `pairsWith` are products the shop
+   * itself links to this one (e.g. Shopify's complementary products); the assistant never invents a product.
+   */
+  assistant: z
+    .object({
+      pairsWith: z
+        .array(z.object({ name: z.string().min(1).max(200), url: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only'), kind: z.string().min(1).max(64).optional() }))
+        .max(6),
+    })
+    .optional(),
 });
 export type TryResolveResponse = z.infer<typeof TryResolveResponseSchema>;
+export type AssistantPair = NonNullable<TryResolveResponse['assistant']>['pairsWith'][number];
 
 /**
  * GET /v1/peek?shop&product&page (device JWT) — the size peek next to the button (apps/web
@@ -528,7 +546,8 @@ export type SdkSessionRequest = z.infer<typeof SdkSessionRequestSchema>;
  * GET /v1/sdk/shop?shop=<public key prefix> (public, CORS *, cacheable for a minute). The SDK asks
  * this before it shows a button: a shop whose plan is paused shows no button (D25 point 5).
  */
-export const SdkShopStatusQuerySchema = z.object({ shop: z.string().regex(/^pk_(live|test)_[A-Za-z0-9]{6,32}$/) });
+/** `preview=1`: asked from a theme editor preview (Shopify design mode), so it is not proof the button is live. */
+export const SdkShopStatusQuerySchema = z.object({ shop: z.string().regex(/^pk_(live|test)_[A-Za-z0-9]{6,32}$/), preview: z.literal('1').optional() });
 export const SdkShopStatusResponseSchema = z.object({ paused: z.boolean() });
 export type SdkShopStatusResponse = z.infer<typeof SdkShopStatusResponseSchema>;
 
@@ -1030,7 +1049,7 @@ export const RealismMetricsSchema = z.object({
   waistShiftCm: z.number(),
   waistWidthDeltaCm: z.number(),
   hipWidthDeltaCm: z.number(),
-  sizeSeparation: z.object({ neighbour: z.string(), visible: z.boolean(), ok: z.boolean() }).nullable(),
+  sizeSeparation: z.object({ neighbour: z.string(), visible: z.boolean(), separable: z.boolean(), ok: z.boolean() }).nullable(),
 });
 export type RealismMetrics = z.infer<typeof RealismMetricsSchema>;
 
@@ -1057,6 +1076,62 @@ export const RealismResponseSchema = z.discriminatedUnion('status', [
   }),
 ]);
 export type RealismResponse = z.infer<typeof RealismResponseSchema>;
+
+// ---- Avatar v3 in the shop (D42) --------------------------------------------------------------
+
+/** The label every avatar picture carries (AGENTS.md rule 3); the words live in the client catalogues (D21). */
+export const AVATAR_ESTIMATE_LABEL = 'ai-avatar-estimate' as const;
+/** D32 point 3: the pictures a shopper sees in one session of a shop (not counting our retries). */
+export const AVATAR_PICTURES_PER_SESSION = 20;
+
+const jpegDataUrl = (maxBytes: number) =>
+  z
+    .string()
+    .max(Math.ceil(maxBytes * 1.37) + 32)
+    .regex(/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/, 'JPEG or PNG data URL');
+
+const avatarConsent = z.strictObject({ tier: z.literal('avatarOptIn'), ack: z.literal(true), acknowledgedAt: isoDate });
+
+/**
+ * POST /v1/renders/avatar: the shopper's avatar. Two pictures only, both checked on the server: our own 3D figure
+ * (front view, plain backdrop) and a head-and-neck cut-out of the face scan (small: at most 700 px a side, D19). There
+ * is no field for a photo of a body (AGENTS.md rule 1); unknown keys are refused.
+ */
+export const AvatarRenderRequestSchema = z.strictObject({
+  shopId: uuid,
+  productId: z.string().min(1).max(128),
+  figure: jpegDataUrl(2_600_000),
+  face: jpegDataUrl(300_000),
+  /** The scan's skin and eye words, English; the server keeps letters, spaces, commas and hyphens only. */
+  description: z.string().max(300),
+  family: z.enum(['female', 'male']),
+  bust: z.enum(['small', 'medium', 'full']),
+  withFigureMask: z.boolean().default(false),
+  consent: avatarConsent,
+});
+export type AvatarRenderRequest = z.infer<typeof AvatarRenderRequestSchema>;
+
+/** POST /v1/renders/wear: the shop's garment on the avatar. The garment's photo is fetched by the api from the shop. */
+export const WearRenderRequestSchema = z.strictObject({
+  shopId: uuid,
+  productId: z.string().min(1).max(128),
+  avatar: jpegDataUrl(2_600_000),
+  seed: z.number().int().min(0).max(9999),
+  family: z.enum(['female', 'male']),
+  bust: z.enum(['small', 'medium', 'full']),
+  consent: avatarConsent,
+});
+export type WearRenderRequest = z.infer<typeof WearRenderRequestSchema>;
+
+/** 200 from either route: the picture and its outline inline; nothing is stored. Always labelled. */
+export const AvatarRenderResponseSchema = z.object({
+  image: z.string().min(16),
+  mask: z.string().min(16),
+  figureMask: z.string().min(16).optional(),
+  label: z.literal(AVATAR_ESTIMATE_LABEL),
+  disclaimer: z.string().min(1),
+});
+export type AvatarRenderResponse = z.infer<typeof AvatarRenderResponseSchema>;
 
 // ---------------------------------------------------------------------------
 // MERCHANT — first-run checklist (merchantSetup.ts)

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeFit } from '@curtain/fit-engine';
 import { AI_ENHANCED_LABEL, ESTIMATE_DISCLAIMER, MOCK_GARMENTS_BY_ID, RealismRequestSchema, type GarmentAssetRef, type RealismRequest, type RealismResponse } from '@curtain/schema';
+import { ApiError } from '@/api/client';
 import { AiRealismPanel } from '../AiRealism';
 import { Garment3D } from '../Garment3D';
 import { realismRequest, type ExportedPasses } from '../realism';
@@ -26,7 +27,7 @@ const passes: ExportedPasses = {
 };
 const encode = () => 'iVBORw0KGgoAAAANSUhEUg==';
 const ids = { productId: 'p1', shopId: '00000000-0000-4000-8000-000000000001' };
-const metrics = { silhouetteIoU: 0.97, garmentIoU: 0.93, colourDeltaE00: 1.2, hemShiftCm: 0.3, waistShiftCm: 0.4, waistWidthDeltaCm: 0.2, hipWidthDeltaCm: 0.3, sizeSeparation: { neighbour: 'L', visible: true, ok: true } };
+const metrics = { silhouetteIoU: 0.97, garmentIoU: 0.93, colourDeltaE00: 1.2, hemShiftCm: 0.3, waistShiftCm: 0.4, waistWidthDeltaCm: 0.2, hipWidthDeltaCm: 0.3, sizeSeparation: { neighbour: 'L', visible: true, separable: true, ok: true } };
 const ok: RealismResponse = { status: 'ok', mimeType: 'image/png', imageBase64: 'iVBORw0KGgoAAAANSUhEUg==', width: 256, height: 384, label: AI_ENHANCED_LABEL, disclaimer: ESTIMATE_DISCLAIMER, provider: 'fake-realism', model: 'fake-realism-v0', metrics };
 
 describe('the realism request carries the render passes only', () => {
@@ -62,6 +63,39 @@ describe('AiRealismPanel: always labelled an AI-enhanced estimate', () => {
     fireEvent.click(screen.getByTestId('ai-realism-start'));
     const refused = await screen.findByTestId('ai-realism-refused');
     expect(refused).toHaveTextContent('The length moved. The colour changed.');
+    expect(screen.queryByTestId('ai-realism-image')).toBeNull();
+    expect(screen.getByTestId('ai-estimate-label')).toBeInTheDocument();
+  });
+
+  it('notes "not size-specific" under the picture when the garment is too finely graded to show sizes apart (D36)', async () => {
+    const notSeparable: RealismResponse = { ...ok, metrics: { ...metrics, sizeSeparation: { neighbour: 'L', visible: true, separable: false, ok: true } } };
+    const request = vi.fn(async () => notSeparable);
+    render(<AiRealismPanel garmentName="Wrap dress" size="M" ids={ids} exportPasses={() => passes} request={request} encode={encode} />);
+    fireEvent.click(screen.getByTestId('ai-realism-consent'));
+    fireEvent.click(screen.getByTestId('ai-realism-start'));
+    await screen.findByTestId('ai-realism-image');
+    expect(screen.getByTestId('ai-realism-not-size-specific')).toHaveTextContent('go by the size advice');
+  });
+
+  it('shows no "not size-specific" note when the sizes are separable', async () => {
+    const request = vi.fn(async () => ok);
+    render(<AiRealismPanel garmentName="Wrap dress" size="M" ids={ids} exportPasses={() => passes} request={request} encode={encode} />);
+    fireEvent.click(screen.getByTestId('ai-realism-consent'));
+    fireEvent.click(screen.getByTestId('ai-realism-start'));
+    await screen.findByTestId('ai-realism-image');
+    expect(screen.queryByTestId('ai-realism-not-size-specific')).toBeNull();
+  });
+
+  it('when the shop is at its picture cap (402), says the picture is off and the advice is unchanged — not a failure', async () => {
+    const request = vi.fn(async (): Promise<RealismResponse> => {
+      throw new ApiError(402, 'monthly_image_cap', 'this shop has reached its AI-image limit for the period');
+    });
+    render(<AiRealismPanel garmentName="Wrap dress" size="M" ids={ids} exportPasses={() => passes} request={request} encode={encode} />);
+    fireEvent.click(screen.getByTestId('ai-realism-consent'));
+    fireEvent.click(screen.getByTestId('ai-realism-start'));
+    const capped = await screen.findByTestId('ai-realism-capped');
+    expect(capped).toHaveTextContent('size advice above is unchanged');
+    expect(capped).toHaveAttribute('role', 'status');
     expect(screen.queryByTestId('ai-realism-image')).toBeNull();
     expect(screen.getByTestId('ai-estimate-label')).toBeInTheDocument();
   });

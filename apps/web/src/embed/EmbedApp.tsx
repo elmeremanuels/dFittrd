@@ -34,7 +34,10 @@ import { AboutScreen, BlockedScreen, EmbedFooter, EmbedFrame, LoadingScreen, Pro
 import { classifyError, flowReducer, INITIAL_FLOW } from './flow';
 import { bodyFamilyFor, Garment3D, hasWebGL2 } from './Garment3D';
 import { HeroRenderPanel, heroRendersEnabled } from './HeroRender';
-import { facePhotoEnabled, facePhotoMode, type SkinLook } from './look';
+import { facePhotoEnabled, facePhotoMode, realisticBodyFlag, type SkinLook } from './look';
+import { HAIR_PALETTE, hairPickToOptions, type HairPick } from './hair';
+import { nearestPaletteId } from '@/features/capture/faceFeatures';
+import type { FaceFeaturesView } from './FacePhotoRows';
 import type { FaceLookResultLike } from './deps';
 import type { FacePhotoNotice, FacePhotoState } from './FacePhotoRows';
 import type { StoredFace } from './storage';
@@ -43,6 +46,7 @@ import { drawnHeadColour } from '@/render/face';
 import { createParentChannel, parseParentMessage, resolveTargetOrigin, type ParentContext } from './protocol';
 import { ringInputsFor } from '@/render/ringInputs';
 import { ResultScreen } from './ResultScreen';
+import { SeeItOnMe } from './SeeItOnMe';
 import { defaultUnits, type Units } from './units';
 
 const CaptureStep = lazy(() => import('@/features/capture/components/CaptureStep'));
@@ -54,7 +58,7 @@ const HEAD_ASPECT = (() => {
 })();
 
 /** The on-device face step and the tile URL, loaded on first use (the worker code is not in the embed's first chunk). */
-const defaultFaceLook = async (photo: Blob, opts: { tile: boolean; skin: boolean; aspect?: number }): Promise<FaceLookResultLike> => (await import('@/features/capture/faceLook')).faceLookFromPhoto(photo, opts);
+const defaultFaceLook = async (photo: Blob, opts: { tile: boolean; skin: boolean; aspect?: number; features?: boolean }): Promise<FaceLookResultLike> => (await import('@/features/capture/faceLook')).faceLookFromPhoto(photo, opts);
 const defaultTileUrl = async (tile: { width: number; height: number; rgba: Uint8ClampedArray }): Promise<string> => (await import('@/features/capture/faceLook')).tileObjectUrl(tile);
 /** Frees a tile URL (jsdom has no `revokeObjectURL`; there is nothing to free there). */
 const revokeUrl = (url: string): void => {
@@ -104,6 +108,12 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const [faceError, setFaceError] = useState<FacePhotoState['error']>(null);
   const [faceNotices, setFaceNotices] = useState<FacePhotoState['notices']>(null);
   const [suggestion, setSuggestion] = useState<number | null>(null);
+  /** Hair and eye colour and the hairstyle indication from the last skin photo: values only, in memory. */
+  const [photoFeatures, setPhotoFeatures] = useState<FaceFeaturesView | null>(null);
+  // The hair on the realistic body (D28): picked by hand, or taken from the photo above with one tap.
+  const realistic = deps.realisticBody ?? realisticBodyFlag();
+  const [hairPick, setHairPick] = useState<HairPick | null>(null);
+  const [hairFromPhoto, setHairFromPhoto] = useState(false);
   const [rememberPhoto, setRememberPhoto] = useState(false);
   /** The prompt is on screen now (see `showPrompt`): the window's Escape handler stands down. */
   const promptShownRef = useRef(false);
@@ -147,10 +157,12 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         const remembered = await store.loadProfile(resolved.shop.id);
         const storedUnits = await store.loadUnits();
         const storedLook = await store.loadLook(resolved.shop.id);
+        const storedHair = realistic ? await store.loadHair(resolved.shop.id) : null;
         // D20.2: the face is back at once for a returning shopper who said "Remember my photo".
         const storedFace = faceLive ? await store.loadFace(resolved.shop.id) : null;
         if (cancelled) return;
         setLook(storedLook ?? storedFace?.look ?? null);
+        if (storedHair) setHairPick(storedHair);
         if (storedFace) {
           setFaceTile(storedFace.tile);
           setRememberPhoto(true);
@@ -169,7 +181,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     return () => {
       cancelled = true;
     };
-  }, [token, attempt, mock, mockToken, deps.referrer, deps.webgl2, store, api, faceLive]);
+  }, [token, attempt, mock, mockToken, deps.referrer, deps.webgl2, store, api, faceLive, realistic]);
 
   // The face as drawn: the tile matched to the colour of the drawn head (the confirmed swatch);
   // without a confirmed colour the tile keeps the photo's own (de-lit) colour. The previous URL is
@@ -399,6 +411,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     setFaceError(null);
     setFaceNotices(null);
     setSuggestion(null);
+    setPhotoFeatures(null);
+    setHairFromPhoto(false);
     setRememberPhoto(false);
   }
   const facePhotoRun = useRef(0);
@@ -407,9 +421,13 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     setFaceBusy(purpose);
     setFaceError(null);
     setFaceNotices(null);
-    if (purpose === 'skin') setSuggestion(null);
+    if (purpose === 'skin') {
+      setSuggestion(null);
+      setPhotoFeatures(null);
+      setHairFromPhoto(false);
+    }
     try {
-      const res = await (deps.faceLook ?? defaultFaceLook)(file, { tile: purpose === 'face', skin: purpose === 'skin', aspect: HEAD_ASPECT });
+      const res = await (deps.faceLook ?? defaultFaceLook)(file, { tile: purpose === 'face', skin: purpose === 'skin', aspect: HEAD_ASPECT, ...(purpose === 'skin' ? { features: true } : {}) });
       if (run !== facePhotoRun.current) return;
       if (!res.faceFound) {
         setFaceError({ for: purpose, kind: 'notFound' });
@@ -423,6 +441,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       } else {
         if (!res.suggestion) throw new Error('no suggestion');
         setSuggestion(res.suggestion.monk);
+        setPhotoFeatures(res.features ?? null);
       }
     } catch {
       if (run === facePhotoRun.current) setFaceError({ for: purpose, kind: 'failed' });
@@ -435,7 +454,26 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     dropFace();
     if (data) void store.clearFace(data.shop.id);
   };
+  const pickHair = (pick: HairPick): void => {
+    setHairPick(pick);
+    setHairFromPhoto(false);
+    if (data) void store.saveHair(data.shop.id, pick);
+  };
+  const clearHair = (): void => {
+    setHairPick(null);
+    setHairFromPhoto(false);
+    if (data) void store.clearHair(data.shop.id);
+  };
+  /** The photo's hair on the avatar: its type and length, and the nearest colour of the picker's palette. */
+  const useHairFromPhoto = (): void => {
+    const f = photoFeatures;
+    if (!f?.hairHex || !f.hairType || !f.hairLength) return;
+    pickHair({ type: f.hairType, length: f.hairLength, colour: nearestPaletteId(f.hairHex, HAIR_PALETTE) });
+    setHairFromPhoto(true);
+  };
   const deletePhoto = (): void => {
+    // C20: what was read from the photo goes too, the hair taken from it included.
+    if (hairFromPhoto) clearHair();
     faceOff();
     // C20: and the colour read from the photo.
     if (look?.source === 'photo') {
@@ -456,6 +494,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         error: faceError,
         notices: faceNotices,
         suggestion,
+        features: photoFeatures,
+        onUseHair: realistic ? useHairFromPhoto : undefined,
+        hairUsed: hairFromPhoto,
         rememberPhoto,
         canRemember: remember,
         onPhoto: (p, f) => void onFacePhoto(p, f),
@@ -557,6 +598,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         chooseFallback={chooseFallback}
         currentVariantSize={context.currentVariantSize}
         stretchAssumed={data.stretchAssumed === true}
+        assistant={data.assistant}
         avatarRef={avatarRef}
         units={units}
         onUnits={changeUnits}
@@ -580,6 +622,23 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 <HeroRenderPanel getApi={api} data={data} size={shownSize} getAvatarSvg={getAvatarSvg} />
               </>
             ) : null}
+            {data.shop.avatar && !mock && !requires3d ? (
+              <SeeItOnMe
+                shopId={data.shop.id}
+                productId={data.garment.id}
+                garmentName={data.garment.name}
+                family={bodyFamilyFor(data.garment) === 'male' ? 'male' : 'female'}
+                body={{
+                  heightCm: profile.measurements.height?.mean,
+                  bust: embedFit.userBody.measurements.bust,
+                  waist: embedFit.userBody.measurements.waist,
+                  hip: embedFit.userBody.measurements.hip,
+                }}
+                getApi={api}
+                remember={remember}
+                termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
+              />
+            ) : null}
             <Garment3D
               asset={data.asset}
               paused={data.shop.paused}
@@ -593,6 +652,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
               heightCm={profile.measurements.height?.mean}
               estimated={priorKeys(profile)}
               skinHex={look?.hex ?? null}
+              hair={realistic && hairPick ? hairPickToOptions(hairPick) : null}
+              eyeHex={photoFeatures?.eyeHex ?? null}
               required={requires3d}
               onRequiredState={(state) => (state === 'settled' ? setView3dReady(true) : dispatch({ type: 'comingSoon' }))}
               {...(deps.webgl2 ? { webgl2: deps.webgl2 } : {})}
@@ -672,6 +733,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           face={deps.facePhoto ?? facePhotoEnabled()}
           saved={store.persistsLooks}
           {...(facePhotoState ? { facePhoto: facePhotoState } : {})}
+          {...(realistic ? { hair: { pick: hairPick, onPick: pickHair, onClear: clearHair } } : {})}
         />
       ) : null}
     </EmbedFrame>

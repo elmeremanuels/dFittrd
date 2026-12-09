@@ -189,6 +189,15 @@ interface Knot {
 
 const H = NOMINAL_RING_HEIGHTS;
 
+/** Shoulder joint to wrist as a share of stature in the generator's own proportions: upper arm 0.186 + forearm 0.146. */
+export const NOMINAL_ARM_SHARE = 0.186 + 0.146;
+/**
+ * How far the shoulder tip (acromion) sits above the arm's joint, as a share of stature: the tip at 0.818 (the level
+ * the torso narrows to the neck from), the joint at 0.795. A tape from the shoulder tip to the wrist with the arm
+ * hanging measures the joint-to-wrist length plus this.
+ */
+export const SHOULDER_TIP_ABOVE_JOINT = 0.818 - 0.795;
+
 /** The fractions of stature the generator's own proportions put each `BodyLevels` landmark at. */
 export const NOMINAL_LEVELS: Readonly<Required<BodyLevels>> = { knee: H.knee, crotch: 0.455, hip: H.hip, waist: H.waist, chest: H.chest, shoulder: H.shoulder };
 
@@ -333,8 +342,10 @@ export function buildMannequin(shape: BodyShape, options: BuildOptions = {}): Ma
 
   // --- Arms -------------------------------------------------------------------------------------
   const theta = (A_POSE_ARM_DEG * Math.PI) / 180;
-  const UA = 0.186 * S;
-  const FA = 0.146 * S;
+  // A typed arm length (`BodyShape.armCm`, joint to wrist) scales upper arm and forearm together; absent, the nominal shares.
+  const armK = shape.armCm === undefined ? 1 : shape.armCm / (NOMINAL_ARM_SHARE * S);
+  const UA = 0.186 * S * armK;
+  const FA = 0.146 * S * armK;
   const HAND = 0.108 * S;
   const upperArmS = 0.4 * UA;
   const wristS = UA + FA;

@@ -1,0 +1,14 @@
+# Imported into the global options of infra/Caddyfile on a shared server only (D40).
+# nginx's stream router (infra/shared-edge/nginx/stream-edge.conf) prepends a PROXY protocol header to every
+# connection it passes to Caddy's :443. The header comes from docker-proxy on the compose network's gateway,
+# a private address; the published port is bound to 127.0.0.1, so nothing else can reach it.
+servers :443 {
+	listener_wrappers {
+		proxy_protocol {
+			timeout 5s
+			allow 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+			fallback_policy reject
+		}
+		tls
+	}
+}

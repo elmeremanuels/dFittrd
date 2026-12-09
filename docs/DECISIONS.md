@@ -206,3 +206,407 @@ Founder decisions (20 Nov 2026), from the document "Curtain: open punten met adv
 7. **Hip height is a field per product**, prefilled per garment kind (skirt: 20 cm below the band), changeable by the merchant. **Where a skirt sits is a fixed rule** (band 2 cm under the navel). **Slit length and weight are optional fields.** From Caron we collect only, for the pilot garments, the hip depth, slit length and weight of the red skirt. **The 2.5 cm pull-on allowance stays fixed.**
 
 On the empty rows the advice stands, among them: the four build items before launch (OI-48, 49, 66, the password hint of OI-99) and the small ones (OI-45, 69, 70, 83, 104, 105); the per-shop face-photo switch as a merchant setting before the face photo goes on (OI-57); no server route for the face photo (OI-65); the AI trial after launch (OI-33) with a monthly cap per shop first (OI-41); men's items wait for a men's shop and a real tee.
+
+## D27 — The live 3D face may stay stylised
+
+Founder decision (20 Nov 2026), on the question raised by `docs/research/realistic-avatar-route.md`: the face in the live 3D view may stay stylised, while the AI realism layer carries the photoreal face in the still. Consequence: the work on the realistic body goes into body shape, skin and lighting first; realistic hair and face geometry are not part of the spike, and the CC-BY hair question does not need an answer now.
+
+## D28 — Hair: own-built, ten hair types in four lengths
+
+Founder decision (21 Nov 2026). The live 3D view gets our own procedural hair (no third-party hair asset), stylised to match the stylised face of D27. Not four styles, but every combination of:
+
+- **Ten hair types**, the common typing scale: 1 (straight), 2A, 2B, 2C (wavy, loose to defined S-waves), 3A, 3B, 3C (curly, loose loops to tight corkscrews), 4A, 4B, 4C (coily, defined coils to tight zig-zag coils with the most volume).
+- **Four lengths:** short, chin, shoulder, long. For types 3C to 4C length is also volume: the hair grows out and up, not only down, and shrinks (a "long" 4C is an afro, not hair to the waist).
+- **Colour** chosen by the shopper. Hair type, length and colour are shopper choices stored on the device only, like the skin tone; they are never inferred from a photo and never sent to a server.
+
+The founder's reference chart (photos of real people) is a reference only: no photo or part of one is used as a texture or in the repo. The photoreal hair stays with the AI realism layer (D27). Performance bound: the hair adds no more than the body itself to the frame time and asset size; a type and length that does not fit within that is drawn simpler and labelled so in the report.
+
+## D29 — Three AI builders, and Qwen stops at go-live
+
+Founder, 22 Nov 2026. The build work is split across three AI agents.
+
+| Agent | Role |
+|---|---|
+| Claude | Manager. Plans, writes work orders, merges, decides what goes to `main` and reports to the founder. |
+| Google (Antigravity, on the founder's computer) | Supervisor and project manager. Reviews Qwen's work and the visual result, keeps the Linear board in order, and builds the heavy visual work. |
+| Qwen (Qwen Code on the founder's computer, under the founder's QwenCloud Token Plan) | Workhorse. Builds the Linear issues labelled `Qwen`. |
+
+- Google works in rounds when the founder's computer is on. It is never a step that Qwen's work waits on.
+- Nothing reaches `main` without Claude's check.
+- **Qwen is disconnected at go-live.** Before the first production deploy:
+  - the Token Plan is cancelled and its keys are deleted in QwenCloud;
+  - every Qwen key is removed from the cloud environment's network secrets;
+  - Qwen Code is removed from the founder's computer, or its Linear connection is.
+  - After that, no `qwen/*` branch is merged.
+- Qwen never sees secrets or shopper data. The repo holds neither (D19, AGENTS.md rule 2).
+- Qwen's code goes to Alibaba Cloud (Singapore region). That is accepted for the build phase only.
+
+**Update, 22 Nov 2026.** The founder's QwenCloud key is a Token Plan key. It only works on `token-plan.maas.qwencloudapi.com`. Token Plan terms allow interactive use in coding and agent tools only, never automation scripts or headless batch calls. So:
+
+- Claude does not run Qwen headless.
+- Qwen runs in Qwen Code on the founder's computer. It takes its issues from Linear itself, like Google in Antigravity, and Linear stays the single point of control.
+- Running Qwen from the cloud needs either a pay-as-you-go key on `maas.qwencloudapi.com`, or written permission from Alibaba.
+
+
+## D30 — Base layer, tape girth, and the view per garment
+
+Founder, 22 Nov 2026, answering the open questions on CUR-17.
+
+1. **The realistic body always wears a plain base layer in the live 3D view:** a simple fitted vest (tank top) and plain briefs, in one neutral colour.
+   - Nipples and the genital area are never drawn bare.
+   - The garment being tried on replaces the base layer where it covers it: a top replaces the vest, and a skirt, trousers or a dress replaces the briefs.
+   - The base layer has no brand, print or texture taken from any third party.
+2. **In the final AI-layer render (D27), nipples may show faintly through thin fabric, as they would in real life.** This is tasteful and never explicit. It is part of the AI-layer prompt and is reviewed when that layer is built. It does not apply to the live 3D view.
+3. **Girth is measured like a tape measure (OI-141).** At chest and hip the fit uses the tape girth, the convex hull of the section. Elsewhere the loop girth stays. This follows the coordinator's advice.
+4. **The starting view depends on the item being tried on.**
+   - Each garment type has its own default camera angle. For example, three-quarter for dresses and tops, and front or back where a garment's detail calls for it.
+   - A merchant can override it per product later.
+   - The shopper can always rotate.
+
+## D31 — The avatar: build first, then meet; a live face scan; arm length
+
+Founder, 3 Dec 2026, after the model comparison of `spikes/realism-v3` (report: `docs/reports/claude/photo-real-finish-test.md`, "Avatar v3").
+
+1. **Order: measurements, face scan, build, and only then the avatar.** The interface shows one step at a time. The 3D figure is the measuring tool for proportions; the shopper meets themselves at the end, and the garments come after that.
+2. **The face scan is required for the avatar, not for the size advice.** Without a camera or without a yes, the size advice and the figure work as before.
+3. **The scan is live, with the camera; since 4 Dec 2026 "Upload a selfie" sits next to it** (founder: "put the upload selfie button there after all"). The upload gives up the guard named at the end of this point: someone can now send in a photo of another person. The terms of D19 are unchanged (head only, after "Build my avatar", not stored). As decided on 3 Dec: a file upload is not offered up front. It appears only when the camera cannot be opened (no camera, no permission, an in-app browser), as "Choose a photo", so nobody is left without a way to go on; `?upload=1` shows it at once. A live scan also means nobody can send in a photo of someone else; the fallback gives that up for the few who need it.
+4. **What leaves the device, and when:** after the shopper presses "Build my avatar", one picture of the 3D figure and one cut-out of the head (face and hair, everything else painted out). Terms of D19: not stored, not logged, not used for training. AGENTS.md rule 1 is unchanged: no body photo leaves the device.
+5. **One image model paints head and body in one photograph** (Nano Banana 2, Google, through fal.ai), and the same model puts the shop's garment on that photograph. The earlier route (a copied head, a separate try-on model) is replaced. Every result is still measured against the figure before it is shown.
+6. **Arm length is a typed measurement:** from the shoulder tip to the wrist, arm hanging (`BodyInput.armCm`). The default on the page is 0.34 × height; the figure's own arm was 0.355 × height, about 2.5 cm long at 168 cm, which the founder saw by eye.
+7. **Where this goes (founder's direction, not built):** the avatar is kept with the shopper's profile, and on a product page the shopper sees themselves in the garment as one of the product photos; the shop chooses its place in the row.
+8. **A woman's or a man's figure, asked as the very first step** (founder, 3 Dec 2026: "everyone at the table will want to make an avatar of themselves", and "the very first step must be male or female"). The walk is four steps: who it is for, measurements, face scan, avatar. The page asks "Woman / Man"; the man's figure is the lofted men's mannequin (the realistic body exists for women only), with men's starting sizes S to XL, and the photo is asked for a man in a grey t-shirt and shorts. The rail stays the pilot shop's womenswear: a man can put a garment on to see the engine work, and gets no size advice from it.
+9. **Building an avatar may not dead-end.** The camera's guide advises; its button works as soon as one face of a workable size is in view. A failed or declined render is tried again (three tries per call and per avatar; the limits and the budget stop at once). The rule of point 5 stays: a photo that did not keep the figure's shape is never shown.
+
+For the lawyer, with the D19 text: the processor of the head cut-out is now Google (through fal.ai), fal publishes no data region, and BytePlus (ByteDance) was looked at and not used (no selectable EU region; 180 days of retention after a content-filter hit).
+
+## D32 — The photo follows the 3D figure; 20 generates per session; the fitting room next to the cart
+
+Founder, 3 Dec 2026, after a photo that drew a far larger bust than the 3D figure it was made from.
+
+1. **The 3D figure decides the body, also where an outline cannot measure it.** Waist and hips are measured on every photo; a bust that stands out further is not visible in a front outline. So the page sends one word for the bust with the avatar and with every garment (small, medium or full, from the chest and waist girths the figure is drawn from; never a number), and the wording tells the model to keep it. For trousers and skirts the wording also names the waist. Tried on a figure with chest and waist both 100 cm: the old wording drew a full bust two times of two, the new one a modest bust nine times of nine, judged by eye (three avatars, six garment pictures); the waist under a tucked-in t-shirt still comes out too narrow in some tries, which the check refuses.
+2. **"Back to 3D" is where the figure can be changed.** From the avatar it opens the measurements; "Back to my avatar" returns without building again. An avatar made with other measurements says so.
+3. **At most 20 generates per shop session in the plugin** (not built; the avatar is a test on `/status/` only). The shopper sees how many are left. The 20 counts pictures shown, not our retries; the server keeps its own hard limit; the shop sets the number, 20 is the default.
+4. **The fitting room as a serious option next to the shopping cart, not a replacement** (direction, not built). What is added to it is generated in the background; its button sits near "Add to cart".
+5. **The shop pays for products and for generations** (direction): a product is prepared once and stored, a plan includes a number of products and of generations a month, and an entry plan without generated pictures can show the drawn 2D figure. Amounts are kept out of this public repository.
+6. **Before go-live there is a plan so that not every picture is a paid generate:** `docs/reports/claude/render-cost-plan.md`.
+7. **The render endpoint keeps a daily tally** (asked and delivered per kind of call, numbers only), shown by `?ping=1`, so that spending can be traced.
+
+## D33 — Private pages per prospect, behind a password, in Dutch and English
+
+Founder, 5 Dec 2026. Each fashion brand and each investor we approach gets its own page on curtain.fit, at
+`/nl/<slug>` and `/en/<slug>`, behind its own password. The founder's handoff asked for a new Next.js site on Vercel;
+he chose otherwise in the same session, and where the handoff and this decision differ, this decision holds.
+
+1. **Built in the existing site, on the existing host.** No second web framework, no second hosting account (D2's
+   reasoning). Two templates (`apps/site/src/prospects/pages.ts`), one content file per prospect.
+2. **The content is not in this repository.** This repository is public; names, figures, the investment ask and the
+   pitch deck live in a private repository. The build reads them from `CURTAIN_PROSPECTS_DIR` and writes the pages
+   to `apps/site/dist-private/`, which goes next to the web root (`curtain-private/`), never into it. Two made-up
+   prospects in `apps/site/fixtures/` let the templates and the gate be tested from this repository alone.
+   `scripts/site-prospect-leak-check.mjs` fails when a slug or name shows up in the public build or in a tracked file.
+3. **No password is stored anywhere readable.** `infra/hostinger/tools/prospect-access.php` makes the passwords on a
+   computer and writes two files outside any git checkout: the hashes (to the server) and the passwords (to the
+   founder, once). The passwords listed in the handoff are not used: they have been in a document and in a chat.
+4. **The gate** (`infra/hostinger/api/gate.php`): a signed cookie per prospect, 30 days, ended by a new password;
+   the pictures and the deck sit behind the same cookie; an unknown name gets the same password screen as a known
+   one, at the same speed, so the list of prospects cannot be read from outside (hence no redirect from `/<slug>`);
+   five tries per connection per quarter of an hour and sixty in total per minute, no limit per prospect (it would
+   let a stranger lock a prospect out); anything missing on the server gives 503 and opens nothing. The connection
+   is counted as a keyed hash, never stored as an address.
+5. **Figures are shown as what they are.** A figure from another company's product stands under "what comparable
+   try-on apps report" with its source; the build refuses a figure without one. A sum on a shop's own numbers is
+   labelled an expectation, not measured. The calculator shows its formula and every assumption can be changed.
+   Every generated picture carries the estimate label (rule 3).
+6. **The privacy text matches D19:** no photo of a body leaves the phone; a face photo only after a clear yes, used
+   once and not stored. The handoff's "no photos, ever" is not written.
+7. **Dutch and English on these pages only.** D21 (English only) still holds for the app, the plugin and the public
+   site. A language switch (Dutch flag, EU flag) keeps the reader on the same prospect.
+8. **Counting:** the gate writes one line per unlock and per opened page (time, slug, event; no address) to a file
+   in `curtain-private/`. The page says that opening is counted. No third-party analytics.
+9. **Try-on on a brand page:** pictures made beforehand from that brand's products, shown at once, plus a link to
+   the real demo. No pretended waiting time. Their own products live in the demo is a later, separate step.
+10. **Not checked from here:** the rewrite rules on the real host, the visitor address the host reports, write
+    permission in `curtain-private/`, and whether the host caches gated files. The founder walks a short list of
+    addresses after each upload (docs/SITE.md).
+
+## D34 — What the prospect pages claim, the founding offer and the plans
+
+Founder, 6 Dec 2026 (handoff "positioning, evidence and founding offer"). It changes points 5, 6 and 9 of D33; the
+gate, the passwords, the language switch and the design stay as they are.
+
+1. **One product description, the status page's.** Size advice on the shop's own size chart: three questions, a size
+   with fit notes; a Shopify theme block and a WooCommerce plugin, built and tested; chart templates per region. In
+   pilot. 3D is in the demo only. The templates take the dates, the projection and the road from
+   `apps/site/src/pages/status.ts` itself, so a prospect page cannot say another date than the status page.
+2. **Three kinds of claim, visibly labelled.** Built: no label. A goal: "goal" or "planned", with its date. A
+   projection or a market figure: its label and a link to the source. No result at a Curtain customer is shown until
+   a live shop has been measured; until then every block of market figures ends with "Curtain measures its own
+   results from the first live shop."
+3. **Evidence from a fixed list.** The returns figures as on the status page; another provider's published figures as
+   market figures; the comparison with that provider on investor pages only, always with where they are stronger and
+   what our own privacy choice costs. A brand page does not name the provider in its text. No pre-made try-on
+   pictures on a brand page any more (D33 point 9): a button to the working demo on the status page instead. No
+   product photo of a brand until that brand has said yes.
+4. **Three shared files, in the private content, not here.** `pricing.json` (the plans, on two meters: size-advice
+   users and generated pictures), `founding.json` (the offer to the first shops and the text about the dev team) and
+   `evidence.json` (the market figures, the comparison, the calculator's starting values). A text may carry
+   placeholders such as `{price}`; the build fills them, so a sentence cannot say another amount than the table. The
+   amounts are a proposal, so they stay out of this public repository; `apps/site/fixtures/` holds made-up ones.
+5. **The founding offer is one open page**, `/nl/founding` and `/en/founding`: no password, not indexed, not linked
+   from the public site. It is built into the private tree (`open/`) and served by the gate, because it shows prices.
+   Every brand page links to it. Without a filled-in response time no page shows one.
+6. **Privacy text.** The founder asked for "no photo leaves your phone". That holds for size advice, not for the
+   picture in the demo (D19: after a clear yes a cut-out of the face goes to the server). The pages say "for size
+   advice, no photo leaves the phone" and name the demo as the one exception.
+7. **The calculator** is a worked example with the reader's own figures, in the reader's currency (EUR, AUD, GBP or
+   USD — GBP and USD added 7 Dec 2026 for the UK and US shops on the prospect shortlist); the plans are priced in the
+   currency of the Shopify App Store.
+8. **Not built by this decision:** the plans in the product itself. The plugin still bills the single plan of D17.
+
+## D35 — A per-shop picture cap, so the image provider can be switched on
+
+Engineering, 6 Dec 2026 (the STATUS.md prerequisite "a per-shop monthly cap before `AI_REALISM` goes on"). The
+realism provider and the garment-unchanged checks already existed; this is the cost guardrail that was missing
+before a paid provider could answer real shoppers.
+
+1. **One cap over both picture paths.** The realism estimate (`POST /v1/renders/realism`) and the hero render
+   (`POST /v1/renders/hero`) both make one AI image and both now record a `hero_render` usage event, so a single
+   per-shop cap counts both. No new usage kind, no new table, no migration.
+2. **Counted per billing period, successes only.** The count is the shop's `hero_render` events in its current
+   billing period (`periodFor(shop.periodStart)`), so the allowance resets with the billing cycle. An image is
+   counted only when it is produced; a refused or failed picture never fills the cap. The realism route recorded
+   nothing before this decision — that gap is closed.
+3. **A guardrail, not an exact quota.** The check reads the count before the provider call and does not hold a lock
+   across it (the call takes seconds), so concurrent requests can overshoot by a handful — bounded by the per-IP
+   rate limit (`AI_REALISM_RATE_LIMIT_PER_MIN`, 6/min). This matches the fit-session daily cap's own philosophy
+   (`checkDailyCap`): it stops runaway cost, it is not a billing meter.
+4. **The number is a default with an operator override, now plan-aware.** `imageCap()` (services/usage.ts) reads,
+   in order: the per-shop operator override `shops.settings.monthlyImageCap` (operator-only, like `includedSessions`;
+   not in the merchant update DTO), else the plan's `PlanSpec.includedImages`, else the server default
+   `AI_REALISM_MONTHLY_CAP_PER_SHOP` (env, default 50). `includedImages` is **undefined** in `PLAN_SPECS` today —
+   the deliberate "not decided yet" signal — so the cap still falls through to the server default: identical
+   behaviour, with the plan hook in place. The per-plan numbers of D34 (50/150/400) stay a founder decision; once
+   decided they slot into `PLAN_SPECS.includedImages` and the enforcement already works, with only the Shopify
+   billing line left to add (tracked in docs/NORTHSTAR-BLOCKERS.md, B3).
+5. **The shopper sees the advice, not an error.** At the cap the picture is refused with `402 monthly_image_cap`;
+   the embed shows a calm "the picture is not available right now, the size advice is unchanged" line (its own
+   state, not the generic failure), and the on-device fit advice is untouched. This is the marketing promise of
+   D34: size advice always works, the picture is the metered extra.
+6. **The live test is done (7 Dec 2026).** One real fal Z-Image render via the TS adapter on the committed pilot
+   export: garment fidelity passed comfortably at $0.0065/image (docs/reports/claude/photo-real-finish-test.md). What
+   still waits on the founder is an ops decision (turn `AI_REALISM` on in production) and the per-plan cap numbers.
+
+## D36 — Size separation is only claimed where the grade is renderable
+
+Engineering, 7 Dec 2026 (the first live fal run surfaced it, docs/reports/claude/photo-real-finish-test.md). The
+fidelity checks refuse a realism image that no longer tells the shown size from its neighbour (`size_difference`). On
+the pilot skirt the adjacent-size grade is only ~0.5–0.74 cm at waist/hip, and the model held the render to ~0.75 cm
+of the shown size — within the garment-unchanged width tolerance (1.5 cm) yet more than half of that tiny grade, so a
+faithful render was being refused.
+
+1. **The constraint is physical, not a bug.** When two sizes differ by well under a centimetre, neither a diffusion
+   render nor a human eye can tell them apart in a photo. Promising a per-size picture there is false; refusing the
+   picture gives the shopper nothing when the garment itself was rendered faithfully.
+2. **Enforce separation only where it is renderable.** New threshold `minSeparableGapCm` (1.5 cm, in
+   `FIDELITY_THRESHOLDS`), grounded in the live run: with `sizeSeparationShare` 0.5 and ~0.75 cm model noise, a
+   faithful render can only satisfy the check once the grade is ≈ 1.5 cm. Below it a feature passes without a size
+   claim; at or above it the check is unchanged. Typical adjacent-size grades (~2.5 cm at the waist) stay enforced.
+3. **`SizeSeparation` now reports `separable`** (some feature's grade ≥ `minSeparableGapCm`) alongside `visible`
+   (≥ `minVisibleGapCm`). A finely-graded garment yields `separable: false, ok: true`: the picture is shown as a
+   garment-faithful estimate, and the size advice (the on-device fit engine) carries the size. The wire shape the
+   shopper's client reads is unchanged; surfacing "not size-specific" copy in the panel is a later nicety, not a
+   correctness need.
+4. **Not weakened for coarse grades.** A render that genuinely drew the neighbouring size on a normally-graded
+   garment is still refused with `size_difference` (regression test in `realism.test.ts`).
+
+## D37 — The site's look: bold fashion editorial, real people in the photos
+
+Founder, 7 Dec 2026 ("the look and feel is not on point: this is software for fashion brands, I want to catch their
+soul"; a landing page of a fashion shop as the example). It replaces the site's palette and type of 2 and 3 Dec 2026
+(skin tones and lilac, Fraunces and Inter) and the "Fitting Room Editorial" design. It covers `apps/site` only: the
+public pages, `/status/`, the prospect pages and the login screen. The widget and the app keep their own style.
+
+1. **Type.** Bebas Neue for every heading (tall condensed capitals, up to the width of the page; the HTML keeps
+   normal case and CSS sets the capitals) and Poppins 400/500/600 for text. Both are self-hosted from the
+   Fontsource packages (SIL Open Font Licence). No italic is loaded: emphasis is weight in text and the accent colour
+   in a heading.
+2. **Colour.** Paper `#FAF7F2`, ink `#2A2920`, black `#0F0F0F` for the dark cards, one accent, orange-red `#DD340B`
+   (`#C22C08` for small text, `#FF5A3C` on black: the same family as the widget's coral, so the product screenshots
+   sit well). Lilac `#D9CCF2` and mint `#C9EFE4` only as card grounds. The measured contrast of each pair is in the
+   comment above `:root` in `apps/site/src/styles/base.css`; text keeps to 4.5:1, large headings to 3:1.
+3. **Shape.** Photos and cards with large round corners, pill buttons, round arrow buttons, small round counts,
+   labels between square brackets, black cards with a dashed grid, a moving band of text, and a fine dashed grid
+   as the page ground. All drawn in CSS; the example's own logo, photos and texts are not used.
+4. **Photos: recognisable models are allowed.** The ten CC0 photos of the earlier design are replaced by free
+   Unsplash photos (Unsplash Licence; not Unsplash+), mostly women in street style, plus rails, fabric and a
+   curtain: one warm series. Rules: no visible brand logo; a photo is only cropped and scaled; no quote,
+   testimonial or recommendation next to a recognisable face, and no caption that makes a model speak for Curtain
+   (the licence does not allow an implied endorsement); every photo is credited on `/credits/` with photographer,
+   source and licence. The pipeline is `apps/site/scripts/photos.py` (sources in `scripts/photos.json`).
+5. **What stays.** The copy and its honesty rules (docs/SITE.md): no customer logos, testimonials or figures that
+   are not ours, so the example's row of brand logos has no counterpart. The `ESTIMATE` label and caption on every
+   generated picture (AGENTS.md rule 3). One `<h1>` per page, the CSP (no inline style blocks, nothing from another
+   origin), and every hook the scripts use.
+6. **The prospect pages follow by stylesheet alone.** D34 said their design stays as it is; that sentence lapses
+   for the styling, and D34's rules on content stand. The pages already built (v27) are not rebuilt: the gate fills
+   in the stylesheet of the day, so they and the login screen take the new look when the public site is deployed.
+   That is why `prospect.css` may not count on markup an older page lacks, why the hero photo of a prospect page is
+   a decorative CSS background (a curtain, no person: a model next to a prospect's name could read as theirs), and
+   why the build keeps shipping the Fraunces and Inter files those pages name in a preload.
+7. **Not done here.** New product screenshots and better 3D renders (work in the app and the engine); the engine's
+   renders are shown small, in a card, with their label.
+
+
+## D38 — The fitting room and the software up front
+
+Founder, 7 Dec 2026, after D37: "the combination of assistant and render is what makes it a strong and exclusive
+product"; "the look and feel is exactly right, but the software may come forward a little more, so it does not look
+like a fashion site only"; and "why does the 3D page not use the latest renders?".
+
+1. **The home page has a chapter for the render and the shopping assistant together** ("The fitting room", 02,
+   `apps/site/src/lib/fitting-room.ts`). It replaces the 3D teaser of the home page.
+2. **The photo-real finish may be shown on public pages, as a demo with its label**, until now only on `/status/`.
+   Only with our synthetic test garment and a generated person (`renders/finish-*`): never a pilot shop's garment
+   (2 Dec 2026) and never a real person. Each picture says "AI-enhanced estimate", that the person is generated, and
+   "not a photo, not a guarantee of fit" (AGENTS.md rule 3).
+3. **The assistant is shown as built.** The example conversation is produced at build time by the functions of the
+   status page's assistant (`client/assistant.ts`, step 1: fixed questions, no AI model, nothing sent); a test keeps
+   the page and the code the same. Step 2 (questions in plain words, answered by an AI model that knows only the
+   shop's catalogue) is named as next, with its estimate of four to eight weeks, and is not drawn as working.
+4. **Privacy wording follows the avatar.** Where a page shows the avatar it says that size advice needs no photo and
+   that, for the avatar, after a yes, one cut-out of the head is sent once and not stored (D19, D31). "No photos leave
+   the phone" becomes "no body photo leaves the phone" on the home page. `/privacy-promise/` and
+   `docs/legal/privacy.md` describe the product as it runs at shops, where the avatar is off; both must name the head
+   cut-out before the avatar is switched on anywhere but our own test.
+5. **`/3d/` shows the newest renders**: the lifelike figure and the photo-real finish first, the live 3D figure with
+   its sliders (no face scan, no render service there), and the grey mannequin's S/M/L further down as the proof of
+   grading.
+6. **The software is shown as software.** Fresh screens of the widget and of the shop's console, shot from
+   `pnpm demo` with the synthetic garment `aalter-studio-2` only (`apps/site/scripts/product-shots.mjs`), and the
+   install path as a line of interface text. The home page shows the console's setup checklist and its approval
+   screen; the approval screen is shown with one version set to waiting, and its caption says so. The console's
+   totals are not shown: a demo shop has no real month of figures, and made-up numbers on the site would read as
+   ours. D37's look stays.
+
+## D39 — The site in two languages, and brand pages written to one person
+
+Founder, 7 Dec 2026: "make the rest of the site bilingual too"; "on the pages there may be a concrete offer"; "you
+researched every company including their pain: personalise the pages even more, with their logo, their pain, their
+founders' names or quotes about the pain we solve, so that it really becomes an offer made to measure"; the offer is
+"the highest plan for 2 years (commitment, building together) at −10%", and apart from it "picture packs that never
+expire, one-off packs, in 3 tiers".
+
+1. **The public site is in English and Dutch.** English stays on the root (`/how-it-works/`), Dutch lives under `/nl/`
+   (`/nl/how-it-works/`). Each page is drawn once per language (`apps/site/src/lib/i18n.ts`: `setLang`, `L(en, nl)`);
+   links are written as English paths and moved under `/nl/` on Dutch pages by the builder. A language switch in the
+   header, `hreflang` alternates and a sitemap with both. The 404 carries both languages. Dutch legal texts say they
+   are a translation and that the English text prevails, until a lawyer has seen them.
+2. **`/nl/<page>/` and the prospect gate do not collide.** In `.htaccess` a real folder wins over `api/gate.php`, and
+   the build refuses a prospect whose slug is the name of a Dutch page. Dutch private pages link to Dutch public pages.
+3. **On the private brand pages a person may be named** (until now no names of individual people at brands): their
+   founder or owner by name, their own logo, and their own public words about the problem. A quote is verbatim, in
+   the language it was said in, with source and date, and a translation on the page in the other language; it is
+   never made up, merged or reworded, and none is shown where none was found. The page says the words are about the
+   problem and not about Curtain, and that the brand has not recommended us. The logo is served only behind the
+   brand's password (`/p/<slug>/…`), as png, webp or jpg (no SVG). On public pages nothing changes: no names, logos
+   or quotes of prospects (`scripts/site-prospect-leak-check.mjs`).
+4. **The offer replaces the founding block on brand pages.** It comes from a new private file, `offer.json`: the
+   offered plan (the largest with a price) for a fixed term at a discount, the monthly price worked out from
+   `pricing.json` and rounded to a whole amount, what building it together means, and picture packs bought once that
+   never expire, each bigger pack cheaper per picture. A shop above the largest plan gets the same terms on a price
+   made to measure. While picture generation is off at shops a pack counts from the day it is switched on; a pack that
+   was sold keeps its price. Investor pages get no price of this offer; the open founding page stays as it was.
+5. **The packs run on a thin margin on purpose.** A shown picture costs us about USD 0.15 today
+   (`docs/reports/claude/render-cost-plan.md`); the largest pack is priced near that and earns its margin once the
+   cheaper route is live. Prices may go up or down later, for new packs only.
+
+## D40 — Curtain on the founder's main VPS, behind nginx
+
+Founder, 8 Dec 2026: Black Friday made a new Hostinger KVM 2 (2 vCPU, 8 GB, 100 GB NVMe, Düsseldorf) about a third of
+the price of the current one; "KVM 2 is ordered, set it up". The new server takes Curtain first and then the founder's
+other apps (moved off the old VPS before 30 Dec), so Curtain no longer has a server of its own (D9 assumed one).
+
+1. **nginx is the edge, Caddy stays whole.** nginx owns 80/443 for every app on the server. For `api.<domain>` and
+   `app.<domain>` it does not decrypt: its stream module routes TLS by name to Caddy on `127.0.0.1:9443`, so the
+   Caddyfile, its certificates, headers, CSP and tests stay exactly as they are. Port 80 of those names goes to Caddy
+   on `127.0.0.1:9080` (ACME http-01, redirect).
+2. **The shopper's address survives the extra hop.** nginx adds a PROXY protocol header; Caddy reads it
+   (`proxy_protocol` listener wrapper, from private addresses only, others rejected) and passes it on as before, so the
+   api's per-IP rate limits (device mint, SDK without a shop) do not collapse into one shared bucket.
+3. **Everything server-specific stays on the server.** A compose override (Caddy on loopback, the `edge.d/` mount) and
+   one Caddy file in `edge.d/` are installed by `infra/shared-edge/install.sh`; the repo only gains the line
+   `import /etc/caddy/edge.d/*.caddy`, which matches nothing on Curtain's own server. A future move back to a server of
+   its own needs no code change: leave the override out.
+4. **The marketing site stays on Hostinger web hosting**, behind its prospect gate; only `api` and `app` point at the
+   VPS. No HTTP/3 and no automatic reboots on the shared server (`docs/DEPLOY.md`, "A server shared with other sites").
+
+## D41 — The WooCommerce demo shop woocommerce.curtain.fit
+
+Founder, 8 Dec 2026: two demo shops to send to the first brands, for screenshots and feedback; "make the shop look
+like the current website". This is the WooCommerce one.
+
+1. **On the shared VPS, not on Hostinger web hosting.** The site's `.htaccess` on Hostinger sets a strict CSP
+   (scripts from the site only), `X-Frame-Options: DENY` and same-origin COOP/CORP for everything under it, which
+   would break WordPress, WooCommerce and the Try it on window. The shop runs in Docker (`wordpress:php8.3-apache`,
+   MariaDB 11, WP-CLI) on `127.0.0.1:8081`; nginx terminates TLS on `127.0.0.1:8443` behind the D40 stream router
+   (`infra/demo-woo/`). WooCommerce 11.2.2 and Storefront 4.6.2 are the pinned, sha256-checked zips of the e2e.
+2. **Made-up brand, real Printful products, nothing for sale.** Founder, same day: "real products, including
+   Printful's images, so it feels like a real shopping experience". Aalter Studio sells 12 pieces from Printful's
+   public catalogue (`infra/demo-woo/seed/catalogue.mjs`: dresses, tops, a hoodie, a sweater, shorts, a skirt, a
+   denim jacket). `build.mjs` reads the public API without an account (`/products/{id}`, `/products/{id}/sizes`),
+   takes the sizes and colours Printful really sells (variations colour × size), the colour photos (flattened on
+   white, max 1200 px) and the size chart: `measure_yourself` (body bust/waist/hip) for the all-over-print pieces,
+   `product_measure` (flat width × 2 = all round) for the blanks. Fabric, stretch, notes and style tags are ours,
+   from Printful's product text; fields Printful does not publish (ease, shoulder…) stay empty instead of invented,
+   so the scores are 0.74–0.91. Prices and stock are made up. No payment methods, checkout sends you back to the bag
+   with a note, `noindex`, no mail out. A black bar on every page says it is a demo; the footer credits Printful for
+   the photos and size charts. Open point: we use Printful's product photos without a Printful account; if Printful
+   objects, the images are swapped in `catalogue.mjs` and the shop reseeded. The fit data goes through the plugin's
+   own `Sanitizer`, exactly like a save of the meta box.
+3. **The look of curtain.fit (D37).** A Storefront child theme: Bebas Neue + Poppins self-hosted, paper/ink/orange,
+   pill buttons, kickers in orange brackets, the dashed grid, a dark fitting-room band. Dutch by default with an EN
+   switch (`?lang=`, cookie) for the shop's own texts; the Curtain button and window stay English (D21).
+4. **Connected through the normal Connect path** (manual key, free plan, domain proof via
+   `/wp-json/curtain/v1/verify` from the api), run with WP-CLI instead of the button. That run found a deploy bug:
+   `infra/.env.example` has empty values with a comment behind them and docker compose read the comment as the
+   value, so `STRIPE_SECRET`, `FASHN_API_KEY`, `XAI_API_KEY` and `CORS_ORIGINS` looked set in production.
+   `write-env.sh` now drops comments of unquoted values (test in `deploy-guard.test.ts`); the server's `infra/.env`
+   was rewritten with the same image and the api restarted.
+
+## D42 — The AI avatar ("See it on me") in the shop, per shop and off by default
+
+Founder, 8–9 Dec 2026 (northstar plan, phase A): the avatar flow that works on /status belongs in the fitting
+room the shops open, so the demo shops show a shopper in the garment, not only a size.
+
+1. **One avatar package for both places.** `packages/avatar` (shape checks, face scan, camera, the build loop:
+   three tries, keep only a picture that keeps the figure's shape, shrink an oversized head) is used by /status
+   (`apps/site`) and by the embed (`apps/web`). The prompts and the fal calls are in `@curtain/tryon-providers`
+   (`avatar/`), not in PHP any more.
+2. **Two api routes, both behind the shop's switch.** `POST /v1/renders/avatar` (drawn figure + head crop →
+   avatar) and `POST /v1/renders/wear` (avatar + the product's first photo → picture). A shop gets them only with
+   `settings.avatar = true` (operator switch, demo shops for now) and `AVATAR_RENDERS=1` on the server; a paused
+   shop never. The image cap, a per-device day limit (`AVATAR_CALLS_PER_DEVICE_DAY`, 90) and a server day budget
+   (`AVATAR_USD_PER_DAY`, 15) stop the bill; every call is in the privacy ledger (`hero_render`, inputs
+   `avatarFigure`/`headCrop` or `avatarPicture`, never a photo of the shopper's body).
+3. **What leaves the phone.** Only the drawn figure (from the measurements on the device) and a small head crop
+   after an explicit opt-in (`avatarOptIn`); the head crop is sent to fal with storage off (`x-fal-store-io: 0`)
+   and is not kept by us. The avatar stays on the device (memory, or localStorage when the shopper ticks
+   "remember"). Every picture carries the label "AI estimate · not a photo · not a guarantee of fit" burned in.
+4. **20 pictures per session** (D32), counted on the device.
+5. **Open:** the lawyer's text for the face-scan consent (D19, D20.4) before any real shop gets the switch.
+
+## D43 — The merchant admin is one screen; step 4 ticks only from a live product page
+
+Founder, 8 Dec 2026, after the first own Shopify install: "such a dashboard with settings is overwhelming", the
+list said "0 ready" after the sync was done, and the checklist said the block was on the product page while it
+was not.
+
+1. **One screen.** "What's left to do": at most three open steps, the next one marked, the rest under "All five
+   steps", and one line of numbers (products that give a size, sizes shown this month, plan). Products, size
+   charts, plan, settings and the privacy ledger are behind a "More" bar, one at a time.
+2. **The list follows the sync.** It looks again every 5 s while it is still changing (max 3 min), after a chart
+   is assigned, and when the merchant comes back to the tab.
+3. **Proof, not a promise.** `shops.button_seen_at` is written when a live product page loads the button
+   (`GET /v1/sdk/shop`, at most once an hour). The theme editor's preview sends `preview=1` and does not count.
+   "I have saved it" no longer ticks the step: it changes the text to "open any product page once". The theme
+   step opens the editor with the deep link (`addAppBlockId`), as before.

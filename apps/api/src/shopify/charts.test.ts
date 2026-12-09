@@ -5,7 +5,7 @@
  */
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AU_WOMENS_BODY_TEMPLATE } from '@curtain/schema';
+import { AU_WOMENS_BODY_TEMPLATE, MERCHANT_SETUP_TEXT } from '@curtain/schema';
 import { json, makeApp, seedShop, type TestApp } from '../test/helpers.js';
 
 const API_KEY = 'shpa_testkey';
@@ -265,6 +265,8 @@ describe('Shopify size chart builder routes', () => {
     expect(first.json().steps.find((s: { key: string }) => s.key === 'chart').done).toBe(true);
     expect(first.json().steps.map((s: { key: string }) => s.key)).toEqual(['connect', 'chart', 'measure', 'button', 'phone']);
     expect(first.json().measureProduct).not.toBeNull();
+    // OI-99: while the phone check is open, the Shopify admin is told about the store password page.
+    expect(first.json().steps.find((s: { key: string }) => s.key === 'phone').detail).toContain(MERCHANT_SETUP_TEXT.steps.phone.passwordNote);
 
     const put = await t.app.inject({ method: 'PUT', url: '/shopify/charts/onboarding', headers: await auth(), payload: { templateId: 'au-womens-body' } });
     expect(put.statusCode).toBe(200);
@@ -276,11 +278,13 @@ describe('Shopify size chart builder routes', () => {
     expect(after.json().next).toBe('measure');
     expect(after.json().state.templateId).toBe('au-womens-body');
 
-    // "I have saved it" on the theme block ticks step 4 (the api cannot look inside the theme).
+    // "I have saved it" alone never ticks step 4 (feedback 8 Dec): it says to open a product page; the
+    // button loading on a live product page (GET /v1/sdk/shop) does.
     stored = JSON.stringify({ templateId: 'au-womens-body', themeBlockConfirmed: true, tested: false });
-    const ticked = await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });
-    expect(ticked.json().steps.find((s: { key: string }) => s.key === 'button').done).toBe(true);
-    expect(ticked.json().doneCount).toBe(3);
+    const saved = await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });
+    const step = saved.json().steps.find((s: { key: string }) => s.key === 'button');
+    expect(step.done).toBe(false);
+    expect(step.detail).toMatch(/open any product page/);
 
     const bad = await t.app.inject({ method: 'PUT', url: '/shopify/charts/onboarding', headers: await auth(), payload: { templateId: 'nope' } });
     expect(bad.statusCode).toBe(400);

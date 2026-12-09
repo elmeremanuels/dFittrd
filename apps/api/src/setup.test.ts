@@ -81,12 +81,13 @@ describe('GET /v1/merchant/setup', () => {
     expect(JSON.stringify(r)).not.toContain('"10"');
   });
 
-  it('PUT ticks the button and the phone check by hand, and they stay ticked', async () => {
-    const { apiKey } = await seedShop(t, { products: ['aalter-studio-1'] });
+  it('PUT: the phone check can be ticked by hand; the button only by a live product page (feedback 8 Dec)', async () => {
+    const { apiKey, publicKeyPrefix } = await seedShop(t, { products: ['aalter-studio-1'] });
     const put = await t.app.inject({ method: 'PUT', url: '/v1/merchant/setup', headers: { authorization: `Bearer ${apiKey}` }, payload: { buttonConfirmed: true } });
     expect(put.statusCode).toBe(200);
-    expect(step(put.json<SetupResponse>(), 'button').done).toBe(true);
+    expect(step(put.json<SetupResponse>(), 'button')).toMatchObject({ done: false, confirmLabel: null });
     expect(step(put.json<SetupResponse>(), 'phone').done).toBe(false);
+    await t.app.inject({ method: 'GET', url: `/v1/sdk/shop?shop=${publicKeyPrefix}` });
     await t.app.inject({ method: 'PUT', url: '/v1/merchant/setup', headers: { authorization: `Bearer ${apiKey}` }, payload: { phoneConfirmed: true } });
     const r = await get(apiKey);
     expect(step(r, 'button').done).toBe(true);

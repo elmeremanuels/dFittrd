@@ -39,9 +39,10 @@ import { ringOverlayFor } from '@/render/rings';
 import { AiRealismPanel, type AiRealismProps } from './AiRealism';
 import type { ExportedPasses } from './realism';
 import { embedStrings, type EmbedCatalogue } from './strings';
-import { notDrawnFromViewer, notDrawnNote, notDrawnSentence, type NotDrawnNote } from './notDrawn';
+import { notDrawnFromViewer, notDrawnNote, type NotDrawnNote } from './notDrawn';
+import { NotDrawnLine } from './NotDrawnLine';
 import { lengthText, type Units } from './units';
-import { avatarSkinFlag, maleShapeFlag, womenHeightFlag } from './look';
+import { avatarSkinFlag, maleShapeFlag, realisticBodyFlag, womenHeightFlag } from './look';
 
 type ViewerModule = typeof GarmentViewer;
 type BaseView = Awaited<ReturnType<ViewerModule['mountGarmentView']>>;
@@ -140,6 +141,18 @@ export interface Garment3DProps {
   maleShape?: 'v1' | 'v2';
   /** Preview switch: also give a women's 3D body the typed height (default `womenHeightFlag()`, off in every normal build). */
   womenHeight?: boolean;
+  /** Spike switch: draw a women's 3D body as the realistic body (default `realisticBodyFlag()`, off in every normal build). */
+  realisticBody?: boolean;
+  /**
+   * With the realistic body only (D28): the shopper's hair choice (type, length, colour), picked by hand and kept on the
+   * device like the skin tone. Passed to the viewer as `MountOptions.hair`; never sent anywhere. Absent: bald.
+   */
+  hair?: GarmentViewer.HairOptions | null;
+  /**
+   * The eye colour read from the shopper's face photo, on the device (a display value). Drawn on the realistic body
+   * (`MountOptions.eyeHex`); the procedural body has no eyes to colour. Never sent anywhere.
+   */
+  eyeHex?: string | null;
   /**
    * D22: the "AI-enhanced estimate" next to the 3D view, only when the server flag is on (`aiRealism`
    * from GET /v1/try) and the api client can send it. Absent or null: nothing changes.
@@ -155,7 +168,7 @@ export const REQUIRED_3D_TIMEOUT_MS = 30_000;
 
 type Phase = 'idle' | 'loading' | 'draping' | 'settled' | 'failed';
 
-export function Garment3D({ asset, paused, garment, fit, size, recommended, waistOnly = null, measurements, units = 'metric', heightCm, estimated = [], skinHex = null, onSelect, required = false, onRequiredState, requiredTimeoutMs = REQUIRED_3D_TIMEOUT_MS, lighting = viewerLightingFlag(), head = viewerHeadFlag(), skinShading = avatarSkinFlag(), maleShape = maleShapeFlag(), womenHeight = womenHeightFlag(), aiRealism = null, loadViewer = () => import('@curtain/garment-viewer'), webgl2 = hasWebGL2 }: Garment3DProps): ReactNode {
+export function Garment3D({ asset, paused, garment, fit, size, recommended, waistOnly = null, measurements, units = 'metric', heightCm, estimated = [], skinHex = null, onSelect, required = false, onRequiredState, requiredTimeoutMs = REQUIRED_3D_TIMEOUT_MS, lighting = viewerLightingFlag(), head = viewerHeadFlag(), skinShading = avatarSkinFlag(), maleShape = maleShapeFlag(), womenHeight = womenHeightFlag(), realisticBody = realisticBodyFlag(), hair = null, eyeHex = null, aiRealism = null, loadViewer = () => import('@curtain/garment-viewer'), webgl2 = hasWebGL2 }: Garment3DProps): ReactNode {
   const [supported] = useState(() => !!asset && webgl2());
   const usable = !!asset && !paused && supported;
   const [open, setOpen] = useState(required && usable);
@@ -191,6 +204,8 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
     [open, garment, fit, size, measurements, heightCm, units, estimated],
   );
   const ringList = rings ? rings.selected.rings.filter((r) => r.key !== 'hem') : [];
+  // A men's garment names its rings as the fit list and the 2D figure do: "Chest", "Seat" (OI-104).
+  const men = garment.audience === 'men';
   const hemLeftOut = !!rings && rings.selected.rings.some((r) => r.key === 'hem');
 
   useEffect(() => {
@@ -223,6 +238,7 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
           ...(skinRef.current || head || skinShading === 'skin-v2' ? { look: { ...(skinRef.current ? { skinHex: skinRef.current } : {}), ...(head ? { head } : {}), ...(skinShading === 'skin-v2' ? { shading: 'skin-v2' as const } : {}) } } : {}),
           ...(lighting !== 'classic' ? { lighting } : {}),
           ...(family === 'male' && maleShape === 'v2' ? { maleShape: 'v2' as const } : {}),
+          ...(family !== 'male' && realisticBody ? { bodyShape: 'realistic-spike' as const, ...(hair ? { hair } : {}), ...(eyeHex ? { eyeHex } : {}) } : {}),
           onState: (s) => {
             if (!cancelled) setPhase((prev) => (required && prev === 'failed' ? prev : s === 'error' ? 'failed' : s));
           },
@@ -295,22 +311,34 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
           </button>
         )}
       </div>
-      {phase === 'failed' ? (
-        <p className="mt-2 text-sm text-ink-soft" role="status" data-testid="garment3d-failed">
-          {t.unavailable(size)}
-        </p>
-      ) : (
-        <div className="relative mt-2 aspect-[3/4] w-full overflow-hidden rounded-xl bg-cream">
-          <canvas ref={canvasRef} className="h-full w-full touch-none" data-testid="garment3d-canvas" aria-label={t.canvas(size)} />
-          {phase === 'loading' || phase === 'draping' ? (
-            <span className="chip pointer-events-none absolute top-2 left-2 bg-white/90 text-xs" role="status">
-              {phase === 'loading' ? t.loading : t.draping}
-            </span>
-          ) : null}
-          {/* Top right: at the bottom it covered the hem of a floor-length skirt; the loading chip is top left. */}
-          <EstimateBadge className="pointer-events-none absolute top-2 right-2 text-[10px]" />
-        </div>
-      )}
+      {/*
+        The view and, straight under it, the sentence of a size that is not drawn, in a box of their own. The sentence
+        rides above the "Choose size" bar while its own place is out of sight (`NotDrawnLine`, OI-105). A riding line
+        lies over whatever is written before it in its box and cannot leave that box: here that is the view alone.
+        Written after the size buttons and the label, in the section's own box, it rode over the size buttons and over
+        the close button, and for some scroll positions a shopper on such a size had no size button to press (OI-137).
+      */}
+      <div data-testid="garment3d-picture">
+        {phase === 'failed' ? (
+          <p className="mt-2 text-sm text-ink-soft" role="status" data-testid="garment3d-failed">
+            {t.unavailable(size)}
+          </p>
+        ) : (
+          <div className="relative mt-2 aspect-[3/4] w-full overflow-hidden rounded-xl bg-cream">
+            <canvas ref={canvasRef} className="h-full w-full touch-none" data-testid="garment3d-canvas" aria-label={t.canvas(size)} />
+            {phase === 'loading' || phase === 'draping' ? (
+              <span className="chip pointer-events-none absolute top-2 left-2 bg-white/90 text-xs" role="status">
+                {phase === 'loading' ? t.loading : t.draping}
+              </span>
+            ) : null}
+            {/* Top right: at the bottom it covered the hem of a floor-length skirt; the loading chip is top left. */}
+            <EstimateBadge className="pointer-events-none absolute top-2 right-2 text-[10px]" />
+          </div>
+        )}
+        {block && (source?.kind === 'device' || source?.kind === 'bake') ? (
+          <NotDrawnLine block={block} size={size} audience={garment.audience} units={units} testId={source.kind === 'bake' ? 'garment3d-bake-not-drawn' : 'garment3d-not-drawn'} className="mt-1" />
+        ) : null}
+      </div>
       {aiRealism && phase === 'settled' && canExport ? (
         <AiRealismPanel key={size} {...aiRealism} size={size} exportPasses={() => viewRef.current?.exportPasses?.() ?? null} />
       ) : null}
@@ -327,18 +355,13 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
         {t.notPhoto} {recommended ? t.picked(recommended) : waistOnly !== null ? t.waistOnly(waistOnly) : t.noneFits}
         {(recommended && recommended !== size) || (!recommended && waistOnly !== null) ? ` ${t.looking(size)}` : ''}
       </p>
-      {source?.kind === 'bake' ? <BakeNote t={t} size={size} source={source} units={units} blocked={block} audience={garment.audience} /> : null}
-      {source?.kind === 'device' && block ? (
-        <p className="mt-1 text-[11px] leading-snug text-ink-mute" data-testid="garment3d-not-drawn" data-anchor={block.anchor} data-reason={block.reason}>
-          {notDrawnSentence(block, size, garment.audience, units)}
-        </p>
-      ) : null}
+      {source?.kind === 'bake' ? <BakeNote t={t} size={size} source={source} units={units} blocked={block} /> : null}
       {ringList.length > 0 ? (
         <ul className="mt-1.5 flex flex-wrap gap-1 text-[11px]" aria-label={t.rings(size)} data-testid="garment3d-rings">
           {ringList.map((r) => (
             <li key={r.key} className="chip px-2 py-0.5" title={r.text}>
-              <span className="font-semibold">{t.ringName(r.key)}</span>{' '}
-              {r.chip[0].toLowerCase() === t.ringName(r.key).toLowerCase() ? r.chip[1] : `${r.chip[0].toLowerCase()}, ${r.chip[1]}`}
+              <span className="font-semibold">{t.ringName(r.key, men)}</span>{' '}
+              {r.chip[0].toLowerCase() === t.ringName(r.key, men).toLowerCase() ? r.chip[1] : `${r.chip[0].toLowerCase()}, ${r.chip[1]}`}
             </li>
           ))}
         </ul>
@@ -353,17 +376,17 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
 }
 
 /** Under the label of a server drape bake: plain colour, where the size comes from, and where the shopper lies against the bodies it was draped on. */
-function BakeNote({ t, size, source, units, blocked: block, audience }: { t: EmbedCatalogue['view3d']; size: string; source: Extract<ViewerSource, { kind: 'bake' }>; units: Units; blocked: NotDrawnNote | null; audience: GarmentPayload['audience'] | undefined }): ReactNode {
+function BakeNote({ t, size, source, units, blocked: block }: { t: EmbedCatalogue['view3d']; size: string; source: Extract<ViewerSource, { kind: 'bake' }>; units: Units; blocked: NotDrawnNote | null }): ReactNode {
   const s = source.sizes[size];
   const place = s?.place ?? 'within';
   const rule = s?.refusedRule ?? null;
-  // A size the size advice blocks is not drawn wherever it lies against the bake's bodies (the viewer hides it).
+  // A size the size advice blocks is not drawn wherever it lies against the bake's bodies (the viewer hides it). Why is
+  // said by the sentence straight under the view (`garment3d-bake-not-drawn`), so this note does not say where it was draped.
   const blocked = block !== null;
   return (
     <p className="mt-1 text-[11px] leading-snug text-ink-mute" data-testid="garment3d-bake-note" data-place={place} data-advice-blocked={blocked ? 'true' : undefined} data-anchor={block?.anchor} data-reason={block?.reason}>
       {source.plainColour ? `${t.plainColour} ` : ''}
       {s ? t.provenance(size, s.provenance) : ''}
-      {block ? ` ${notDrawnSentence(block, size, audience, units)}` : ''}
       {!blocked && place === 'held' ? ` ${t.held(size)}` : ''}
       {!blocked && place === 'between' && s?.refusedHipCm != null ? ` ${t.between(size, lengthText(s.refusedHipCm, units), rule)}` : ''}
       {!blocked && place === 'refused' && s?.refusedHipCm != null ? ` ${t.refused(size, lengthText(s.refusedHipCm, units), rule)}` : ''}

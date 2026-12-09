@@ -1,5 +1,6 @@
 import { attrs, em, html, raw, type Child, type SafeHtml } from './html.ts';
-import { img, type ImageInfo } from '../data/images.ts';
+import { altOf, img, type ImageInfo } from '../data/images.ts';
+import { L } from './i18n.ts';
 
 /* ---------- figure numbering (reset per page by the builder) ---------- */
 let figNo = 0;
@@ -32,7 +33,7 @@ export function picture(id: string, o: PictureOpts = {}): SafeHtml {
   const fallbackW = i.widths[i.widths.length - 1] ?? i.w;
   const fallbackH = Math.round((i.h * fallbackW) / i.w);
   return html`<picture${attrs({ class: o.cls })}><source type="image/avif" srcset="${srcset(i, 'avif')}" sizes="${sizes}"><source type="image/webp" srcset="${srcset(i, 'webp')}" sizes="${sizes}"><img src="/img/${i.id}-${fallbackW}.webp"${attrs({
-    alt: o.alt ?? i.alt,
+    alt: o.alt ?? altOf(i),
     width: fallbackW,
     height: fallbackH,
     loading: o.eager ? 'eager' : 'lazy',
@@ -42,20 +43,20 @@ export function picture(id: string, o: PictureOpts = {}): SafeHtml {
   })}></picture>`;
 }
 
-export function estimateTag(label = 'Estimate'): SafeHtml {
-  return html`<span class="tag tag--estimate">${label}</span>`;
+export function estimateTag(label?: string): SafeHtml {
+  return html`<span class="tag tag--estimate">${label ?? L('Estimate', 'Inschatting')}</span>`;
 }
 
-/** The short credit under a figure: CC0 photographer, or Bohohippychic's permission (photos and estimates made from them). */
+/** The short credit under a figure: the photographer (the licence is on /credits/), or Bohohippychic's permission (photos and estimates made from them). */
 export function creditLine(i: ImageInfo): SafeHtml | string {
   if (i.kind === 'photo') {
-    return html`<span class="fig__credit">Photo: <a href="/credits/#${i.anchor}">${i.credit}</a>, CC0</span>`;
+    return html`<span class="fig__credit">${L('Photo', 'Foto')}: <a href="/credits/#${i.anchor}">${i.credit}</a></span>`;
   }
   if (i.kind === 'partner') {
-    return html`<span class="fig__credit">Photo: <a href="/credits/#${i.anchor}">Bohohippychic</a>, used with permission</span>`;
+    return html`<span class="fig__credit">${L('Photo', 'Foto')}: <a href="/credits/#${i.anchor}">Bohohippychic</a>, ${L('used with permission', 'gebruikt met toestemming')}</span>`;
   }
   if (i.partnerDerived) {
-    return html`<span class="fig__credit">From <a href="/credits/#${i.anchor}">Bohohippychic's photos</a>, used with permission</span>`;
+    return html`<span class="fig__credit">${L('From', 'Gemaakt van')} <a href="/credits/#${i.anchor}">${L("Bohohippychic's photos", 'de foto’s van Bohohippychic')}</a>, ${L('used with permission', 'gebruikt met toestemming')}</span>`;
   }
   return '';
 }
@@ -107,11 +108,11 @@ export function device(id: string, o: DeviceOpts): SafeHtml {
 }
 
 /** The mandatory caption next to every 3D visual: engine renders on our standard mannequin… */
-export const ESTIMATE_CAPTION = 'Estimated drape on a standard mannequin. Not a photo, not a guarantee of fit.';
+export const ESTIMATE_CAPTION = (): string => L('Estimated drape on a standard mannequin. Not a photo, not a guarantee of fit.', 'Geschatte drape op een standaardpaspop. Geen foto, geen garantie op pasvorm.');
 /** …and the in-shop viewer, which drapes the garment on a figure built from the shopper's measurements. */
-export const ESTIMATE_CAPTION_VIEWER = 'Estimated drape on a figure built from the entered measurements. Not a photo, not a guarantee of fit.';
+export const ESTIMATE_CAPTION_VIEWER = (): string => L('Estimated drape on a figure built from the entered measurements. Not a photo, not a guarantee of fit.', 'Geschatte drape op een figuur gemaakt van de ingevulde maten. Geen foto, geen garantie op pasvorm.');
 /** One line per section instead of a credit under every screenshot. */
-export const DEMO_NOTE = 'Screens: our demo shop, Aalter Studio, with fictional products.';
+export const DEMO_NOTE = (): string => L('Screens: our demo shop, Aalter Studio, with fictional products.', 'Schermen: onze demowinkel, Aalter Studio, met verzonnen producten.');
 
 /* ---------- typography blocks ---------- */
 export interface ChapterOpts {
@@ -145,11 +146,11 @@ export function textLink(href: string, label: string): SafeHtml {
 }
 
 export function marquee(items: string[]): SafeHtml {
-  const line = items.map((t) => html`<span>${t}</span><span class="marquee__star" aria-hidden="true">✶</span>`);
-  return html`<section class="marquee" aria-label="In short" data-marquee>
+  const line = items.map((t) => html`<span>${t}</span><span class="marquee__star" aria-hidden="true"></span>`);
+  return html`<section class="marquee" aria-label="${L('In short', 'In het kort')}" data-marquee>
   <p class="visually-hidden">${items.join('. ')}.</p>
   <div class="marquee__track" aria-hidden="true"><div class="marquee__row">${line}</div><div class="marquee__row">${line}</div></div>
-  <button type="button" class="marquee__toggle" aria-pressed="false" data-marquee-toggle><span class="marquee__icon" aria-hidden="true"></span><span data-label>Pause</span><span class="visually-hidden"> the moving text</span></button>
+  <button type="button" class="marquee__toggle" aria-pressed="false" data-marquee-toggle><span class="marquee__icon" aria-hidden="true"></span><span data-label>${L('Pause', 'Pauze')}</span><span class="visually-hidden">${L(' the moving text', ' de bewegende tekst')}</span></button>
 </section>`;
 }
 
@@ -169,15 +170,15 @@ export function lookbook(label: string, cards: LookCard[], opts: { title?: strin
     <div>${opts.kicker ? html`<p class="kicker">${opts.kicker}</p>` : ''}${opts.title ? html`<h2 class="h2" data-reveal="lines">${em(opts.title)}</h2>` : ''}</div>
     <div class="lookbook__ctrl">
       <p class="lookbook__count" aria-live="polite"><span data-current>1</span> / ${total}</p>
-      <button type="button" class="iconbtn" data-prev aria-controls="${slug}" aria-label="Previous">←</button>
-      <button type="button" class="iconbtn" data-next aria-controls="${slug}" aria-label="Next">→</button>
+      <button type="button" class="iconbtn" data-prev aria-controls="${slug}" aria-label="${L('Previous', 'Vorige')}">←</button>
+      <button type="button" class="iconbtn" data-next aria-controls="${slug}" aria-label="${L('Next', 'Volgende')}">→</button>
     </div>
   </div>
-  <ol class="lookbook__track" id="${slug}" tabindex="0" aria-label="${label}, scroll horizontally">
+  <ol class="lookbook__track" id="${slug}" tabindex="0" aria-label="${label}${L(', scroll horizontally', ', scroll opzij')}">
     ${cards.map((c, idx) => {
       const i = img(c.id);
       const n = nextFig();
-      return html`<li class="look" aria-label="${idx + 1} of ${total}">
+      return html`<li class="look" aria-label="${idx + 1} ${L('of', 'van')} ${total}">
       <figure class="fig">
         <div class="fig__frame ${c.device === 'phone' ? 'look__phone' : 'ratio-23'}">${
           c.device === 'phone'
@@ -203,28 +204,11 @@ export function faqList(items: Qa[], startOpen = false): SafeHtml {
   )}</div>`;
 }
 
-/** Bohohippychic's logo, self-hosted, from their site (used with permission). */
-export function partnerLogo(cls = ''): SafeHtml {
-  return picture('partner/logo', { cls: `partner-logo ${cls}`.trim(), sizes: '(min-width: 1024px) 160px, 120px' });
-}
-
 export function marginNote(content: Child): SafeHtml {
   return html`<aside class="margin-note">${content}</aside>`;
 }
 
-/** Original SVG motif: a curtain of soft vertical folds. Decorative. */
-export function curtainSvg(cls = ''): SafeHtml {
-  const folds: string[] = [];
-  for (let i = 0; i < 14; i += 1) {
-    const x = 20 + i * 40;
-    folds.push(`<path d="M${x} 0 C ${x - 14} 120, ${x + 16} 240, ${x - 4} 360 S ${x + 12} 560, ${x} 640" />`);
-  }
-  return raw(
-    `<svg class="curtain-svg ${cls}" viewBox="0 0 580 640" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.1" vector-effect="non-scaling-stroke">${folds.join('')}</g></svg>`,
-  );
-}
-
-/** A thin coral tape-measure line with ticks, used as a divider. Decorative. */
+/** A thin dashed tape-measure line with ticks, used as a divider. Decorative. */
 export function tapeDivider(): SafeHtml {
   return raw('<div class="tape" aria-hidden="true"></div>');
 }

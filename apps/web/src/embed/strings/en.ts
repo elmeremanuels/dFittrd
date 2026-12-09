@@ -69,6 +69,14 @@ export interface AvatarUi {
   swatchCredit: string;
   /** Shown after the terms link when the page behind it is not in the catalogue's language (else empty). */
   termsLanguageNote: string;
+  /** Labels of the three tick marks under the skin slider (CUR-28, WO-015; D21: English). */
+  skinLight: string;
+  skinMedium: string;
+  skinDeep: string;
+  /** Accessible name of the skin slider. */
+  skinSlider: string;
+  /** Status announced by the slider after a change: "{label}" (Light / Medium / Deep) and the colour. */
+  skinSliderStatus: (label: string, hex: string) => string;
 }
 
 /**
@@ -139,6 +147,21 @@ export interface FacePhotoUi {
   /** The suggestion from the photo: a proposal, never the answer. */
   suggestion: (n: number, total: number) => string;
   suggested: string;
+  /** The same photo also gives hair, eyes and a hairstyle (said with the skin ask; all on the device). */
+  featuresLine: string;
+  featuresTitle: string;
+  hairLabel: string;
+  eyesLabel: string;
+  styleLabel: string;
+  notFoundShort: string;
+  eyeNames: Record<'dark-brown' | 'brown' | 'hazel' | 'green' | 'blue' | 'grey', string>;
+  hairTypeNames: Record<'1' | '2A' | '3B' | '4B', string>;
+  hairLengthNames: Record<'short' | 'chin' | 'shoulder' | 'long', string>;
+  /** The detected hairstyle in words, e.g. "Wavy, shoulder length". */
+  styleText: (type: string, length: string) => string;
+  useHair: string;
+  hairUsed: string;
+  eyesNote: string;
   orPick: string;
   matchHint: string;
   /** "Remember my photo" needs the footer's "Remember me" switch (its label) to be on. */
@@ -150,8 +173,22 @@ export interface FacePhotoUi {
   notices: Record<'turned' | 'small' | 'bright' | 'dark' | 'side' | 'cast', string>;
 }
 
+export interface HairStrings {
+  name: string;
+  off: string;
+  on: string;
+  type: string;
+  length: string;
+  colour: string;
+  typeLabel: (type: string) => string;
+  lengthLabel: (length: string) => string;
+  colourLabel: (colour: string) => string;
+  picked: (type: string, length: string, colour: string) => string;
+  cleared: string;
+}
+
 export interface EmbedCatalogue {
-  avatar: { claims: AvatarClaims; ui: AvatarUi; faceSpike: FaceSpikeStrings; facePhoto: { claims: FacePhotoClaims; ui: FacePhotoUi } };
+  avatar: { claims: AvatarClaims; ui: AvatarUi; faceSpike: FaceSpikeStrings; facePhoto: { claims: FacePhotoClaims; ui: FacePhotoUi }; hair: HairStrings };
   /** The screens shown in place of the flow. */
   blocked: Record<BlockedKind, { title: string; text: string }>;
   actions: { tryAgain: string; backToShop: string };
@@ -323,6 +360,18 @@ export interface EmbedCatalogue {
     waistOnly: (waist: string) => string;
     waistOnlyNote: string;
   };
+  /** The shopping assistant (shown only when the shop switched it on): short, text-only tips; the shopper can hide them. */
+  assistant: {
+    title: string;
+    hide: string;
+    show: string;
+    yourSize: (size: string) => string;
+    looking: (selected: string, size: string) => string;
+    closeAt: (point: string, bigger: string) => string;
+    roomAt: (point: string, smaller: string) => string;
+    pairs: string;
+    note: string;
+  };
   hero: {
     title: string;
     alt: (garment: string, size: string) => string;
@@ -345,7 +394,42 @@ export interface EmbedCatalogue {
     caption: string;
     refused: string;
     reason: (code: string) => string;
+    capped: string;
+    notSizeSpecific: string;
     failed: string;
+  };
+  /** "See it on me", avatar v3 in the shop (D42): a photo-real avatar of the shopper, then this garment on it. */
+  seeOnMe: {
+    title: string;
+    pitch: string;
+    label: string;
+    start: string;
+    consentTitle: string;
+    consentBody: string;
+    consentPoints: string[];
+    consentYes: string;
+    consentNo: string;
+    privacy: string;
+    selfie: string;
+    selfieHint: string;
+    reading: string;
+    noFace: string;
+    building: string;
+    checking: string;
+    retry: string;
+    wearing: (garment: string) => string;
+    notKept: string;
+    garmentNotKept: (garment: string) => string;
+    caption: (garment: string) => string;
+    avatarCaption: string;
+    alt: (garment: string) => string;
+    left: (n: number) => string;
+    save: string;
+    newAvatar: string;
+    forget: string;
+    forgotten: string;
+    failed: string;
+    reason: (code: string) => string | null;
   };
   view3d: {
     label: string;
@@ -364,7 +448,8 @@ export interface EmbedCatalogue {
     waistOnly: (waist: string) => string;
     looking: (size: string) => string;
     rings: (size: string) => string;
-    ringName: (key: string) => string;
+    /** The name on a size-ring chip. A men's garment names its points as menswear does (`fit.pointsMen`): "Chest", never "Bust". */
+    ringName: (key: string, men?: boolean) => string;
     hemNote: string;
     /** A server drape bake: drawn in one plain colour. */
     plainColour: string;
@@ -393,6 +478,9 @@ export interface EmbedCatalogue {
 
 const lower = (s: string): string => s.toLowerCase();
 const list = (words: string[]): string => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+
+/** A men's garment's point names that differ (slice M2). One list for the fit list, the not-drawn sentence and the 3D ring chips. */
+const POINTS_MEN: Record<string, string> = { bust: 'Chest', hip: 'Hips', length: 'Body length', shoulder: 'Shoulder width' };
 
 const title = 'Make the avatar look like you';
 
@@ -430,6 +518,11 @@ export const EN: EmbedCatalogue = {
       open: title,
       swatchCredit: 'Colours: Monk Skin Tone Scale by Dr. Ellis Monk, CC BY 4.0.',
       termsLanguageNote: '',
+      skinLight: 'Light',
+      skinMedium: 'Medium',
+      skinDeep: 'Deep',
+      skinSlider: 'Skin tone slider',
+      skinSliderStatus: (label, hex) => `${label}, colour ${hex}.`,
     },
     facePhoto: {
       claims: {
@@ -460,6 +553,19 @@ export const EN: EmbedCatalogue = {
         workingSkin: 'Looking at the colour…',
         suggestion: (n, total) => `Your photo points to colour ${n} of ${total}, or one next to it. Hold your hand next to the row and tap the colour that looks right to you.`,
         suggested: 'From your photo',
+        featuresLine: 'The same photo also gives your hair colour, a hairstyle to start from and your eye colour.',
+        featuresTitle: 'Also from your photo',
+        hairLabel: 'Hair',
+        eyesLabel: 'Eyes',
+        styleLabel: 'Hairstyle',
+        notFoundShort: 'Not found',
+        eyeNames: { 'dark-brown': 'Dark brown', brown: 'Brown', hazel: 'Hazel', green: 'Green', blue: 'Blue', grey: 'Grey' },
+        hairTypeNames: { '1': 'Straight', '2A': 'Wavy', '3B': 'Curly', '4B': 'Coily' },
+        hairLengthNames: { short: 'short', chin: 'chin length', shoulder: 'shoulder length', long: 'long' },
+        styleText: (type, length) => `${type}, ${length}`,
+        useHair: 'Use this hair on my avatar',
+        hairUsed: 'Done. You can change the type, length and colour under My hair.',
+        eyesNote: 'The 3D avatar shows your eye colour when it uses the realistic figure.',
         orPick: 'Try another photo, or pick the colour yourself.',
         matchHint: 'Pick your skin colour below, so your face and the avatar match.',
         needsRemember: (label) => `To switch this on, first switch on "${label}" at the bottom of this window.`,
@@ -488,6 +594,19 @@ export const EN: EmbedCatalogue = {
       turned: 'Your head is turned. A picture straight from the front works best.',
       small: 'Your face is small in that picture. A closer one works best.',
       failed: 'That did not work. Try another picture.',
+    },
+    hair: {
+      name: 'My hair',
+      off: 'The avatar has no hair.',
+      on: 'Choose your hair type, length and colour.',
+      type: 'Hair type',
+      length: 'Length',
+      colour: 'Colour',
+      typeLabel: (t) => `Hair type ${t}`,
+      lengthLabel: (l) => `${l.charAt(0).toUpperCase() + l.slice(1)} length`,
+      colourLabel: (c) => c.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+      picked: (type, length, colour) => `${type} hair, ${length} length, ${colour.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}.`,
+      cleared: 'The avatar goes back to no hair. Your choice is deleted from this device.',
     },
   },
   blocked: {
@@ -547,26 +666,26 @@ export const EN: EmbedCatalogue = {
     labels: {
       height: 'Height',
       weight: 'Weight',
-      bust: 'Bust / chest',
+      bust: 'Chest',
       waist: 'Waist',
-      hip: 'Hip',
-      inseam: 'Inseam',
+      hip: 'Hips',
+      inseam: 'Leg length',
       footEu: 'Shoe size (EU)',
       neck: 'Neck',
       sleeve: 'Arm length',
       shoulder: 'Shoulder width',
-      thigh: 'Thigh',
+      thigh: 'Upper leg',
     },
-    labelsMen: { bust: 'Chest', hip: 'Seat', inseam: 'Inside leg' },
+    labelsMen: { bust: 'Chest', hip: 'Hips', inseam: 'Leg length' },
     hintsMen: {
       bust: 'Round the fullest part, under the arms',
       waist: 'Round your natural waist, between the lowest rib and the hip bone',
       hip: 'Round the fullest part of the seat',
-      inseam: 'Crotch to floor, without shoes',
+      inseam: 'From the top of the inside leg to the floor, without shoes',
       neck: 'Round the base of the neck, where a collar sits',
       sleeve: 'Shoulder bone to wrist, over a bent elbow',
       shoulder: 'Across the back, shoulder bone to shoulder bone',
-      thigh: 'Round the fullest part of one thigh, just under the crotch',
+      thigh: 'Round the fullest part of one upper leg, near the top',
     },
     mensTyped: 'Neck, arm length and shoulder width are only used when you type them in. We never estimate them.',
     optional: '(optional)',
@@ -640,12 +759,12 @@ export const EN: EmbedCatalogue = {
     title: 'Size chart',
     size: 'Size',
     columns: {
-      bust: 'Bust',
+      bust: 'Chest',
       waist: 'Waist',
-      hip: 'Hip',
+      hip: 'Hips',
       shoulder: 'Shoulders',
-      thigh: 'Thigh',
-      inseam: 'Inseam',
+      thigh: 'Upper leg',
+      inseam: 'Leg length',
       footLengthCm: 'Foot length',
       footEu: 'EU size',
       neck: 'Neck',
@@ -653,7 +772,7 @@ export const EN: EmbedCatalogue = {
       length: 'Length',
       rise: 'Rise',
     },
-    columnsMen: { bust: 'Chest', hip: 'Seat' },
+    columnsMen: { bust: 'Chest', hip: 'Hips' },
     caption: (type, units) => `${type === 'body' ? 'Body measurements' : 'Garment measurements'}, in ${units === 'imperial' ? 'inches' : 'centimetres'}`,
     note: {
       body: 'The body each size is made for. Compare with your own measurements.',
@@ -663,8 +782,8 @@ export const EN: EmbedCatalogue = {
     notGiven: 'not given',
   },
   fit: {
-    points: { bust: 'Bust', waist: 'Waist', hip: 'Hip', shoulder: 'Shoulders', thigh: 'Thigh', inseam: 'Leg length', foot: 'Foot', neck: 'Neck', sleeve: 'Sleeve', length: 'Length' },
-    pointsMen: { bust: 'Chest', hip: 'Seat', length: 'Body length', shoulder: 'Shoulder width' },
+    points: { bust: 'Chest', waist: 'Waist', hip: 'Hips', shoulder: 'Shoulders', thigh: 'Upper leg', inseam: 'Leg length', foot: 'Foot', neck: 'Neck', sleeve: 'Sleeve', length: 'Length' },
+    pointsMen: POINTS_MEN,
     bands: { tight: 'Tight', snug: 'Snug', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
     asDesigned: 'as designed',
     moreRoom: (length) => `${length} more room than designed`,
@@ -706,6 +825,17 @@ export const EN: EmbedCatalogue = {
     waistOnly: (waist) => `Waist ${waist} fits you best`,
     waistOnlyNote: 'The leg length is not checked yet. Open the fitting room to add your inside leg.',
   },
+  assistant: {
+    title: 'Tips for this item',
+    hide: 'Hide tips',
+    show: 'Show tips',
+    yourSize: (size) => `Size ${size} is the one for you here.`,
+    looking: (selected, size) => `You are looking at size ${selected}; for you we advise ${size}.`,
+    closeAt: (point, bigger) => `It sits close at the ${point}. Prefer more room? Size ${bigger} is the alternative.`,
+    roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
+    pairs: 'Goes well with',
+    note: 'Suggestions from the shop. Your measurements are not shared.',
+  },
   hero: {
     title: 'See it on me',
     alt: (garment, size) => `Generated estimate of ${garment} in size ${size} on your avatar`,
@@ -738,7 +868,56 @@ export const EN: EmbedCatalogue = {
         unverifiable: 'We could not check this garment’s colour.',
         provider: 'The image partner did not answer.',
       })[code] ?? 'It did not pass our checks.',
+    capped: 'The picture is not available in this shop right now. The size advice above is unchanged.',
+    notSizeSpecific: 'For this item the sizes are too close to show apart in a picture — go by the size advice above for your size.',
     failed: 'The picture could not be made. The 3D estimate above is unchanged.',
+  },
+  seeOnMe: {
+    title: 'See it on me',
+    pitch: 'A photo-real picture of you in this garment, made from your measurements and one selfie.',
+    label: 'AI estimate · not a photo · not a guarantee of fit',
+    start: 'Build my avatar',
+    consentTitle: 'Your avatar',
+    consentBody: 'Take one selfie. Your phone reads it; then two things are sent to our picture partner to make your avatar:',
+    consentPoints: [
+      'a small cut-out of your head and neck (never the full photo, never your body),',
+      'the 3D figure drawn from your measurements (no numbers).',
+    ],
+    consentYes: 'Yes, use my face',
+    consentNo: 'Not now',
+    privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',
+    selfie: 'Take a selfie',
+    selfieHint: 'Face the light, look straight at the camera, hair as you wear it.',
+    reading: 'Reading your face, on this device…',
+    noFace: 'We could not find one clear face. Try again in good light, looking straight at the camera.',
+    building: 'Building your avatar with your proportions… about 20 seconds.',
+    checking: 'Checking your shape and proportions…',
+    retry: 'One more try…',
+    wearing: (garment) => `Putting the ${garment} on your avatar…`,
+    notKept: 'The picture did not keep your shape, so we do not show it. Try again.',
+    garmentNotKept: (garment) => `The ${garment} came out narrower than your figure three times, so we do not show it.`,
+    caption: (garment) => `Your avatar in the ${garment}: an AI estimate with the proportions of your figure.`,
+    avatarCaption: 'Your avatar: an AI estimate with the proportions of your figure.',
+    alt: (garment) => `You in the ${garment}, photo-real AI estimate`,
+    left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
+    save: 'Send or save',
+    newAvatar: 'New avatar',
+    forget: 'Delete my avatar',
+    forgotten: 'Your avatar is deleted from this device.',
+    failed: 'That did not work this time. Try again in a moment.',
+    reason: (code) =>
+      ({
+        refused: 'The picture partner declined this picture. Take another selfie.',
+        limit: 'That is all the pictures for today on this device.',
+        session: 'That is all the pictures for this visit.',
+        busy: 'Many people are trying this right now. Try again in a little while.',
+        balance: 'The pictures are paused for now. Your size advice above still holds.',
+        cap: 'This shop has shown all its pictures for this month. Your size advice above still holds.',
+        off: 'This shop does not offer the avatar.',
+        no_product_photo: 'The shop has no photo of this garment to put on your avatar.',
+        avatar_not_wearable: 'This product cannot be shown on the avatar.',
+        webgl: 'This browser cannot draw the 3D figure your avatar is made from.',
+      })[code] ?? null,
   },
   view3d: {
     label: '3D estimate',
@@ -756,7 +935,7 @@ export const EN: EmbedCatalogue = {
     waistOnly: (waist) => `The size advice picked waist ${waist}; the leg length was not checked.`,
     looking: (size) => `You are looking at size ${size}.`,
     rings: (size) => `Size rings of size ${size} (estimate)`,
-    ringName: (key) => (key === 'hip' ? 'Hips' : key.charAt(0).toUpperCase() + key.slice(1)),
+    ringName: (key, men = false) => (men && Object.prototype.hasOwnProperty.call(POINTS_MEN, key) ? POINTS_MEN[key]! : key === 'hip' ? 'Hips' : key === 'bust' ? 'Chest' : key === 'thigh' ? 'Upper leg' : key.charAt(0).toUpperCase() + key.slice(1)),
     hemNote: 'The 3D drape does not show the hem width yet; see the hem ring on the figure above.',
     plainColour: 'Shown in one plain colour; the print is not drawn.',
     provenance: (size, p) => (p === 'measured' ? `Size ${size} is built from the shop’s tape.` : `Size ${size} is not on the shop’s tape; it is ${p} from the sizes that are.`),

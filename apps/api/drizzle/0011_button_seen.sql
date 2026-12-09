@@ -1,0 +1,1 @@
+ALTER TABLE "shops" ADD COLUMN "button_seen_at" timestamp with time zone;

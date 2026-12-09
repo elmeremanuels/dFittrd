@@ -156,3 +156,55 @@ describe('POST /v1/renders/realism with AI_REALISM=1', () => {
     expect((await t.app.inject({ method: 'POST', url: '/v1/renders/realism', headers: d.auth, payload: { ...ok, productId: 'nope' } })).statusCode).toBe(404);
   });
 });
+
+describe('POST /v1/renders/realism — the per-shop picture cap (STATUS.md prerequisite)', () => {
+  // A provider that counts its calls so we can prove the cap refuses BEFORE the provider is touched.
+  const calls: unknown[] = [];
+  const provider = {
+    name: 'fake-realism',
+    models: ['fake-realism-v0'],
+    capabilities: new FakeRealismProvider().capabilities,
+    estimateCostUsd: () => 0,
+    enhance: (input: Parameters<FakeRealismProvider['enhance']>[0]) => {
+      calls.push(input);
+      return new FakeRealismProvider({ mode: 'faithful' }).enhance(input);
+    },
+  };
+
+  it('counts each successful image and refuses with 402 once the shop reaches its cap; advice is untouched', async () => {
+    const t = await makeApp({ AI_REALISM: '1', AI_REALISM_RATE_LIMIT_PER_MIN: '200', AI_REALISM_MONTHLY_CAP_PER_SHOP: '1' }, { realism: provider });
+    try {
+      const s = await seedShop(t);
+      const d = await createDevice(t);
+      const payload = {
+        shopId: s.shop.id,
+        productId: 'aalter-studio-1',
+        size: 'M',
+        passes: await wirePasses(syntheticPasses({ neighbour: { size: 'L', grow: 10, longer: 14 } })),
+        consent: { tier: 'heroOptIn', ack: true, acknowledgedAt: new Date().toISOString() },
+      };
+
+      // First picture: made and counted.
+      const first = await t.app.inject({ method: 'POST', url: '/v1/renders/realism', headers: d.auth, payload });
+      expect(first.statusCode).toBe(200);
+      expect(first.json().status).toBe('ok');
+      const afterOne = calls.length;
+      expect(afterOne).toBe(1);
+
+      // Second picture: the shop is at its cap of 1, so it is refused before the provider is called.
+      const second = await t.app.inject({ method: 'POST', url: '/v1/renders/realism', headers: d.auth, payload });
+      expect(second.statusCode).toBe(402);
+      expect(second.json().error.code).toBe('monthly_image_cap');
+      expect(calls.length).toBe(afterOne);
+
+      // A per-shop operator override raises the cap; the next picture is made again.
+      const { updateSettings } = await import('./services/shops.js');
+      await updateSettings(t.handle.db, s.shop.id, { monthlyImageCap: 5 });
+      const third = await t.app.inject({ method: 'POST', url: '/v1/renders/realism', headers: d.auth, payload });
+      expect(third.statusCode).toBe(200);
+      expect(calls.length).toBe(afterOne + 1);
+    } finally {
+      await t.close();
+    }
+  });
+});

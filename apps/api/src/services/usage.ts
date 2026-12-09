@@ -2,7 +2,7 @@ import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { billingAnomalies, pairings, usageDaily, usageEvents, type BillingAnomalyKind, type UsageKind } from '../db/schema.js';
 import type { Env } from '../env.js';
-import { DAY, dayEnd, dayStart, utcDay } from '../lib/time.js';
+import { DAY, dayEnd, dayStart, periodFor, utcDay } from '../lib/time.js';
 import { planInfo, type ShopRow } from './shops.js';
 
 export interface UsageWrite {
@@ -65,6 +65,60 @@ export async function fitSessionsBetween(db: Db, shopId: string, fromDay: string
     .from(usageEvents)
     .where(and(eq(usageEvents.shopId, shopId), eq(usageEvents.kind, 'fit_session'), gte(usageEvents.at, dayStart(fromDay)), lt(usageEvents.at, dayEnd(toDay))));
   return row?.n ?? 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// AI-image cap (STATUS.md engineering prerequisite before the picture provider goes on). The
+// realism estimate (routes/realism.ts) and the hero render (jobs/renderHero.ts) both produce an
+// AI image and both record a `hero_render` usage event, so one cap over that kind covers both.
+// ---------------------------------------------------------------------------------------------
+
+type ImageCapEnv = Pick<Env, 'AI_REALISM_MONTHLY_CAP_PER_SHOP'>;
+
+/**
+ * AI images this shop may make per billing period, in order of precedence: the per-shop operator override
+ * (`shops.settings.monthlyImageCap`), else the plan's `includedImages` once the founder sets the D34
+ * numbers, else the server default (`AI_REALISM_MONTHLY_CAP_PER_SHOP`). `includedImages` is undefined
+ * today, so this falls through to the server default — same behaviour as before, with the plan hook ready.
+ */
+export function imageCap(env: ImageCapEnv, shop: ShopRow): number {
+  const override = shop.settings.monthlyImageCap;
+  if (typeof override === 'number' && override > 0) return override;
+  const fromPlan = planInfo(shop).includedImages;
+  if (typeof fromPlan === 'number' && fromPlan > 0) return fromPlan;
+  return env.AI_REALISM_MONTHLY_CAP_PER_SHOP;
+}
+
+/** Count of AI images (`hero_render` events) for the shop between two UTC days, `to` inclusive. */
+export async function imagesBetween(db: Db, shopId: string, fromDay: string, toDay: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(usageEvents)
+    .where(and(eq(usageEvents.shopId, shopId), eq(usageEvents.kind, 'hero_render'), gte(usageEvents.at, dayStart(fromDay)), lt(usageEvents.at, dayEnd(toDay))));
+  return row?.n ?? 0;
+}
+
+export interface ImageGate {
+  allowed: boolean;
+  cap: number;
+  used: number;
+  /** The billing period the count is over (UTC days, `end` inclusive). */
+  period: { start: string; end: string };
+}
+
+/**
+ * Called BEFORE an AI image is produced. Refuses once the shop reached its cap for the current
+ * billing period. Read-only and outside the provider call (which takes seconds): like the fit
+ * session daily cap it is a cost guardrail, not an exact quota, so concurrent requests can overshoot
+ * by a handful — bounded by the per-IP rate limit (AI_REALISM_RATE_LIMIT_PER_MIN). The image is
+ * counted only on success (recordUsage by the caller), so refusals and provider failures never fill
+ * the cap.
+ */
+export async function checkImageCap(db: Db, env: ImageCapEnv, shop: ShopRow, at: Date): Promise<ImageGate> {
+  const period = periodFor(shop.periodStart, at);
+  const cap = imageCap(env, shop);
+  const used = await imagesBetween(db, shop.id, period.start, period.end);
+  return { allowed: used < cap, cap, used, period };
 }
 
 // ---------------------------------------------------------------------------------------------

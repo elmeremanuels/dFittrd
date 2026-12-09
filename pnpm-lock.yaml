@@ -109,6 +109,16 @@ importers:
         version: link:../../packages/schema
 
   apps/site:
+    dependencies:
+      '@curtain/avatar':
+        specifier: workspace:*
+        version: link:../../packages/avatar
+      '@curtain/garment-viewer':
+        specifier: workspace:*
+        version: link:../../packages/garment-viewer
+      '@mediapipe/tasks-vision':
+        specifier: 1.2.2
+        version: 1.2.2
     devDependencies:
       '@eslint/js':
         specifier: 9.39.5
@@ -119,6 +129,12 @@ importers:
       '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource/bebas-neue':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/poppins':
+        specifier: 5.3.1
+        version: 5.3.1
       '@types/node':
         specifier: ^22.14.0
         version: 22.20.5
@@ -143,12 +159,18 @@ importers:
       vite:
         specifier: ^6.2.3
         version: 6.4.5(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.5)(jiti@2.7.0)(jsdom@27.4.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
   apps/web:
     dependencies:
       '@curtain/anchors':
         specifier: workspace:*
         version: link:../../packages/anchors
+      '@curtain/avatar':
+        specifier: workspace:*
+        version: link:../../packages/avatar
       '@curtain/fit-engine':
         specifier: workspace:*
         version: link:../../packages/fit-engine
@@ -285,6 +307,31 @@ importers:
       tsup:
         specifier: 8.5.1
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      typescript-eslint:
+        specifier: 8.72.1
+        version: 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/node@22.20.5)(jiti@2.7.0)(jsdom@27.4.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/avatar:
+    dependencies:
+      '@mediapipe/tasks-vision':
+        specifier: 1.2.2
+        version: 1.2.2
+    devDependencies:
+      '@eslint/js':
+        specifier: 9.39.5
+        version: 9.39.5
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5(jiti@2.7.0)
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -575,6 +622,15 @@ importers:
       '@curtain/shopify-app':
         specifier: workspace:*
         version: link:../shopify-app
+
+  scripts:
+    devDependencies:
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@22.20.5)(jiti@2.7.0)(jsdom@27.4.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
   spikes/garment-engine:
     dependencies:
@@ -1937,6 +1993,12 @@ packages:
 
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
+
+  '@fontsource/bebas-neue@5.3.1':
+    resolution: {integrity: sha512-HGNIidfZwrosUnhuajVMR76AsXsvCXqIAs4/dHcNri/kWXmKBKu08304SgqAIx3FVhLAimwpioSsBgNQGEFC8w==}
+
+  '@fontsource/poppins@5.3.1':
+    resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -6274,6 +6336,10 @@ snapshots:
   '@fontsource-variable/fraunces@5.3.0': {}
 
   '@fontsource-variable/inter@5.3.0': {}
+
+  '@fontsource/bebas-neue@5.3.1': {}
+
+  '@fontsource/poppins@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

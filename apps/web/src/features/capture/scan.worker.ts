@@ -11,6 +11,7 @@ import { placeLevels } from './crossSections';
 import { bakeFaceTexture, MAX_FRONT_YAW_DEG, type FaceTopology } from './faceBake';
 import faceMeshUv from './faceMeshUv.json';
 import { buildFaceTile, photoNotices, suggestSkin } from './faceTile';
+import { readFaceFeatures, type FaceFeatures } from './faceFeatures';
 import { estimateSkin, sampleClassLab, sampleSkinLab, SKIN_SAMPLE_INDICES } from './faceSkin';
 import { neighbourhood, retainedIndices } from './frameRetainer';
 import { SEG } from './landmarks';
@@ -19,8 +20,9 @@ import { measureScan } from './measure';
 import { installSameOriginOnly } from './sameOriginOnly';
 import { MODEL_BASE, MODEL_FILES, VISION_WASM_ES_MODULE, moduleFactoryRearmer, resolveModelBase, type PoseVariant } from './models';
 import { gateFrame, selectFrames } from './poseGate';
+import { gateSelfie, type FaceBlendshapes } from './selfieGate';
 import type { FrameFeatures, GateResult, Landmark, Sex, ViewMeasurement } from './types';
-import type { ScanErrorCode, WorkerInbound, WorkerOutbound } from './workerProtocol';
+import type { ScanErrorCode, SelfieGateResult, WorkerInbound, WorkerOutbound } from './workerProtocol';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 // Before any MediaPipe task exists: refuse every request off this origin (MediaPipe's usage logger, see sameOriginOnly.ts).
@@ -41,6 +43,7 @@ interface StoredFrame {
 let pose: PoseLandmarker | null = null;
 let segmenter: ImageSegmenter | null = null;
 let face: FaceLandmarker | null = null;
+let hairSeg: ImageSegmenter | null = null;
 let modelBase = MODEL_BASE;
 
 let frames = new Map<number, StoredFrame>();
@@ -60,7 +63,7 @@ function resetRecording(): void {
   passed = 0;
 }
 
-async function init(variant: PoseVariant, needPose: boolean, needFace: boolean, needSegmenter = true, force?: 'GPU' | 'CPU'): Promise<void> {
+async function init(variant: PoseVariant, needPose: boolean, needFace: boolean, needSegmenter = true, force?: 'GPU' | 'CPU', needHair = false): Promise<void> {
   const t0 = performance.now();
   // module worker: the ES-module WASM loader is the only one that works here (see models.ts)
   const fileset = await FilesetResolver.forVisionTasks(`${modelBase}/wasm`, VISION_WASM_ES_MODULE);
@@ -92,13 +95,22 @@ async function init(variant: PoseVariant, needPose: boolean, needFace: boolean, 
         outputSegmentationMasks: false,
       });
     }
+    if (needHair) {
+      await rearm();
+      hairSeg = await ImageSegmenter.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: rebase(MODEL_FILES.hair), delegate: d },
+        runningMode: 'IMAGE',
+        outputCategoryMask: true,
+        outputConfidenceMasks: false,
+      });
+    }
     if (needFace) {
       await rearm();
       face = await FaceLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: rebase(MODEL_FILES.face), delegate: d },
         runningMode: 'IMAGE',
         numFaces: 1,
-        outputFaceBlendshapes: false,
+        outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: false,
       });
     }
@@ -117,9 +129,11 @@ async function init(variant: PoseVariant, needPose: boolean, needFace: boolean, 
 function disposeTasks(): void {
   pose?.close();
   segmenter?.close();
+  hairSeg?.close();
   face?.close();
   pose = null;
   segmenter = null;
+  hairSeg = null;
   face = null;
 }
 
@@ -279,9 +293,27 @@ async function analyseFace(bitmap: ImageBitmap): Promise<void> {
     if (!face || !segmenter) throw new Error('face landmarker not ready');
     const { width, height } = bitmap;
     const res = face.detect(bitmap);
+    const faceCount = res.faceLandmarks.length;
     const lm: Landmark[] = (res.faceLandmarks[0] ?? []).map((l) => ({ x: l.x, y: l.y }));
+
+    // Selfie quality gate: run before any processing, on the raw landmarks and pixels.
+    let selfieGate: SelfieGateResult | null = null;
+    if (typeof OffscreenCanvas !== 'undefined') {
+      const sCanvas = new OffscreenCanvas(width, height);
+      const sCtx = sCanvas.getContext('2d', { willReadFrequently: true });
+      if (sCtx) {
+        sCtx.drawImage(bitmap, 0, 0);
+        const sImg = sCtx.getImageData(0, 0, width, height);
+        const bs: FaceBlendshapes | null = res.faceBlendshapes?.[0]
+          ? Object.fromEntries(res.faceBlendshapes[0].categories.map((c) => [c.categoryName, c.score])) as FaceBlendshapes
+          : null;
+        const r = gateSelfie(faceCount, lm, { width, height, data: sImg.data }, bs);
+        selfieGate = { ok: r.ok, reasons: r.reasons };
+      }
+    }
+
     if (lm.length === 0) {
-      post({ type: 'faceResult', skin: null, faceTile: null, faceFound: false });
+      post({ type: 'faceResult', skin: null, faceTile: null, faceFound: false, selfieGate });
       return;
     }
     const mask = segment(bitmap);
@@ -341,7 +373,7 @@ async function analyseFace(bitmap: ImageBitmap): Promise<void> {
     if (!sg) throw new Error('2d context unavailable');
     sg.drawImage(tile, 0, 0, out, out);
     const blob = await small.convertToBlob({ type: 'image/webp', quality: 0.92 });
-    post({ type: 'faceResult', skin, faceTile: { blob, width: out, height: out }, faceFound: true });
+    post({ type: 'faceResult', skin, faceTile: { blob, width: out, height: out }, faceFound: true, selfieGate });
   } finally {
     bitmap.close();
   }
@@ -389,7 +421,7 @@ async function bakeFace(bitmap: ImageBitmap, targetSkinHex: string | null): Prom
  * Slices 4 and 5: one face photo → a stylised 2D face tile and/or a skin tone suggestion, only what
  * was asked for. The landmarks live only in this function; the photo's pixels and the bitmap too.
  */
-async function faceLook(bitmap: ImageBitmap, wantTile: boolean, wantSkin: boolean, aspect: number | undefined): Promise<void> {
+async function faceLook(bitmap: ImageBitmap, wantTile: boolean, wantSkin: boolean, aspect: number | undefined, wantFeatures = false): Promise<void> {
   try {
     if (!face) throw new Error('face landmarker not ready');
     const t0 = performance.now();
@@ -397,7 +429,7 @@ async function faceLook(bitmap: ImageBitmap, wantTile: boolean, wantSkin: boolea
     const t1 = performance.now();
     const lm = res.faceLandmarks[0] ?? [];
     if (lm.length < 468) {
-      post({ type: 'faceLookResult', faceFound: false, tile: null, suggestion: null, notices: [], timings: { pixelsMs: 0, detectMs: Math.round(t1 - t0), tileMs: 0, skinMs: 0 } });
+      post({ type: 'faceLookResult', faceFound: false, tile: null, suggestion: null, notices: [], features: null, timings: { pixelsMs: 0, detectMs: Math.round(t1 - t0), tileMs: 0, skinMs: 0 } });
       return;
     }
     if (typeof OffscreenCanvas === 'undefined') throw new Error('OffscreenCanvas unavailable');
@@ -412,6 +444,14 @@ async function faceLook(bitmap: ImageBitmap, wantTile: boolean, wantSkin: boolea
     const t3 = performance.now();
     const suggestion = wantSkin ? suggestSkin(img, lm) : null;
     const notices = photoNotices(img, lm).filter((n) => wantSkin || n === 'turned' || n === 'small');
+    let features: FaceFeatures | null = null;
+    if (wantFeatures) {
+      // The hair mask stays in this function, like the landmarks; only colour values and the indication go out.
+      const seg = hairSeg?.segment(bitmap);
+      const mask = seg?.categoryMask?.getAsUint8Array() ?? null;
+      features = readFaceFeatures(img, lm, mask && mask.length === width * height ? mask : null);
+      seg?.close();
+    }
     const t4 = performance.now();
     const rgba = tile ? (tile.rgba.buffer as ArrayBuffer) : null;
     post(
@@ -421,6 +461,7 @@ async function faceLook(bitmap: ImageBitmap, wantTile: boolean, wantSkin: boolea
         tile: tile && rgba ? { width: tile.width, height: tile.height, rgba, skinLab: tile.skinLab } : null,
         suggestion,
         notices,
+        features,
         timings: { pixelsMs: Math.round(t2 - t1), detectMs: Math.round(t1 - t0), tileMs: Math.round(t3 - t2), skinMs: Math.round(t4 - t3) },
       },
       rgba ? [rgba] : [],
@@ -438,7 +479,7 @@ ctx.onmessage = (ev: MessageEvent<WorkerInbound>): void => {
         .then(() => {
           // same-origin only (D3: zero third-party requests); throws for any other origin
           modelBase = resolveModelBase(msg.modelBase, ctx.location.href);
-          return init(msg.variant, msg.needPose, msg.needFace, msg.needSegmenter ?? true, msg.delegate);
+          return init(msg.variant, msg.needPose, msg.needFace, msg.needSegmenter ?? true, msg.delegate, msg.needHair === true);
         })
         .catch((e: unknown) => post({ type: 'error', stage: 'init', ...errFields(e) }));
       break;
@@ -463,7 +504,7 @@ ctx.onmessage = (ev: MessageEvent<WorkerInbound>): void => {
       bakeFace(msg.bitmap, msg.targetSkinHex).catch((e: unknown) => post({ type: 'error', stage: 'faceTexture', ...errFields(e) }));
       break;
     case 'faceLook':
-      faceLook(msg.bitmap, msg.tile, msg.skin, msg.aspect).catch((e: unknown) => post({ type: 'error', stage: 'faceLook', ...errFields(e) }));
+      faceLook(msg.bitmap, msg.tile, msg.skin, msg.aspect, msg.features === true).catch((e: unknown) => post({ type: 'error', stage: 'faceLook', ...errFields(e) }));
       break;
     case 'reset':
       resetRecording();

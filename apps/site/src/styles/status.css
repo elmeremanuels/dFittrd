@@ -1,0 +1,679 @@
+/* ---------- status page (/status/, unlisted): the product status in the bold editorial look ----------
+ * Cards with large round corners; white, lilac, mint, hatched shade and black grounds; one accent.
+ * The scripts of this page (client/main.ts, figure3d.ts, wardrobe.ts, faceCamera.ts) set the states styled here:
+ * is-active, js-chart-grow, is-stepped + data-step, is-rendering, is-building, is-on, is-done, is-ok, aria-pressed
+ * and the hidden attribute. */
+
+/* a lead under a section title: wider than a standfirst, because these paragraphs state facts in full */
+.status-page .section-lead { max-width: 62ch; margin: -12px 0 clamp(32px, 4vw, 48px); color: var(--ink-2); }
+.status-page .night .section-lead { color: var(--night-text); }
+.st-head .chapter__title { max-width: 20ch; }
+/* the header and the chapter bar are both sticky: a jump to a section lands below the two */
+.st-section { scroll-margin-top: 72px; }
+/* a control inside the studio that carries the hidden attribute stays hidden, whatever its display is here */
+.st-studio [hidden] { display: none !important; }
+
+/* ---------- hero: the title across the page, the copy under it, the photo beside both ---------- */
+.st-hero { display: grid; gap: 28px var(--gutter); padding-top: clamp(28px, 4vw, 64px); }
+.st-hero .chapter { margin-bottom: 0; }
+.st-hero h1.chapter__title { max-width: none; font-size: clamp(64px, 11.5vw, 184px); line-height: 0.86; }
+.st-hero__copy { display: grid; gap: 24px; justify-items: start; align-content: start; }
+.st-hero__copy .standfirst { max-width: 40ch; }
+.st-hero__scroll { margin: 0; }
+.st-hero__media { position: relative; width: 100%; max-width: 420px; margin: 12px auto 0; }
+/* the count of checkpoints, as a pastel card that steps over the edge of the photo */
+.st-hero__card {
+  position: absolute;
+  left: 12px;
+  bottom: 96px;
+  z-index: 2;
+  min-width: 168px;
+  padding: 18px 22px 16px;
+  border-radius: var(--r-m);
+  background: var(--lilac);
+  color: var(--ink);
+}
+.st-hero__card .kicker::before,
+.st-hero__card .kicker::after { color: var(--ink); }
+.st-hero__big { margin: 8px 0 2px; font-family: var(--display); font-size: clamp(72px, 7vw, 112px); line-height: 0.85; font-variant-numeric: tabular-nums; }
+.st-hero__big span { font-size: 0.5em; color: var(--ink-2); }
+.st-hero__card p:last-child { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+@media (min-width: 1024px) {
+  .st-hero { grid-template-columns: repeat(12, 1fr); grid-template-rows: auto 1fr; align-items: start; }
+  .st-hero__text { grid-column: 1 / span 8; grid-row: 1; }
+  .st-hero__copy { grid-column: 1 / span 5; grid-row: 2; padding-top: 8px; }
+  .st-hero__media { grid-column: 9 / span 4; grid-row: 1 / span 2; max-width: none; margin-top: 0; }
+  .st-hero__card { left: -44px; }
+}
+
+/* ---------- chapter bar: a floating pill of pills, with the scroll progress as a thin line ---------- */
+.st-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  margin: clamp(48px, 6vw, 88px) clamp(8px, 1.4vw, 24px) 0;
+  border-radius: 36px;
+  background: color-mix(in srgb, var(--white) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px var(--rule), 0 14px 30px -22px rgb(15 15 15 / 45%);
+  overflow: hidden;
+  transition: top 0.35s var(--ease);
+}
+/* while the header shows, the bar sits under it */
+.status-page .site-header:not(.is-hidden) ~ main .st-bar { top: calc(var(--header-h) + 6px); }
+.st-bar__inner.wrap { max-width: none; padding-inline: 6px; overflow-x: auto; scrollbar-width: none; }
+.st-bar__inner::-webkit-scrollbar { display: none; }
+.st-bar ol { display: flex; gap: 2px; width: max-content; margin-inline: auto; padding-block: 6px 12px; white-space: nowrap; }
+.st-bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.st-bar__n {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--shade);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.st-bar a:hover { background: var(--shade); color: var(--ink); }
+.st-bar a:hover .st-bar__n { background: var(--white); }
+.st-bar a.is-active { background: var(--ink); color: var(--white); }
+.st-bar a.is-active .st-bar__n { background: var(--accent); color: var(--white); }
+/* the bar clips what leaves it, so the focus ring stays inside its padding */
+.st-bar a:focus-visible { outline-offset: 2px; border-radius: var(--r-pill); }
+.st-bar__progress { position: absolute; left: 26px; right: 26px; bottom: 5px; height: 2px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+.st-bar__progress span { display: block; height: 100%; width: 0; background: var(--accent); }
+
+/* ---------- 01 at a glance: four cards, each a big figure ---------- */
+.st-stats { display: grid; gap: var(--gutter); }
+@media (min-width: 640px) { .st-stats { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .st-stats { grid-template-columns: repeat(4, 1fr); } }
+.st-stat {
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(220px, 27vw, 400px);
+  padding: clamp(22px, 2.4vw, 32px);
+  border-radius: var(--r-l);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.st-stat:nth-child(2) { background: var(--lilac); box-shadow: none; }
+.st-stat:nth-child(3) { background: var(--mint); box-shadow: none; }
+.st-stat:nth-child(4) { background: var(--black) var(--grid-dark); box-shadow: none; color: var(--night-text); }
+/* the figure is large; words after it ("of 5") stay small beside it */
+.st-stat__value { order: 1; font-family: var(--display); font-size: clamp(34px, 3.4vw, 54px); line-height: 1; text-transform: uppercase; color: var(--ink); font-variant-numeric: tabular-nums; }
+.st-stat__value span { font-size: 3.1em; line-height: 0.8; }
+.st-stat__label { order: 2; margin-top: 12px; font-family: var(--display); font-size: var(--fs-label); letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; color: var(--ink); }
+.st-stat__label::before { content: '[ '; }
+.st-stat__label::after { content: ' ]'; }
+.st-stat:first-child .st-stat__label::before,
+.st-stat:first-child .st-stat__label::after { color: var(--accent); }
+.st-stat__note { order: 3; margin-top: auto; padding-top: 24px; font-size: 14px; line-height: 1.5; color: var(--ink-2); max-width: 34ch; }
+.st-stat:nth-child(4) .st-stat__value { color: var(--accent-night); }
+.st-stat:nth-child(4) .st-stat__label { color: var(--paper); }
+.st-stat:nth-child(4) .st-stat__label::before,
+.st-stat:nth-child(4) .st-stat__label::after { color: var(--accent-night); }
+.st-stat:nth-child(4) .st-stat__note { color: var(--night-text); }
+
+/* ---------- 02 the picture so far: one group of pictures per month (on the black card) ---------- */
+.st-months { display: flex; gap: 12px 28px; align-items: flex-start; }
+.st-months__m { display: grid; gap: 14px; min-width: 0; }
+.st-months__m--n1 { flex: 1 1 0; }
+.st-months__m--n2 { flex: 2 1 12px; }
+.st-months__m--n3 { flex: 3 1 24px; }
+.st-months__when { padding-bottom: 12px; border-bottom: 1px dashed rgb(250 247 242 / 28%); font-family: var(--display); font-size: clamp(26px, 2.6vw, 40px); line-height: 1; text-transform: uppercase; color: var(--paper); }
+.st-months__row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.st-months__row li { display: grid; gap: 10px; }
+.st-months .st-example__pic { border-color: transparent; }
+.st-months .st-example__pic > img:first-child { object-fit: contain; }
+.st-months .st-example__text { color: var(--night-text); }
+@media (max-width: 719px) {
+  .st-months { overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; gap: 12px 20px; }
+  .st-months__m { flex: none; }
+  .st-months__row { grid-auto-columns: 46vw; }
+  .st-months__row li { scroll-snap-align: start; }
+}
+
+/* a small picture with its estimate label on it: the example rows, the months, the before and after */
+.st-example { display: grid; gap: 14px; margin-bottom: 40px; }
+.st-studio + .st-example { margin-top: 40px; }
+.st-example__row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: start; }
+.st-example__row li { display: grid; gap: 10px; }
+.st-example__pic { position: relative; display: block; overflow: hidden; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--white); }
+.st-example__pic > img:first-child { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.st-example__pic .tag { position: absolute; left: 8px; bottom: 8px; height: 22px; padding: 0 9px; font-size: 9.5px; }
+.st-example__face { position: absolute; right: 8px; top: 8px; width: 28%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 3px solid var(--white); }
+.st-example__text { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.st-example__text strong { display: block; margin-bottom: 4px; font-family: var(--display); font-size: 18px; font-weight: 400; letter-spacing: 0.04em; line-height: 1.1; text-transform: uppercase; color: var(--ink); }
+@media (max-width: 719px) {
+  .st-example__row { grid-template-columns: repeat(5, 46vw); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .st-example__row li { scroll-snap-align: start; }
+}
+
+/* ---------- 03 the 3D studio: one device. A black case, the stage as its screen, the controls on a white card ---------- */
+.st-studio {
+  display: grid;
+  gap: clamp(10px, 1.2vw, 16px);
+  align-items: stretch;
+  padding: clamp(10px, 1.2vw, 16px);
+  border-radius: calc(var(--r-l) + 4px);
+  background: var(--black) var(--grid-dark);
+}
+@media (min-width: 1024px) { .st-studio { grid-template-columns: 7fr 5fr; } }
+/* The stage stays in view while the panel scrolls (desktop: beside it; phone: a band at the top, under the chapter bar). */
+.st-studio__stage {
+  position: sticky;
+  top: 76px;
+  z-index: 5;
+  align-self: start;
+  width: 100%;
+  height: clamp(300px, 48svh, 460px);
+  overflow: hidden;
+  border-radius: var(--r-m);
+  background: radial-gradient(120% 80% at 50% 20%, var(--white) 0%, var(--shade) 100%);
+}
+@media (min-width: 1024px) { .st-studio__stage { height: calc(100svh - 100px); min-height: 520px; max-height: 900px; } }
+.st-studio__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.st-studio__canvas:active { cursor: grabbing; }
+/* the estimate label sits at the foot of the stage, where the sticky chapter bar never covers it */
+.st-studio__tag { position: absolute; left: 14px; bottom: 14px; z-index: 2; height: 30px; padding: 0 14px; font-size: 12px; }
+.st-studio__fallback { position: absolute; inset: 50% 24px auto; transform: translateY(-50%); margin: 0; font-size: 14px; text-align: center; color: var(--ink-2); }
+/* a photo-real estimate over the 3D figure */
+.st-studio__photo { position: absolute; inset: 0; z-index: 3; margin: 0; background: var(--white); display: grid; place-items: center; }
+.st-studio__photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.st-studio__photo figcaption { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12px; line-height: 1.3; color: var(--ink); }
+.st-studio__photo figcaption .tag { height: 30px; padding: 0 14px; font-size: 12px; }
+.st-studio__photo figcaption span:last-child { padding: 6px 12px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--white) 88%, transparent); }
+.st-studio__photo figcaption span:last-child:empty { display: none; }
+.st-studio__back { position: absolute; top: 12px; right: 12px; background: var(--white); }
+.st-studio.is-rendering .st-studio__stage::after { content: ''; position: absolute; inset: 0; z-index: 4; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--white) 60%, transparent) 50%, transparent 70%) 0 0 / 250% 100%; animation: st-shimmer 1.4s linear infinite; pointer-events: none; }
+@keyframes st-shimmer { to { background-position: -250% 0; } }
+@media (prefers-reduced-motion: reduce) { .st-studio.is-rendering .st-studio__stage::after { animation: none; } }
+/* "First build, then meet": while the avatar is built the figure steps aside and the stage says what happens. */
+.st-studio__veil { display: none; position: absolute; inset: 0; z-index: 3; margin: 0; padding: 24px; place-items: center; background: var(--lilac); font-family: var(--display); font-size: clamp(30px, 4vw, 56px); line-height: 0.95; text-transform: uppercase; text-align: center; text-wrap: balance; color: var(--ink); }
+.st-studio.is-building .st-studio__veil { display: grid; }
+
+.st-studio__panel { position: relative; z-index: 1; display: grid; gap: 16px; align-content: start; padding: clamp(16px, 1.8vw, 24px); border-radius: var(--r-m); background: var(--white); }
+/* the panel and its panes are grids: their gap spaces the paragraphs, not the page's paragraph margin */
+.st-studio__panel p { margin-top: 0; }
+.st-studio__panel .micro,
+.st-example > .micro,
+.st-caught > .micro { font-size: 12.5px; max-width: 70ch; }
+
+/* The walk to the avatar (live route only): one step of the panel at a time, with where you are above it. */
+.st-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-steps li { flex: 1 1 auto; display: flex; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1.5px var(--rule); color: var(--ink-2); transition: background-color 0.25s var(--ease), box-shadow 0.25s var(--ease), color 0.25s var(--ease); }
+/* each step is a button: any step can be opened from here */
+.st-steps button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; border-radius: inherit; background: none; font: inherit; font-size: 12.5px; font-weight: 500; color: inherit; white-space: nowrap; cursor: pointer; }
+.st-steps b { font-family: var(--display); font-size: 16px; font-weight: 400; line-height: 1; color: var(--accent-text); }
+.st-steps li:hover { box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); }
+.st-steps li.is-done { background: var(--ink); box-shadow: none; color: var(--white); }
+.st-steps li.is-on { background: var(--accent); box-shadow: none; color: var(--white); }
+.st-steps li.is-done b,
+.st-steps li.is-on b { color: inherit; }
+.st-pane { display: grid; gap: 14px; align-content: start; }
+.st-pane + .st-pane { padding-top: 18px; border-top: 1px solid var(--rule); }
+.st-studio.is-stepped .st-pane { display: none; padding-top: 0; border-top: 0; }
+.st-studio.is-stepped[data-step='1'] [data-pane='1'],
+.st-studio.is-stepped[data-step='2'] [data-pane='2'],
+.st-studio.is-stepped[data-step='3'] [data-pane='3'],
+.st-studio.is-stepped[data-step='4'] [data-pane='4'] { display: grid; }
+.st-studio:not(.is-stepped) [data-stepped-only],
+.st-studio.is-stepped [data-rail-number] { display: none; }
+.st-stepname { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: clamp(24px, 2vw, 30px); letter-spacing: 0.01em; line-height: 1; text-transform: uppercase; }
+.st-stepname b { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--white); font-size: 16px; font-weight: 400; letter-spacing: 0.04em; }
+
+/* buttons of the studio: the next step in the accent, the others as outlines */
+.st-face__btn {
+  position: relative;
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--white);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+.st-face__btn:hover { background: var(--ink); }
+.st-face__btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* the file input is invisible: its label shows the focus */
+.st-face__btn:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
+button.st-face__btn:disabled { opacity: 0.45; cursor: not-allowed; }
+button.st-face__btn:disabled:hover { background: var(--accent); }
+.st-face__btn--ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.st-face__btn--ghost:hover { background: var(--ink); color: var(--white); }
+.st-family { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.st-family .st-face__btn { justify-self: stretch; min-height: 64px; padding-top: 3px; font-family: var(--display); font-size: 28px; font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; }
+.st-family .st-face__btn[aria-pressed='true'] { background: var(--ink); color: var(--white); }
+.st-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+.st-chip:hover,
+.st-chip[aria-pressed='true'] { background: var(--ink); color: var(--white); }
+.st-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+/* a quiet text button ("Back", "Hide"), with a hit area of 44px around the words */
+.st-tip__hide,
+.st-tip__link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; cursor: pointer; }
+.st-tip__hide { position: relative; font-size: 13px; font-weight: 500; }
+.st-tip__hide::after { content: ''; position: absolute; inset: -15px -8px; }
+.st-tip__hide:hover,
+.st-tip__link:hover { color: var(--ink); }
+.st-face__actions .st-tip__hide { min-height: 44px; }
+
+/* sliders: the label and the value in the display face, a round accent thumb. The input is 44px tall; its head
+ * overlaps the top of that area and lets the pointer through. */
+.st-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; }
+.st-range { display: grid; }
+.st-range__head { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: -10px; pointer-events: none; }
+.st-range__label { font-family: var(--display); font-size: 16px; letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; color: var(--ink-2); }
+.st-range__value { font-family: var(--display); font-size: 20px; letter-spacing: 0.02em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+/* the same label above a group (a row of pictures, the rail) is a label between brackets */
+.st-example > .st-range__label,
+.st-wear > .st-range__label { font-size: var(--fs-label); color: var(--ink); }
+.st-example > .st-range__label::before,
+.st-wear > .st-range__label::before { content: '[ '; color: var(--accent); }
+.st-example > .st-range__label::after,
+.st-wear > .st-range__label::after { content: ' ]'; color: var(--accent); }
+.st-range input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+.st-range input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--ink); }
+.st-range input[type='range']::-moz-range-track { height: 4px; border-radius: 4px; background: var(--ink); }
+.st-range input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: var(--accent); border: 3px solid var(--white); box-shadow: 0 0 0 1.5px var(--ink); }
+.st-range input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--white); box-shadow: 0 0 0 1.5px var(--ink); }
+.st-range input[type='range']:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; border-radius: var(--r-pill); }
+/* the skin slider (off for now): its track is the ten skin tones the figure can take, light to deep */
+.st-skin-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ink); background: #c9a27f; }
+.st-range--skin input[type='range']::-webkit-slider-runnable-track { height: 10px; background: linear-gradient(90deg, #f6ede4, #f3e7db, #f7ead0, #eadaba, #d7bd96, #a07e56, #825c43, #604134, #3a312a, #292420); border: 1px solid var(--rule); }
+.st-range--skin input[type='range']::-moz-range-track { height: 10px; background: linear-gradient(90deg, #f6ede4, #f3e7db, #f7ead0, #eadaba, #d7bd96, #a07e56, #825c43, #604134, #3a312a, #292420); border: 1px solid var(--rule); }
+.st-range--skin input[type='range']::-webkit-slider-thumb { margin-top: -8px; }
+.st-hair { display: grid; gap: 8px; }
+
+/* the face scan, and the avatar built from it */
+.st-face { display: grid; gap: 8px; }
+.st-face__actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.st-face__status { min-height: 1.2em; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.st-face__status:empty { min-height: 0; }
+.st-face__preview { width: 48px; height: 48px; object-fit: cover; border-radius: 50%; border: 1.5px solid var(--ink); }
+.st-avatar { display: grid; gap: 10px; }
+
+/* "Put it on": the rail of garments, and the shopping assistant above it */
+.st-wear { display: grid; gap: 12px; }
+.st-studio.is-stepped .st-wear { padding-top: 18px; border-top: 1px solid var(--rule); }
+.st-wear__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.st-wear__item { display: grid; gap: 2px; align-content: start; padding: 0 0 10px; overflow: hidden; border: 1.5px solid var(--rule); border-radius: var(--r-s); background: var(--shade); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+.st-wear__item img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; margin-bottom: 6px; background: var(--white); }
+.st-wear__item:hover { border-color: var(--ink); }
+.st-wear__item[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.st-wear__item:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: var(--r-s); }
+.st-wear__name { padding-inline: 8px; font-size: 12.5px; font-weight: 500; line-height: 1.25; }
+.st-wear__kind { padding-inline: 8px; font-family: var(--display); font-size: 14px; letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; color: var(--ink-2); }
+/* the assistant: a small chat on a lilac card; its suggestions are buttons that put a garment on */
+.st-chat { display: grid; gap: 10px; padding: 14px; border-radius: var(--r-m); background: var(--lilac); }
+.st-tip__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: var(--display); font-size: 16px; letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; color: var(--ink); }
+.st-tip__head > span::before { content: '[ '; }
+.st-tip__head > span::after { content: ' ]'; }
+.st-tip__head .st-tip__hide { font-family: var(--sans); letter-spacing: 0; text-transform: none; }
+.st-chat .st-tip__hide { color: var(--ink); }
+.st-chat__body { display: grid; gap: 10px; }
+.st-chat__log { display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.st-chat__msg { max-width: 92%; padding: 10px 14px; border-radius: 18px; }
+.st-chat__msg--bot { justify-self: start; background: var(--white); color: var(--ink); border-bottom-left-radius: 4px; }
+.st-chat__msg--me { justify-self: end; background: var(--ink); color: var(--white); border-bottom-right-radius: 4px; }
+.st-chat__picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.st-chat__pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 5px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); background: var(--white); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: background-color 0.18s var(--ease), color 0.18s var(--ease); }
+.st-chat__pick:hover { background: var(--ink); color: var(--white); }
+.st-chat__pick img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; background: var(--shade); }
+.st-chat__asks { display: flex; flex-wrap: wrap; gap: 6px; }
+/* a one-line tip (not on the page today; same family as the chat) */
+.st-tip { display: grid; gap: 6px; padding: 14px; border-radius: var(--r-m); background: var(--lilac); font-size: 14px; line-height: 1.5; color: var(--ink); }
+.st-tip[hidden] { display: none; }
+.st-tip [data-tip-body] { display: grid; gap: 6px; }
+.st-tip [data-tip-body][hidden] { display: none; }
+
+/* Selfie camera with the face guide: a black screen over the page, made by faceCamera.ts. */
+.has-cam { overflow: hidden; }
+.st-cam { position: fixed; inset: 0; z-index: 200; display: grid; grid-template-rows: 1fr auto; background: var(--black); color: var(--paper); }
+.st-cam__box { position: relative; place-self: center; width: min(100vw, calc((100svh - 96px) * 0.75)); aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--r-m); }
+.st-cam__view,
+.st-cam__guide { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.st-cam__video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.st-cam__oval { fill: none; stroke: var(--accent-night); stroke-width: 3; stroke-dasharray: 10 8; transition: stroke 0.2s; }
+.st-cam__oval.is-ok { stroke: var(--paper); stroke-dasharray: none; stroke-width: 4; }
+.st-cam__hint { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: max-content; max-width: 90%; margin: 0; padding: 9px 18px; border-radius: 22px; background: rgb(15 15 15 / 82%); color: var(--paper); font-size: 15px; font-weight: 500; line-height: 1.35; text-align: center; }
+.st-cam__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 16px max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom)); }
+.st-cam__bar .st-chip { justify-self: start; border-color: var(--paper); background: transparent; color: var(--paper); }
+.st-cam__bar .st-chip:hover { background: var(--paper); color: var(--black); }
+.st-cam__shoot { width: 64px; height: 64px; border-radius: 50%; border: 4px solid var(--paper); background: var(--accent); cursor: pointer; }
+.st-cam__shoot:disabled { background: transparent; opacity: 0.5; cursor: default; }
+.st-cam__note { justify-self: end; font-size: 12px; text-align: right; color: var(--night-text); }
+.st-cam :focus-visible { outline-color: var(--accent-night); }
+
+/* where the demo stops: a mint card */
+.st-info { margin-top: clamp(32px, 4vw, 56px); padding: clamp(22px, 3vw, 40px); border-radius: var(--r-l); background: var(--mint); color: var(--ink); }
+.st-info__title { margin-bottom: 18px; font-family: var(--display); font-size: clamp(28px, 2.6vw, 40px); line-height: 0.95; text-transform: uppercase; }
+.st-info ul { display: grid; column-gap: clamp(24px, 4vw, 56px); }
+.st-info li { padding: 14px 0; border-top: 1px solid rgb(42 41 32 / 18%); font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+.st-info li strong { color: var(--ink); }
+@media (min-width: 900px) { .st-info ul { grid-template-columns: 1fr 1fr; } }
+.assistant-note { margin-top: 32px; }
+.assistant-note .faq__a p + p { margin-top: 10px; }
+
+/* ---------- 04 checked photos: the numbers in plain tables, the test images in pairs on pastel cards ---------- */
+.st-finish__table,
+.st-finish > .st-sources { max-width: 1040px; }
+.st-finish__table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.st-finish__table caption { caption-side: top; padding-bottom: 14px; text-align: left; font-family: var(--display); font-size: var(--fs-label); letter-spacing: 0.04em; line-height: 1.2; text-transform: uppercase; color: var(--ink); }
+.st-finish__table th,
+.st-finish__table td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.st-finish__table thead th { border-bottom: 1.5px solid var(--ink); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); vertical-align: bottom; }
+.st-finish__table tbody th { font-weight: 600; color: var(--ink); }
+.st-finish__table td { color: var(--ink-2); }
+/* soft hyphens (U+00AD) in the Dutch headings let the long words break on a phone */
+.st-finish__table th:last-child,
+.st-finish__table td:last-child { padding-right: 0; }
+@media (max-width: 639px) {
+  .st-finish__table { font-size: 12px; }
+  .st-finish__table thead th { font-size: 10px; letter-spacing: 0.04em; }
+  .st-finish__table th,
+  .st-finish__table td { padding: 10px 6px 10px 0; }
+}
+/* notes and sources: small print on a hatched card */
+.st-sources { display: grid; gap: 10px; margin-top: 20px; padding: 18px 20px; border-radius: var(--r-m); background: var(--shade); font-size: 13px; line-height: 1.55; color: var(--muted); }
+.st-sources a { color: var(--ink); }
+.st-finish__next { margin-top: clamp(48px, 6vw, 80px); margin-bottom: 28px; }
+.st-finish__pairs { display: grid; gap: var(--gutter); margin-bottom: clamp(32px, 4vw, 48px); }
+@media (min-width: 900px) { .st-finish__pairs { grid-template-columns: 1fr 1fr; } }
+.st-finish__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: clamp(12px, 1.6vw, 20px); border-radius: var(--r-l); background: var(--lilac); }
+.st-finish__pair:nth-child(even) { background: var(--mint); }
+.st-finish__fig .fig__frame { width: 100%; border-radius: var(--r-m); background: var(--white); }
+.st-finish__fig .fig__frame img { object-fit: contain; }
+.st-finish__pair .fig__cap { color: var(--ink-2); }
+/* a fault found in testing, before and after */
+.st-caught { display: grid; gap: 16px; margin-bottom: 8px; }
+.st-caught .st-finish__next { margin-bottom: 0; }
+.st-caught__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 16px; }
+.st-caught__pair figure { display: grid; gap: 10px; margin: 0; align-content: start; }
+.st-caught__pair .st-example__pic > img:first-child { aspect-ratio: 1; }
+.st-caught__pair figcaption { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+
+/* ---------- 05 the road: a rail with a dot per checkpoint, each checkpoint a card ----------
+ * Done: a white card. In progress: lilac. Planned: hatched shade. The horizon: black. */
+.st-road { position: relative; --rail: 46px; --dot: 36px; --cp-pad: 20px; }
+@media (min-width: 900px) { .st-road { --rail: 72px; --dot: 44px; --cp-pad: clamp(22px, 2.2vw, 32px); } }
+/* a month is named once: its heading sits beside the rail, the checkpoints of that month under it */
+.st-month__when { position: relative; margin: 0; padding: 6px 0 18px var(--rail); font-family: var(--display); font-size: clamp(34px, 3.6vw, 56px); font-weight: 400; line-height: 0.95; text-transform: uppercase; color: var(--ink); }
+.st-month--now .st-month__when { color: var(--accent-text); }
+/* the line: solid ink where done, the accent into the current checkpoint, dashed beyond */
+.st-month__when::before,
+.st-cp::before { content: ''; position: absolute; left: calc(var(--rail) / 2 - 1px); top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.st-month:first-child .st-month__when::before { display: none; }
+.st-month--next .st-month__when::before,
+.st-month--later .st-month__when::before,
+.st-month--horizon .st-month__when::before,
+.st-cp--next::before,
+.st-cp--later::before { background: repeating-linear-gradient(var(--ghost) 0 6px, transparent 6px 12px); }
+.st-cp { --cp-bg: var(--white); --cp-edge: inset 0 0 0 1px var(--rule); --cp-line: var(--rule); position: relative; isolation: isolate; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); padding-bottom: 16px; }
+@media (min-width: 900px) { .st-cp { grid-template-columns: var(--rail) minmax(0, 5fr) minmax(0, 7fr); padding-bottom: 20px; } }
+.st-month:first-child .st-cp:first-child::before { top: calc(var(--cp-pad) + var(--dot) / 2 - 8px); }
+.st-cp--now::before { background: linear-gradient(var(--accent) 0 calc(var(--cp-pad) + var(--dot) / 2 - 8px), transparent 0), repeating-linear-gradient(var(--ghost) 0 6px, transparent 6px 12px); }
+/* the road ends at the horizon: a short dashed piece into its dot */
+.st-cp--horizon::before { bottom: auto; height: var(--cp-pad); background: repeating-linear-gradient(var(--ghost) 0 6px, transparent 6px 12px); }
+/* the card behind a checkpoint: its head and its list are two cells of the grid, so the card is drawn under both */
+.st-cp::after { content: ''; position: absolute; z-index: -1; left: var(--rail); right: 0; top: 0; bottom: 16px; border-radius: var(--r-m); background: var(--cp-bg); box-shadow: var(--cp-edge); }
+@media (min-width: 900px) { .st-cp::after { bottom: 20px; } }
+.st-cp--now { --cp-bg: var(--lilac); --cp-edge: none; --cp-line: rgb(42 41 32 / 18%); }
+.st-cp--next,
+.st-cp--later { --cp-bg: var(--shade) var(--hatch-light); --cp-edge: none; --cp-line: rgb(42 41 32 / 16%); }
+.st-cp--horizon { --cp-bg: var(--black) var(--grid-dark); --cp-edge: none; --cp-line: rgb(250 247 242 / 16%); }
+.st-cp__rail { position: relative; grid-row: span 2; display: flex; justify-content: center; align-items: flex-start; padding-top: calc(var(--cp-pad) - 8px); }
+@media (min-width: 900px) { .st-cp__rail { grid-row: auto; } }
+.st-cp__dot { position: relative; z-index: 1; display: grid; place-items: center; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); font-family: var(--display); font-size: 19px; letter-spacing: 0.02em; line-height: 1; padding-top: 1px; }
+.st-cp--done .st-cp__dot { background: var(--ink); color: var(--white); font-family: var(--sans); font-size: 15px; padding-top: 0; }
+.st-cp--now .st-cp__dot { background: var(--accent); box-shadow: none; color: var(--white); }
+.st-cp--now .st-cp__dot::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid var(--accent); animation: st-pulse 2.2s var(--ease) infinite; }
+@keyframes st-pulse { 0% { transform: scale(0.85); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-cp--now .st-cp__dot::after { animation: none; } }
+.st-cp--later .st-cp__dot { box-shadow: none; border: 1.5px dashed var(--ink); }
+/* the horizon: a ring with the accent dot in it */
+.st-cp--horizon .st-cp__dot { background: radial-gradient(circle, var(--accent) 0 6px, var(--white) 7px); }
+.st-cp__head { padding: var(--cp-pad) var(--cp-pad) 12px; }
+.st-cp__state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.st-cp__phase { font-family: var(--display); font-size: var(--fs-label); letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; color: var(--ink); }
+.st-cp__phase::before { content: '[ '; }
+.st-cp__phase::after { content: ' ]'; }
+.st-cp--done .st-cp__phase::before,
+.st-cp--done .st-cp__phase::after { color: var(--accent); }
+.st-tag--done { background: var(--ink); color: var(--white); }
+.st-tag--now { background: var(--accent); color: var(--white); }
+.st-cp__title { margin: 14px 0 10px; font-family: var(--display); font-size: clamp(30px, 3vw, 46px); font-weight: 400; line-height: 0.95; text-transform: uppercase; text-wrap: balance; }
+.st-cp__text { max-width: 40ch; font-size: 15px; color: var(--ink-2); }
+/* small pictures at a checkpoint of the road */
+.st-cp__pics { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 16px; max-width: 40ch; }
+.st-cp__pics img { width: 64px; height: auto; aspect-ratio: 2 / 3; object-fit: cover; object-position: top; border: 1px solid var(--rule); border-radius: 10px; background: var(--white); }
+.st-cp__pics span { flex-basis: 100%; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.st-cp__items { grid-column: 2; align-self: start; padding: 0 var(--cp-pad) calc(var(--cp-pad) - 6px); }
+.st-item { position: relative; padding: 11px 0 11px 28px; border-top: 1px solid var(--cp-line); font-size: 15px; line-height: 1.5; color: var(--ink); }
+.st-item::before { content: ''; position: absolute; left: 2px; top: 17px; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.st-item--done::before { background: var(--ink); box-shadow: none; }
+.st-item--now::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.st-item--open { color: var(--ink-2); }
+@media (min-width: 900px) {
+  .st-cp__head { padding-bottom: var(--cp-pad); padding-right: 16px; }
+  .st-cp__items { grid-column: 3; padding: calc(var(--cp-pad) - 6px) var(--cp-pad) calc(var(--cp-pad) - 6px) 16px; }
+  .st-item:first-child { border-top: 0; }
+}
+/* the horizon card is black: paper and grey text, the lighter accent */
+.st-cp--horizon .st-cp__phase,
+.st-cp--horizon .st-item--now { color: var(--paper); }
+.st-cp--horizon .st-cp__phase::before,
+.st-cp--horizon .st-cp__phase::after,
+.st-cp--horizon .st-cp__title { color: var(--accent-night); }
+.st-cp--horizon .st-tag { border-color: var(--paper); background: transparent; color: var(--paper); }
+.st-cp--horizon .st-cp__text,
+.st-cp--horizon .st-item,
+.st-cp--horizon .st-cp__pics span { color: var(--night-text); }
+.st-cp--horizon .st-item::before { box-shadow: inset 0 0 0 1.5px var(--night-text); }
+.st-cp--horizon .st-item--now::before { background: var(--accent-night); box-shadow: 0 0 0 4px rgb(255 90 60 / 28%); }
+
+/* ---------- 06 fewer returns: stacked columns on a white card. The accent is the part Curtain touches. ---------- */
+.st-chart { margin-top: 8px; padding: clamp(16px, 3vw, 40px); border-radius: var(--r-l); background: var(--white); box-shadow: inset 0 0 0 1px var(--rule); }
+.st-chart__legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 40px; font-size: 13px; font-weight: 500; color: var(--ink); }
+.st-chart__legend span { display: inline-flex; align-items: center; gap: 8px; }
+.st-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
+.st-swatch--size { background: var(--accent); }
+.st-swatch--other { background: var(--ink); }
+.st-chart__plot { position: relative; height: 360px; margin-left: 30px; margin-bottom: 76px; }
+.st-chart__grid { position: absolute; inset: 0; }
+.st-chart__tick { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--rule); }
+.st-chart__tick:first-child { border-top: 1.5px solid var(--ink); }
+.st-chart__tick em { position: absolute; left: -30px; top: -8px; width: 22px; text-align: right; font-size: 11px; font-weight: 500; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-chart__cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
+.st-col { position: relative; display: flex; justify-content: center; align-items: flex-end; outline: none; cursor: default; }
+.st-col__bar { position: relative; display: flex; flex-direction: column; gap: 2px; width: 30px; transition: height 0.9s var(--ease); }
+@media (min-width: 640px) { .st-col__bar { width: 56px; } }
+.st-col__size { background: var(--accent); border-radius: 8px 8px 0 0; }
+.st-col__other { background: var(--ink); }
+.st-col__total { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); font-family: var(--display); font-size: clamp(20px, 2.4vw, 32px); line-height: 1; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; }
+.st-col__label { position: absolute; top: calc(100% + 12px); left: 2px; right: 2px; text-align: center; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--ink); }
+.st-col__label span { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.st-col:hover .st-col__bar,
+.st-col:focus-visible .st-col__bar { filter: brightness(1.08); }
+.st-col:focus-visible .st-col__bar { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 8px 8px 0 0; }
+.st-chart__tip { position: absolute; z-index: 3; max-width: 260px; margin: 0; padding: 10px 14px; border-radius: var(--r-s); background: var(--ink); color: var(--white); font-size: 13px; line-height: 1.4; pointer-events: none; transform: translate(-50%, calc(-100% - 12px)); }
+/* before the chart comes into view its columns are flat; the script takes this class away and they grow */
+.js-chart-grow .st-col__bar { height: 0 !important; }
+.st-chart__table { margin-top: 20px; font-size: 14px; }
+.st-chart__table summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 20px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; transition: background-color 0.18s var(--ease), color 0.18s var(--ease); }
+.st-chart__table summary::-webkit-details-marker { display: none; }
+.st-chart__table summary::after { content: '+'; font-size: 18px; line-height: 1; }
+.st-chart__table[open] summary::after { content: '–'; }
+.st-chart__table summary:hover,
+.st-chart__table[open] summary { background: var(--ink); color: var(--white); }
+.st-chart__table table { width: 100%; margin: 20px 0 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.st-chart__table th,
+.st-chart__table td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--rule); text-align: left; }
+.st-chart__table thead th { border-bottom: 1.5px solid var(--ink); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); vertical-align: bottom; }
+.st-chart__table tbody th { font-weight: 600; }
+.st-chart__table td,
+.st-chart__table thead th:not(:first-child) { text-align: right; }
+.st-chart__table th:last-child,
+.st-chart__table td:last-child { padding-right: 0; }
+@media (max-width: 639px) {
+  .st-chart__plot { margin-bottom: 88px; }
+  .st-col__label { font-size: 10px; }
+  .st-col__label span { font-size: 10px; }
+  .st-chart__table { font-size: 12px; }
+  .st-chart__table thead th { font-size: 10px; letter-spacing: 0.02em; }
+  .st-chart__table th,
+  .st-chart__table td { padding-right: 6px; }
+}
+
+/* ---------- 07 the shopper: the carousel of the home page, on the hatched band ---------- */
+#shopper .lookbook { margin-top: 0; }
+
+/* ---------- 08 the 3D engine: one row per garment, its result as a tag ---------- */
+.st-engine { border-top: 1.5px solid var(--ink); }
+.st-engine__row { display: grid; grid-template-columns: 44px 1fr; gap: 8px 14px; align-items: start; padding: 24px 0; border-bottom: 1px solid var(--rule); }
+.st-engine__row > :not(.st-engine__n) { grid-column: 2; }
+.st-engine__n { grid-row: span 4; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--white); font-family: var(--display); font-size: 17px; letter-spacing: 0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.st-engine__kind { font-family: var(--display); font-size: clamp(28px, 2.6vw, 38px); font-weight: 400; line-height: 0.95; text-transform: uppercase; padding-top: 4px; }
+.st-engine__verdict { margin: 0; font-size: 15px; line-height: 1.5; }
+.st-engine__gaps { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+@media (min-width: 900px) {
+  .st-engine__row { grid-template-columns: 56px 1.1fr 170px 2fr 1.6fr; gap: 8px 20px; }
+  .st-engine__row > :not(.st-engine__n) { grid-column: auto; }
+  .st-engine__n { grid-row: auto; }
+  .st-engine__row .st-badge { margin-top: 7px; }
+  .st-engine__verdict { padding-top: 9px; }
+  .st-engine__gaps { padding-top: 10px; }
+}
+/* the result of a review: passed is ink, running again the accent, rejected an outline */
+.st-badge { justify-self: start; margin: 0; display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: var(--r-pill); background: var(--white); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.st-badge--ready { background: var(--ink); box-shadow: none; color: var(--white); }
+.st-badge--redo { background: var(--accent); box-shadow: none; color: var(--white); }
+
+/* ---------- 09 new: six cards on the black ground ---------- */
+.st-work { display: grid; gap: var(--gutter); }
+@media (min-width: 640px) { .st-work { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .st-work { grid-template-columns: repeat(3, 1fr); } }
+.st-work__card { display: grid; align-content: start; justify-items: start; gap: 12px; padding: clamp(20px, 2.4vw, 32px); border: 1px dashed rgb(250 247 242 / 28%); border-radius: var(--r-m); background: var(--hatch-dark); transition: border-color 0.3s var(--ease); }
+.st-work__card:hover { border-color: rgb(250 247 242 / 60%); }
+.st-work__n { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; border-radius: var(--r-pill); background: var(--accent-night); color: var(--black); font-family: var(--display); font-size: 16px; letter-spacing: 0.04em; line-height: 1; }
+.st-work__tag { margin-top: 10px; font-family: var(--display); font-size: var(--fs-label); letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; color: var(--paper); }
+.st-work__tag::before { content: '[ '; color: var(--accent-night); }
+.st-work__tag::after { content: ' ]'; color: var(--accent-night); }
+.st-work__card .h3 { font-size: clamp(28px, 2.6vw, 40px); line-height: 0.95; color: var(--paper); }
+.st-work__card p + p { margin-top: 0; }
+.st-work__card p:last-child { font-size: 15px; line-height: 1.55; color: var(--night-text); }
+
+/* ---------- 10 shop setup: a checklist on a white card. Each row is a label; its round button shows the tick. ---------- */
+.st-asks-wrap .split { align-items: start; }
+.st-asks-wrap .chapter { margin-bottom: 24px; }
+.st-check { padding: clamp(18px, 3vw, 40px); border-radius: var(--r-l); background: var(--white); box-shadow: inset 0 0 0 1px var(--rule); }
+.st-check__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 20px; }
+.st-check__count { font-family: var(--display); font-size: clamp(28px, 2.6vw, 40px); line-height: 1; text-transform: uppercase; }
+.st-check__count span { color: var(--accent-text); }
+.st-check__bar { flex: 1 1 200px; max-width: 360px; height: 10px; border-radius: var(--r-pill); background: var(--shade); box-shadow: inset 0 0 0 1px var(--rule); overflow: hidden; }
+.st-check__bar span { display: block; height: 100%; width: 0; border-radius: var(--r-pill); background: var(--accent); transition: width 0.5s var(--ease); }
+.st-asks { border-top: 1.5px solid var(--ink); margin-bottom: 16px; }
+.st-ask { position: relative; border-bottom: 1px solid var(--rule); }
+.st-ask__box { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.st-ask label { display: grid; grid-template-columns: 34px 1fr 44px; gap: 4px 12px; align-items: start; padding: 18px 0; cursor: pointer; }
+.st-ask label::after { content: ''; grid-column: 3; grid-row: 1 / span 2; align-self: center; justify-self: end; display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 16px; line-height: 1; transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease); }
+.st-ask label:hover::after { background: var(--shade); }
+.st-ask__box:checked + label::after { content: '✓'; background: var(--accent); border-color: var(--accent); color: var(--white); }
+.st-ask__box:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
+.st-ask__n { grid-row: span 2; padding-top: 4px; font-family: var(--display); font-size: 20px; letter-spacing: 0.04em; line-height: 1.1; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.st-ask__title { grid-column: 2; font-family: var(--display); font-size: clamp(24px, 2vw, 30px); line-height: 1; text-transform: uppercase; transition: color 0.3s var(--ease); }
+.st-ask__text { grid-column: 2; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.st-ask__box:checked + label .st-ask__title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+
+/* ---------- closing: one line on a black card, and a gap before the footer's card ---------- */
+.st-close { text-align: center; }
+.st-close__inner { display: grid; justify-items: center; }
+.st-close__line { max-width: 14ch; margin: 16px auto 32px; font-family: var(--display); font-size: var(--fs-l); line-height: 0.9; text-transform: uppercase; text-wrap: balance; color: var(--paper); }
+.st-close__line em { color: var(--accent-night); font-weight: inherit; }
+.st-close .micro { max-width: 62ch; }
+.st-close .micro a { color: var(--paper); }
+.status-page .site-footer { margin-top: clamp(8px, 1.4vw, 24px); }
+
+/* ---------- garment tabs and the two-view figure ----------
+ * No markup on the page today, but the scripts (initTabs, initFlips in client/main.ts) still drive these states:
+ * is-tabbed, aria-selected, hidden panels, is-active views. */
+.st-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 40px; scrollbar-width: thin; }
+.st-tab { flex: none; display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 6px 20px 6px 6px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); background: var(--white); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.18s var(--ease), color 0.18s var(--ease); }
+.st-tab:hover,
+.st-tab[aria-selected='true'] { background: var(--ink); color: var(--white); }
+.st-tab__thumb { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--shade); }
+.st-tab__thumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.st-tab__text { display: grid; gap: 4px; }
+.st-tab__name { font-family: var(--display); font-size: 20px; line-height: 1; text-transform: uppercase; }
+.st-tab .st-badge { height: 20px; padding: 0 8px; font-size: 10px; }
+.st-tab:hover .st-badge,
+.st-tab[aria-selected='true'] .st-badge { background: transparent; box-shadow: inset 0 0 0 1px var(--white); color: var(--white); }
+.st-panel { display: grid; gap: 40px var(--gutter); padding-bottom: 56px; }
+.st-panel + .st-panel { border-top: 1px solid var(--rule); padding-top: 56px; }
+.js .st-garments.is-tabbed .st-panel + .st-panel { border-top: 0; padding-top: 0; }
+.st-panel[hidden] { display: none; }
+@media (min-width: 1024px) {
+  .st-panel { grid-template-columns: repeat(12, 1fr); align-items: center; }
+  .st-panel__media { grid-column: 1 / span 7; }
+  .st-panel__text { grid-column: 9 / span 4; }
+}
+.st-panel__media { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gutter); align-items: start; }
+.st-panel__media--single { grid-template-columns: minmax(0, 1fr); max-width: 360px; }
+.st-panel__media .fig__frame { background: var(--white); }
+.st-garments.is-tabbed .st-panel:not([hidden]) { animation: st-in 0.6s var(--ease); }
+@keyframes st-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .st-garments.is-tabbed .st-panel:not([hidden]) { animation: none; } }
+.st-flip__frame .st-flip__view { position: absolute; inset: 0; transition: opacity 0.5s var(--ease); }
+.st-flip__frame .st-flip__view picture,
+.st-flip__frame .st-flip__view img { width: 100%; height: 100%; object-fit: cover; }
+.st-flip__view:not(.is-active) { opacity: 0; }
+.st-flip__ctrl { display: inline-flex; margin-top: 12px; padding: 3px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); }
+.st-flip__ctrl button { min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.st-flip__ctrl button[aria-pressed='true'] { background: var(--ink); color: var(--white); }
+/* without JS both estimate views stay visible, stacked */
+html:not(.js) .st-flip__frame { aspect-ratio: auto; }
+html:not(.js) .st-flip__frame .st-flip__view { position: static; opacity: 1; aspect-ratio: 2 / 3; }

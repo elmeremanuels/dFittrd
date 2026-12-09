@@ -78,6 +78,11 @@ export interface ShopSettings {
    * until 3D pricing is decided. Without it no asset ref is ever handed out.
    */
   garment3d?: boolean;
+  /**
+   * D42: avatar v3 in this shop's Try it on ("See it on me"). Off unless the operator switches it on; for now our demo
+   * shops only, until the privacy texts are cleared by the lawyer (northstar-plan fase A, C).
+   */
+  avatar?: boolean;
   /** Stripe: customer id (the merchant identity for WooCommerce, D6). */
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
@@ -102,6 +107,13 @@ export interface ShopSettings {
   setupPhoneConfirmed?: boolean;
   /** D25 point 7: `false` hides the "Fit by Curtain" wordmark in the popup. Absent: shown. Never the estimate label. */
   showFitByCurtain?: boolean;
+  /**
+   * Operator-only override of the per-billing-period AI-image cap (realism estimate + hero render).
+   * Absent: the server default `AI_REALISM_MONTHLY_CAP_PER_SHOP`. Not a billing quota and not part of
+   * the merchant update DTO; a knob for a pilot, like `includedSessions`. The exact per-plan numbers
+   * (D34: 50/150/400) stay a founder decision.
+   */
+  monthlyImageCap?: number;
 }
 
 export const shops = pgTable(
@@ -145,6 +157,13 @@ export const shops = pgTable(
     connectState: text('connect_state').$type<'pending' | 'paid' | 'manual' | 'complete'>(),
     installedAt: ts('installed_at').notNull().defaultNow(),
     uninstalledAt: ts('uninstalled_at'),
+    /**
+     * The last time a live product page loaded the "Try it on" button (GET /v1/sdk/shop from the storefront, not
+     * from the theme editor's preview). Ticks the setup step "Turn the button on" by itself: proof the block is
+     * really on a published product page, instead of the merchant's word for it (feedback 8 Dec). Throttled to
+     * one write an hour.
+     */
+    buttonSeenAt: ts('button_seen_at'),
     purgeAfter: ts('purge_after'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

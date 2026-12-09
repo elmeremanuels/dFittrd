@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeFit } from '@curtain/fit-engine';
 import { MOCK_GARMENTS_BY_ID, SYNTHETIC_MENS_TEE, type GarmentAssetRef } from '@curtain/schema';
 import { Garment3D, type Garment3DProps } from '../Garment3D';
+import { realisticBodyFlag } from '../look';
 
 afterEach(cleanup);
 
@@ -80,8 +81,26 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     const xl = screen.getByTestId('garment3d-bake-note');
     expect(xl).toHaveAttribute('data-advice-blocked', 'true');
     expect(xl).toHaveAttribute('data-reason', 'pull-on');
-    expect(xl).toHaveTextContent('Size XL is not drawn: the size advice says its waistband does not stretch over your hips, so the body is shown without it.');
     expect(xl).not.toHaveTextContent('shown on that body');
+    expect(xl).not.toHaveTextContent('Size XL is not drawn');
+    expect(xl).toHaveTextContent('In 3D the sizes look much alike');
+    // The sentence is a line of its own, so it can ride above the "Choose size" bar on a phone (OI-105).
+    const line = screen.getByTestId('garment3d-bake-not-drawn');
+    expect(line).toHaveTextContent(/^Size XL is not drawn: the size advice says its waistband does not stretch over your hips, so the body is shown without it\.$/);
+    expect(line.className).toMatch(/\bsticky\b/);
+    // It is written straight under the view and before the size buttons: a riding line lies over what comes before
+    // it, and after the buttons it rode over them (OI-137).
+    const view = screen.getByTestId('garment3d');
+    const sizeRow = within(view).getByRole('radiogroup');
+    // Its box holds the view and nothing that can be pressed: a riding line cannot leave its box.
+    const box = screen.getByTestId('garment3d-picture');
+    expect(line.parentElement).toBe(box);
+    expect(box.parentElement).toBe(view);
+    expect(within(box).queryAllByRole('button')).toEqual([]);
+    expect(within(box).queryAllByRole('radio')).toEqual([]);
+    expect(line.previousElementSibling).toBe(screen.getByTestId('garment3d-canvas').parentElement);
+    expect(line.compareDocumentPosition(sizeRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(xl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('a size too small for the body (a sewn tee on the device) says it is not drawn and why; a size that fits says nothing', async () => {
@@ -94,7 +113,10 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     fireEvent.click(screen.getByTestId('garment3d-open'));
     const note = await screen.findByTestId('garment3d-not-drawn');
     expect(note).toHaveAttribute('data-anchor', 'chest');
-    expect(note).toHaveTextContent('Size S is not drawn: the size advice says it does not close at the bust, where your body is 25.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
+    expect(note).toHaveTextContent('Size S is not drawn: the size advice says it does not close at the chest, where your body is 25.0 cm larger than the garment, more than its fabric gives, so the body is shown without it.');
+    // Straight under the view, before the size buttons (OI-137).
+    expect(note.previousElementSibling).toBe(screen.getByTestId('garment3d-canvas').parentElement);
+    expect(note.compareDocumentPosition(within(screen.getByTestId('garment3d')).getByRole('radiogroup')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     r.rerender(<Garment3D {...r.props} size="M" />);
     expect(screen.queryByTestId('garment3d-not-drawn')).toBeNull();
     expect(screen.queryByTestId('garment3d-bake-note')).toBeNull();
@@ -148,6 +170,37 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     expect((unisex.mountGarmentView.mock.calls[0]![1] as unknown as { body: unknown }).body).toEqual(measurements);
   });
 
+  it('the realistic body spike is sent only behind its switch, and only for a women\'s body (VITE_VIEWER_BODY)', async () => {
+    expect(realisticBodyFlag({})).toBe(false);
+    expect(realisticBodyFlag({ VITE_VIEWER_BODY: 'realistic' })).toBe(false);
+    expect(realisticBodyFlag({ VITE_VIEWER_BODY: 'realistic-spike' })).toBe(true);
+    const on = setup({ realisticBody: true });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    await waitFor(() => expect(on.mountGarmentView).toHaveBeenCalledTimes(1));
+    const opts = on.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>;
+    expect(opts.bodyShape).toBe('realistic-spike');
+    expect(opts.body).toEqual(measurements);
+    cleanup();
+    const menFit = computeFit(SYNTHETIC_MENS_TEE, { measurements: { bust: 98, waist: 86, hip: 96 } });
+    const men = setup({ realisticBody: true, garment: SYNTHETIC_MENS_TEE, fit: menFit, measurements: { bust: 98, waist: 86, hip: 96 }, heightCm: 174, asset: { ...asset, sizes: ['S', 'M', 'L', 'XL', 'XXL'] } });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    await waitFor(() => expect(men.mountGarmentView).toHaveBeenCalledTimes(1));
+    expect((men.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>).bodyShape).toBeUndefined();
+  });
+
+  it('the hair choice (D28) goes to the viewer only with the realistic body', async () => {
+    const hair = { type: '4C', length: 'long', colour: 'black' } as const;
+    const on = setup({ realisticBody: true, hair });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    await waitFor(() => expect(on.mountGarmentView).toHaveBeenCalledTimes(1));
+    expect((on.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>).hair).toEqual(hair);
+    cleanup();
+    const off = setup({ hair });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    await waitFor(() => expect(off.mountGarmentView).toHaveBeenCalledTimes(1));
+    expect((off.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>).hair).toBeUndefined();
+  });
+
   it('is labelled an estimate and names the size the advice picked', async () => {
     setup({ size: 'L', recommended: 'M' });
     fireEvent.click(screen.getByTestId('garment3d-open'));
@@ -157,9 +210,22 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     expect(label).toHaveTextContent('You are looking at size L.');
     // the same size-ring numbers as the 2D figure, as text (route R5)
     expect(screen.getByTestId('garment3d-rings')).toHaveAccessibleName('Size rings of size L (estimate)');
-    expect(screen.getByTestId('garment3d-rings')).toHaveTextContent(/Bust/);
+    expect(screen.getByTestId('garment3d-rings')).toHaveTextContent(/Chest/);
     expect(screen.getByTestId('garment3d-rings')).toHaveTextContent(/\d cm (room|short)/);
     expect(screen.getByText(/Estimate · not measured/)).toBeInTheDocument();
+  });
+
+  it('names the rings of a men\'s garment as menswear does: "Chest", never "Bust" (OI-104)', async () => {
+    const tee = SYNTHETIC_MENS_TEE;
+    const body = { bust: 98, waist: 86, hip: 96 };
+    setup({ garment: tee, fit: computeFit(tee, { measurements: body }), measurements: body, size: 'M', recommended: 'M', asset: { ...asset, sizes: tee.sizeChart.map((r) => r.size) } });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    const rings = await screen.findByTestId('garment3d-rings');
+    const names = within(rings).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
+    expect(names).toContain('Chest');
+    expect(names).not.toContain('Bust');
+    expect(names).not.toContain('Hips');
+    expect(rings).not.toHaveTextContent(/bust/i);
   });
 
   it('keeps the size switcher in sync with the result screen', async () => {

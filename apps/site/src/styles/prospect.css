@@ -1,0 +1,243 @@
+/* ---------- prospect pages (/nl/<slug>, /en/<slug>; private, behind the gate; decision D33) ----------
+ * Styled from here alone: the pages were built earlier and are served with the stylesheet of the day (D34, D37),
+ * so nothing in this part may count on markup that an older page does not have. */
+.pp-header .site-header__inner { justify-content: space-between; }
+.lang ul { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.lang a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  color: var(--ink);
+}
+.lang a:hover { border-color: var(--rule); }
+.lang a[aria-current] { border-color: var(--ink); background: var(--white); }
+.lang__flag { width: 21px; height: 14px; display: block; border-radius: 2px; border: 1px solid var(--rule); }
+
+.pp-page main { padding-bottom: var(--section); }
+
+/* hero: the headline at full size; beside it (under it on a phone) a decorative photo set from here */
+.pp-hero { display: grid; padding-block: clamp(40px, 6vw, 96px) 0; }
+.pp-hero > * { grid-column: 1; min-width: 0; }
+.pp-hero .display-l { margin-top: 18px; font-size: var(--fs-xl); line-height: 0.88; max-width: 13ch; }
+.pp-hero .standfirst { margin-top: 28px; max-width: 46ch; }
+.pp-hero::after {
+  content: '';
+  grid-column: 1;
+  margin-top: 40px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-l);
+  /* a curtain in warm light: decoration, set from here because the page's own markup has no picture */
+  background: var(--shade) image-set(url('/img/photos/orange-curtain-1200.avif') type('image/avif'), url('/img/photos/orange-curtain-1200.webp') type('image/webp')) 50% 50% / cover no-repeat;
+}
+@media (min-width: 1024px) {
+  .pp-hero { grid-template-columns: 7fr 4fr; column-gap: calc(var(--gutter) * 3); }
+  .pp-hero::after { grid-column: 2; grid-row: 1 / span 12; margin-top: 0; aspect-ratio: auto; min-height: 520px; }
+}
+
+.pp-head { display: grid; gap: 14px; justify-items: start; margin-bottom: clamp(28px, 3.4vw, 48px); }
+.pp-head .h2 { max-width: 20ch; }
+.pp-lead { max-width: 60ch; color: var(--ink-2); }
+.night .pp-lead { color: var(--night-text); }
+
+.pp-why { display: grid; gap: 40px var(--gutter); }
+.pp-why__text { display: grid; gap: 20px; align-content: start; }
+.pp-why__text .lead { max-width: 56ch; }
+.pp-why__pains { display: grid; gap: 16px; align-content: start; }
+@media (min-width: 900px) { .pp-why { grid-template-columns: 1.2fr 1fr; } }
+.pp-list { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--rule); max-width: 70ch; }
+.pp-list li { padding: 14px 0 14px 28px; border-bottom: 1px solid var(--rule); position: relative; line-height: 1.5; }
+.pp-list li::before { content: ''; position: absolute; left: 4px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+ol.pp-list { counter-reset: pp; }
+ol.pp-list li { counter-increment: pp; padding-left: 48px; }
+ol.pp-list li::before {
+  content: counter(pp, decimal-leading-zero);
+  left: 0;
+  top: 13px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--white);
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+/* figures as pastel cards */
+.pp-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gutter); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pp-tile { display: grid; gap: 10px; align-content: start; padding: clamp(20px, 2.2vw, 28px); border-radius: var(--r-m); background: var(--mint); }
+.pp-tile:nth-child(4n + 2) { background: var(--lilac); }
+.pp-tile:nth-child(4n + 3) { background: var(--shade) var(--hatch-light); }
+.pp-tile:nth-child(4n + 4) { background: var(--white); box-shadow: inset 0 0 0 1px var(--rule); }
+.pp-tile .tag { justify-self: start; }
+.pp-tile__value { margin-top: 8px; font-family: var(--display); font-size: clamp(44px, 4.4vw, 68px); line-height: 0.9; color: var(--ink); text-transform: uppercase; overflow-wrap: anywhere; }
+.pp-tile__label { line-height: 1.4; font-weight: 500; }
+.pp-tile .micro { color: var(--ink-2); }
+
+.pp-card { display: grid; gap: 20px; padding: clamp(20px, 3vw, 40px); border-radius: var(--r-l); background: var(--white); box-shadow: inset 0 0 0 1px var(--rule); max-width: 860px; }
+.pp-card__top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 17px; }
+.pp-rows { display: grid; margin: 0; border-top: 1px solid var(--rule); max-width: 860px; }
+.pp-rows > div { display: grid; gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+@media (min-width: 640px) { .pp-rows > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: baseline; } }
+.pp-rows dt { color: var(--muted); font-size: 15px; }
+.pp-rows dd { margin: 0; font-weight: 500; }
+
+.pp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gutter); }
+@media (min-width: 900px) { .pp-steps { grid-template-columns: repeat(3, 1fr); } }
+.pp-steps li { display: grid; gap: 12px; align-content: start; justify-items: start; padding: clamp(20px, 2.2vw, 28px); border-radius: var(--r-m); background: var(--shade); }
+.pp-steps__n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--white);
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.pp-steps p { color: var(--ink-2); max-width: 44ch; }
+.pp-privacy .pp-list,
+.pp-ask .pp-list { border-color: rgb(250 247 242 / 18%); }
+.pp-privacy .pp-list li,
+.pp-ask .pp-list li { border-color: rgb(250 247 242 / 18%); color: var(--paper); }
+.pp-privacy .pp-list li::before,
+.pp-ask .pp-list li::before { background: var(--accent-night); }
+
+/* the calculator: the questions on the left, the answer on a lilac card */
+.pp-roi__grid { display: grid; gap: 40px var(--gutter); align-items: start; }
+@media (min-width: 900px) { .pp-roi__grid { grid-template-columns: 1fr 1fr; } }
+.pp-roi__in { display: grid; gap: 20px; max-width: 520px; }
+.pp-page .field { display: grid; gap: 8px; }
+.pp-page .field > span { font-size: 14px; font-weight: 500; }
+.pp-page .field input {
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 18px;
+  background: var(--white);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-s);
+  font-size: 17px;
+}
+.pp-page .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pp-page .field input:disabled { opacity: 0.5; }
+.pp-roi__out { display: grid; gap: 20px; padding: clamp(20px, 3vw, 40px); border-radius: var(--r-l); background: var(--lilac); }
+.pp-roi__out .pp-rows { border-color: rgb(42 41 32 / 22%); }
+.pp-roi__out .pp-rows > div { grid-template-columns: 1fr auto; border-color: rgb(42 41 32 / 22%); }
+.pp-roi__out dt,
+.pp-roi__out .micro { color: var(--ink-2); }
+.pp-roi__out dd { font-variant-numeric: tabular-nums; }
+.pp-roi__big dd { font-family: var(--display); font-size: clamp(36px, 3.6vw, 56px); font-weight: 400; line-height: 1; color: var(--ink); }
+
+.pp-ask__amount { font-family: var(--display); font-size: var(--fs-xxl); line-height: 0.86; text-transform: uppercase; color: var(--accent-night); margin-bottom: 24px; }
+.pp-ask .lead { max-width: 56ch; color: var(--paper); }
+.pp-ask__use { margin: 40px 0 12px; }
+.pp-contact { margin-top: 28px; color: var(--ink-2); }
+.pp-foot { display: grid; gap: 12px; }
+.pp-sources { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; list-style: decimal; }
+.pp-sources a { overflow-wrap: anywhere; }
+/* the claim labels: a goal, a projection and a market figure are always visibly one */
+.pp-status { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 24px; font-size: 15px; color: var(--ink-2); }
+.pp-hero > .pp-status:first-child { margin: 0 0 20px; }
+.pp-hero .pp-goal { margin-top: 20px; }
+.pp-goal { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.pp-own { margin-top: 28px; padding: 18px 24px; border-radius: var(--r-m); background: var(--ink); color: var(--paper); max-width: 70ch; font-weight: 500; }
+.pp-more { margin-top: 24px; }
+.pp-proof__3d { margin-top: 40px; gap: 12px; }
+.pp-proof__3d p { max-width: 62ch; }
+.pp-road__title, .pp-rules__title { margin: 48px 0 16px; }
+.pp-road { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1.5px solid var(--ink); max-width: 860px; }
+.pp-road__step { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.pp-road__when { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.pp-road__step--planned .pp-road__what { color: var(--ink-2); }
+.pp-road__step--done .tag { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.pp-road__step--now .tag { background: var(--accent); border-color: var(--accent); color: var(--white); }
+@media (min-width: 640px) {
+  .pp-road__step { grid-template-columns: 170px 1fr auto; }
+  .pp-road__when { grid-column: auto; font-size: 15px; }
+}
+.pp-steps--many { grid-template-columns: 1fr; }
+@media (min-width: 700px) { .pp-steps--many { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .pp-steps--many { grid-template-columns: repeat(4, 1fr); } }
+.pp-dev__text { max-width: 62ch; }
+.pp-dev__time { margin-top: 16px; }
+.pp-team__dev { display: grid; gap: 12px; margin-top: 48px; padding: clamp(20px, 3vw, 36px); border-radius: var(--r-m); background: var(--mint); max-width: 860px; }
+.pp-model__founding, .pp-traction__note { margin-top: 24px; max-width: 70ch; }
+.pp-compare__lead { margin: 40px 0 24px; }
+.pp-honest { display: grid; gap: var(--gutter); margin-top: 40px; }
+.pp-honest > div { display: grid; gap: 12px; align-content: start; padding: clamp(20px, 2.4vw, 32px); border-radius: var(--r-m); background: var(--shade); }
+.pp-honest > div:nth-child(2) { background: var(--lilac); }
+.pp-honest p { color: var(--ink-2); max-width: 56ch; }
+@media (min-width: 900px) { .pp-honest { grid-template-columns: 1fr 1fr; } }
+
+/* tables: rows on a wide screen, one card per row on a phone (each cell names its own column) */
+.pp-table { max-width: 1040px; margin-bottom: 16px; }
+.pp-table table { width: 100%; border-collapse: collapse; }
+.pp-table th, .pp-table td { padding: 16px 16px 16px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); line-height: 1.45; overflow-wrap: anywhere; }
+.pp-table thead th { font-family: var(--display); font-size: 17px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); border-bottom: 1.5px solid var(--ink); }
+.pp-table thead .tag { margin-left: 4px; }
+.pp-table tbody th { font-family: var(--display); font-size: 26px; font-weight: 400; line-height: 1; text-transform: uppercase; }
+.pp-table td { font-variant-numeric: tabular-nums; }
+.pp-table--compare td { font-size: 15px; }
+.pp-table--compare td:last-child { font-size: 13px; }
+@media (max-width: 759px) {
+  .pp-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pp-table tbody { display: grid; gap: 12px; }
+  .pp-table tr { display: grid; gap: 10px; padding: 20px; border-radius: var(--r-m); background: var(--white); box-shadow: inset 0 0 0 1px var(--rule); }
+  .pp-table th, .pp-table td { display: grid; gap: 2px; padding: 0; border: 0; }
+  .pp-table td::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+}
+.pp-footer .site-footer__mark { margin-bottom: 24px; }
+
+/* the login screen: one question on a lilac card */
+.pp-gate { padding-block: clamp(48px, 9vw, 128px) 0; display: grid; gap: 20px; justify-items: start; }
+.pp-gate .h2 { font-size: var(--fs-xl); line-height: 0.88; max-width: 12ch; }
+.pp-gate .lead { max-width: 48ch; color: var(--ink-2); }
+.pp-gate__form { display: grid; gap: 20px; width: 100%; max-width: 480px; margin-top: 16px; padding: clamp(20px, 3vw, 32px); border-radius: var(--r-l); background: var(--lilac); }
+.pp-gate__form .form__foot { display: grid; gap: 14px; justify-items: start; }
+.pp-gate__form .micro { color: var(--ink-2); }
+.pp-gate .field__error { padding: 10px 14px; border-left: 4px solid var(--accent); border-radius: 4px var(--r-s) var(--r-s) 4px; background: var(--white); font-size: 14px; font-weight: 500; color: var(--ink); }
+.pp-gate .field__error::before { content: none; }
+.pp-gate [aria-invalid='true'] { border-color: var(--accent-text); border-width: 2px; }
+
+/* a brand page written to one person (D39): their logo above the line "For <founder>, <brand>" */
+.pp-hero__logo { display: block; margin-bottom: 20px; }
+.pp-hero__logo img { display: block; width: auto; height: auto; max-height: 56px; max-width: min(240px, 60vw); object-fit: contain; }
+
+/* their own words about the problem: verbatim, with the source; never a word about Curtain */
+.pp-quotes__list { display: grid; gap: var(--gutter); }
+@media (min-width: 900px) { .pp-quotes__list { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } }
+.pp-quote { display: grid; gap: 14px; align-content: start; margin: 0; padding: clamp(22px, 3vw, 36px); border-radius: var(--r-l); background: var(--lilac); }
+.pp-quote:nth-child(2n) { background: var(--mint); }
+.pp-quote blockquote { margin: 0; }
+.pp-quote blockquote p { font-size: clamp(20px, 1.9vw, 26px); line-height: 1.3; font-weight: 500; color: var(--ink); max-width: 40ch; }
+.pp-quote__tr { color: var(--ink-2); max-width: 56ch; }
+.pp-quote__tr .micro { display: block; text-transform: uppercase; letter-spacing: 0.08em; }
+.pp-quote figcaption { font-size: 14px; color: var(--ink-2); }
+.pp-quote figcaption a { overflow-wrap: anywhere; }
+.pp-quote figcaption time { white-space: nowrap; }
+.pp-quotes__note { margin-top: 20px; max-width: 70ch; }
+
+/* the offer: the monthly price large, the list price struck through, then what building together means and the packs */
+.pp-offer__price { display: grid; gap: 10px; justify-items: start; margin-bottom: 48px; padding: clamp(22px, 3vw, 40px); border-radius: var(--r-l); background: var(--ink); color: var(--paper); max-width: 640px; }
+.pp-offer__now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.pp-offer__amount { font-family: var(--display); font-size: clamp(56px, 7vw, 104px); line-height: 0.9; color: var(--accent-night); }
+.pp-offer__was { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+.pp-offer__was s { opacity: 0.7; }
+.pp-offer__was .tag { color: var(--paper); border-color: var(--paper); }
+.pp-offer__price .micro { color: var(--night-text); }
+.pp-offer__perks-title { margin-bottom: 16px; }
+.pp-packs { margin-top: clamp(48px, 6vw, 88px); }
+.pp-packs .pp-rules { margin-top: 8px; }
+.pp-packs > .micro { margin-top: 16px; max-width: 70ch; }

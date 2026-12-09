@@ -28,6 +28,11 @@ export const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /**
+   * The commit this build was made from (the image sets it: `ARG GIT_SHA` in apps/api/Dockerfile). Shown by
+   * `/healthz` so `scripts/post-deploy-check.mjs` can tell that the api and the web app are the same release.
+   */
+  GIT_SHA: z.string().trim().max(64).regex(/^[\w.-]*$/).default('unknown'),
   /** Log client IPs (default off: the privacy architecture keeps no IP past the 7-day docker log rotation). */
   LOG_IPS: bool.default(false),
   /** `1` turns this replica into a jobs-only worker (no HTTP listener). `0` disables jobs in this process. */
@@ -120,15 +125,44 @@ export const EnvSchema = z.object({
   AI_REALISM: bool.default(false),
   /**
    * Which realism adapter: `fake` (tests and development only; refused in production) or
-   * `fal-z-image` (fal.ai Z-Image-Turbo ControlNet, Apache-2.0 weights; needs FAL_API_KEY).
+   * `fal-z-image` (fal.ai Z-Image-Turbo, image to image on the 3D view's colour pass, Apache-2.0 weights; needs
+   * FAL_API_KEY).
    */
   AI_REALISM_PROVIDER: z.enum(['fake', 'fal-z-image']).default('fake'),
+  /**
+   * Image-to-image strength of the realism layer, 0–1. 0.5 to 0.6 passed every fidelity check on a real export
+   * (docs/reports/claude/photo-real-finish-test.md); higher values move the hem and widths and are refused.
+   */
+  AI_REALISM_STRENGTH: z.coerce.number().min(0).max(1).default(0.5),
   /** fal.ai key, server-only (hard rule 2). */
   FAL_API_KEY: optionalSecret,
   /** Largest estimated cost of one realism image, USD; above it the request is refused. */
   AI_REALISM_MAX_COST_USD: z.coerce.number().nonnegative().default(0.08),
   /** POST /v1/renders/realism per client IP per minute. */
   AI_REALISM_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(6),
+  /**
+   * Images per shop per billing period, the default cap before the picture provider goes on (STATUS.md
+   * engineering prerequisite). Each successful AI image — the realism estimate and the hero render both
+   * count — is one unit; once the shop reaches the cap in its billing period the picture is refused
+   * (402 `monthly_image_cap`) while size advice keeps working. A per-shop override lives in
+   * `shops.settings.monthlyImageCap`; the exact per-plan numbers stay a founder decision (D34).
+   */
+  AI_REALISM_MONTHLY_CAP_PER_SHOP: z.coerce.number().int().min(1).default(50),
+
+  /**
+   * D42: `1` turns on avatar v3 in the shop (POST /v1/renders/avatar and /v1/renders/wear, and "See it on me" in the
+   * embed) for the shops whose `settings.avatar` the operator switched on. Default OFF: the routes answer 404.
+   */
+  AVATAR_RENDERS: bool.default(false),
+  /** `fake` (tests and development only; refused in production) or `fal` (Nano Banana 2 + BiRefNet; needs FAL_API_KEY). */
+  AVATAR_PROVIDER: z.enum(['fake', 'fal']).default('fake'),
+  /**
+   * Hard limit per device per UTC day, in provider calls (pictures and outlines, our retries included). The shopper
+   * sees 20 pictures a session at most (D32 point 3); one picture takes 1 to 3 tries of 2 calls each.
+   */
+  AVATAR_CALLS_PER_DEVICE_DAY: z.coerce.number().int().min(1).default(90),
+  /** Hard limit on the whole server per UTC day, in USD of paid pictures (0.08 each). Above it: 503 `busy`. */
+  AVATAR_USD_PER_DAY: z.coerce.number().min(0).default(15),
 
   // ---- Shopify -------------------------------------------------------------------------
   SHOPIFY_API_KEY: optionalSecret,
@@ -283,6 +317,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (e.VERTEX_TRYON_ENABLED && !e.VERTEX_PROJECT) throw new EnvError('VERTEX_PROJECT is required when VERTEX_TRYON_ENABLED=1');
   if (e.AI_REALISM && e.AI_REALISM_PROVIDER === 'fal-z-image' && !e.FAL_API_KEY) throw new EnvError('FAL_API_KEY is required when AI_REALISM_PROVIDER=fal-z-image');
   if (prod && e.AI_REALISM && e.AI_REALISM_PROVIDER === 'fake') throw new EnvError('AI_REALISM_PROVIDER=fake is for tests and development; choose a real adapter in production');
+  if (e.AVATAR_RENDERS && e.AVATAR_PROVIDER === 'fal' && !e.FAL_API_KEY) throw new EnvError('FAL_API_KEY is required when AVATAR_PROVIDER=fal');
+  if (prod && e.AVATAR_RENDERS && e.AVATAR_PROVIDER === 'fake') throw new EnvError('AVATAR_PROVIDER=fake is for tests and development; use fal in production');
   const devSecrets = !e.JWT_SECRET || !e.SHOP_KEY_PEPPER || !e.ENCRYPTION_KEY;
   return { ...e, SHOPIFY_DISTRIBUTION, JWT_SECRET, SHOP_KEY_PEPPER, ENCRYPTION_KEY, devSecrets };
 }

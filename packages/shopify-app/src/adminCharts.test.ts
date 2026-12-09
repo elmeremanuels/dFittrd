@@ -117,10 +117,21 @@ describe('admin page: size chart builder', () => {
     expect($('tpl-list').textContent).toContain('Garment measurements');
     expect($('chart-body').querySelectorAll('tr').length).toBe(7);
     expect($('tpl-sources').textContent).toMatch(/Sources: median of 3/);
-    await vi.waitFor(() => expect(document.querySelector('#setup-list [data-step="connect"] .num.done')).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('[data-step="chart"]')).not.toBeNull());
     expect(document.querySelector('[data-step="chart"]')!.getAttribute('aria-current')).toBe('step');
     expect($('setup-progress').textContent).toBe('1 of 5 done');
+    // One screen (feedback 8 Dec): at most three open steps; the done one only in "All five steps".
+    expect(Array.from(document.querySelectorAll('#setup-list [data-step]')).map((n) => n.getAttribute('data-step'))).toEqual(['chart', 'measure', 'button']);
     expect($('setup-list').textContent).toContain('3. Measure one skirt');
+    expect($('setup-all-list').textContent).toContain('✓Connect your shop');
+    // Everything else is behind "More": hidden until its button is pressed.
+    expect($('charts').classList.contains('hidden')).toBe(true);
+    expect($('products').classList.contains('hidden')).toBe(true);
+    (document.querySelector('#more-nav [data-show="charts"]') as El).click();
+    expect($('charts').classList.contains('hidden')).toBe(false);
+    expect($('products').classList.contains('hidden')).toBe(true);
+    (document.querySelector('[data-step="chart"] .acts .btn') as El).click();
+    expect($('charts').classList.contains('hidden')).toBe(false);
   });
 
   it('switching to inches converts the displayed numbers; picking a template saves it to onboarding', async () => {

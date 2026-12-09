@@ -6,10 +6,18 @@
  * quality features, ONE base frame (front view, background replaced with cream) and ONE face tile.
  */
 import type { FaceBakeStats } from './faceBake';
+import type { FaceFeatures } from './faceFeatures';
 import type { PhotoNotice, SkinSuggestion } from './faceTile';
 import type { PoseVariant } from './models';
+import type { SelfieReason } from './selfieGate';
 import type { GateResult, Landmark, ScanMeasurements, Sex, SkinEstimate } from './types';
 import type { SilhouetteMask } from './storage';
+
+/** Selfie quality gate result (computed in the worker, displayed on the page). */
+export interface SelfieGateResult {
+  ok: boolean;
+  reasons: SelfieReason[];
+}
 
 export interface WorkerInit {
   type: 'init';
@@ -20,6 +28,8 @@ export interface WorkerInit {
   needPose: boolean;
   /** Load the 16 MB multiclass segmenter (default true). The face-on-head bake does not need it. */
   needSegmenter?: boolean;
+  /** Load the 0.8 MB hair segmenter (face photo → hair colour and hairstyle indication; default false). */
+  needHair?: boolean;
   /** Force a delegate (default: GPU, CPU when GPU fails). For measurement only. */
   delegate?: 'GPU' | 'CPU';
 }
@@ -66,6 +76,8 @@ export interface WorkerFaceLook {
   skin: boolean;
   /** Height over width of the tile (the 2D head). */
   aspect?: number;
+  /** Also read hair colour, eye colour and a hairstyle indication (`faceFeatures.ts`). */
+  features?: boolean;
 }
 
 export type WorkerInbound = WorkerInit | WorkerFrame | WorkerFinish | WorkerFace | WorkerFaceTexture | WorkerFaceLook | { type: 'reset' } | { type: 'dispose' };
@@ -124,6 +136,8 @@ export interface FaceResultMessage {
   skin: SkinEstimate | null;
   faceTile: { blob: Blob; width: number; height: number } | null;
   faceFound: boolean;
+  /** Selfie quality gate result (null when the gate could not run, e.g. no OffscreenCanvas). */
+  selfieGate: SelfieGateResult | null;
 }
 
 /** What the face texture bake returns: the texture (RGBA, transferred), a few numbers and the time of each step. No landmark. */
@@ -145,6 +159,8 @@ export interface FaceLookMessage {
   tile: { width: number; height: number; rgba: ArrayBuffer; skinLab: { L: number; a: number; b: number } } | null;
   suggestion: SkinSuggestion | null;
   notices: PhotoNotice[];
+  /** Hair and eye colour and the hairstyle indication, when asked for (values only: no pixel, no landmark). */
+  features: FaceFeatures | null;
   /** ms per step in the worker. */
   timings: { pixelsMs: number; detectMs: number; tileMs: number; skinMs: number };
 }

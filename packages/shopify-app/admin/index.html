@@ -173,6 +173,15 @@
     ul.notices li + li { margin-top: 4px; }
     ul.notices li.held { color: var(--p-critical-fg); }
     ul.notices li.left-out { color: var(--p-warning-fg); }
+    nav.more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; }
+    nav.more > b { font-size: 13px; margin-right: 4px; }
+    nav.more .btn[aria-pressed="true"] { background: var(--p-text, #303030); border-color: var(--p-text, #303030); color: #fff; }
+    #todo-summary { margin: 10px 0 0; }
+    details.all-steps { margin-top: 10px; }
+    details.all-steps summary { cursor: pointer; font-size: 12px; color: var(--p-text-subdued); }
+    ol.steps-compact { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+    ol.steps-compact li { padding: 3px 0; }
+    ol.steps-compact .ok { color: var(--p-success-fg); font-weight: 650; display: inline-block; width: 18px; }
     @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .switch, .switch::before { transition: none; } }
   </style>
 </head>
@@ -186,10 +195,11 @@
     <div id="banner" class="banner" role="status" aria-live="polite"></div>
 
     <section class="card" id="setup" aria-labelledby="h-onboarding">
-      <div class="setup-head"><h2 id="h-onboarding">Get set up</h2><b id="setup-progress" role="status" aria-live="polite">Checking…</b></div>
+      <div class="setup-head"><h2 id="h-onboarding">What’s left to do</h2><b id="setup-progress" role="status" aria-live="polite">Checking…</b></div>
       <div class="meter setup-meter" aria-hidden="true"><i id="setup-meter" style="width:0%"></i></div>
-      <p class="subdued" id="setup-intro" style="margin:4px 0 0">Five short steps to the “Try it on” button with a good size on your product pages. Each one ticks itself when it is done.</p>
+      <p class="subdued" id="setup-intro" style="margin:4px 0 0">At most three things, the next one first. Each one ticks itself when it is done.</p>
       <ol class="setup" id="setup-list"><li><span class="num"></span><div class="skeleton"></div></li></ol>
+      <details class="all-steps" id="setup-all"><summary id="setup-all-h">All five steps</summary><ol class="steps-compact" id="setup-all-list"></ol></details>
       <div id="phone-panel" class="phone hidden" role="region" aria-labelledby="phone-name">
         <img id="phone-qr" alt="" width="160" height="160" />
         <div>
@@ -198,13 +208,23 @@
           <a class="btn" id="phone-link" target="_blank" rel="noopener">Open the product page ↗</a>
         </div>
       </div>
-      <p class="subdued" id="txt-data" style="margin:10px 0 0"></p>
+      <p id="todo-summary"></p>
+      <p class="subdued" id="txt-data" style="margin:6px 0 0"></p>
       <div class="privacy">
         <b>Your shoppers’ privacy.</b> Shoppers’ photos and measurements never leave their phone. You see totals only (and only once enough shoppers are in them), never a measurement, a photo or who it was.
       </div>
     </section>
 
-    <div style="margin-top:16px">
+    <nav class="more" id="more-nav" aria-label="More">
+      <b>More</b>
+      <button class="btn" type="button" data-show="products" aria-pressed="false">Products</button>
+      <button class="btn" type="button" data-show="charts" aria-pressed="false">Size charts</button>
+      <button class="btn" type="button" data-show="plan" aria-pressed="false">Plan</button>
+      <button class="btn" type="button" data-show="settings" aria-pressed="false" id="more-settings"></button>
+      <button class="btn" type="button" data-show="privacy" aria-pressed="false">Privacy</button>
+    </nav>
+
+    <div style="margin-top:16px" class="hidden" data-view="plan">
       <section class="card" aria-labelledby="h-usage">
         <h2 id="h-usage">Your plan</h2>
         <div class="stats">
@@ -221,7 +241,7 @@
       </section>
     </div>
 
-    <section class="card steps" id="charts" aria-labelledby="h-charts" style="margin-top:16px">
+    <section class="card steps hidden" id="charts" data-view="charts" aria-labelledby="h-charts" style="margin-top:16px">
       <h2 id="h-charts">Size charts</h2>
       <p class="subdued" style="margin:0">Shoppers get their size from your chart. Pick a standard body chart for your region, or enter the measurements of the finished garment per size. Products keep the chart in their own metafields (Metafields → Curtain).</p>
 
@@ -280,7 +300,7 @@
       <div id="assign-status" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="card hidden" id="product-panel" aria-labelledby="h-product" style="margin-top:16px">
+    <section class="card hidden" id="product-panel" data-view="products" aria-labelledby="h-product" style="margin-top:16px">
       <div class="page-header" style="margin-bottom:8px">
         <h2 id="h-product" tabindex="-1" style="margin:0">Product</h2>
         <span class="row"><a class="btn" id="lnk-preview" target="_blank" rel="noopener">Try it on (preview) ↗</a><a class="btn" id="lnk-admin" target="_top" rel="noopener">Edit in Shopify</a><button class="btn" type="button" id="btn-close-product">Close</button></span>
@@ -296,6 +316,57 @@
           <button class="btn" type="button" id="btn-import">Read the description</button>
           <div id="import-result" role="status" aria-live="polite"></div>
         </div>
+      </div>
+      <div id="fabric-panel" style="margin-top:16px;border-top:1px solid var(--p-border);padding-top:12px">
+        <h3 id="h-fabric" style="font-size:13px;margin:0 0 4px">Fabric</h3>
+        <p class="subdued" id="fabric-intro" style="margin:0 0 8px">The fabric of this product. Pick one from the shop's library, or type it. Stretch and drape are required; the rest is optional. Saved to the product's <code>Fabric</code> metafield.</p>
+        <form id="fabric-form" class="stack" novalidate>
+          <div class="row" style="gap:12px;align-items:end">
+            <label class="row" for="fabric-library" style="flex:1;margin:0"><span class="subdued" style="font-size:12px">From the shop's library</span>
+              <select class="input" id="fabric-library" style="margin-top:2px"><option value="">(new / custom)</option></select>
+            </label>
+            <button class="btn" type="button" id="fabric-save-lib" style="white-space:nowrap">Save to library</button>
+          </div>
+          <label class="row" for="fabric-primary" style="margin:0"><span class="subdued" style="font-size:12px">Fabric name (e.g. "cotton jersey") *</span>
+            <input class="input" id="fabric-primary" maxlength="64" autocomplete="off" style="margin-top:2px" />
+          </label>
+          <label class="row" for="fabric-blend" style="margin:0"><span class="subdued" style="font-size:12px">Blend (optional, one per line: "cotton 98" or "elastane 2")</span>
+            <textarea class="input" id="fabric-blend" rows="2" style="margin-top:2px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px"></textarea>
+          </label>
+          <div class="grid grid-2" style="gap:12px">
+            <label class="row" for="fabric-stretch" style="margin:0"><span class="subdued" style="font-size:12px">Stretch (%) *</span>
+              <select class="input" id="fabric-stretch" style="margin-top:2px">
+                <option value="">(pick)</option>
+                <option value="0">0 — non-stretch (denim, canvas)</option>
+                <option value="5">5 — slight give (chambray, poplin)</option>
+                <option value="15">15 — comfortable (chino, light jersey)</option>
+                <option value="30">30 — jersey</option>
+                <option value="50">50 — stretch jersey, ponte</option>
+                <option value="75">75 — performance / athletic</option>
+              </select>
+            </label>
+            <label class="row" for="fabric-drape" style="margin:0"><span class="subdued" style="font-size:12px">Drape (0 stiff … 1 fluid) *</span>
+              <input class="input" id="fabric-drape" inputmode="decimal" step="0.05" min="0" max="1" size="6" style="margin-top:2px" />
+            </label>
+            <label class="row" for="fabric-weight" style="margin:0"><span class="subdued" style="font-size:12px">Weight (g/m², optional)</span>
+              <input class="input" id="fabric-weight" inputmode="decimal" min="0" max="2000" size="6" style="margin-top:2px" />
+            </label>
+            <label class="row" for="fabric-opacity" style="margin:0"><span class="subdued" style="font-size:12px">Opacity (0 sheer … 1 opaque, optional)</span>
+              <input class="input" id="fabric-opacity" inputmode="decimal" step="0.05" min="0" max="1" size="6" style="margin-top:2px" />
+            </label>
+            <label class="row" for="fabric-sheen" style="margin:0"><span class="subdued" style="font-size:12px">Sheen (0 matte … 1 shiny, optional)</span>
+              <input class="input" id="fabric-sheen" inputmode="decimal" step="0.05" min="0" max="1" size="6" style="margin-top:2px" />
+            </label>
+          </div>
+          <div id="fabric-issues" role="status" aria-live="polite"></div>
+          <div class="row" style="gap:12px;align-items:center;margin-top:4px">
+            <button class="btn btn-primary" type="submit" id="fabric-save">Save the fabric</button>
+            <span class="subdued" id="fabric-status" role="status" aria-live="polite"></span>
+          </div>
+          <details style="margin-top:8px"><summary class="subdued" style="cursor:pointer;font-size:12px">The JSON saved to the metafield</summary>
+            <pre id="fabric-preview" style="background:#f4f4f4;padding:8px;border-radius:6px;overflow:auto;font-size:11px;margin:6px 0 0"></pre>
+          </details>
+        </form>
       </div>
       <div id="tape-panel" class="hidden" style="margin-top:16px;border-top:1px solid var(--p-border);padding-top:12px">
         <h3 id="h-tape" style="font-size:13px;margin:0 0 4px"></h3>
@@ -331,7 +402,7 @@
       </div>
     </section>
 
-    <section class="card" id="products" aria-labelledby="h-products" style="margin-top:16px">
+    <section class="card hidden" id="products" data-view="products" aria-labelledby="h-products" style="margin-top:16px">
       <h2 id="h-products">Products <span class="subdued" id="products-counts"></span></h2>
       <div class="filters" role="group" aria-label="Filter by status">
         <button class="btn active" type="button" data-filter="all">All</button>
@@ -348,7 +419,7 @@
       <p class="subdued" style="margin:8px 0 0">Button not showing on a product page? <a id="lnk-theme" target="_top" rel="noopener">Open the theme editor</a>, check the “Try it on” block is on your product template, and press Save.</p>
     </section>
 
-    <section class="card" id="settings" aria-labelledby="h-settings" style="margin-top:16px">
+    <section class="card hidden" id="settings" data-view="settings" aria-labelledby="h-settings" style="margin-top:16px">
       <h2 id="h-settings" tabindex="-1"></h2>
       <p class="subdued" id="settings-intro" style="margin:0 0 4px"></p>
       <p id="settings-status" role="status" aria-live="polite"></p>
@@ -372,7 +443,7 @@
       <p id="console-link-status" role="status" aria-live="polite" style="margin:8px 0 0"></p>
     </section>
 
-    <section class="card" aria-labelledby="h-ledger" style="margin-top:16px">
+    <section class="card hidden" data-view="privacy" aria-labelledby="h-ledger" style="margin-top:16px">
       <h2 id="h-ledger">Privacy ledger</h2>
       <p class="subdued" style="margin:0 0 8px">A record of every picture Curtain asked an AI service to make for your shoppers (only when a shopper asks for one; not part of the size advice). It never includes a shopper’s photo: only a drawn figure and your product photo. The pictures are deleted within 24 hours.</p>
       <div style="overflow:auto">
@@ -470,6 +541,7 @@
         var to = new Date(); var from = new Date(to.getTime() - 29 * 86400000);
         var u = await api('GET', '/v1/merchant/usage?from=' + day(from) + '&to=' + day(to));
         state.usage = u;
+        renderSummary();
         var plan = u.plan;
         var price = plan.chargeCurrency && plan.chargeCurrency !== 'USD' && typeof plan.chargePrice === 'number' ? plan.chargePrice.toFixed(2) + ' ' + plan.chargeCurrency + ' a month' : 'US$' + (plan.priceUsdPerMonth || 8.99).toFixed(2) + ' a month';
         // B2: a shop moved from a retired plan still pays that plan's old price until it approves Curtain.
@@ -501,7 +573,7 @@
         if (plan.paused) banner('warning', cfg.plan.pausedBanner.shopifyBilling);
       }
 
-      var importPoll = { timer: null, until: 0 };
+      var importPoll = { timer: null, until: 0, sig: '' };
       async function loadProducts() {
         var r = await api('GET', '/v1/merchant/products?limit=200');
         state.products = r;
@@ -510,12 +582,37 @@
         text('txt-data', !r.items.length ? '' : notReady === 0 ? 'Every product gives shoppers a size.' : notReady + (notReady === 1 ? ' product needs' : ' products need') + ' a size chart before shoppers can get a size. The list below says what to do for each.');
         text('products-note', r.nextCursor ? 'Showing the first 200 products.' : '');
         renderProducts();
-        // Right after install the catalogue is still coming in: look again every 5 seconds for 2 minutes.
+        renderSummary();
+        // While the catalogue is still coming in (right after install, or after a chart was assigned), look
+        // again every 5 seconds until the list stops changing, for at most 3 minutes (feedback 8 Dec: the
+        // list said "0 ready" after the sync was done).
         clearTimeout(importPoll.timer);
-        if (!r.items.length) {
-          if (!importPoll.until) importPoll.until = Date.now() + 120000;
-          if (Date.now() < importPoll.until) importPoll.timer = setTimeout(function () { loadProducts().then(loadOnboarding).catch(function () {}); }, 5000);
+        var sig = r.items.length + '/' + ready + '/' + notReady;
+        if (!importPoll.until) importPoll.until = Date.now() + 180000;
+        var changing = !r.items.length || sig !== importPoll.sig;
+        importPoll.sig = sig;
+        if (changing && Date.now() < importPoll.until) importPoll.timer = setTimeout(function () { loadProducts().then(loadOnboarding).catch(function () {}); }, 5000);
+      }
+      /** Look again: a new run of the 5-second check, e.g. after a chart was assigned or the merchant came back. */
+      function refreshSoon() { importPoll.until = Date.now() + 60000; importPoll.sig = ''; loadProducts().then(loadOnboarding).catch(function () {}); }
+      // Back from the theme editor or a product page in another tab: the steps may have ticked meanwhile.
+      var lastFocusRefresh = 0;
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden || Date.now() - lastFocusRefresh < 10000 || state.products === null) return;
+        lastFocusRefresh = Date.now();
+        refreshSoon();
+        loadUsage().then(renderSummary).catch(function () {});
+      });
+      /** One line under the to-do list: how far the shop is, in plain numbers. */
+      function renderSummary() {
+        var p = state.products, u = state.usage, parts = [];
+        if (p) parts.push(p.items.length ? p.counts.active + ' of ' + (p.counts.active + p.counts.incomplete) + ' products give a size' : 'Your products are coming in from Shopify…');
+        if (u) {
+          parts.push(u.plan.sessionsUsedThisPeriod + (u.plan.sessionsUsedThisPeriod === 1 ? ' size' : ' sizes') + ' shown this month');
+          if (u.plan.name === 'free' && cfg.billing !== 'arranged') parts.push('no plan yet (More → Plan)');
+          else if (u.plan.paused) parts.push('paused: the button is hidden (More → Plan)');
         }
+        text('todo-summary', parts.join(' · '));
       }
 
       function gidOf(id) { return 'gid://shopify/Product/' + String(id).replace(/[^0-9]/g, ''); }
@@ -528,7 +625,7 @@
           if (n.key === 'chart') {
             // Pre-pick this product in "Assign to products" and take the merchant there.
             sel.products = [{ id: gidOf(p.externalId), title: p.name }]; text('sel-products', p.name); setRadio('sel-kind', 'products');
-            var h = $('assign'); if (h.scrollIntoView) h.scrollIntoView({ block: 'start' });
+            goTo('assign');
             return;
           }
           openProduct(p.externalId, p.name, n.key === 'measure');
@@ -564,7 +661,7 @@
       function goToSettings(ev) {
         if (ev) ev.preventDefault();
         var h = $('h-settings');
-        if (h.scrollIntoView) h.scrollIntoView({ block: 'start' });
+        goTo('h-settings');
         h.focus();
       }
       /** The list under a product's name, or null when there is nothing to say. */
@@ -687,6 +784,7 @@
       }
       (function buildSettings() {
         text('h-settings', ST.title);
+        text('more-settings', ST.title);
         text('settings-intro', ST.introSavedAtOnce);
         text('settings-incomplete-h', ST.incomplete.title);
         text('settings-incomplete-intro', ST.incomplete.intro);
@@ -802,7 +900,30 @@
 
       // ---- first-run checklist: five steps from the api (@curtain/schema merchantSetup.ts) ------------
       var setup = null;
-      function goTo(id) { var h = $(id); if (h && h.scrollIntoView) h.scrollIntoView({ block: 'start' }); }
+      // ---- one screen (feedback 8 Dec): the to-do card, everything else behind "More" ------------------
+      var view = null;
+      function showView(v) {
+        view = v;
+        document.querySelectorAll('[data-view]').forEach(function (n) {
+          // The product panel only shows with a product open.
+          var on = n.getAttribute('data-view') === v && (n.id !== 'product-panel' || !!current);
+          n.classList.toggle('hidden', !on);
+        });
+        document.querySelectorAll('#more-nav [data-show]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-show') === v)); });
+      }
+      document.querySelectorAll('#more-nav [data-show]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var v = b.getAttribute('data-show');
+          showView(view === v ? null : v);
+          var first = view && document.querySelector('[data-view="' + view + '"]:not(.hidden)');
+          if (first && first.scrollIntoView) first.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      });
+      function goTo(id) {
+        var h = $(id); if (!h) return;
+        var box = h.closest('[data-view]'); if (box) showView(box.getAttribute('data-view'));
+        if (h.scrollIntoView) h.scrollIntoView({ block: 'start' });
+      }
       function stepAction(st) {
         if (!st.action || st.done) return null;
         var primary = setup && st.key === setup.next;
@@ -832,7 +953,16 @@
         text('setup-progress', r.headline);
         $('setup-meter').style.width = Math.round(100 * r.doneCount / r.total) + '%';
         var list = $('setup-list'); list.textContent = '';
+        var open = r.steps.filter(function (st) { return !st.done; });
+        var all = $('setup-all-list'); all.textContent = '';
         r.steps.forEach(function (st) {
+          all.appendChild(el('li', null, [el('span', { class: 'ok', 'aria-hidden': 'true', text: st.done ? '✓' : String(st.number) }), st.title, el('span', { class: 'sr', text: st.done ? ' (done)' : ' (to do)' })]));
+        });
+        $('setup-all').classList.toggle('hidden', !open.length);
+        if (!open.length) {
+          list.appendChild(el('li', null, [el('span', { class: 'num done', 'aria-hidden': 'true', text: '✓' }), el('div', null, [el('b', { text: 'Nothing left to do.' }), el('div', { class: 'subdued', text: 'Shoppers can find their size on your product pages. New products show up under More → Products by themselves.' })])]));
+        }
+        open.slice(0, 3).forEach(function (st) {
           var acts = [];
           var a = stepAction(st); if (a) acts.push(a);
           if (st.confirmLabel) {
@@ -1012,7 +1142,7 @@
           note('assign-status', total.failed.length ? 'warning' : 'success', lines);
           note('chart-check', 'warning', warnings);
           if (total.written > 0 && charts.tpl) saveOnboarding({ templateId: charts.tpl.id });
-          setTimeout(function () { loadProducts().catch(function () {}); loadOnboarding().catch(function () {}); }, 2500);
+          setTimeout(refreshSoon, 2500);
         } catch (err) {
           var details = err.details && err.details.errors ? err.details.errors : [err.message];
           // A chart the api refuses before writing anything: its plain-English reasons go next to the chart.
@@ -1025,7 +1155,7 @@
       var current = null;
       async function openProduct(id, name, toTape) {
         current = { id: id, name: name };
-        $('product-panel').classList.remove('hidden');
+        showView('products');
         text('h-product', name);
         $('product-checklist').textContent = ''; $('import-result').textContent = '';
         $('product-checklist').appendChild(el('li', null, [el('span'), el('div', { class: 'skeleton' }), el('span')]));
@@ -1044,6 +1174,7 @@
           if (c.previewUrl) { prev.href = c.previewUrl; prev.classList.remove('hidden'); } else prev.classList.add('hidden');
           $('lnk-admin').href = c.adminUrl;
           await loadTape(id);
+          loadFabric(id);
           if (toTape) { var tp = $('tape-panel'); if (tp.scrollIntoView) tp.scrollIntoView({ block: 'start' }); var cl = $('tape-closure'); if (cl && !cl.value) cl.focus(); }
         } catch (err) { $('product-checklist').textContent = ''; note('import-result', 'critical', ['Could not open this product. ' + friendly(err)]); }
       }
@@ -1235,6 +1366,145 @@
           } catch (err) { if (seq === tape.seq) { text('tape-status', ''); note('tape-issues', 'critical', [err.message]); } }
         }, 350);
       }
+
+      // ---- fabric form (CUR-13, WO-017) --------------------------------------
+      var fabricState = { id: null, loaded: null, wired: false, library: [] };
+      // D3: no shopper data on the device. The fabric library here is the shop's own words, held
+      // only for this session, in memory — never in any device storage. A shop-level persisted
+      // library comes in a later work order (a shop metafield, the API writes it, D6 keeps
+      // Shopify the source of truth).
+      function fabricLibrary() { return fabricState.library; }
+      function saveFabricLibrary(list) { fabricState.library = list.slice(); }
+      function renderFabricLibrary() {
+        var sel = $('fabric-library'); if (!sel) return;
+        var cur = sel.value;
+        sel.textContent = '';
+        sel.appendChild(el('option', { value: '', text: '(new / custom)' }));
+        fabricLibrary().forEach(function (entry) {
+          sel.appendChild(el('option', { value: entry.name, text: entry.name + ' — ' + entry.fabric.primary + ', ' + entry.fabric.stretchPct + ' %, drape ' + entry.fabric.drape }));
+        });
+        if (cur) sel.value = cur;
+      }
+      function parseBlend(text) {
+        if (!text || !text.trim()) return undefined;
+        var blend = [];
+        var errs = [];
+        text.split(/\n/).forEach(function (raw, i) {
+          var line = raw.trim(); if (!line) return;
+          var m = line.match(/^(.+?)\s+(-?\d+(?:\.\d+)?)\s*%?\s*$/);
+          if (!m) { errs.push('Line ' + (i + 1) + ': expected "fibre percent"'); return; }
+          var name = m[1].trim(), pct = Number(m[2]);
+          if (!name) { errs.push('Line ' + (i + 1) + ': missing fibre name'); return; }
+          if (!isFinite(pct) || pct < 0 || pct > 100) { errs.push('Line ' + (i + 1) + ': percent out of range (0–100)'); return; }
+          blend.push([name, pct]);
+        });
+        return { blend: blend, errors: errs };
+      }
+      function buildFabricFromForm() {
+        var errors = [];
+        var primary = ($('fabric-primary').value || '').trim();
+        if (!primary) errors.push({ field: 'primary', message: 'The fabric name is required.' });
+        var stretchRaw = $('fabric-stretch').value;
+        if (stretchRaw === '') errors.push({ field: 'stretchPct', message: 'Pick a stretch value.' });
+        var stretchPct = stretchRaw === '' ? NaN : Number(stretchRaw);
+        if (stretchRaw !== '' && (!isFinite(stretchPct) || stretchPct < 0 || stretchPct > 100)) errors.push({ field: 'stretchPct', message: 'Stretch must be 0–100 %.' });
+        var drapeRaw = ($('fabric-drape').value || '').trim().replace(',', '.');
+        var drape = drapeRaw === '' ? NaN : Number(drapeRaw);
+        if (drapeRaw === '') errors.push({ field: 'drape', message: 'Drape is required.' });
+        else if (!isFinite(drape) || drape < 0 || drape > 1) errors.push({ field: 'drape', message: 'Drape must be 0 (stiff) to 1 (fluid).' });
+        var fabric = { primary: primary || '' };
+        if (isFinite(stretchPct)) fabric.stretchPct = stretchPct;
+        if (isFinite(drape)) fabric.drape = drape;
+        var weightRaw = ($('fabric-weight').value || '').trim().replace(',', '.');
+        if (weightRaw !== '') { var w = Number(weightRaw); if (!isFinite(w) || w <= 0 || w > 2000) errors.push({ field: 'weightGsm', message: 'Weight must be 0–2000 g/m².' }); else fabric.weightGsm = w; }
+        var opRaw = ($('fabric-opacity').value || '').trim().replace(',', '.');
+        if (opRaw !== '') { var o = Number(opRaw); if (!isFinite(o) || o < 0 || o > 1) errors.push({ field: 'opacity', message: 'Opacity must be 0–1.' }); else fabric.opacity = o; }
+        var shRaw = ($('fabric-sheen').value || '').trim().replace(',', '.');
+        if (shRaw !== '') { var s = Number(shRaw); if (!isFinite(s) || s < 0 || s > 1) errors.push({ field: 'sheen', message: 'Sheen must be 0–1.' }); else fabric.sheen = s; }
+        var parsed = parseBlend($('fabric-blend').value);
+        if (parsed && parsed.errors.length) parsed.errors.forEach(function (m) { errors.push({ field: 'blend', message: m }); });
+        if (parsed && parsed.blend && parsed.blend.length) fabric.blend = parsed.blend;
+        return { fabric: fabric, errors: errors };
+      }
+      function renderFabricPreview() {
+        var out = buildFabricFromForm();
+        var pre = $('fabric-preview'); if (!pre) return;
+        pre.textContent = out.errors.length ? ('// ' + out.errors.map(function (e) { return e.field + ': ' + e.message; }).join('; ') + '\n' + JSON.stringify(out.fabric, null, 2)) : JSON.stringify(out.fabric, null, 2);
+        var box = $('fabric-issues'); if (!box) return;
+        box.textContent = '';
+        out.errors.forEach(function (e) { box.appendChild(el('p', { class: 'note note-warning', style: 'margin:0 0 4px', text: e.field + ': ' + e.message })); });
+      }
+      function setFabricForm(fabric) {
+        $('fabric-primary').value = fabric ? fabric.primary || '' : '';
+        $('fabric-stretch').value = fabric && fabric.stretchPct != null ? String(fabric.stretchPct) : '';
+        $('fabric-drape').value = fabric && fabric.drape != null ? String(fabric.drape) : '';
+        $('fabric-weight').value = fabric && fabric.weightGsm != null ? String(fabric.weightGsm) : '';
+        $('fabric-opacity').value = fabric && fabric.opacity != null ? String(fabric.opacity) : '';
+        $('fabric-sheen').value = fabric && fabric.sheen != null ? String(fabric.sheen) : '';
+        $('fabric-blend').value = fabric && fabric.blend && fabric.blend.length ? fabric.blend.map(function (b) { return b[0] + ' ' + b[1]; }).join('\n') : '';
+        renderFabricLibrary();
+        renderFabricPreview();
+      }
+      async function loadFabric(id) {
+        fabricState.id = id; fabricState.loaded = null;
+        if (!fabricState.wired) {
+          fabricState.wired = true;
+          ['fabric-primary', 'fabric-stretch', 'fabric-drape', 'fabric-weight', 'fabric-opacity', 'fabric-sheen', 'fabric-blend', 'fabric-library'].forEach(function (fid) {
+            var node = $(fid); if (node) node.addEventListener('input', function () {
+              if (fid === 'fabric-library') {
+                var name = $('fabric-library').value; if (!name) return;
+                var entry = fabricLibrary().find(function (e) { return e.name === name; });
+                if (entry) setFabricForm(entry.fabric);
+                return;
+              }
+              renderFabricPreview();
+            });
+          });
+          $('fabric-form').addEventListener('submit', async function (ev) {
+            ev.preventDefault(); if (!current) return;
+            var save = $('fabric-save'); save.disabled = true; text('fabric-status', 'Saving…');
+            var out = buildFabricFromForm();
+            if (out.errors.length) { text('fabric-status', ''); save.disabled = false; return; }
+            try {
+              var r = await api('PUT', '/shopify/products/' + encodeURIComponent(current.id) + '/fabric', { fabric: out.fabric });
+              text('fabric-status', 'Your fabric is on the product.');
+              fabricState.loaded = r.fabric;
+              // The products-table sync runs in the background; nudge the checklist to refresh after a beat.
+              setTimeout(function () { if (current && current.id === id) { api('GET', '/shopify/products/' + encodeURIComponent(id) + '/checklist').then(function (c) {
+                var list = $('product-checklist'); if (!list) return; list.textContent = '';
+                c.items.forEach(function (it) {
+                  list.appendChild(el('li', null, [
+                    el('span', { class: 'check' + (it.done ? ' done' : ''), 'aria-hidden': 'true', text: it.done ? '✓' : '' }),
+                    el('div', null, [el('b', { text: it.label }), it.required && !it.done ? el('span', { class: 'pill', text: ' required' }) : '', el('span', { class: 'sr', text: it.done ? ' (done)' : ' (to do)' }), el('div', { class: 'subdued', text: it.hint })]),
+                    el('span')
+                  ]));
+                });
+              }).catch(function () {}); } }, 800);
+            } catch (err) { text('fabric-status', friendly(err)); }
+            save.disabled = false;
+          });
+          $('fabric-save-lib').addEventListener('click', function () {
+            var out = buildFabricFromForm();
+            if (out.errors.length) { note('fabric-issues', 'warning', out.errors.map(function (e) { return e.field + ': ' + e.message; })); return; }
+            var name = window.prompt('Name this fabric in the shop\'s library:', out.fabric.primary);
+            if (!name) return;
+            var lib = fabricLibrary().filter(function (e) { return e.name !== name; });
+            lib.push({ name: name, fabric: out.fabric });
+            saveFabricLibrary(lib);
+            renderFabricLibrary();
+            $('fabric-library').value = name;
+            text('fabric-status', 'Saved to the library as "' + name + '".');
+          });
+        }
+        setFabricForm(null);
+        text('fabric-status', '');
+        try {
+          var r = await api('GET', '/shopify/products/' + encodeURIComponent(id) + '/fabric');
+          fabricState.loaded = r.fabric;
+          setFabricForm(r.fabric);
+        } catch (err) { note('fabric-issues', 'warning', ['Could not read the fabric: ' + friendly(err)]); }
+      }
+
       async function loadTape(id) {
         tape.id = id; tape.seq++; clearTimeout(tape.timer);
         $('tape-panel').classList.remove('hidden'); $('tape-issues').textContent = ''; text('tape-status', '');
@@ -1264,7 +1534,7 @@
           showTapeIssues(r);
           text('tape-status', r.written.length ? TT.text.saved : (r.measured.length ? TT.text.saved : TT.text.nothingToSave));
           renderTapeRows();
-          setTimeout(function () { loadProducts().catch(function () {}); loadOnboarding().catch(function () {}); }, 2500);
+          setTimeout(refreshSoon, 2500);
         } catch (err) {
           text('tape-status', '');
           showTapeIssues({ errors: (err.details && err.details.errors) || [{ message: err.message }], warnings: (err.details && err.details.warnings) || [] });

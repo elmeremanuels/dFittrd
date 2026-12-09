@@ -17,7 +17,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { SdkSessionRequestSchema, SdkSessionResponseSchema, SdkShopStatusQuerySchema, SdkShopStatusResponseSchema } from '@curtain/schema';
 import type { Db } from '../db/client.js';
-import { products, trySessions } from '../db/schema.js';
+import { products, shops, trySessions } from '../db/schema.js';
 import { randomAlnum } from '../lib/crypto.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { MediaCache, PROXY_IMAGE_TYPES, sniffImageType, type CachedMedia } from '../lib/mediaProxy.js';
@@ -27,6 +27,9 @@ import { originOf } from '../services/embed.js';
 import { findProduct } from '../services/products.js';
 import { shopperReadiness, surfaceOfSession } from '../services/readiness.js';
 import { findShopById, findShopByPrefix, isPaused, type ShopRow } from '../services/shops.js';
+
+/** At most one `shops.button_seen_at` write an hour per shop. */
+const BUTTON_SEEN_THROTTLE_MS = 3_600_000;
 
 export const MediaProxyQuerySchema = z.object({
   shop: z.uuid(),
@@ -98,6 +101,12 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const shop = await findShopByPrefix(db, req.query.shop);
       if (!shop || shop.uninstalledAt) throw notFound('shop');
+      // A live product page asked: the button is really on the storefront (setup step "Turn the button on").
+      // Not from a theme editor preview (an unsaved block), and at most one write an hour.
+      const t = now();
+      if (req.query.preview !== '1' && (!shop.buttonSeenAt || t.getTime() - shop.buttonSeenAt.getTime() > BUTTON_SEEN_THROTTLE_MS)) {
+        await db.update(shops).set({ buttonSeenAt: t }).where(eq(shops.id, shop.id)).catch((err: unknown) => app.log.warn({ err }, 'could not record button seen'));
+      }
       // Short, so the button is back within a minute of the plan becoming active again.
       reply.header('cache-control', 'public, max-age=60');
       return { paused: isPaused(shop) };

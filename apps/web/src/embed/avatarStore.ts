@@ -1,0 +1,110 @@
+/**
+ * Where "See it on me" keeps the shopper's avatar and the pictures of garments on it (D42, D31.7): on this device only,
+ * per shop. With "Remember me" on in this browser's storage of the embed (partitioned per shop site by the browser);
+ * with it off in this page's memory, gone when the tab closes. Never sent anywhere.
+ *
+ * Also the count of pictures shown in this visit (D32 point 3: 20 per session; our retries do not count).
+ */
+import { AVATAR_PICTURES_PER_SESSION } from '@curtain/schema';
+import type { Avatar } from '@curtain/avatar';
+
+const KEY = (shopId: string) => `curtain.avatar.v1.${shopId}`;
+const WEAR = (shopId: string) => `curtain.avatarwear.v1.${shopId}`;
+const SHOWN = (shopId: string) => `curtain.avatarshown.v1.${shopId}`;
+/** Garment pictures kept per shop: the newest first, so the storage stays small (a picture is ~150 kB). */
+const KEEP_WEAR = 8;
+
+const memory = new Map<string, string>();
+let shownInMemory = new Map<string, number>();
+
+function read(key: string, persist: boolean): string | null {
+  if (memory.has(key)) return memory.get(key)!;
+  if (!persist) return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string | null, persist: boolean): void {
+  if (value === null) memory.delete(key);
+  else memory.set(key, value);
+  try {
+    if (value === null || !persist) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* full or private mode: kept in memory for this visit */
+  }
+}
+
+export function loadAvatar(shopId: string, persist: boolean): Avatar | null {
+  try {
+    const v = read(KEY(shopId), persist);
+    return v ? (JSON.parse(v) as Avatar) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAvatar(shopId: string, avatar: Avatar, persist: boolean): void {
+  write(KEY(shopId), JSON.stringify(avatar), persist);
+  // A new avatar: the pictures of the old one go.
+  write(WEAR(shopId), null, persist);
+}
+
+type WearList = Array<{ key: string; image: string }>;
+
+export function loadWear(shopId: string, avatarId: string, productId: string, persist: boolean): string | null {
+  try {
+    const list = JSON.parse(read(WEAR(shopId), persist) ?? '[]') as WearList;
+    return list.find((w) => w.key === `${avatarId}:${productId}`)?.image ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveWear(shopId: string, avatarId: string, productId: string, image: string, persist: boolean): void {
+  let list: WearList = [];
+  try {
+    list = JSON.parse(read(WEAR(shopId), persist) ?? '[]') as WearList;
+  } catch {
+    list = [];
+  }
+  const key = `${avatarId}:${productId}`;
+  list = [{ key, image }, ...list.filter((w) => w.key !== key)].slice(0, KEEP_WEAR);
+  write(WEAR(shopId), JSON.stringify(list), persist);
+}
+
+/** "Delete my avatar": the avatar and every picture of it, from memory and storage. */
+export function forgetAvatar(shopId: string): void {
+  write(KEY(shopId), null, false);
+  write(WEAR(shopId), null, false);
+}
+
+/** Pictures still to be shown in this visit. */
+export function picturesLeft(shopId: string): number {
+  let n = shownInMemory.get(shopId) ?? 0;
+  try {
+    n = Math.max(n, Number(sessionStorage.getItem(SHOWN(shopId)) ?? 0));
+  } catch {
+    /* no session storage: memory only */
+  }
+  return Math.max(0, AVATAR_PICTURES_PER_SESSION - n);
+}
+
+export function notePictureShown(shopId: string): void {
+  const n = AVATAR_PICTURES_PER_SESSION - picturesLeft(shopId) + 1;
+  shownInMemory.set(shopId, n);
+  try {
+    sessionStorage.setItem(SHOWN(shopId), String(n));
+  } catch {
+    /* memory only */
+  }
+}
+
+/** Tests only. */
+export function resetAvatarStoreForTests(): void {
+  memory.clear();
+  shownInMemory = new Map();
+}

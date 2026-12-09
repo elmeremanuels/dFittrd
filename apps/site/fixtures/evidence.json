@@ -1,0 +1,107 @@
+{
+  "market": {
+    "named": {
+      "nl": "Verzonnen cijfers van {them}, een aanbieder die niet bestaat.",
+      "en": "Made-up figures from {them}, a provider that does not exist."
+    },
+    "figures": [
+      {
+        "value": {
+          "nl": "tot 12%",
+          "en": "up to 12%"
+        },
+        "label": {
+          "nl": "Verzonnen cijfer om de tegel te testen",
+          "en": "Made-up figure to test the tile"
+        },
+        "source": {
+          "label": "Example Sizing Co, figures",
+          "url": "https://example.com/figures"
+        }
+      },
+      {
+        "value": {
+          "nl": "3,21%",
+          "en": "3.21%"
+        },
+        "label": {
+          "nl": "Tweede verzonnen cijfer",
+          "en": "Second made-up figure"
+        },
+        "source": {
+          "label": "Example Sizing Co, a case",
+          "url": "https://example.com/case"
+        }
+      }
+    ]
+  },
+  "comparison": {
+    "them": "Example Sizing Co",
+    "lead": {
+      "nl": "Verzonnen vergelijking met {them}.",
+      "en": "Made-up comparison with {them}."
+    },
+    "rows": [
+      {
+        "label": {
+          "nl": "Prijs",
+          "en": "Price"
+        },
+        "them": {
+          "nl": "USD 99 per maand (verzonnen)",
+          "en": "USD 99 a month (made up)"
+        },
+        "us": {
+          "nl": "{prices} per maand",
+          "en": "{prices} a month"
+        },
+        "sources": [
+          {
+            "label": "Example Sizing Co, prices",
+            "url": "https://example.com/prices"
+          }
+        ]
+      },
+      {
+        "label": {
+          "nl": "Data",
+          "en": "Data"
+        },
+        "them": {
+          "nl": "Verzonnen: leest orders",
+          "en": "Made up: reads orders"
+        },
+        "us": {
+          "nl": "Vraagt geen klant- of orderdata",
+          "en": "Asks for no customer or order data"
+        },
+        "sources": [
+          {
+            "label": "Example Sizing Co, privacy",
+            "url": "https://example.com/privacy"
+          },
+          {
+            "label": "Example Sizing Co, listing",
+            "url": "https://example.com/listing"
+          }
+        ]
+      }
+    ],
+    "stronger": {
+      "nl": "Verzonnen: {them} heeft bewezen cases.",
+      "en": "Made up: {them} has proven cases."
+    },
+    "cost": {
+      "nl": "Verzonnen: zonder orderdata is een daling alleen met een meting aan te tonen.",
+      "en": "Made up: without order data a fall can only be shown with a measurement."
+    }
+  },
+  "calculator": {
+    "returnReduction": 0.3,
+    "salesLift": 0.1,
+    "note": {
+      "nl": "Verzonnen beginwaarden om de rekenhulp te testen. Bron: [Example Sizing Co](https://example.com/figures).",
+      "en": "Made-up starting values to test the calculator. Source: [Example Sizing Co](https://example.com/figures)."
+    }
+  }
+}

@@ -65,6 +65,14 @@ describe('a paused shop shows no button', () => {
     expect(req.body).toBeUndefined();
   });
 
+  it('a theme editor preview says so (preview=1), so an unsaved block never counts as live', async () => {
+    const fetch = status(() => json({ paused: false }));
+    button('a');
+    init({ shop: SHOP, api: API, preview: true });
+    await settle();
+    expect(String(fetch.mock.calls[0]![0])).toBe(`${API}/v1/sdk/shop?shop=${SHOP}&preview=1`);
+  });
+
   it('paused: the button, its wrapper, hint and every later button stay hidden', async () => {
     status(() => json({ paused: true }));
     const { wrap, b, hint } = pluginButton();

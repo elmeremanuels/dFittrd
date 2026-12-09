@@ -218,7 +218,7 @@ export const SHARED_EN: SharedStrings = {
     about: (text) => `about ${text}`,
     you: (length) => `you ${length}`,
     youEstimated: (length) => `you about ${length} (estimated from your height and weight)`,
-    labels: { bust: 'Bust', chest: 'Chest', waist: 'Waist', hip: 'Hips', hem: 'Hem' },
+    labels: { bust: 'Chest', chest: 'Chest', waist: 'Waist', hip: 'Hips', hem: 'Hem' },
     labelled: (label, rest) => `${label}: ${rest}`,
     scored: (band, room, girth, you) => `${lower(band)}, ${room} (${girth}, ${you})`,
     girthBodyChart: (length) => `size chart body girth plus designed ease: ${length}`,

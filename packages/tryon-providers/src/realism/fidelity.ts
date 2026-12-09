@@ -10,7 +10,10 @@
  *    the safe direction);
  *  - garment = figure pixels within `garmentKeyDeltaE` of the AI image's own median garment colour,
  *    taken inside the 3D garment mask shrunk by `erodePx` (so a recoloured garment is still found and
- *    then fails on colour, not on outline).
+ *    then fails on colour, not on outline), minus pixels that are closer to the AI image's own body
+ *    colour (taken where the 3D view shows body, not garment) than to the garment colour: warm skin
+ *    falls inside the hue window of a warm garment (a terracotta dress on warm-brown legs measured the
+ *    hem 27 cm too low on a real fal run, 2 Dec 2026).
  * This works for plain-colour garments (the drape bake is drawn in one plain colour). A garment that
  * is too close to the skin or the backdrop cannot be verified this way and is refused as
  * `unverifiable`, never passed unchecked.
@@ -33,8 +36,18 @@ export const FIDELITY_THRESHOLDS = {
   widthDeltaCm: 1.5,
   /** Size-to-size: the AI value must stay within this share of the gap between shown and neighbour size. */
   sizeSeparationShare: 0.5,
-  /** A size difference smaller than this (cm) is not visible in 3D either and is not checked. */
+  /** A size difference smaller than this (cm) is not visible in 3D either and is not reported as a difference. */
   minVisibleGapCm: 0.5,
+  /**
+   * The smallest shown→neighbour grade (cm) at which size separation is ENFORCED. Below it a realism
+   * render cannot be trusted to reproduce the difference, and the check cannot verify it, so a faithful
+   * render is accepted as garment-correct but not size-distinct (D36). Grounded in the first live run
+   * (7 Dec 2026, docs/reports/claude/photo-real-finish-test.md): the model held widths to ~0.75 cm of the
+   * shown size, and the share is 0.5, so a faithful render can only satisfy the check once the grade is
+   * ≈ 0.75 / 0.5 = 1.5 cm. Typical adjacent-size grades (~2.5 cm at the waist) stay enforced; unusually
+   * fine grades do not falsely refuse.
+   */
+  minSeparableGapCm: 1.5,
   /** Segmentation keys: backdrop CIE76, garment `keyDistance`. */
   backdropKeyDeltaE: 8,
   garmentKeyDeltaE: 14,
@@ -70,7 +83,11 @@ export interface SizeSeparation {
   neighbour: string;
   /** Per feature: the 3D gap shown→neighbour and how far the AI is from the shown size, cm. */
   features: Array<{ feature: keyof FeatureSet; gapCm: number; offCm: number; ok: boolean }>;
+  /** Some feature's grade is visible in 3D at all (≥ minVisibleGapCm). */
   visible: boolean;
+  /** Some feature's grade is large enough to enforce and to show in a render (≥ minSeparableGapCm). */
+  separable: boolean;
+  /** No enforced feature drifted beyond its share of the grade. True (vacuously) when nothing is separable. */
   ok: boolean;
 }
 
@@ -243,12 +260,16 @@ export function isGarmentColour(px: Lab, ref: Lab, keyDeltaE: number): boolean {
   return keyDistance(px, ref) <= keyDeltaE;
 }
 
-/** AI garment: figure pixels of the garment's colour (`isGarmentColour`). */
-export function garmentOf(img: RgbaImage, figure: MaskImage, ref: Lab, keyDeltaE: number): MaskImage {
+/**
+ * AI garment: figure pixels of the garment's colour (`isGarmentColour`). With `body` (the AI image's own body
+ * colour), a pixel closer to the body than to the garment (`keyDistance`) is body, even inside the hue window.
+ */
+export function garmentOf(img: RgbaImage, figure: MaskImage, ref: Lab, keyDeltaE: number, body: Lab | null = null): MaskImage {
   const out = new Uint8Array(img.width * img.height);
   for (let i = 0; i < out.length; i++) {
     if (!on(figure, i)) continue;
-    out[i] = isGarmentColour(srgbToLab(img.data[4 * i]!, img.data[4 * i + 1]!, img.data[4 * i + 2]!), ref, keyDeltaE) ? 255 : 0;
+    const px = srgbToLab(img.data[4 * i]!, img.data[4 * i + 1]!, img.data[4 * i + 2]!);
+    out[i] = isGarmentColour(px, ref, keyDeltaE) && !(body && keyDistance(px, body) < keyDistance(px, ref)) ? 255 : 0;
   }
   return { width: img.width, height: img.height, data: out };
 }
@@ -279,7 +300,13 @@ export function checkFidelity(passes: RenderPasses, ai: RgbaImage, overrides: Pa
   const figureAi = figureOf(ai, passes.meta.backdropHex, t.backdropKeyDeltaE);
   const garmentLabAi = medianLab(ai, core);
   if (!garmentLabAi) return refuse('unverifiable');
-  const garmentAi = garmentOf(ai, figureAi, garmentLabAi, t.garmentKeyDeltaE);
+  // The AI image's own body colour, where the 3D view shows body and not garment. Used only when that body is
+  // chromatic (skin, not the grey mannequin): then a pixel nearer the skin than the garment is skin, even inside the
+  // garment's hue window. On the grey mannequin the key stays as it was, so a garment's shaded, low-chroma edges are
+  // not handed to the body.
+  const bodyLabAi = medianLab(ai, erode(minus(figure3d, garment3d), t.erodePx));
+  const confusable = bodyLabAi && chroma(bodyLabAi) >= CHROMATIC_REF_C ? bodyLabAi : null;
+  const garmentAi = garmentOf(ai, figureAi, garmentLabAi, t.garmentKeyDeltaE, confusable);
 
   const silhouetteIoU = iou(figureAi, figure3d);
   const garmentIoU = iou(garmentAi, garment3d);
@@ -310,10 +337,14 @@ export function checkFidelity(passes: RenderPasses, ai: RgbaImage, overrides: Pa
       const features = keys.map((k) => {
         const gapCm = cm(Math.abs(fN[k] - f3d[k]));
         const offCm = cm(Math.abs(fAi[k] - f3d[k]));
-        return { feature: k, gapCm: round(gapCm, 2), offCm: round(offCm, 2), ok: gapCm < t.minVisibleGapCm || offCm < t.sizeSeparationShare * gapCm };
+        // Enforce only where the grade is large enough to render and verify; below that a faithful
+        // render cannot be pinned to the shown size (D36), so the feature passes without a claim.
+        const ok = gapCm < t.minSeparableGapCm || offCm < t.sizeSeparationShare * gapCm;
+        return { feature: k, gapCm: round(gapCm, 2), offCm: round(offCm, 2), ok };
       });
       const visible = features.some((x) => x.gapCm >= t.minVisibleGapCm);
-      sizeSeparation = { neighbour: passes.neighbour.size, features, visible, ok: features.every((x) => x.ok) };
+      const separable = features.some((x) => x.gapCm >= t.minSeparableGapCm);
+      sizeSeparation = { neighbour: passes.neighbour.size, features, visible, separable, ok: features.every((x) => x.ok) };
       if (!sizeSeparation.ok) reasons.push('size_difference');
     }
   }

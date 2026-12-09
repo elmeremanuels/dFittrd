@@ -188,7 +188,7 @@ describe('male 2D figure in AvatarView', () => {
     expect(chest.text).toMatch(/^Chest: /);
     expect(rings.selected.rings.find((r) => r.key === 'waist')!.y).toBeCloseTo(figureY(g, 'waist'), 6);
     const female = ringOverlayFor({ garment: tee, fit, size, measurements: m, heightCm: h })!;
-    expect(female.selected.rings.find((r) => r.key === 'bust')!.text).toMatch(/^Bust: /);
+    expect(female.selected.rings.find((r) => r.key === 'bust')!.text).toMatch(/^Chest: /);
   });
 
   it('a tighter size draws a narrower tee on the same man (S / M / L read differently)', () => {

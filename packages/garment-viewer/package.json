@@ -8,6 +8,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./figureView": "./src/figureView.ts",
+    "./hairOptions": "./src/hairOptions.ts",
     "./bakeGate": {
       "types": "./dist/bakeGate.d.ts",
       "import": "./dist/bakeGate.js"

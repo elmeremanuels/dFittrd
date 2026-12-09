@@ -1,0 +1,24 @@
+{
+  "plan": "large",
+  "termMonths": 18,
+  "discount": 0.2,
+  "perks": [
+    {
+      "title": { "nl": "Verzonnen voordeel een", "en": "Made-up perk one" },
+      "body": { "nl": "Verzonnen tekst: het {offerPlan}-plan voor {offerMonthly} per maand, {offerTerm} maanden vast.", "en": "Made-up text: the {offerPlan} plan for {offerMonthly} a month, {offerTerm} months committed." }
+    },
+    {
+      "title": { "nl": "Verzonnen voordeel twee", "en": "Made-up perk two" },
+      "body": { "nl": "Alle bedragen op deze pagina zijn bedacht om de opmaak te testen.", "en": "Every amount on this page is invented to test the layout." }
+    }
+  ],
+  "packs": [
+    { "images": 100, "price": 30 },
+    { "images": 400, "price": 100 },
+    { "images": 900, "price": 180 }
+  ],
+  "packRules": [
+    { "nl": "Verzonnen regel: een pakket verloopt nooit.", "en": "Made-up rule: a pack never expires." },
+    { "nl": "Verzonnen regel twee.", "en": "Made-up rule two." }
+  ]
+}

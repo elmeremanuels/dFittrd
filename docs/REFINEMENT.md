@@ -54,7 +54,7 @@ All of R1–R8 can run in parallel: about **10–16 h** wall-clock and **$10–1
 | # | Point | Status |
 |---|---|---|
 | B1 | Bohohippychic permission for its name, logo, product photos and the 3D bundles derived from them (D13) | **Granted.** The founder holds the permission (stated 8 Nov 2026). Keep the written confirmation on file outside the repo. The website and demos may use these assets |
-| B2 | Founder review of the azure and skirt bundles | Open (renders sent 8 Nov 2026). Also a site launch gate: `partner.estimatesReviewed` in `apps/site/src/data/site.ts`, because the estimates are shown next to Bohohippychic's photos on `/`, `/3d/` and `/pilot/` (docs/SITE.md) |
+| B2 | Founder review of the azure and skirt bundles | Done 2 Dec 2026: the founder approved both estimates, known gaps included (renders sent 8 Nov 2026). Also a site launch gate: `partner.estimatesReviewed` in `apps/site/src/data/site.ts`, because the estimates are shown next to Bohohippychic's photos on `/`, `/3d/` and `/pilot/` (docs/SITE.md) |
 | B3 | Trial length, what happens after the trial, app name and trademark (checklist E1), legal review | Open, founder |
 
 ## Launch path (now)

@@ -1,0 +1,17 @@
+# Curtain on a VPS shared with other sites (D40, docs/DEPLOY.md "A server shared with other sites").
+# infra/shared-edge/install.sh copies this file to /opt/curtain/infra/docker-compose.override.yml, where
+# `docker compose -p curtain` (infra/scripts/deploy.sh) merges it into infra/docker-compose.yml by itself.
+# The deploy syncs only the base files, so this override stays on the server across deploys.
+#
+# nginx owns the public ports 80 and 443. Caddy listens on loopback only:
+#   127.0.0.1:9080 → caddy :80   (nginx proxies http://api|app.<domain> here: ACME http-01 and the https redirect)
+#   127.0.0.1:9443 → caddy :443  (nginx's stream router passes TLS for api|app.<domain> through, with the PROXY
+#                                 protocol so the api still sees the shopper's address for its rate limits)
+# HTTP/3 (443/udp) is not offered on a shared server: nginx cannot route QUIC by name; browsers use HTTP/2.
+services:
+  caddy:
+    ports: !override
+      - '127.0.0.1:9080:80'
+      - '127.0.0.1:9443:443'
+    volumes:
+      - ./edge.d:/etc/caddy/edge.d:ro

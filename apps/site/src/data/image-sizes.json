@@ -1,259 +1,215 @@
 {
- "photos/minimal-rail": {
-  "w": 1365,
-  "h": 2048,
-  "widths": [
-   800,
-   1200
-  ]
- },
- "photos/knits-pampas-rail": {
-  "w": 2048,
-  "h": 1536,
-  "widths": [
-   800,
-   1600
-  ]
- },
- "photos/pattern-scissors": {
-  "w": 2048,
-  "h": 1365,
-  "widths": [
-   800,
-   1600
-  ]
- },
- "photos/fabric-rolls": {
-  "w": 2048,
-  "h": 1407,
-  "widths": [
-   800,
-   1600
-  ]
- },
- "photos/draped-fabric": {
-  "w": 1536,
-  "h": 2048,
-  "widths": [
-   800,
-   1200
-  ]
- },
- "renders/engine-dress-S-col": {
-  "w": 660,
-  "h": 1430,
-  "widths": [
-   660
-  ]
- },
- "renders/engine-dress-M-col": {
-  "w": 660,
-  "h": 1430,
-  "widths": [
-   660
-  ]
- },
- "renders/engine-dress-L-col": {
-  "w": 660,
-  "h": 1430,
-  "widths": [
-   660
-  ]
- },
- "product/desktop-05-size-result-dialog": {
-  "w": 2080,
-  "h": 1736,
-  "widths": [
-   900,
-   1800
-  ]
- },
- "product/desktop-09-3d-estimate-dialog": {
-  "w": 2080,
-  "h": 1736,
-  "widths": [
-   900,
-   1800
-  ]
- },
- "product/desktop-09-3d-estimate-viewer": {
-  "w": 1056,
-  "h": 1618,
-  "widths": [
-   900,
-   1056
-  ]
- },
- "product/mobile-02-product-page": {
-  "w": 780,
-  "h": 1688,
-  "widths": [
-   780
-  ]
- },
- "product/mobile-04-about-you-filled": {
-  "w": 780,
-  "h": 1688,
-  "widths": [
-   780
-  ]
- },
- "product/mobile-05-size-result": {
-  "w": 780,
-  "h": 1688,
-  "widths": [
-   780
-  ]
- },
- "product/mobile-06-size-selected": {
-  "w": 780,
-  "h": 1688,
-  "widths": [
-   780
-  ]
- },
- "product/desktop-02-product-form": {
-  "w": 1160,
-  "h": 840,
-  "widths": [
-   900,
-   1160
-  ]
- },
- "product/desktop-07-size-peek-crop": {
-  "w": 1322,
-  "h": 554,
-  "widths": [
-   900,
-   1322
-  ]
- },
- "partner/azure-front": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/azure-arms": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/azure-back": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/skirt-side": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/skirt-front": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/blouse-front": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/blouse-back": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/palazzo-knit": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/palazzo-wide": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/cardi-front": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "partner/cardi-back": {
-  "w": 800,
-  "h": 1200,
-  "widths": [
-   600,
-   800
-  ]
- },
- "renders/azure-estimate": {
-  "w": 1800,
-  "h": 2700,
-  "widths": [
-   600,
-   1000
-  ]
- },
- "renders/azure-estimate-3q": {
-  "w": 1800,
-  "h": 2700,
-  "widths": [
-   600,
-   1000
-  ]
- },
- "renders/skirt-estimate": {
-  "w": 1800,
-  "h": 2700,
-  "widths": [
-   600,
-   1000
-  ]
- },
- "renders/skirt-estimate-3q": {
-  "w": 1800,
-  "h": 2700,
-  "widths": [
-   600,
-   1000
-  ]
- },
- "partner/logo": {
-  "w": 905,
-  "h": 926,
-  "widths": [
-   240,
-   480
-  ]
- }
+  "renders/engine-dress-S-col": {
+    "w": 660,
+    "h": 1430,
+    "widths": [
+      660
+    ]
+  },
+  "renders/engine-dress-M-col": {
+    "w": 660,
+    "h": 1430,
+    "widths": [
+      660
+    ]
+  },
+  "renders/engine-dress-L-col": {
+    "w": 660,
+    "h": 1430,
+    "widths": [
+      660
+    ]
+  },
+  "renders/finish-m-3d": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "renders/finish-m-ai": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "renders/finish-l-3d": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "renders/finish-l-ai": {
+    "w": 512,
+    "h": 768,
+    "widths": [
+      512
+    ]
+  },
+  "photos/street-cream-coat": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/green-jacket": {
+    "w": 2400,
+    "h": 3000,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/rust-knit": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/floral-dress": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/showroom-rail": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/rail-coats": {
+    "w": 1872,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/knit-hanger": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/wool-folds": {
+    "w": 2400,
+    "h": 1600,
+    "widths": [
+      800,
+      1600
+    ]
+  },
+  "photos/white-curtain": {
+    "w": 2400,
+    "h": 2590,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/orange-curtain": {
+    "w": 2400,
+    "h": 2400,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "photos/camel-coat-door": {
+    "w": 2400,
+    "h": 3600,
+    "widths": [
+      800,
+      1200
+    ]
+  },
+  "product/mobile-10-product-page": {
+    "w": 780,
+    "h": 1688,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-11-about-you-filled": {
+    "w": 780,
+    "h": 1586,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-12-size-result": {
+    "w": 780,
+    "h": 1586,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-14-size-selected": {
+    "w": 780,
+    "h": 1688,
+    "widths": [
+      780
+    ]
+  },
+  "product/desktop-10-product-form": {
+    "w": 1322,
+    "h": 906,
+    "widths": [
+      900,
+      1322
+    ]
+  },
+  "product/desktop-11-size-result": {
+    "w": 1184,
+    "h": 1632,
+    "widths": [
+      900,
+      1184
+    ]
+  },
+  "product/desktop-12-size-peek": {
+    "w": 1322,
+    "h": 470,
+    "widths": [
+      900,
+      1322
+    ]
+  },
+  "product/desktop-13-3d-estimate": {
+    "w": 1088,
+    "h": 1508,
+    "widths": [
+      900,
+      1088
+    ]
+  },
+  "product/console-01-setup": {
+    "w": 2280,
+    "h": 1366,
+    "widths": [
+      900,
+      1800
+    ]
+  },
+  "product/console-02-approval": {
+    "w": 2280,
+    "h": 858,
+    "widths": [
+      900,
+      1800
+    ]
+  }
 }

@@ -18,6 +18,12 @@ export interface PlanSpec {
   name: Plan;
   /** Monthly fair-use reference for the daily cap (D7); not billed. */
   includedSessions: number;
+  /**
+   * AI images included per billing period (D34: the picture meter). Undefined until the founder decides
+   * the per-plan numbers (50/150/400); while undefined the picture cap falls back to the server default
+   * `AI_REALISM_MONTHLY_CAP_PER_SHOP` (see `imageCap`, services/usage.ts, D35). Not billed here.
+   */
+  includedImages?: number;
   /** Always 0 since D17: no per-session charge. Kept for the usage API's wire shape. */
   overageEurPerSession: number;
   /** List price in USD per month (0 for `free`). */

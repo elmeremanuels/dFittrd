@@ -7,6 +7,7 @@
 import { Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ESTIMATE_DISCLAIMER, type RealismRequest, type RealismResponse } from '@curtain/schema';
+import { ApiError } from '@/api/client';
 import { realismRequest, type ExportedPasses, type PngEncoder } from './realism';
 import { embedStrings } from './strings';
 
@@ -18,7 +19,7 @@ export function AiEstimateLabel({ className = '' }: { className?: string }): Rea
   );
 }
 
-type State = { s: 'idle' } | { s: 'working' } | { s: 'done'; res: Extract<RealismResponse, { status: 'ok' }> } | { s: 'refused'; reasons: string[] } | { s: 'failed' };
+type State = { s: 'idle' } | { s: 'working' } | { s: 'done'; res: Extract<RealismResponse, { status: 'ok' }> } | { s: 'refused'; reasons: string[] } | { s: 'capped' } | { s: 'failed' };
 
 export interface AiRealismProps {
   garmentName: string;
@@ -51,8 +52,12 @@ export function AiRealismPanel({ garmentName, size, ids, exportPasses, request, 
       const res = await request(realismRequest(passes, ids, encode));
       if (!alive.current) return;
       setState(res.status === 'ok' ? { s: 'done', res } : { s: 'refused', reasons: res.reasons });
-    } catch {
-      if (alive.current) setState({ s: 'failed' });
+    } catch (e) {
+      if (!alive.current) return;
+      // The shop reached its picture limit for the period: size advice is unaffected, only the
+      // picture is off, so this is its own calm message, not the generic failure.
+      if (e instanceof ApiError && e.code === 'monthly_image_cap') return setState({ s: 'capped' });
+      setState({ s: 'failed' });
     }
   };
 
@@ -69,6 +74,11 @@ export function AiRealismPanel({ garmentName, size, ids, exportPasses, request, 
           <AiEstimateLabel className="pointer-events-none absolute top-2 left-2 text-[10px]" />
           <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">
             {t.caption} {ESTIMATE_DISCLAIMER}
+            {state.res.metrics.sizeSeparation && state.res.metrics.sizeSeparation.separable === false ? (
+              <span className="mt-1 block" data-testid="ai-realism-not-size-specific">
+                {t.notSizeSpecific}
+              </span>
+            ) : null}
           </figcaption>
         </figure>
       ) : (
@@ -84,6 +94,11 @@ export function AiRealismPanel({ garmentName, size, ids, exportPasses, request, 
           {state.s === 'refused' ? (
             <p role="status" className="mt-1.5 text-xs text-coral-ink" data-testid="ai-realism-refused">
               {t.refused} {state.reasons.map((r) => t.reason(r)).join(' ')}
+            </p>
+          ) : null}
+          {state.s === 'capped' ? (
+            <p role="status" className="mt-1.5 text-xs text-ink-soft" data-testid="ai-realism-capped">
+              {t.capped}
             </p>
           ) : null}
           {state.s === 'failed' ? (

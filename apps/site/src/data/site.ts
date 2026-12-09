@@ -1,3 +1,5 @@
+import { L } from '../lib/i18n.ts';
+
 /**
  * Everything the founder still has to decide lives here. `null` means "not decided yet":
  * the pages then fall back to honest neutral copy and the build prints a reminder (see docs/SITE.md).
@@ -12,11 +14,8 @@ export const site = {
   privacyEmail: null as string | null,
   /** FOUNDER: e.g. "two working days". */
   responseTime: null as string | null,
-  /** FOUNDER: company legal name for the footer and imprint. */
-  legalName: null as string | null,
-  /** FOUNDER: trial length in days (code default 7, listing draft 14). */
-  trialDays: null as number | null,
-  price: { amount: '8.99', currency: 'USD', per: 'month, per shop' },
+  /** FOUNDER: company legal name for the footer and imprint. Curtain is run by the founder's sole proprietorship (eenmanszaak), confirmed 2 Dec 2026. */
+  legalName: 'Elmer Emanuels' as string | null,
   issue: 'Issue 01 — Autumn 2026',
   partner: {
     /** The founder calls Bohohippychic "our partner"; we describe them factually as the pilot shop. */
@@ -31,7 +30,7 @@ export const site = {
     permissionSource: 'founder statement 8 Nov 2026, written confirmation held by founder',
     /** Their logo, product photos and our 3D estimates of their garments may be shown (see permissionSource).
      * The build fails if any page shows a partner image while this is false. */
-    assetsApproved: true,
+    assetsApproved: false,
     /** LAUNCH GATE: Bohohippychic has agreed to be named as our pilot shop (see permissionSource). */
     nameApproved: true,
     /**
@@ -39,24 +38,28 @@ export const site = {
      * (renders/azure-estimate*, run 17b; renders/skirt-estimate*, run 17d) next to their photos and signed them off
      * for a public page that carries Bohohippychic's name. Set to true then, or take the estimates off the pages
      * (/, /3d/, /pilot/): the release build refuses while a page shows one and this is false.
+     * Cleared 2 Dec 2026: the founder approved both estimates, known gaps included, for the site and the status page.
      */
-    estimatesReviewed: false,
+    estimatesReviewed: true,
     /** FOUNDER: set to false to describe them neutrally ("an Australian boho label") instead of by name. */
-    showName: true,
+    showName: false,
   },
   /**
    * LAUNCH GATE: the identity behind the waitlist (GDPR Art. 13). The release build refuses while any is empty.
    * The waitlist notice on /legal/#waitlist and the imprint use these.
    */
   company: {
-    address: null as string | null,
-    registration: null as string | null,
-    vat: null as string | null,
+    address: 'Paxtonstraat 4, 8013 RP Zwolle, the Netherlands' as string | null,
+    registration: 'Dutch Chamber of Commerce (KvK) 84318392' as string | null,
+    vat: 'NL003951914B31' as string | null,
   },
-  /** LAUNCH GATE: true once hello@curtain.fit (or contactEmail) exists and receives mail. */
-  mailboxReady: false,
-  /** LAUNCH GATE: true once a lawyer has reviewed the waitlist notice on /legal/#waitlist. */
-  waitlistNoticeReviewed: false,
+  /** LAUNCH GATE: true once hello@curtain.fit (or contactEmail) exists and receives mail. Founder confirmed 2 Dec 2026. */
+  mailboxReady: true,
+  /**
+   * LAUNCH GATE: true once the waitlist notice on /legal/#waitlist is reviewed. Cleared 2 Dec 2026 by the founder's own
+   * approval, not by a lawyer: the founder accepted that risk. A legal review stays advisable (docs/SITE.md).
+   */
+  waitlistNoticeReviewed: true,
 } as const;
 
 /** How the pilot shop is named in running text. */
@@ -70,7 +73,6 @@ export function openDecisions(): string[] {
   if (!site.privacyEmail) open.push('privacyEmail (falls back to contactEmail)');
   if (!site.responseTime) open.push('responseTime');
   if (!site.legalName) open.push('legalName (footer, imprint)');
-  if (site.trialDays === null) open.push('trialDays (pricing, FAQ)');
   return open;
 }
 
@@ -92,24 +94,29 @@ export interface NavItem {
   num: string;
 }
 
-/** The contents index: header overlay, footer and sitemap use this order. */
-export const contents: NavItem[] = [
-  { href: '/how-it-works/', label: 'How it works', num: '01' },
-  { href: '/3d/', label: 'The 3D estimate', num: '02' },
-  { href: '/why/', label: 'Why we do this', num: '03' },
-  { href: '/pilot/', label: 'Our pilot partner', num: '04' },
-  { href: '/pricing/', label: 'Pricing', num: '05' },
-  { href: '/privacy-promise/', label: 'Privacy & trust', num: '06' },
-  { href: '/faq/', label: 'FAQ', num: '07' },
-  { href: '/about/', label: 'Who we are', num: '08' },
-  { href: '/journal/', label: 'Journal', num: '09' },
-  { href: '/waitlist/', label: 'Join the waitlist', num: '10' },
-];
+/** The contents index: header overlay, footer and sitemap use this order. Drawn per language (lib/i18n.ts). */
+export function contents(): NavItem[] {
+  return [
+    { href: '/how-it-works/', label: L('How it works', 'Hoe het werkt'), num: '01' },
+    { href: '/3d/', label: L('The 3D estimate', 'De 3D-inschatting'), num: '02' },
+    { href: '/why/', label: L('Why we do this', 'Waarom we dit doen'), num: '03' },
+    { href: '/privacy-promise/', label: L('Privacy & trust', 'Privacy & vertrouwen'), num: '04' },
+    { href: '/faq/', label: L('FAQ', 'Vragen'), num: '05' },
+    { href: '/about/', label: L('Who we are', 'Wie we zijn'), num: '06' },
+    { href: '/journal/', label: L('Journal', 'Journal'), num: '07' },
+    { href: '/waitlist/', label: L('Join the waitlist', 'Op de wachtlijst'), num: '08' },
+  ];
+}
 
-export const primaryNav: { href: string; label: string }[] = [
-  { href: '/how-it-works/', label: 'How it works' },
-  { href: '/3d/', label: '3D estimate' },
-  { href: '/pilot/', label: 'Pilot' },
-  { href: '/journal/', label: 'Journal' },
-  { href: '/about/', label: 'About' },
-];
+export function primaryNav(): { href: string; label: string }[] {
+  return [
+    { href: '/how-it-works/', label: L('How it works', 'Hoe het werkt') },
+    { href: '/3d/', label: L('3D estimate', '3D-inschatting') },
+    { href: '/why/', label: L('Why', 'Waarom') },
+    { href: '/journal/', label: L('Journal', 'Journal') },
+    { href: '/about/', label: L('About', 'Over ons') },
+  ];
+}
+
+/** The issue line of the masthead. */
+export const issue = (): string => L(site.issue, 'Nummer 01 — Herfst 2026');

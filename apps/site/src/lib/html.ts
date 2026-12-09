@@ -46,6 +46,18 @@ export function em(text: string): SafeHtml {
   return raw(escapeHtml(text).replace(/\*([^*]+)\*/g, '<em>$1</em>'));
 }
 
+/**
+ * Copy with links: `[label](https://…)` becomes a link out of the site, and `*word*` an accent. Everything else is
+ * escaped, and only https addresses are linked, so content from a file cannot bring markup or a script address in.
+ */
+export function linked(text: string): SafeHtml {
+  return raw(
+    escapeHtml(text)
+      .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>'),
+  );
+}
+
 export function attrs(map: Record<string, string | number | boolean | null | undefined>): SafeHtml {
   const parts: string[] = [];
   for (const [k, v] of Object.entries(map)) {

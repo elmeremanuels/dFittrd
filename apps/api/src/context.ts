@@ -1,6 +1,6 @@
 /** Everything a route or job needs, built once in app.ts. */
 import type { FastifyBaseLogger } from 'fastify';
-import type { RealismProvider, TryOnRouter } from '@curtain/tryon-providers';
+import type { AvatarProvider, RealismProvider, TryOnRouter } from '@curtain/tryon-providers';
 import type { TokenService } from './auth/tokens.js';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
@@ -21,6 +21,8 @@ export interface AppContext {
   tryon: () => TryOnRouter;
   /** The AI realism adapter (D22), built lazily from env; tests inject a FakeRealismProvider. */
   realism: () => RealismProvider;
+  /** The avatar's render service (D42), built lazily from env; tests inject a FakeAvatarProvider. */
+  avatar: () => AvatarProvider;
   shopify: ShopifyClient;
   stripe: StripeClient;
   /** Outbound HTTP (Shopify, Stripe, flat-lay fetch). Tests inject a stub. */

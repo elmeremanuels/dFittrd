@@ -238,6 +238,11 @@ export interface BodyOptions extends Partial<BodyMeasurements> {
   shoulderCm?: number;
   /** The same measurement as `bust`; wins over it when both are given. */
   chest?: number;
+  /** Thigh and calf girth, cm (a typed body only; absent: the family's table at this hip). */
+  thigh?: number;
+  calf?: number;
+  /** Upper-arm girth, relaxed, cm (a typed body only; absent: the family's table at this chest). */
+  upperArm?: number;
 }
 
 const positive = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined);
@@ -259,9 +264,9 @@ export function bundleFamilyOf(anchors: { mannequin?: { family?: unknown } } | n
   return anchors?.mannequin?.family === 'male' ? 'male' : 'female';
 }
 
-/** True when the body needs `buildBody` (a typed height or shoulder width); false keeps the morphed base mesh, as before. */
+/** True when the body needs `buildBody` (a typed height, shoulder width, thigh or calf); false keeps the morphed base mesh, as before. */
 export function isTypedBody(body: BodyOptions): boolean {
-  return positive(body.heightCm) !== undefined || positive(body.shoulderCm) !== undefined;
+  return positive(body.heightCm) !== undefined || positive(body.shoulderCm) !== undefined || positive(body.thigh) !== undefined || positive(body.calf) !== undefined || positive(body.upperArm) !== undefined;
 }
 
 /** The girths of `body` with `chest` read as `bust`. */
@@ -275,6 +280,8 @@ export interface TypedAvatar {
   field: BodyField;
   /** The body as drawn (at the typed height), cm. */
   statureCm: number;
+  /** The mannequin drawn (`buildBody` of the typed measurements): its rings, heights and arm frames, in body space. */
+  drawn: Mannequin;
   /**
    * How far the draped garment is drawn above where the bundle has it (cm; negative on a shorter
    * body), so that it hangs from the drawn body's own shoulder ring (waist ring for a bottom).
@@ -311,7 +318,10 @@ export function buildTypedAvatar(base: Mannequin, body: BodyOptions, category: s
   const meas = sanitiseMeasurements(girthInput(body), mannequinMeasurements(base));
   const shoulderCm = positive(body.shoulderCm);
   // Without a typed height the body keeps the stature of the bundle's body, as the morphed avatar does.
-  const shown = buildBody({ family, bust: meas.bust, waist: meas.waist, hip: meas.hip, heightCm: positive(body.heightCm) ?? base.statureCm, ...(shoulderCm === undefined ? {} : { shoulderCm }) }, build);
+  const thigh = positive(body.thigh);
+  const calf = positive(body.calf);
+  const upperArm = positive(body.upperArm);
+  const shown = buildBody({ family, bust: meas.bust, waist: meas.waist, hip: meas.hip, heightCm: positive(body.heightCm) ?? base.statureCm, ...(shoulderCm === undefined ? {} : { shoulderCm }), ...(thigh === undefined ? {} : { thigh }), ...(calf === undefined ? {} : { calf }), ...(upperArm === undefined ? {} : { upperArm }) }, build);
   const rings = {} as Record<AnchorRing, number>;
   for (const r of shown.rings) rings[r.id] = r.circumferenceCm;
   const support: AnchorRing = category === 'bottom' ? 'waist' : 'shoulder';
@@ -322,6 +332,7 @@ export function buildTypedAvatar(base: Mannequin, body: BodyOptions, category: s
     avatar: { measurements: meas, morph: IDENTITY_MORPH.morph, rings, mesh: fitted.mesh, neck: fitted.neck },
     field: liftField(bodyField(shown, { ...IDENTITY_MORPH, neck: fitted.neck }), -garmentLiftCm),
     statureCm: shown.statureCm,
+    drawn: shown,
     garmentLiftCm,
   };
 }

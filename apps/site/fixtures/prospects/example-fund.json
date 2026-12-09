@@ -1,0 +1,111 @@
+{
+  "slug": "example-fund",
+  "name": "Example Fund",
+  "type": "investor",
+  "checked": "2026-12-05",
+  "hero": {
+    "headline": {
+      "nl": "Een werkende paskamer, *geen belofte.*",
+      "en": "A working fitting room, *not a promise.*"
+    },
+    "sub": {
+      "nl": "Verzonnen voorbeeldpagina: Example Fund bestaat niet.",
+      "en": "Made-up example page: Example Fund does not exist."
+    }
+  },
+  "market": {
+    "title": {
+      "nl": "De markt, in *drie regels.*",
+      "en": "The market, in *three lines.*"
+    },
+    "points": [
+      {
+        "nl": "Verzonnen marktpunt één",
+        "en": "Made-up market point one"
+      },
+      {
+        "nl": "Verzonnen marktpunt twee",
+        "en": "Made-up market point two"
+      }
+    ]
+  },
+  "why": {
+    "title": {
+      "nl": "Waarom Example Fund",
+      "en": "Why Example Fund"
+    },
+    "body": {
+      "nl": "Hier staat waarom deze investeerder past. Verzonnen tekst.",
+      "en": "Here goes why this investor fits. Made-up text."
+    }
+  },
+  "team": {
+    "title": {
+      "nl": "Wie het *bouwt.*",
+      "en": "Who *builds it.*"
+    },
+    "rows": [
+      {
+        "label": {
+          "nl": "Oprichter",
+          "en": "Founder"
+        },
+        "value": {
+          "nl": "verzonnen achtergrond",
+          "en": "made-up background"
+        }
+      }
+    ]
+  },
+  "ask": {
+    "title": {
+      "nl": "Wat we *vragen.*",
+      "en": "What we *ask.*"
+    },
+    "amount": {
+      "nl": "€ 0 (voorbeeld)",
+      "en": "€0 (example)"
+    },
+    "terms": {
+      "nl": "Verzonnen voorwaarden.",
+      "en": "Made-up terms."
+    },
+    "use": [
+      {
+        "nl": "50% product",
+        "en": "50% product"
+      },
+      {
+        "nl": "50% verkoop",
+        "en": "50% sales"
+      }
+    ]
+  },
+  "deck": {
+    "en": "deck-en.pdf"
+  },
+  "cta": {
+    "primary": {
+      "label": {
+        "nl": "Boek een gesprek",
+        "en": "Book a call"
+      },
+      "url": "https://example.com/book"
+    },
+    "secondary": {
+      "label": {
+        "nl": "Stuur een mail",
+        "en": "Send a mail"
+      },
+      "url": "mailto:hello@curtain.fit?subject=Call"
+    }
+  },
+  "contact": {
+    "name": "Curtain",
+    "role": {
+      "nl": "voorbeeldpagina",
+      "en": "example page"
+    }
+  },
+  "sources": []
+}

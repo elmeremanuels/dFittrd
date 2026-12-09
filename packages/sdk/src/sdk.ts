@@ -177,7 +177,7 @@ function applyShopState(state: ShopState): void {
 
 /** GET /v1/sdk/shop: is this shop's plan paused? No cookies, and only the public key is sent. */
 function checkShop(): void {
-  const key = `${cfg.api}/v1/sdk/shop?shop=${cfg.shop}`;
+  const key = `${cfg.api}/v1/sdk/shop?shop=${cfg.shop}${cfg.preview ? '&preview=1' : ''}`;
   if (!cfg.shop || !cfg.api || key === checkedFor) return;
   checkedFor = key;
   applyShopState(CHECKING);
@@ -370,7 +370,7 @@ export function configure(next: Partial<CurtainConfig>): Readonly<CurtainConfig>
   const merged: CurtainConfig = { ...cfg, ...next };
   if (merged.shop && !SHOP_KEY_RE.test(merged.shop)) {
     // The value is not echoed: a pasted secret key must not end up in the console.
-    warn('ignoring data-shop: expected pk_live_… or pk_test_…, never the secret key');
+    warn('ignoring data-shop: use the public pk_ key, never sk_');
     delete merged.shop;
   }
   if (merged.api) merged.api = merged.api.replace(/\/+$/, '');
@@ -449,6 +449,7 @@ export function configFromScript(script: HTMLScriptElement): CurtainConfig {
   if (d.mode && /^(embed|app|auto|redirect|modal)$/.test(d.mode)) out.mode = d.mode as OpenMode;
   if (d.sizeOption) out.sizeOption = d.sizeOption;
   if (d.peek === 'off') out.peek = false;
+  if (d.preview !== undefined) out.preview = true;
   if (d.app) out.app = d.app;
   if (d.curtainUnstyled !== undefined || d.unstyled !== undefined) out.unstyled = true;
   if (d.label) out.label = d.label;
@@ -464,13 +465,13 @@ export function autoInit(): CurtainApi | null {
     // button again and open two sessions per click. The first instance wins.
     const existing = window.Curtain;
     if (existing && existing !== api) {
-      warn('already loaded; this copy stays inactive');
+      warn('already loaded');
       return existing;
     }
     const script = findScriptTag();
     if (!script) return null;
     const config = configFromScript(script);
-    if (!config.shop) warn('data-shop missing: buttons stay inactive until Curtain.configure({ shop })');
+    if (!config.shop) warn('data-shop missing: call Curtain.configure({ shop })');
     return init(config);
   } catch (error) {
     warn(`init failed: ${String(error)}`);

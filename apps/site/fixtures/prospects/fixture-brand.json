@@ -1,0 +1,108 @@
+{
+  "slug": "fixture-brand",
+  "name": "Fixture Brand",
+  "type": "brand",
+  "checked": "2026-12-05",
+  "hero": {
+    "headline": {
+      "nl": "Maatadvies op *je eigen maattabel.*",
+      "en": "Size advice on *your own size chart.*"
+    },
+    "sub": {
+      "nl": "Verzonnen voorbeeldpagina: Fixture Brand bestaat niet.",
+      "en": "Made-up example page: Fixture Brand does not exist."
+    }
+  },
+  "why": {
+    "title": {
+      "nl": "Waarom Fixture Brand",
+      "en": "Why Fixture Brand"
+    },
+    "body": {
+      "nl": "Deze tekst staat op de plek van het persoonlijke stuk per prospect. Alles op deze pagina is verzonnen en dient om de opmaak te testen.",
+      "en": "This text stands where the personal part for a prospect goes. Everything on this page is made up and serves to test the layout."
+    }
+  },
+  "pains": [
+    {
+      "nl": "Klanten twijfelen tussen twee maten en bestellen ze allebei",
+      "en": "Shoppers doubt between two sizes and order both"
+    },
+    {
+      "nl": "Elke retour kost afhandeling en marge",
+      "en": "Every return costs handling and margin"
+    },
+    {
+      "nl": "Een maattabel alleen overtuigt niet",
+      "en": "A size chart alone does not convince"
+    }
+  ],
+  "logo": "logo.png",
+  "founder": {
+    "name": "Fixture Founder",
+    "role": {
+      "nl": "oprichter (verzonnen)",
+      "en": "founder (made up)"
+    }
+  },
+  "quotes": [
+    {
+      "text": "Een verzonnen zin over twijfel tussen twee maten, om de opmaak te testen.",
+      "lang": "nl",
+      "translation": "A made-up sentence about doubt between two sizes, to test the layout.",
+      "who": "Fixture Founder, oprichter (verzonnen)",
+      "source": {
+        "label": "Verzonnen interview",
+        "url": "https://example.com/made-up-interview"
+      },
+      "date": "2026-11"
+    },
+    {
+      "text": "A made-up sentence about returns, to test the layout.",
+      "lang": "en",
+      "translation": "Een verzonnen zin over retouren, om de opmaak te testen.",
+      "who": "Fixture Founder (made up)",
+      "source": {
+        "label": "Made-up podcast",
+        "url": "https://example.com/made-up-podcast"
+      },
+      "date": "2026-10-02"
+    }
+  ],
+  "roi": {
+    "monthlyRevenue": 100000,
+    "returnRate": 0.3,
+    "margin": 0.5
+  },
+  "cta": {
+    "primary": {
+      "label": {
+        "nl": "Boek een demo",
+        "en": "Book a demo"
+      },
+      "url": "https://example.com/book"
+    },
+    "secondary": {
+      "label": {
+        "nl": "Stuur een mail",
+        "en": "Send a mail"
+      },
+      "url": "mailto:hello@curtain.fit?subject=Demo"
+    }
+  },
+  "contact": {
+    "name": "Curtain",
+    "role": {
+      "nl": "voorbeeldpagina",
+      "en": "example page"
+    }
+  },
+  "sources": [
+    {
+      "label": "example.com (fixture, not a real source)",
+      "url": "https://example.com/"
+    }
+  ],
+  "currency": "EUR",
+  "pricing": "plans"
+}

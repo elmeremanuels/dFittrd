@@ -1,0 +1,124 @@
+/**
+ * The wording of avatar v3 (D31, D32, D42), moved from the status page's PHP proxy (infra/hostinger/api/render.php) so
+ * the api and the proxy say the same thing. Measured on 3 Dec 2026 (docs/reports/claude/photo-real-finish-test.md):
+ *  - the avatar: Nano Banana 2 edit, image 1 the head cut-out of the face scan, image 2 the 3D figure. "Match the head of
+ *    the figure" keeps the head from growing (1.09 to 1.12 against 1.10 to 1.17 without it); the hair is pointed at, not
+ *    described (the scan once read "chin-length wavy hair" for a bun); the hairline is named either way (a fringe was
+ *    drawn on a woman without one, twice).
+ *  - a garment: the same model on the avatar, image 2 the shop's product photo. The try-on model used before enlarged the
+ *    bust in one dress and slimmed the body in another; this one keeps hips at 0.98 to 1.04 of the figure.
+ *  - the bust in one word from the measurements (never a number, D32 point 1): a front outline cannot measure it.
+ * The shop's photo may show the garment on a model or on its own (a flat lay, a ghost mannequin): the wording allows both.
+ */
+
+export type AvatarFamily = 'female' | 'male';
+export type AvatarBust = 'small' | 'medium' | 'full';
+/** What is put on the avatar, from the garment's category: it decides what it replaces and what it is worn with. */
+export type WearKind = 'dress' | 'top' | 'outerwear' | 'bottom';
+
+const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
+const BASE_MAN = 'He wears a plain stone-grey crew-neck t-shirt and plain dark-grey knee-length shorts. ';
+
+const WORDS: Record<AvatarFamily, Record<string, string>> = {
+  female: {
+    '{person}': 'woman',
+    '{her}': 'her',
+    '{herobj}': 'her',
+    '{She}': 'She',
+    '{she}': 'she',
+    '{Her}': 'Her',
+    '{bust}': 'bust',
+    '{base}': 'grey dress',
+    '{wears}': BASE,
+    '{hair}':
+      'the same colour, the same hairline (a fringe only if image 1 shows one, a bare forehead stays bare), the same length and worn the same way (hair tied up stays tied up)',
+  },
+  male: {
+    '{person}': 'man',
+    '{her}': 'his',
+    '{herobj}': 'him',
+    '{She}': 'He',
+    '{she}': 'he',
+    '{Her}': 'His',
+    '{bust}': 'chest',
+    '{base}': 'grey t-shirt and shorts',
+    '{wears}': BASE_MAN,
+    '{hair}': 'the same colour, length and hairline (a bald or shaved head stays bald), and his beard, moustache or stubble exactly as in image 1',
+  },
+};
+
+const BUST_WEAR: Record<AvatarBust, string> = {
+  small: ' {Her} bust is small and nearly flat: keep it that small under the garment, do not give {herobj} a fuller bust.',
+  medium: ' {Her} bust is of modest size: keep it modest under the garment, do not give {herobj} a fuller bust.',
+  full: ' {Her} bust is full: keep it as it is, not larger.',
+};
+const BUST_FIGURE: Record<AvatarBust, string> = {
+  small: '{Her} bust is small and nearly flat, exactly as on the figure in image 2: do not enlarge it.',
+  medium: '{Her} bust is of modest size, exactly as on the figure in image 2: do not enlarge it.',
+  full: '{Her} bust is full, as on the figure in image 2, not larger.',
+};
+
+const WEAR_KEEP =
+  'Keep the {person} of image 1 exactly as {she} is: {her} face, head, hair, skin, {her} body shape and width at the {bust}, waist and hips, ' +
+  '{her} pose with the arms slightly away from the body, bare feet, the plain cream backdrop, the framing and the light. The garment follows {her} ' +
+  'body as it is: do not slim {herobj}, do not enlarge or reshape {her} {bust}.{bustline} Take nothing else from image 2: not a model, a pose, ' +
+  'a body or bust, jewellery, a bag, shoes, a hanger, a mannequin or the background. One real photograph.';
+const SHOWN = 'shown in image 2 (worn by a model or on its own)';
+const WEAR: Record<WearKind, string> = {
+  dress: `Dress the {person} in image 1 in the dress ${SHOWN}: exactly that dress, with its exact print, colours, fabric, cut, neckline, sleeves and length; it replaces {her} {base}. `,
+  top: `Dress the {person} in image 1 in the top ${SHOWN}: exactly that top, with its exact print, colours, fabric, cut, neckline, sleeves and length, worn with plain mid-blue straight jeans; together they replace {her} {base}. `,
+  outerwear: `Dress the {person} in image 1 in the jacket ${SHOWN}: exactly that piece, with its exact print, colours, fabric, cut, collar, sleeves and length, worn open over a plain white t-shirt with plain mid-blue straight jeans; together they replace {her} {base}. `,
+  bottom:
+    `Dress the {person} in image 1 in the garment ${SHOWN}: exactly that garment, with its exact print, colours, fabric, cut and length, worn with a plain white t-shirt tucked in; together they replace {her} {base}. ` +
+    '{Her} waist stays exactly as wide as in image 1: the waistband sits around {her} waist as it is and does not cinch {herobj} in, and the t-shirt does not narrow {her} waist. ',
+};
+
+const PORTRAIT =
+  'A real full-length studio photograph of the {person} in image 1: exactly {her} face, identity and skin ({skin}), not beautified, ' +
+  'and {her} hair exactly as in image 1: {hair}. ' +
+  'Use image 1 only for {her} head. {wears}{She} stands exactly like the figure in image 2: same pose with arms slightly away from the body, ' +
+  'the same body shape, width and proportions, the same framing with the full body in frame from head to both bare feet.{bustline2} ' +
+  '{Her} head is upright, facing the camera. Match the head of the figure in image 2 in size and position exactly: the same distance from chin to ' +
+  'crown, the same width; do not enlarge the head. Seamless plain cream studio backdrop: the wall and the floor are the same cream colour with no visible ' +
+  'line between them (do not copy the grey floor of image 2), only a soft shadow under {her} feet; soft even light. One coherent photograph taken ' +
+  'with one camera: the same light and skin on {her} face, neck, arms and legs, natural skin texture, do not slim {herobj}.';
+
+const fill = (text: string, words: Record<string, string>): string => text.replace(/\{[A-Za-z0-9]+\}/g, (k) => words[k] ?? k);
+
+function wordsFor(family: AvatarFamily, bust: AvatarBust | null): Record<string, string> {
+  const w = { ...WORDS[family] };
+  // The bust word is for women only: the photo follows the 3D figure there too.
+  const b = family === 'female' ? bust : null;
+  w['{bustline}'] = b ? fill(BUST_WEAR[b], w) : '';
+  w['{bustline2}'] = b ? ' ' + fill(BUST_FIGURE[b], w) : '';
+  return w;
+}
+
+/**
+ * The scan's description, cleaned the way the proxy cleaned it: letters, spaces, commas and hyphens only, at most 300
+ * characters. Only its skin and eye words are used (everything before the first part about hair).
+ */
+export function skinWordsOf(description: string, family: AvatarFamily): string {
+  const clean = description.slice(0, 300).replace(/[^A-Za-z ,-]/g, '');
+  const keep: string[] = [];
+  for (const part of clean.split(', ')) {
+    if (part.includes('hair')) break;
+    if (part.trim()) keep.push(part.trim());
+  }
+  return keep.length ? keep.join(', ') : `${family === 'male' ? 'his' : 'her'} natural skin tone`;
+}
+
+export function portraitPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; description: string }): string {
+  const w = wordsFor(input.family, input.bust);
+  return fill(PORTRAIT, { ...w, '{skin}': skinWordsOf(input.description, input.family) });
+}
+
+export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; kind: WearKind }): string {
+  const w = wordsFor(input.family, input.bust);
+  return fill(WEAR[input.kind] + WEAR_KEEP, w);
+}
+
+/** The wear wording for a shop's garment category; null for what cannot be put on the avatar (shoes, accessories). */
+export function wearKindOf(category: string): WearKind | null {
+  return category === 'dress' || category === 'top' || category === 'outerwear' || category === 'bottom' ? category : null;
+}

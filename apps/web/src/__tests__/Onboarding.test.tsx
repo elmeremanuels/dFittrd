@@ -54,7 +54,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('spinbutton', { name: /Shoe|Foot/i })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: /How did you measure/ })).toBeInTheDocument();
     await user.type(height, '168');
-    await user.type(screen.getByRole('spinbutton', { name: /^Bust/ }), '88');
+    await user.type(screen.getByRole('spinbutton', { name: /^Chest/ }), '88');
     await user.click(screen.getByRole('radio', { name: /tape/i }));
     await user.click(screen.getByRole('button', { name: /Next/ }));
     expect(root).toHaveAttribute('data-step', 'vibes');

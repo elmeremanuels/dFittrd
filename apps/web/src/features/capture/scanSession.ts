@@ -27,6 +27,8 @@ export interface ScanSessionOptions {
   needPose?: boolean | undefined;
   /** Load the multiclass segmenter (default true; the face-on-head bake does without it). */
   needSegmenter?: boolean | undefined;
+  /** Load the 0.8 MB hair segmenter (face photo → hair colour and hairstyle; default false). */
+  needHair?: boolean | undefined;
   /** Force the delegate (measurement only; default GPU with a CPU fallback). */
   delegate?: 'GPU' | 'CPU' | undefined;
   /** ms; default 45 s (models are 6–12 MB on a cold cache). */
@@ -84,7 +86,7 @@ export class ScanSession {
           reject(e);
         },
       };
-      this.send({ type: 'init', variant, modelBase: this.opts.modelBase ?? undefined, needFace: this.opts.needFace, needPose: this.opts.needPose, needSegmenter: this.opts.needSegmenter ?? true, delegate: this.opts.delegate } as WorkerInbound);
+      this.send({ type: 'init', variant, modelBase: this.opts.modelBase ?? undefined, needFace: this.opts.needFace, needPose: this.opts.needPose, needSegmenter: this.opts.needSegmenter ?? true, ...(this.opts.needHair ? { needHair: true } : {}), delegate: this.opts.delegate } as WorkerInbound);
     });
   }
 
@@ -154,7 +156,7 @@ export class ScanSession {
    * Slices 4 and 5: one face photo → a stylised 2D face tile and/or a skin tone suggestion. The
    * bitmap is transferred (and closed by the worker); the landmarks stay in the worker.
    */
-  faceLook(bitmap: ImageBitmap, want: { tile: boolean; skin: boolean; aspect?: number }): Promise<FaceLookMessage> {
+  faceLook(bitmap: ImageBitmap, want: { tile: boolean; skin: boolean; aspect?: number; features?: boolean }): Promise<FaceLookMessage> {
     if (!this.worker || this.disposed) {
       bitmap.close();
       return Promise.reject(new Error('scan session is not running'));
@@ -165,7 +167,7 @@ export class ScanSession {
     }
     return new Promise((resolve, reject) => {
       this.pendingLook = { resolve, reject };
-      this.send({ type: 'faceLook', bitmap, tile: want.tile, skin: want.skin, ...(want.aspect ? { aspect: want.aspect } : {}) }, [bitmap]);
+      this.send({ type: 'faceLook', bitmap, tile: want.tile, skin: want.skin, ...(want.aspect ? { aspect: want.aspect } : {}), ...(want.features ? { features: true } : {}) }, [bitmap]);
     });
   }
 

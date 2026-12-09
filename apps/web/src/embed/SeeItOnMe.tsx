@@ -15,6 +15,7 @@ import { WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
 import { buildAvatar, bustWord, FINAL_ERRORS, RenderError, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type WearWith } from '@curtain/avatar';
 import type * as ImageModule from '@curtain/avatar/image';
 import type { FigureBody } from '@curtain/garment-viewer/figureView';
+import { FigurePreview, type FigureShape } from './FigurePreview';
 import type { EmbedApi } from './deps';
 import { figureSnapshot } from './avatarFigure';
 import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone } from './avatarStore';
@@ -58,6 +59,8 @@ export interface SeeItOnMeProps {
   deps?: Partial<SeeItOnMeDeps>;
   /** D51: raised by "Make my avatar" on the figure: the card scrolls into view and opens its first step. */
   startSignal?: number;
+  /** D54: the shopper's units for the figure's sliders. */
+  units?: 'metric' | 'imperial';
   /** D51/D52: the avatar in use (null: none). The popup then says "See it on my avatar" and follows its figure and skin. */
   onAvatar?: (avatar: Avatar | null) => void;
   /** D51: "No selfie? Colour the drawing": opens the drawing's colour sheet. Absent: not shown. */
@@ -71,6 +74,8 @@ export interface SeeItOnMeDeps {
   hasCamera(): boolean;
   snapshot(input: { family: 'female' | 'male'; body: FigureBody; skinHex: string | null }): Promise<string>;
   tools: ImageTools;
+  /** D54, tests: draw the figure preview in 3D (default: when the browser has WebGL2). */
+  drawFigure?: boolean;
 }
 
 /** The api's error code as one word the steps and the strings know. */
@@ -140,7 +145,7 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric' }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
   // D52: the avatar kept on this device is always the one shown, whatever "Body type" says: hiding it when the two
@@ -155,6 +160,9 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   // Always shown before the avatar is made, "Body type" preselected: a stored choice can be a sizing habit, not the body.
   const [picked, setPicked] = useState<'female' | 'male' | null>(bodyType);
   const family: 'female' | 'male' | null = avatar?.family ?? picked;
+  // D54: the shopper's own adjustments to the figure (shoulders, chest, waist, hips), for the avatar only.
+  const [shape, setShape] = useState<FigureShape>({});
+  const figureBody: FigureBody = { ...body, ...shape };
   // D44: a top or a jacket is shown with a plain bottom the shopper picks; the family's first one is the default.
   const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family ?? 'female'] : [];
   const [bottomPick, setBottom] = useState<WearWith | null>(null);
@@ -267,12 +275,12 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.building, step: 2 });
     try {
-      const figure = await d.snapshot({ family, body, skinHex: look.skinHex }).catch(() => null);
+      const figure = await d.snapshot({ family, body: figureBody, skinHex: look.skinHex }).catch(() => null);
       if (!figure) return setPhase({ s: 'error', line: t.reason('webgl') ?? t.failed });
       const built = await buildAvatar(
         client,
         tools,
-        { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(body.bust, body.waist), statureCm: body.heightCm ?? 168 },
+        { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(figureBody.bust, figureBody.waist), statureCm: figureBody.heightCm ?? 168 },
         (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 }),
       );
       if (!built) return setPhase({ s: 'error', line: t.notKept });
@@ -475,6 +483,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
               ))}
             </div>
           </fieldset>
+          {family ? <FigurePreview family={family} body={figureBody} skinHex={null} onAdjust={setShape} units={units} {...(deps?.drawFigure !== undefined ? { draw: deps.drawFigure } : {})} /> : null}
           <div className="mt-2 flex gap-2">
             <button type="button" className="btn-primary flex-1 text-sm" disabled={!family} onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
               {t.consentYes}

@@ -667,6 +667,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 startSignal={avatarStart}
                 onAvatar={onAvatar}
                 onColourDrawing={openPrompt}
+                units={units}
               />
           ) : null
         }

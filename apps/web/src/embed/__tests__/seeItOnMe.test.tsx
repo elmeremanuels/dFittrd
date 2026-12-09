@@ -283,6 +283,25 @@ describe('See it on me', () => {
     expect(again.api.requestAvatar).not.toHaveBeenCalled();
   });
 
+  it('D54: the figure that is sent is shown before the yes; "Adjust my figure" shapes it (the avatar only)', async () => {
+    const a = api();
+    const snapshot = vi.fn(async () => JPEG('figure'));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot, drawFigure: false })} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.getByTestId('figure-preview')).toHaveTextContent('No numbers, no photo of your body');
+    expect(screen.queryByTestId('figure-preview-canvas')).toBeNull(); // no WebGL: the sentence and the sliders only
+    fireEvent.click(screen.getByTestId('figure-adjust'));
+    const waist = screen.getByTestId('figure-slider-waist');
+    expect(waist).toHaveValue('74');
+    fireEvent.change(waist, { target: { value: '82' } });
+    expect(screen.getByTestId('figure-slider-waist')).toHaveAttribute('aria-valuetext', '82 cm');
+    await waitFor(() => expect(screen.getByTestId('figure-slider-shoulderCm')).toBeInTheDocument());
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({ family: 'female', body: expect.objectContaining({ waist: 82, bust: 92, hip: 100, heightCm: 168 }) }));
+  });
+
   it('with Remember me off, keeps nothing in storage', async () => {
     const a = api();
     render(<SeeItOnMe {...props} remember={false} getApi={() => a.api} deps={deps()} />);

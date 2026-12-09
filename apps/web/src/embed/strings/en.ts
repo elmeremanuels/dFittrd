@@ -435,6 +435,12 @@ export interface EmbedCatalogue {
     makeMy: string;
     seeOnMy: string;
     colourDrawing: string;
+    /** D54: the figure that is sent, shown before the yes, and its sliders. */
+    figureSent: string;
+    figureSentAlt: string;
+    adjustFigure: string;
+    adjustNote: string;
+    shape: { shoulderCm: string; bust: string; waist: string; hip: string };
     /** D50: asked before the avatar is made when "Body type" was left open. */
     figureQuestion: string;
     figure: { female: string; male: string };
@@ -955,6 +961,11 @@ export const EN: EmbedCatalogue = {
     makeMy: 'Make my avatar',
     seeOnMy: 'See it on my avatar',
     colourDrawing: 'No selfie? Colour the drawing',
+    figureSent: 'This figure and a cut-out of your head are all we send. No numbers, no photo of your body.',
+    figureSentAlt: 'The 3D figure your avatar is made from, drawn from your measurements on this device',
+    adjustFigure: 'Adjust my figure',
+    adjustNote: 'Shapes your avatar only; your size advice stays the same.',
+    shape: { shoulderCm: 'Shoulders', bust: 'Chest', waist: 'Waist', hip: 'Hips' },
     figureQuestion: 'Your avatar’s figure',
     figure: { female: 'Women’s figure', male: 'Men’s figure' },
     privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',

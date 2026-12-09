@@ -797,3 +797,18 @@ The frame is now up to 960px. The result uses it: from 760px the figure is 17rem
 card sit side by side next to it. Questions and messages (About you, errors) keep a 560px column. Phones unchanged.
 
 Comparison with /status and the plan: `docs/research/avatar-route-2026-12-10.md`.
+
+## D54 — The figure that is sent is shown, and can be adjusted, before the yes
+
+Founder, 10 Dec 2026, comparing /status (sliders and a 3D figure first) with the plugin (the figure made unseen from
+the size advice). Both send the same two things (D31.4): a still of the 3D figure and the head cut-out; neither sends
+a body. /status is more faithful (nine measurements, a figure the shopper sees); the plugin asks less (two numbers).
+Best of both (`docs/research/avatar-route-2026-12-10.md`):
+
+1. In the avatar step, under "Your avatar's figure", a small 3D view of the very figure that is sent (same view and
+   options as the still, `FigurePreview`), with "This figure and a cut-out of your head are all we send. No numbers,
+   no photo of your body." Without WebGL2: the sentence only.
+2. "Adjust my figure" opens four sliders (shoulders, chest, waist, hips), started from the size advice (shoulders from
+   the mannequin's table at that chest). They shape the avatar only; the size advice is unchanged (said under them).
+   In the shopper's units.
+3. The adjusted figure is the one sent (`snapshot`), and its chest and waist give the bust word.

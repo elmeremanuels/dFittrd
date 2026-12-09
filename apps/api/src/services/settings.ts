@@ -24,6 +24,7 @@ export function merchantSettings(shop: ShopRow): MerchantSettingsResponse {
     buttonSize: shop.settings.buttonSize ?? 'medium',
     addToCart: shop.settings.addToCart !== false,
     sizeMarker: shop.settings.sizeMarker !== false,
+    assistant: shop.settings.assistant !== false,
   };
 }
 
@@ -62,6 +63,7 @@ export async function updateMerchantSettings(input: { db: Db; shop: ShopRow; bod
   if (b.buttonSize !== undefined) set.buttonSize = b.buttonSize;
   if (b.addToCart !== undefined) set.addToCart = b.addToCart;
   if (b.sizeMarker !== undefined) set.sizeMarker = b.sizeMarker;
+  if (b.assistant !== undefined) set.assistant = b.assistant;
   const policy = b.incompleteProductData;
   const policyChanged = policy !== undefined && policy !== shop.incompleteProductData;
   const settingsChanged = Object.keys(b).some((k) => k !== 'incompleteProductData' && b[k as keyof typeof b] !== undefined);

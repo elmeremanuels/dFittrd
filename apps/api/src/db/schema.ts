@@ -52,6 +52,8 @@ export interface ShopSettings {
   addToCart?: boolean;
   /** D45: `false` turns the size marker on the page off (default on). */
   sizeMarker?: boolean;
+  /** D46: `false` turns the shopping assistant in the popup off (default on). */
+  assistant?: boolean;
   adsEnabled?: boolean;
   siteUrl?: string;
   /** Shopify: the storefront's primary domain host (e.g. `shop.example`), read at token exchange. */

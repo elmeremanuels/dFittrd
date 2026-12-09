@@ -649,3 +649,18 @@ pointer or text around the advised size on the product page", "the merchant dash
 4. **Switches.** "Add to bag from the popup" and "Mark the advised size on the page", both on by default. A page can
    also turn Add to bag off with `data-add-to-cart="off"`.
 5. **SDK budget.** 10 KB gzipped instead of 8 KB: this adds 1.6 KB (7.8 → 9.4 KB).
+
+## D46 — The shopping assistant in the popup: three questions, on by default
+
+Founder, 9 Dec 2026: "I still miss the shopping assistant" (the one on the status page). The popup had a tips card,
+but the api never switched it on, so no shop showed it.
+
+1. **Three fixed questions**, one answer on screen at a time (as on the status page): "Which size for me?" (the fit
+   engine's own result, as before), "Which colours suit me?" and "What goes with it?". No chat model, nothing sent.
+2. **Colours.** The face scan of "See it on me" gives the skin's undertone in one word (warm, rosy, olive), kept on the
+   device like the avatar (Remember me) and removed with "Delete my avatar". The answer names which of this item's own
+   colourways tend to suit it, worded as a guideline. Without a scan it points to the scan, or, where the shop has no
+   avatar, gives one plain tip.
+3. **What goes with it**: up to four other active products of the same shop and audience with an https product page,
+   another kind of garment first; thumbnails through the api's media proxy. Only the shop's own products and links.
+4. **On by default**, with a switch "Shopping assistant in the popup" in the Shopify admin and the console.

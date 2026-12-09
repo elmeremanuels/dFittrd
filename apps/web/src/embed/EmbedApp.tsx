@@ -599,7 +599,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         chooseFallback={chooseFallback}
         currentVariantSize={context.currentVariantSize}
         stretchAssumed={data.stretchAssumed === true}
-        assistant={data.assistant}
+        assistant={data.assistant ? { ...data.assistant, shopId: data.shop.id, remember, scan: data.shop.avatar === true && !mock && !requires3d } : undefined}
         avatarRef={avatarRef}
         units={units}
         onUnits={changeUnits}

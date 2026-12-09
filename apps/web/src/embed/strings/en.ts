@@ -375,6 +375,18 @@ export interface EmbedCatalogue {
     roomAt: (point: string, smaller: string) => string;
     pairs: string;
     note: string;
+    /** D46: three fixed questions, one answer on screen at a time (as on the status page). */
+    askSize: string;
+    askColour: string;
+    askMore: string;
+    toneLine: Record<'warm' | 'rosy' | 'olive', string>;
+    colourSuits: (names: string) => string;
+    colourOne: (name: string) => string;
+    colourThis: string;
+    colourNone: string;
+    colourScan: string;
+    colourNoScan: string;
+    moreNone: string;
   };
   hero: {
     title: string;
@@ -861,6 +873,21 @@ export const EN: EmbedCatalogue = {
     roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
     pairs: 'Goes well with',
     note: 'Suggestions from the shop. Your measurements are not shared.',
+    askSize: 'Which size for me?',
+    askColour: 'Which colours suit me?',
+    askMore: 'What goes with it?',
+    toneLine: {
+      warm: 'Your skin has a warm undertone: warm colours tend to suit it, like coral, peach, cream and deep red.',
+      rosy: 'Your skin has a rosy undertone: cooler, softer colours tend to suit it, like blue, aqua, soft white and blush.',
+      olive: 'Your skin has an olive undertone: earthy, deep colours tend to suit it, like deep red, cream, khaki and green.',
+    },
+    colourSuits: (names) => `Of this item’s colours, ${names} suit you best.`,
+    colourOne: (name) => `This colour, ${name}, suits your undertone.`,
+    colourThis: 'This item’s colour suits your undertone.',
+    colourNone: 'This item’s colours are not the classic match for your undertone. That is a guideline, not a rule.',
+    colourScan: 'For colours I need your face scan in “See it on me”: it reads your skin’s undertone on this device.',
+    colourNoScan: 'This shop does not offer the face scan, so I cannot read your undertone. A tip: hold the colour near your face in daylight.',
+    moreNone: 'The shop has not linked other items to this one yet.',
   },
   hero: {
     title: 'See it on me',

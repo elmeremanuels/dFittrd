@@ -77,6 +77,8 @@ export const SHOP_SETTINGS_TEXT = Object.freeze({
     addToCartText: 'The popup offers “Add size M to bag”: Curtain selects the size on your product page and presses your own add-to-cart button, so your cart works as always. Off: the popup only selects the size.',
     sizeMarker: 'Mark the advised size on the page',
     sizeMarkerText: 'After a shopper chose a size in the popup, the size picker shows “Your fit” on it, with one line under the button. Only that shopper sees it, and only until the page is reloaded.',
+    assistant: 'Shopping assistant in the popup',
+    assistantText: 'Answers three questions under the size advice: which size, which of this item’s colours suit the shopper (after a face scan, on their phone), and what else from your shop goes with it. No chat model, nothing sent.',
   }),
 });
 

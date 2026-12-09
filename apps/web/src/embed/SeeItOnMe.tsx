@@ -17,7 +17,8 @@ import type * as ImageModule from '@curtain/avatar/image';
 import type { FigureBody } from '@curtain/garment-viewer/figureView';
 import type { EmbedApi } from './deps';
 import { figureSnapshot } from './avatarFigure';
-import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear } from './avatarStore';
+import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone } from './avatarStore';
+import { toneOf } from './assistant';
 import { embedStrings } from './strings';
 
 interface FaceRead {
@@ -259,6 +260,8 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
       );
       if (!built) return setPhase({ s: 'error', line: t.notKept });
       saveAvatar(shopId, built, remember);
+      // D46: the undertone in one word for the assistant's colour answer (the description stays on this device too).
+      saveTone(shopId, toneOf(look.description), remember);
       setAvatar(built);
       shown();
       // Meet the avatar first (status page, founder 3 Dec 2026: build first, then meet); the garment is one press away.

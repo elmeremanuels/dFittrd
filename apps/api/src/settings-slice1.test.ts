@@ -87,6 +87,7 @@ describe('slice 1: console settings, product-list notices, popup flags, paused s
         buttonSize: 'medium',
         addToCart: true,
         sizeMarker: true,
+        assistant: true,
       });
     });
 

@@ -266,7 +266,15 @@ export const TryResolveResponseSchema = z.object({
   assistant: z
     .object({
       pairsWith: z
-        .array(z.object({ name: z.string().min(1).max(200), url: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only'), kind: z.string().min(1).max(64).optional() }))
+        .array(
+          z.object({
+            name: z.string().min(1).max(200),
+            url: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only'),
+            kind: z.string().min(1).max(64).optional(),
+            /** D46: the shop's own product photo, for a thumbnail. */
+            image: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only').optional(),
+          }),
+        )
         .max(6),
     })
     .optional(),
@@ -1248,6 +1256,8 @@ export const MerchantSettingsResponseSchema = z.object({
   addToCart: z.boolean().optional(),
   /** D45: the chosen size is marked in the size picker on the page (default on). */
   sizeMarker: z.boolean().optional(),
+  /** D46: the shopping assistant in the popup (default on). */
+  assistant: z.boolean().optional(),
 });
 export type MerchantSettingsResponse = z.infer<typeof MerchantSettingsResponseSchema>;
 
@@ -1266,5 +1276,6 @@ export const MerchantSettingsUpdateRequestSchema = z.strictObject({
   buttonSize: z.enum(BUTTON_SIZES).optional(),
   addToCart: z.boolean().optional(),
   sizeMarker: z.boolean().optional(),
+  assistant: z.boolean().optional(),
 });
 export type MerchantSettingsUpdateRequest = z.infer<typeof MerchantSettingsUpdateRequestSchema>;

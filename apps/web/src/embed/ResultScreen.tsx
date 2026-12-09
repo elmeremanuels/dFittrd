@@ -82,7 +82,7 @@ export interface ResultScreenProps {
    */
   face?: { url: string; label: string } | null;
   /** The shopping assistant, when the shop has it on (`TryResolveResponse.assistant`); absent: no tips. */
-  assistant?: { pairsWith: readonly AssistantPair[] } | undefined;
+  assistant?: { pairsWith: readonly AssistantPair[]; shopId?: string; remember?: boolean; scan?: boolean } | undefined;
 }
 
 export function ResultScreen({
@@ -374,7 +374,16 @@ export function ResultScreen({
               ) : null}
             </section>
           ) : null}
-          <AssistantTips tips={tips} />
+          {assistant ? (
+            <AssistantTips
+              tips={tips}
+              pairs={assistant.pairsWith}
+              colours={garment.colorways?.length ? garment.colorways.map((c) => ({ name: c.name, hex: c.hex })) : [{ name: '', hex: garment.primaryColorHex }]}
+              shopId={assistant.shopId}
+              remember={assistant.remember ?? false}
+              scan={assistant.scan === true}
+            />
+          ) : null}
         </div>
         </div>
         <div role="tabpanel" id={`${tabsId}-panel-chart`} aria-labelledby={`${tabsId}-tab-chart`} hidden={tab !== 'chart'}>

@@ -130,6 +130,7 @@ function ButtonLook({ s, busy, save }: { s: MerchantSettingsResponse; busy: bool
           [
             ['addToCart', t.cart.addToCart, t.cart.addToCartText, s.addToCart !== false],
             ['sizeMarker', t.cart.sizeMarker, t.cart.sizeMarkerText, s.sizeMarker !== false],
+            ['assistant', t.cart.assistant, t.cart.assistantText, s.assistant !== false],
           ] as const
         ).map(([key, label, text, on]) => (
           <div key={key} className="flex items-start gap-3">

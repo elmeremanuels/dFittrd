@@ -172,6 +172,16 @@ describe('D46: the shopping assistant in the try response', () => {
     expect(menPair).toBeDefined();
     expect(menPair).not.toHaveProperty('garment');
     await t.handle.db.update(products).set({ payload: mono.payload }).where(eq(products.id, mono.id));
+    // Shopify sends no product page: it is the handle on the shop's own domain (the connected one when there is one).
+    const { productUrl: _drop, ...noUrl } = mono.payload as typeof mono.payload & { productUrl?: string };
+    await t.handle.db.update(products).set({ payload: noUrl, handle: 'mono-tee' }).where(eq(products.id, mono.id));
+    expect((await resolve()).assistant!.pairsWith.map((p) => p.url)).not.toContain('https://merchant.example/products/monochrome');
+    await t.handle.db.update(shops).set({ platform: 'shopify' }).where(eq(shops.id, seeded.shop.id));
+    expect((await resolve()).assistant!.pairsWith.map((p) => p.url)).toContain(`https://${seeded.shop.domain}/products/mono-tee`);
+    await t.handle.db.update(shops).set({ settings: { ...seeded.shop.settings, primaryDomain: 'shop.aalter.example' } }).where(eq(shops.id, seeded.shop.id));
+    expect((await resolve()).assistant!.pairsWith.map((p) => p.url)).toContain('https://shop.aalter.example/products/mono-tee');
+    await t.handle.db.update(shops).set({ platform: seeded.shop.platform, settings: seeded.shop.settings }).where(eq(shops.id, seeded.shop.id));
+    await t.handle.db.update(products).set({ payload: mono.payload, handle: mono.handle }).where(eq(products.id, mono.id));
     await t.handle.db.update(shops).set({ settings: { ...seeded.shop.settings, assistant: false } }).where(eq(shops.id, seeded.shop.id));
     expect((await resolve()).assistant).toBeUndefined();
   });

@@ -111,7 +111,7 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const asset = readiness.requires3d ? readiness.asset : await activeAssetRef(db, env, shop, product, garment);
       // D46: the shopping assistant, on unless the shop turned it off; it only suggests the shop's own products.
-      const assistant = shop.settings.assistant !== false ? { pairsWith: await assistantPairs(db, shop.id, product) } : null;
+      const assistant = shop.settings.assistant !== false ? { pairsWith: await assistantPairs(db, shop, product) } : null;
       return {
         // D42: "See it on me" only with the server's avatar switch and the shop's own, and not for a paused shop.
         shop: { ...shopBranding(shop), ...(env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop) ? { avatar: true as const } : {}) },

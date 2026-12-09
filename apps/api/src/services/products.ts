@@ -297,7 +297,13 @@ export async function listActiveGarments(
  * same audience, with an https product page. Another kind of garment first ("goes well with"), then the same kind.
  * Only the shop's own products and links; the assistant never invents one.
  */
-export async function assistantPairs(db: Db, shopId: string, product: ProductRow, max = 4): Promise<AssistantPair[]> {
+export async function assistantPairs(
+  db: Db,
+  shop: { id: string; platform: string; domain: string; settings: { primaryDomain?: string | undefined } },
+  product: ProductRow,
+  max = 4,
+): Promise<AssistantPair[]> {
+  const shopId = shop.id;
   const rows = await db
     .select()
     .from(products)
@@ -306,7 +312,15 @@ export async function assistantPairs(db: Db, shopId: string, product: ProductRow
     .limit(40);
   const audience = product.payload.audience;
   const https = (u: unknown): u is string => typeof u === 'string' && u.startsWith('https://') && u.length <= 2048;
-  const usable = rows.filter((r) => r.id !== product.id && https(r.payload.productUrl) && typeof r.payload.name === 'string' && (!audience || !r.payload.audience || r.payload.audience === audience));
+  // The product page: as the shop sent it (WooCommerce), or for Shopify, which sends none, from the handle on the shop's
+  // own domain (the primary domain when connected, kept current by primaryDomain.ts).
+  const pageOf = (r: (typeof rows)[number]): string | null =>
+    https(r.payload.productUrl)
+      ? r.payload.productUrl
+      : shop.platform === 'shopify' && r.handle && r.handle.length <= 255
+        ? `https://${shop.settings.primaryDomain ?? shop.domain}/products/${encodeURIComponent(r.handle)}`
+        : null;
+  const usable = rows.filter((r) => r.id !== product.id && pageOf(r) && typeof r.payload.name === 'string' && (!audience || !r.payload.audience || r.payload.audience === audience));
   const other = usable.filter((r) => r.category !== product.category);
   const same = usable.filter((r) => r.category === product.category);
   return [...other, ...same].slice(0, max).map((r) => {
@@ -315,7 +329,7 @@ export async function assistantPairs(db: Db, shopId: string, product: ProductRow
     const garment = tryGarment(r)?.garment;
     return {
       name: String(r.payload.name).slice(0, 200),
-      url: r.payload.productUrl as string,
+      url: pageOf(r)!,
       ...(r.category ? { kind: r.category.slice(0, 64) } : {}),
       ...(https(image) ? { image } : {}),
       ...(garment && garment.audience !== 'men' ? { garment } : {}),

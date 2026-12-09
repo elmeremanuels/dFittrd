@@ -160,6 +160,9 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   // Always shown before the avatar is made, "Body type" preselected: a stored choice can be a sizing habit, not the body.
   const [picked, setPicked] = useState<'female' | 'male' | null>(bodyType);
   const family: 'female' | 'male' | null = avatar?.family ?? picked;
+  // A new avatar is made in the figure picked here, never the old avatar's: "New avatar" kept the old one's figure, so a
+  // man's second avatar came out as a woman (and every garment on it) while "Men's figure" showed as chosen.
+  const making: 'female' | 'male' | null = picked ?? avatar?.family ?? null;
   // D54: the shopper's own adjustments to the figure (shoulders, chest, waist, hips), for the avatar only.
   const [shape, setShape] = useState<FigureShape>({});
   const figureBody: FigureBody = { ...body, ...shape };
@@ -271,6 +274,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   };
 
   const build = async (look: FaceRead): Promise<void> => {
+    const family = making;
     if (!look.headJpeg || !family) return;
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.building, step: 2 });
@@ -477,15 +481,15 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
             <div className="mt-1 grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-cream p-1">
               {(['female', 'male'] as const).map((f) => (
                 <label key={f} className={`flex min-h-9 cursor-pointer items-center justify-center rounded-full text-xs font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-coral ${picked === f ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-white'}`}>
-                  <input type="radio" name="see-it-on-me-figure" value={f} checked={picked === f} onChange={() => setPicked(f)} className="sr-only" />
+                  <input type="radio" name="see-it-on-me-figure" value={f} checked={making === f} onChange={() => setPicked(f)} className="sr-only" />
                   {t.figure[f]}
                 </label>
               ))}
             </div>
           </fieldset>
-          {family ? <FigurePreview family={family} body={figureBody} skinHex={null} onAdjust={setShape} units={units} {...(deps?.drawFigure !== undefined ? { draw: deps.drawFigure } : {})} /> : null}
+          {making ? <FigurePreview family={making} body={figureBody} skinHex={null} onAdjust={setShape} units={units} {...(deps?.drawFigure !== undefined ? { draw: deps.drawFigure } : {})} /> : null}
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-primary flex-1 text-sm" disabled={!family} onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
+            <button type="button" className="btn-primary flex-1 text-sm" disabled={!making} onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
               {t.consentYes}
             </button>
             <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'idle' })}>

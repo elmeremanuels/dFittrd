@@ -193,6 +193,26 @@ describe('See it on me', () => {
     expect(a.wear.at(-1)).toMatchObject({ family: 'male' });
   });
 
+  it('"New avatar" is made in the figure picked then, not the old avatar\'s (founder, 10 Dec 2026: a man came out a woman)', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} bodyType="female" category="top" getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(a.wear.length).toBeGreaterThan(0));
+    expect(a.avatar.at(-1)).toMatchObject({ family: 'female' });
+    fireEvent.click(await screen.findByRole('button', { name: t.newAvatar }));
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    expect(screen.getByRole('radio', { name: t.figure.male })).toBeChecked();
+    const before = { avatar: a.avatar.length, wear: a.wear.length };
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    fireEvent.click(await screen.findByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(a.wear.length).toBeGreaterThan(before.wear));
+    expect(a.avatar.slice(before.avatar).every((r) => r.family === 'male')).toBe(true);
+    expect(a.wear.slice(before.wear).every((r) => r.family === 'male')).toBe(true);
+    await waitFor(() => screen.getByTestId('see-it-on-me-with-shorts'));
+    expect(screen.queryByTestId('see-it-on-me-with-skirt')).toBeNull();
+  });
+
   it('D50: a body type given on About you is preselected, and the shopper can still change it', async () => {
     const a = api();
     render(<SeeItOnMe {...props} bodyType="female" getApi={() => a.api} deps={deps()} />);

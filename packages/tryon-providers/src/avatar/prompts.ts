@@ -15,6 +15,26 @@ export type AvatarFamily = 'female' | 'male';
 export type AvatarBust = 'small' | 'medium' | 'full';
 /** What is put on the avatar, from the garment's category: it decides what it replaces and what it is worn with. */
 export type WearKind = 'dress' | 'top' | 'outerwear' | 'bottom';
+/** What a top or a jacket is worn with (D44); the first one a family offers is its default. */
+export type WearWith = 'jeans' | 'skirt' | 'trousers' | 'shorts';
+
+/**
+ * The plain bottoms, in words that leave the top the subject: no print, no logo, one quiet colour. The skirt reaches
+ * just below the knee and the shorts just above it, so the legs stay as long as the figure's.
+ */
+const WITH_WORDS: Record<WearWith, string> = {
+  jeans: 'plain mid-blue straight jeans',
+  skirt: 'a plain stone-beige A-line midi skirt reaching just below the knee',
+  trousers: 'plain black straight-leg tailored trousers',
+  shorts: 'plain beige chino shorts reaching just above the knee',
+};
+const WITH_BY_FAMILY: Record<AvatarFamily, readonly WearWith[]> = { female: ['jeans', 'skirt', 'trousers'], male: ['jeans', 'shorts'] };
+
+/** The choice when it fits the family, else the family's default. */
+export function wearWithFor(family: AvatarFamily, choice: WearWith | null | undefined): WearWith {
+  const offered = WITH_BY_FAMILY[family];
+  return choice && offered.includes(choice) ? choice : offered[0]!;
+}
 
 const BASE = 'She wears a plain stone-grey knee-length t-shirt dress with short sleeves. ';
 const BASE_MAN = 'He wears a plain stone-grey crew-neck t-shirt and plain dark-grey knee-length shorts. ';
@@ -66,8 +86,8 @@ const WEAR_KEEP =
 const SHOWN = 'shown in image 2 (worn by a model or on its own)';
 const WEAR: Record<WearKind, string> = {
   dress: `Dress the {person} in image 1 in the dress ${SHOWN}: exactly that dress, with its exact print, colours, fabric, cut, neckline, sleeves and length; it replaces {her} {base}. `,
-  top: `Dress the {person} in image 1 in the top ${SHOWN}: exactly that top, with its exact print, colours, fabric, cut, neckline, sleeves and length, worn with plain mid-blue straight jeans; together they replace {her} {base}. `,
-  outerwear: `Dress the {person} in image 1 in the jacket ${SHOWN}: exactly that piece, with its exact print, colours, fabric, cut, collar, sleeves and length, worn open over a plain white t-shirt with plain mid-blue straight jeans; together they replace {her} {base}. `,
+  top: `Dress the {person} in image 1 in the top ${SHOWN}: exactly that top, with its exact print, colours, fabric, cut, neckline, sleeves and length, worn with {with}; together they replace {her} {base}. `,
+  outerwear: `Dress the {person} in image 1 in the jacket ${SHOWN}: exactly that piece, with its exact print, colours, fabric, cut, collar, sleeves and length, worn open over a plain white t-shirt with {with}; together they replace {her} {base}. `,
   bottom:
     `Dress the {person} in image 1 in the garment ${SHOWN}: exactly that garment, with its exact print, colours, fabric, cut and length, worn with a plain white t-shirt tucked in; together they replace {her} {base}. ` +
     '{Her} waist stays exactly as wide as in image 1: the waistband sits around {her} waist as it is and does not cinch {herobj} in, and the t-shirt does not narrow {her} waist. ',
@@ -113,8 +133,9 @@ export function portraitPrompt(input: { family: AvatarFamily; bust: AvatarBust |
   return fill(PORTRAIT, { ...w, '{skin}': skinWordsOf(input.description, input.family) });
 }
 
-export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; kind: WearKind }): string {
+export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; kind: WearKind; with?: WearWith | null }): string {
   const w = wordsFor(input.family, input.bust);
+  w['{with}'] = WITH_WORDS[wearWithFor(input.family, input.with)];
   return fill(WEAR[input.kind] + WEAR_KEEP, w);
 }
 

@@ -109,6 +109,23 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
     expect(t.fetchMock.calls.some((c) => c.url === PHOTO)).toBe(true);
   });
 
+  it('takes what a top is worn with, and refuses a choice the figure is not offered (D44)', async () => {
+    const d = await createDevice(t);
+    const id = s.productIds['aalter-studio-1']!;
+    const row = (await t.handle.db.query.products.findFirst({ where: eq(products.id, id) }))!;
+    await t.handle.db.update(products).set({ payload: { ...row.payload, category: 'top' } }).where(eq(products.id, id));
+    try {
+      fake.calls.length = 0;
+      const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ with: 'skirt' }) });
+      expect(res.statusCode).toBe(200);
+      expect(fake.calls[0]?.prompt).toContain('A-line midi skirt');
+      const wrong = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ family: 'male', with: 'skirt' }) });
+      expect(wrong.statusCode).toBe(400);
+    } finally {
+      await t.handle.db.update(products).set({ payload: row.payload }).where(eq(products.id, id));
+    }
+  });
+
   it('stops a device at its daily calls', async () => {
     const d = await createDevice(t);
     const codes: number[] = [];

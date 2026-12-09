@@ -423,6 +423,10 @@ export interface EmbedCatalogue {
     caption: (garment: string) => string;
     avatarCaption: string;
     alt: (garment: string) => string;
+    /** D44: the bottom a top or a jacket is worn with, picked under the picture. */
+    withTitle: string;
+    withNames: Record<'jeans' | 'skirt' | 'trousers' | 'shorts', string>;
+    withHint: string;
     left: (n: number) => string;
     save: string;
     newAvatar: string;
@@ -899,6 +903,9 @@ export const EN: EmbedCatalogue = {
     caption: (garment) => `Your avatar in the ${garment}: an AI estimate with the proportions of your figure.`,
     avatarCaption: 'Your avatar: an AI estimate with the proportions of your figure.',
     alt: (garment) => `You in the ${garment}, photo-real AI estimate`,
+    withTitle: 'Worn with',
+    withNames: { jeans: 'Jeans', skirt: 'Skirt', trousers: 'Trousers', shorts: 'Shorts' },
+    withHint: 'Each choice makes one new picture.',
     left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
     save: 'Send or save',
     newAvatar: 'New avatar',

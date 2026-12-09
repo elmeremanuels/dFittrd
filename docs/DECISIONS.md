@@ -610,3 +610,18 @@ was not.
    (`GET /v1/sdk/shop`, at most once an hour). The theme editor's preview sends `preview=1` and does not count.
    "I have saved it" no longer ticks the step: it changes the text to "open any product page once". The theme
    step opens the editor with the deep link (`addAppBlockId`), as before.
+
+## D44 — A top or a jacket on the avatar comes with a bottom the shopper picks
+
+Founder, 9 Dec 2026, after the first paid render on production: a top was always shown with jeans. "Give a woman
+three options with a top (jeans, a plain skirt), a man two (long and short)."
+
+1. **The choice.** Under the picture of a top or a jacket: women Jeans · Skirt · Trousers, men Jeans · Shorts. The
+   first is the default (what was drawn before). The words are plain on purpose (mid-blue straight jeans, a
+   stone-beige A-line midi skirt just below the knee, black straight-leg trousers, beige chino shorts just above the
+   knee): the shop's garment stays the subject, and the legs stay as long as the figure's.
+2. **No choice where it adds nothing.** A dress from the shop replaces everything; a skirt or trousers from the shop
+   are worn with a plain white t-shirt tucked in, as before.
+3. **Cost.** Each pick is one new picture (it counts against the 20 per visit and the shop's images); a pick made
+   before comes back from the device without a call. The api refuses a choice the figure is not offered (a skirt
+   for a man: 400) and the ledger line names the field.

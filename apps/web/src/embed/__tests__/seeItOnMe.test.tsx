@@ -46,7 +46,7 @@ function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRende
     }),
     requestWear: vi.fn(async (r: WearRenderRequest) => {
       wear.push(r);
-      return { image: JPEG(`worn-${r.seed}`), mask: mask(0.21, 0.31), ...base };
+      return { image: JPEG(`worn-${r.seed}${r.with ? `-${r.with}` : ''}`), mask: mask(0.21, 0.31), ...base };
     }),
     ...over,
   } as unknown as EmbedApi;
@@ -91,6 +91,37 @@ describe('See it on me', () => {
     expect(WearRenderRequestSchema.safeParse(a.wear[0]).success).toBe(true);
     // Two pictures shown in this visit (the avatar and the garment): 18 left.
     expect(screen.getByTestId('see-it-on-me-left')).toHaveTextContent('18 pictures left');
+  });
+
+  it('offers a top with jeans, a skirt or trousers; a pick makes one new picture and an earlier one comes back free (D44)', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} category="top" getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42-jeans')));
+    expect(screen.getByTestId('see-it-on-me-with-jeans')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByTestId('see-it-on-me-with-shorts')).toBeNull();
+    fireEvent.click(screen.getByTestId('see-it-on-me-with-skirt'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42-skirt')));
+    expect(a.wear.map((w) => w.with)).toEqual(['jeans', 'skirt']);
+    expect(a.wear.every((w) => WearRenderRequestSchema.safeParse(w).success)).toBe(true);
+    fireEvent.click(screen.getByTestId('see-it-on-me-with-jeans'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42-jeans')));
+    expect(a.wear).toHaveLength(2);
+  });
+
+  it('offers a man long or short trousers with a top, and no choice with a dress', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} family="male" category="outerwear" getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-with-shorts'));
+    expect(screen.queryByTestId('see-it-on-me-with-skirt')).toBeNull();
+    cleanup();
+    resetAvatarStoreForTests();
+    localStorage.clear();
+    render(<SeeItOnMe {...props} category="dress" getApi={() => api().api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-image'));
+    expect(screen.queryByTestId('see-it-on-me-with')).toBeNull();
   });
 
   it('keeps the avatar and the garment picture on this device: the next visit makes no call', async () => {

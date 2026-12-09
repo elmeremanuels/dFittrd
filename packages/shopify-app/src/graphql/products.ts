@@ -16,8 +16,8 @@ export const PRODUCT_NODE_FIELDS = /* GraphQL */ `
   status
   onlineStoreUrl
   category { name fullName }
-  featuredImage { url }
-  images(first: 20) { nodes { url } }
+  featuredMedia { ... on MediaImage { image { url } } }
+  media(first: 20) { nodes { ... on MediaImage { image { url } } } }
   priceRangeV2 { minVariantPrice { amount currencyCode } }
   variants(first: 50) { nodes { price selectedOptions { name value } } }
   metafields(namespace: $namespace, first: 50) { nodes { namespace key type value } }

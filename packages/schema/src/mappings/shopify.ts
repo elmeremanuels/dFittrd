@@ -330,6 +330,9 @@ export const ShopifyProductNodeSchema = z.object({
   status: z.string().optional().nullable(),
   onlineStoreUrl: z.string().optional().nullable(),
   category: z.object({ name: z.string().optional().nullable(), fullName: z.string().optional().nullable() }).optional().nullable(),
+  /** `featuredMedia { ... on MediaImage { image { url } } }` (a video gives `{}`). */
+  featuredMedia: z.object({ image: ImageNode.optional().nullable() }).optional().nullable(),
+  /** Deprecated in the Admin API (2026-10: use featuredMedia / media); still read from older payloads. */
   featuredImage: ImageNode.optional().nullable(),
   images: connection(ImageNode),
   media: connection(z.object({ image: ImageNode.optional().nullable() })),
@@ -471,14 +474,14 @@ export function fromShopifyProduct(
   const url = coerceUrl(p.onlineStoreUrl);
   if (url) out.productUrl = url;
 
-  // Photos: explicit metafield list → product images → featured image.
+  // Photos: the featured photo first, then the product's other photos (media; images in older payloads).
   const images = [
     ...nodesOf(p.images).map((i) => i.url ?? i.src ?? i.originalSrc),
     ...nodesOf(p.media).map((m) => m.image?.url ?? m.image?.src),
   ]
     .map(coerceUrl)
     .filter((u): u is string => u !== undefined);
-  const featured = coerceUrl(p.featuredImage?.url ?? p.featuredImage?.src);
+  const featured = coerceUrl(p.featuredMedia?.image?.url ?? p.featuredMedia?.image?.src ?? p.featuredImage?.url ?? p.featuredImage?.src);
   const photos = Array.from(new Set([...(featured ? [featured] : []), ...images]));
   if (photos.length) out.productPhotos = photos.slice(0, 20);
 

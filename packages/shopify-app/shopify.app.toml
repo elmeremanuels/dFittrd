@@ -56,7 +56,7 @@ topics = ["products/create", "products/update", "products/delete"]
 uri = "{{PUBLIC_API_URL}}/shopify/webhooks"
 
 [[webhooks.subscriptions]]
-topics = ["app/uninstalled", "app_subscriptions/update"]
+topics = ["app/uninstalled", "app_subscriptions/update", "shop/update"]
 uri = "{{PUBLIC_API_URL}}/shopify/webhooks"
 
 # GDPR: we hold no customer PII (anonymous devices, pseudonymous pairings) — customers/* are

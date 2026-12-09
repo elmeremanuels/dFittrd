@@ -627,6 +627,16 @@ export class FakeShopify {
         ),
       featuredImage: { id: `gid://shopify/ProductImage/${p.id.split('/').pop()}1`, url: p.imageUrl },
       images: (a: { first?: number }) => conn([{ id: `gid://shopify/ProductImage/${p.id.split('/').pop()}1`, url: p.imageUrl }], a.first),
+      featuredMedia: { __typename: 'MediaImage', id: `gid://shopify/MediaImage/${p.id.split('/').pop()}1`, image: { url: p.imageUrl } },
+      // A product video next to the photo: the code must skip it, not fail on it.
+      media: (a: { first?: number }) =>
+        conn(
+          [
+            { __typename: 'MediaImage', id: `gid://shopify/MediaImage/${p.id.split('/').pop()}1`, image: { url: p.imageUrl } },
+            { __typename: 'Video', id: `gid://shopify/Video/${p.id.split('/').pop()}2` },
+          ],
+          a.first,
+        ),
       priceRangeV2: { minVariantPrice: { amount: p.price, currencyCode: p.currencyCode }, maxVariantPrice: { amount: p.price, currencyCode: p.currencyCode } },
       options: () => [{ id: `gid://shopify/ProductOption/${p.id.split('/').pop()}`, name: 'Size', position: 1, optionValues: p.sizes.map((s, i) => ({ id: `gid://shopify/ProductOptionValue/${i}`, name: s })) }],
       variants: (a: { first?: number }) =>
@@ -919,10 +929,11 @@ export class FakeShopify {
     for (const p of list) {
       const v = this.productView(store, p);
       roots.push(
-        JSON.stringify({ id: p.id, handle: v.handle, title: v.title, vendor: v.vendor, productType: v.productType, tags: p.tags, status: v.status, onlineStoreUrl: v.onlineStoreUrl, category: p.category ? { name: p.category.name, fullName: p.category.fullName } : null, featuredImage: { url: p.imageUrl }, priceRangeV2: { minVariantPrice: { amount: p.price, currencyCode: p.currencyCode } } }),
+        JSON.stringify({ id: p.id, handle: v.handle, title: v.title, vendor: v.vendor, productType: v.productType, tags: p.tags, status: v.status, onlineStoreUrl: v.onlineStoreUrl, category: p.category ? { name: p.category.name, fullName: p.category.fullName } : null, featuredMedia: { image: { url: p.imageUrl } }, priceRangeV2: { minVariantPrice: { amount: p.price, currencyCode: p.currencyCode } } }),
       );
       const kids = [
-        JSON.stringify({ id: `gid://shopify/ProductImage/${p.id.split('/').pop()}1`, url: p.imageUrl, __parentId: p.id }),
+        JSON.stringify({ id: `gid://shopify/MediaImage/${p.id.split('/').pop()}1`, image: { url: p.imageUrl }, __parentId: p.id }),
+        JSON.stringify({ id: `gid://shopify/Video/${p.id.split('/').pop()}2`, __parentId: p.id }),
         ...p.sizes.map((s, i) => JSON.stringify({ id: `gid://shopify/ProductVariant/${p.id.split('/').pop()}${i}`, price: p.price, selectedOptions: [{ name: 'Size', value: s }], __parentId: p.id })),
         ...p.metafields.filter((m) => m.namespace === this.resolveNamespace('$app:curtain')).map((m) => JSON.stringify({ id: m.id, namespace: m.namespace, key: m.key, type: m.type, value: m.value, __parentId: p.id })),
       ];

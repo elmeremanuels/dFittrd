@@ -40,7 +40,7 @@ describe('webhook HMAC', () => {
   });
 
   it('topic helpers match the api handler list', () => {
-    expect([...ALL_WEBHOOK_TOPICS]).toEqual(['products/create', 'products/update', 'products/delete', 'app/uninstalled', 'app_subscriptions/update', 'customers/data_request', 'customers/redact', 'shop/redact']);
+    expect([...ALL_WEBHOOK_TOPICS]).toEqual(['products/create', 'products/update', 'products/delete', 'app/uninstalled', 'app_subscriptions/update', 'shop/update', 'customers/data_request', 'customers/redact', 'shop/redact']);
     expect(isComplianceTopic('shop/redact')).toBe(true);
     expect(isComplianceTopic('products/update')).toBe(false);
     expect(isKnownTopic('orders/create')).toBe(false);

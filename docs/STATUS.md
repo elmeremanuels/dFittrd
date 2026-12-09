@@ -134,7 +134,7 @@ The full list, deduplicated and marked needs-founder / needs-counsel / needs-rea
   (camera scan, 3D performance, the face photo), a GPU for the drape start-shape fix and the Modal adapter.
 - **Engineering, not small:** the drape start shape (every drape starts with a stretched hip line where the rest shape
   cuts into the body; the pull-on plan hides it on today's grid), the 3D view stricter than the advice at hips 114–115
-  for AU 16, the D19 face route (not built), Shopify `featuredMedia`. (Realism size-separation on finely-graded
+  for AU 16, the D19 face route (not built). Shopify `featuredMedia` is done (9 Dec 2026). (Realism size-separation on finely-graded
   garments is resolved, D36.)
 - Fixed since the last version of this page: the analytics date-range finding (D23, monthly frozen periods) and the
   missing Anny row in `docs/LICENSES.md`.
@@ -144,7 +144,7 @@ The full list, deduplicated and marked needs-founder / needs-counsel / needs-rea
 - `@curtain/sdk` is `UNLICENSED` but ships inside a WP.org plugin (#14, founder/legal).
 - Capture: hair biases girths low by about 1–3 % (#16); the scan prior weight (#17) needs tape-measured volunteers.
 - Woo Connect needs WordPress at the host root (SEC-2); device-mint and token-loss residuals (AVAIL-1, AUTH-1).
-- Shopify: deprecated `Product.featuredImage` / `Product.images`; one api serves one Shopify app (pilot and App Store
+- Shopify: one api serves one Shopify app (pilot and App Store
   apps side by side need multi-app support); Polaris web components for Built for Shopify.
 - About 3 s of api 502s per deploy (single replica); Docker Hub anonymous pull limits (log the server in).
 

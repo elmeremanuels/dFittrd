@@ -48,6 +48,7 @@ import {
   assignChartToTargets,
   countSelection,
   deleteProductMetafields,
+  fetchPrimaryDomainHost,
   fetchProductDetail,
   fetchSelectionPage,
   productChecklist,
@@ -65,6 +66,7 @@ import { JOB } from '../jobs/queue.js';
 import { HttpError, badRequest, notFound, unauthorized, unprocessable } from '../lib/errors.js';
 import type { ShopRow } from '../services/shops.js';
 import { merchantSetup } from '../services/setup.js';
+import { DomainCheckThrottle, storePrimaryDomain } from './primaryDomain.js';
 
 const ProductIdParams = z.object({ id: z.string().regex(/^\d{1,20}$/, 'numeric Shopify product id') });
 
@@ -79,6 +81,7 @@ function upstream(err: unknown): never {
 
 export const shopifyChartRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db, queue, shopify, now } = app.ctx;
+  const domainChecks = new DomainCheckThrottle();
 
   /** The authenticated Shopify shop and an Admin client with its offline token. */
   async function adminFor(shop: ShopRow | undefined): Promise<{ shop: ShopRow; client: AdminGraphqlClient }> {
@@ -96,6 +99,12 @@ export const shopifyChartRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/shopify/charts/onboarding', { schema: { response: { 200: OnboardingResponseSchema } }, preHandler: requireMerchant }, async (req) => {
     const { shop, client } = await adminFor(req.shop);
+    // The shop may have connected its own domain since install: the embed must answer there too (primaryDomain.ts).
+    if (domainChecks.due(shop.id, now().getTime())) {
+      await fetchPrimaryDomainHost(client)
+        .then((host) => storePrimaryDomain(db, shop, host))
+        .catch((err: unknown) => req.log.warn({ err, shopId: shop.id }, 'primary domain could not be refreshed'));
+    }
     const state = await readOnboardingState(client).catch(upstream);
     // The five steps of @curtain/schema merchantSetup.ts; the theme block and the phone check can be ticked by hand.
     const setup = await merchantSetup({ db, shop, now: now(), buttonConfirmed: state.themeBlockConfirmed, phoneConfirmed: state.tested });

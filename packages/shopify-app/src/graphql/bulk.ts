@@ -50,9 +50,9 @@ export function bulkProductsQuery(namespace: string = SHOPIFY_METAFIELD_NAMESPAC
           status
           onlineStoreUrl
           category { name fullName }
-          featuredImage { url }
+          featuredMedia { ... on MediaImage { image { url } } }
           priceRangeV2 { minVariantPrice { amount currencyCode } }
-          images { edges { node { id url } } }
+          media { edges { node { id ... on MediaImage { image { url } } } } }
           variants { edges { node { id price selectedOptions { name value } } } }
           metafields(namespace: "${namespace}") { edges { node { id namespace key type value } } }
         }
@@ -157,7 +157,7 @@ export async function downloadBulkResult(url: string, fetchImpl: FetchLike = glo
 type JsonlLine = { id?: string; __parentId?: string } & Record<string, unknown>;
 
 interface Assembled {
-  node: ShopifyProductNode & { images: { nodes: Array<{ url?: string }> }; variants: { nodes: Array<{ price?: string; selectedOptions?: Array<{ name: string; value: string }> }> }; metafields: { nodes: Array<{ namespace?: string; key: string; type?: string; value?: string | null }> } };
+  node: ShopifyProductNode & { media: { nodes: Array<{ image?: { url?: string } }> }; variants: { nodes: Array<{ price?: string; selectedOptions?: Array<{ name: string; value: string }> }> }; metafields: { nodes: Array<{ namespace?: string; key: string; type?: string; value?: string | null }> } };
 }
 
 export interface BulkParseResult {
@@ -166,10 +166,12 @@ export interface BulkParseResult {
   skipped: Array<{ line: number; reason: string }>;
 }
 
-function kindOf(id: string | undefined): 'product' | 'image' | 'variant' | 'metafield' | 'unknown' {
+function kindOf(id: string | undefined): 'product' | 'image' | 'othermedia' | 'variant' | 'metafield' | 'unknown' {
   if (!id) return 'unknown';
   if (id.startsWith('gid://shopify/Product/')) return 'product';
   if (id.startsWith('gid://shopify/ProductImage/') || id.startsWith('gid://shopify/MediaImage/')) return 'image';
+  // A video or 3D model in the product's media: no photo to use, not an error.
+  if (/^gid:\/\/shopify\/(Video|ExternalVideo|Model3d)\//.test(id)) return 'othermedia';
   if (id.startsWith('gid://shopify/ProductVariant/')) return 'variant';
   if (id.startsWith('gid://shopify/Metafield/')) return 'metafield';
   return 'unknown';
@@ -195,7 +197,7 @@ export function parseBulkJsonl(text: string): BulkParseResult {
     if (kindOf(obj.id) === 'product' && !obj.__parentId) {
       const { id, ...rest } = obj;
       if (byId.has(id!)) return;
-      const node = { ...rest, id: id!, images: { nodes: [] }, variants: { nodes: [] }, metafields: { nodes: [] } } as unknown as Assembled['node'];
+      const node = { ...rest, id: id!, media: { nodes: [] }, variants: { nodes: [] }, metafields: { nodes: [] } } as unknown as Assembled['node'];
       byId.set(id!, { node });
       order.push(id!);
       return;
@@ -211,8 +213,14 @@ export function parseBulkJsonl(text: string): BulkParseResult {
       continue;
     }
     switch (kind) {
-      case 'image':
-        parent.node.images.nodes.push({ url: typeof obj.url === 'string' ? obj.url : undefined });
+      case 'image': {
+        // MediaImage lines carry `image { url }`; a ProductImage line (older exports) its own `url`.
+        const image = obj.image as { url?: unknown } | null | undefined;
+        const url = typeof image?.url === 'string' ? image.url : typeof obj.url === 'string' ? obj.url : undefined;
+        parent.node.media.nodes.push({ image: { url } });
+        break;
+      }
+      case 'othermedia':
         break;
       case 'variant':
         parent.node.variants.nodes.push({

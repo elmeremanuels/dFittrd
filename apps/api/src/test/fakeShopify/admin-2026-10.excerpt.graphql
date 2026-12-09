@@ -115,6 +115,25 @@ type Image {
 type ImageEdge { cursor: String! node: Image! }
 type ImageConnection { edges: [ImageEdge!]! nodes: [Image!]! pageInfo: PageInfo! }
 
+interface Media {
+  id: ID!
+  alt: String
+}
+
+type MediaImage implements Media & Node {
+  id: ID!
+  alt: String
+  image: Image
+}
+
+type Video implements Media & Node {
+  id: ID!
+  alt: String
+}
+
+type MediaEdge { cursor: String! node: Media! }
+type MediaConnection { edges: [MediaEdge!]! nodes: [Media!]! pageInfo: PageInfo! }
+
 type SelectedOption {
   name: String!
   value: String!
@@ -177,6 +196,8 @@ type Product implements Node {
   tags: [String!]!
   collections(first: Int, after: String, last: Int, before: String, reverse: Boolean = false): CollectionConnection!
   featuredImage: Image @deprecated(reason: "Use `featuredMedia` instead.")
+  featuredMedia: Media
+  media(first: Int, after: String, last: Int, before: String, reverse: Boolean = false, query: String): MediaConnection!
   images(first: Int, after: String, last: Int, before: String, reverse: Boolean = false): ImageConnection! @deprecated(reason: "Use `media` instead.")
   priceRangeV2: ProductPriceRangeV2!
   options(first: Int): [ProductOption!]!

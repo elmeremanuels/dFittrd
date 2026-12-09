@@ -431,6 +431,10 @@ export interface EmbedCatalogue {
     consentPoints: string[];
     consentYes: string;
     consentNo: string;
+    /** D51: the figure's chip when the shop offers the avatar, without and with a kept avatar, and the no-selfie way. */
+    makeMy: string;
+    seeOnMy: string;
+    colourDrawing: string;
     /** D50: asked before the avatar is made when "Body type" was left open. */
     figureQuestion: string;
     figure: { female: string; male: string };
@@ -939,7 +943,7 @@ export const EN: EmbedCatalogue = {
     title: 'See it on me',
     pitch: 'A photo-real picture of you in this garment, made from your measurements and one selfie.',
     label: 'AI estimate · not a photo · not a guarantee of fit',
-    start: 'Build my avatar',
+    start: 'Make my avatar',
     consentTitle: 'Your avatar',
     consentBody: 'Take one selfie. Your phone reads it; then two things are sent to our picture partner to make your avatar:',
     consentPoints: [
@@ -948,6 +952,9 @@ export const EN: EmbedCatalogue = {
     ],
     consentYes: 'Yes, use my face',
     consentNo: 'Not now',
+    makeMy: 'Make my avatar',
+    seeOnMy: 'See it on my avatar',
+    colourDrawing: 'No selfie? Colour the drawing',
     figureQuestion: 'Your avatar’s figure',
     figure: { female: 'Women’s figure', male: 'Men’s figure' },
     privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',

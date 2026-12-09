@@ -386,6 +386,10 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
 
   // --- the avatar prompt (D19) ------------------------------------------------------------------
   const openPrompt = (): void => setPromptOpen(true);
+  // D51: "Make my avatar" on the figure starts the avatar card; the card says whether a kept avatar is in use.
+  const [avatarStart, setAvatarStart] = useState(0);
+  const [hasAvatar, setHasAvatar] = useState(false);
+  const startAvatar = (): void => setAvatarStart((n) => n + 1);
   const closePrompt = (refocus = true): void => {
     if (!promptOpen) return;
     setPromptOpen(false);
@@ -582,6 +586,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     );
   else if (flow.step === 'result' && profile && embedFit && advice && shownSize) {
     const requires3d = data.requires3d === true;
+    // D51: the shop offers the photo-real avatar here (not in a demo link, not beside a required 3D view).
+    const seeOnMe = data.shop.avatar === true && !mock && !requires3d;
     const result = (
       <ResultScreen
         garment={data.garment}
@@ -613,8 +619,31 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         onUnits={changeUnits}
         skinHex={look?.hex ?? null}
         face={faceLive && faceTile && faceUrl ? { url: faceUrl, label: embedStrings().avatar.facePhoto.claims.c27 } : null}
-        onAvatar={openPrompt}
-        avatarLabel={embedStrings().avatar.ui.open}
+        onAvatar={seeOnMe ? startAvatar : openPrompt}
+        avatarLabel={seeOnMe ? (hasAvatar ? embedStrings().seeOnMe.seeOnMy : embedStrings().seeOnMe.makeMy) : embedStrings().avatar.ui.open}
+        avatarCard={
+          seeOnMe ? (
+            <SeeItOnMe
+                shopId={data.shop.id}
+                productId={data.garment.id}
+                garmentName={data.garment.name}
+                category={data.garment.category}
+                bodyType={about.sex === 'unspecified' ? null : about.sex}
+                body={{
+                  heightCm: profile.measurements.height?.mean,
+                  bust: embedFit.userBody.measurements.bust,
+                  waist: embedFit.userBody.measurements.waist,
+                  hip: embedFit.userBody.measurements.hip,
+                }}
+                getApi={api}
+                remember={remember}
+                termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
+                startSignal={avatarStart}
+                onHasAvatar={setHasAvatar}
+                onColourDrawing={openPrompt}
+              />
+          ) : null
+        }
         // Slice M1b: the male 2D figure only beside the required 3D view on the male body, which
         // keeps the result hidden until it has settled and ends in "coming soon" when it fails.
         // D50: the shopper's own figure; a men's product with its required 3D view stays on the male body.
@@ -632,24 +661,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 <HeroRenderPanel getApi={api} data={data} size={shownSize} getAvatarSvg={getAvatarSvg} />
               </>
             ) : null}
-            {data.shop.avatar && !mock && !requires3d ? (
-              <SeeItOnMe
-                shopId={data.shop.id}
-                productId={data.garment.id}
-                garmentName={data.garment.name}
-                category={data.garment.category}
-                bodyType={about.sex === 'unspecified' ? null : about.sex}
-                body={{
-                  heightCm: profile.measurements.height?.mean,
-                  bust: embedFit.userBody.measurements.bust,
-                  waist: embedFit.userBody.measurements.waist,
-                  hip: embedFit.userBody.measurements.hip,
-                }}
-                getApi={api}
-                remember={remember}
-                termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
-              />
-            ) : null}
+
             <Garment3D
               asset={data.asset}
               paused={data.shop.paused}
@@ -743,6 +755,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
           face={deps.facePhoto ?? facePhotoEnabled()}
           saved={store.persistsLooks}
+          // eslint-disable-next-line react-hooks/refs -- event handlers and state only; no ref is read while rendering (the compiler loses track once the avatar card is a prop, D51)
           {...(facePhotoState ? { facePhoto: facePhotoState } : {})}
           {...(realistic ? { hair: { pick: hairPick, onPick: pickHair, onClear: clearHair } } : {})}
         />

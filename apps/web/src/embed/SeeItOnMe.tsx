@@ -56,6 +56,12 @@ export interface SeeItOnMeProps {
   termsUrl: string;
   /** Tests inject these; default: the real ones (lazy chunks). */
   deps?: Partial<SeeItOnMeDeps>;
+  /** D51: raised by "Make my avatar" on the figure: the card scrolls into view and opens its first step. */
+  startSignal?: number;
+  /** D51: whether a kept avatar is in use (the figure's chip then says "See it on my avatar"). */
+  onHasAvatar?: (has: boolean) => void;
+  /** D51: "No selfie? Colour the drawing": opens the drawing's colour sheet. Absent: not shown. */
+  onColourDrawing?: () => void;
 }
 
 export interface SeeItOnMeDeps {
@@ -134,7 +140,7 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onHasAvatar, onColourDrawing }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
   // D50: an avatar kept from before whose figure contradicts "Body type" (made when the garment chose it) is not shown;
@@ -314,8 +320,23 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     else setPhase({ s: 'consent' });
   };
 
+  // D51: the figure's "Make my avatar" lands here: in view, at its first step (never while a picture is being made).
+  const sectionRef = useRef<HTMLElement>(null);
+  const handled = useRef(startSignal);
+  useEffect(() => {
+    if (startSignal === handled.current) return;
+    handled.current = startSignal;
+    sectionRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a tap outside this card (the figure's chip) starts it, once per tap
+    if (phase.s === 'idle' || phase.s === 'error') start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new signal starts it
+  }, [startSignal]);
+  useEffect(() => {
+    onHasAvatar?.(avatar !== null);
+  }, [avatar, onHasAvatar]);
+
   return (
-    <section className="mt-3 rounded-xl border border-line bg-white/70 p-3" data-testid="see-it-on-me" aria-labelledby="see-it-on-me-title">
+    <section ref={sectionRef} className="scroll-mt-4 rounded-xl border border-line bg-white/70 p-3" data-testid="see-it-on-me" aria-labelledby="see-it-on-me-title">
       <div className="flex items-center justify-between gap-2">
         <h4 id="see-it-on-me-title" className="flex items-center gap-1.5 text-sm font-semibold">
           <Sparkles className="h-4 w-4 text-coral" aria-hidden /> {t.title}
@@ -420,6 +441,11 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
           <button type="button" className="btn-primary mt-2 w-full text-sm" onClick={start} data-testid="see-it-on-me-start">
             {avatar ? t.title : t.start}
           </button>
+          {onColourDrawing && !avatar ? (
+            <button type="button" className="mt-1 flex min-h-9 w-full items-center justify-center text-xs text-ink-mute underline-offset-2 hover:text-ink hover:underline" onClick={onColourDrawing} data-testid="see-it-on-me-colour-drawing">
+              {t.colourDrawing}
+            </button>
+          ) : null}
         </>
       ) : null}
 

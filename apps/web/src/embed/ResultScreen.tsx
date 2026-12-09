@@ -54,8 +54,10 @@ export interface ResultScreenProps {
   /** Set after "Choose" when the size was sent to the shop page. */
   chosen: string | null;
   currentVariantSize: string | null;
-  /** Rendered below the result (the optional "See it on me" panel). */
+  /** Rendered below the result (the hero render, the 3D view). */
   extra?: ReactNode;
+  /** D51: the avatar card ("See it on me"), right after "How size M fits you". */
+  avatarCard?: ReactNode;
   /** The shop gave no fabric stretch (`TryResolveResponse.stretchAssumed`): one line says stretch was not taken into account. */
   stretchAssumed?: boolean;
   avatarRef?: React.RefObject<HTMLDivElement | null>;
@@ -98,6 +100,7 @@ export function ResultScreen({
   chosen,
   currentVariantSize,
   extra,
+  avatarCard,
   stretchAssumed = false,
   avatarRef,
   units,
@@ -312,32 +315,35 @@ export function ResultScreen({
               </div>
             ) : null}
           </div>
-          {points.length > 0 ? (
-            <section className="card space-y-2 p-3" aria-labelledby="points-title">
-              <h3 id="points-title" className="eyebrow">
-                {t.pointsTitle(selected)}
-              </h3>
-              <ul className="divide-y divide-ink/5" data-testid="fit-points">
-                {points.map((p) => {
-                  // The waist of a pull-on size whose band only just passes (or does not pass) the hips: the check, not
-                  // "Good fit" (the engine's waist word scores the chart; next to "Only just pulls on" it contradicts it).
-                  const pull = p.point === 'waist' && (selectedPullOn === 'marginal' || selectedPullOn === 'blocked') ? selectedPullOn : null;
-                  return (
-                    <li key={p.point} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-testid={`fit-point-${p.point}`} data-point={p.point}>
-                      <span className="min-w-0">
-                        <span className="font-medium">{pointLabel(p.point)}</span>
-                        <span className="block text-xs text-ink-mute">{pull ? t.pointByChart(gapText(p, units), bandText(p.band)) : gapText(p, units)}</span>
-                      </span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${pull ? (BAND_CLASS[pull === 'blocked' ? 'tight' : 'snug'] ?? '') : (BAND_CLASS[p.band] ?? '')}`}>{pull ? t.pointPullOn[pull] : bandText(p.band)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {estimated.length > 0 ? (
-                <p className="text-xs text-ink-mute">{t.estimated(estimated.map(pointLabel))}</p>
-              ) : null}
-            </section>
-          ) : null}
+          <div className="min-w-0 space-y-4">
+            {points.length > 0 ? (
+              <section className="card space-y-2 p-3" aria-labelledby="points-title">
+                <h3 id="points-title" className="eyebrow">
+                  {t.pointsTitle(selected)}
+                </h3>
+                <ul className="divide-y divide-ink/5" data-testid="fit-points">
+                  {points.map((p) => {
+                    // The waist of a pull-on size whose band only just passes (or does not pass) the hips: the check, not
+                    // "Good fit" (the engine's waist word scores the chart; next to "Only just pulls on" it contradicts it).
+                    const pull = p.point === 'waist' && (selectedPullOn === 'marginal' || selectedPullOn === 'blocked') ? selectedPullOn : null;
+                    return (
+                      <li key={p.point} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-testid={`fit-point-${p.point}`} data-point={p.point}>
+                        <span className="min-w-0">
+                          <span className="font-medium">{pointLabel(p.point)}</span>
+                          <span className="block text-xs text-ink-mute">{pull ? t.pointByChart(gapText(p, units), bandText(p.band)) : gapText(p, units)}</span>
+                        </span>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${pull ? (BAND_CLASS[pull === 'blocked' ? 'tight' : 'snug'] ?? '') : (BAND_CLASS[p.band] ?? '')}`}>{pull ? t.pointPullOn[pull] : bandText(p.band)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {estimated.length > 0 ? (
+                  <p className="text-xs text-ink-mute">{t.estimated(estimated.map(pointLabel))}</p>
+                ) : null}
+              </section>
+            ) : null}
+            {avatarCard}
+          </div>
         </div>
           {assistant ? (
             <AssistantTips

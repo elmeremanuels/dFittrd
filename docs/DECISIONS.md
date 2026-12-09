@@ -750,3 +750,27 @@ made with a women's figure, the shopper's face included.
    drape is made on it).
 5. **Found on the way**: the "Size L is not drawn" sentence riding above the bar lay under the figure's label track,
    so "Body from your answers" showed through it (on both figures). It now lies above the labels, under the bar.
+
+## D51 — The popup's order: your size, then your avatar, then the bag
+
+Founder, 10 Dec 2026: "research the right flow so it is as logical as possible; making your avatar is tucked away far
+too far."
+
+What the research says. Give value before asking for effort ("gradual engagement"): the size comes from two numbers,
+the avatar asks a selfie, so the size goes first and the avatar right after it, never at the end. Google's try-on
+(selfie, then a full-body you, then every item on it) and other try-on studies: one clear route from making the avatar
+to seeing the item on it; a privacy screen before the camera. NN/g on wizards: label the steps and show where you are;
+Baymard: a progress indicator only for the real steps (the avatar is optional, so no 1-2-3 bar over the result).
+
+Before: "Make the avatar look like you" on the drawing only changed its skin colour, and the real avatar ("See it on
+me") sat at the very bottom, under the details and the estimate line: two things called avatar, the real one hidden.
+
+1. **One avatar, where the eye is.** When the shop offers "See it on me", the chip on the figure says "Make my avatar"
+   (with a kept avatar: "See it on my avatar"). It scrolls to the avatar card and opens its first step (the privacy
+   screen with "Your avatar's figure").
+2. **The avatar card right after the fit.** "See it on me" sits next to "How size M fits you" on a wide popup and
+   straight under it on a phone: before the assistant, the details and the estimate line.
+3. **The drawing's skin colour stays one tap away** for shoppers who do not want a selfie: "No selfie? Colour the
+   drawing" under the card opens the colour sheet. A shop without "See it on me" keeps today's chip and sheet.
+4. **The order on the result**: the answer (size, one line) → compare sizes → figure with "Make my avatar" and the fit
+   → the avatar card → ask about this item → size chart and details → the estimate line → Add to bag.

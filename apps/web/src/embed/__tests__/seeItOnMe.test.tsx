@@ -249,6 +249,37 @@ describe('See it on me', () => {
     expect(again.api.requestWear).not.toHaveBeenCalled();
   });
 
+  it('D51: "Make my avatar" on the figure opens the first step here; a kept avatar is reported and worn at once', async () => {
+    const first = api();
+    const has = vi.fn();
+    const colour = vi.fn();
+    const { rerender } = render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={0} onHasAvatar={has} onColourDrawing={colour} />);
+    expect(screen.queryByTestId('see-it-on-me-consent')).toBeNull();
+    expect(has).toHaveBeenLastCalledWith(false);
+    // the no-selfie way: colour the drawing instead
+    fireEvent.click(screen.getByTestId('see-it-on-me-colour-drawing'));
+    expect(colour).toHaveBeenCalledOnce();
+    // a tap on the figure's chip: the privacy step with the figure question, no camera yet
+    rerender(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={1} onHasAvatar={has} onColourDrawing={colour} />);
+    expect(screen.getByTestId('see-it-on-me-consent')).toBeInTheDocument();
+    expect(screen.getByTestId('see-it-on-me-figure')).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    cleanup();
+    // with a kept avatar: reported, no colour way, and the chip puts the garment on it straight away
+    render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-image'));
+    cleanup();
+    const again = api();
+    const has2 = vi.fn();
+    const r2 = render(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={0} onHasAvatar={has2} onColourDrawing={colour} />);
+    expect(has2).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByTestId('see-it-on-me-colour-drawing')).toBeNull();
+    r2.rerender(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={1} onHasAvatar={has2} onColourDrawing={colour} />);
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    expect(again.api.requestAvatar).not.toHaveBeenCalled();
+  });
+
   it('with Remember me off, keeps nothing in storage', async () => {
     const a = api();
     render(<SeeItOnMe {...props} remember={false} getApi={() => a.api} deps={deps()} />);

@@ -173,6 +173,8 @@ export async function seedDemo(
       brandColor: '#FF5A3C',
       embedOrigins,
       ...(spec.platform === 'woocommerce' ? { siteUrl: storefront } : {}),
+      // "See it on me" in the demo only when the api offers avatar renders (AVATAR_RENDERS=1, the fake provider locally).
+      ...(env.AVATAR_RENDERS ? { avatar: true } : {}),
     };
     let shop = await findShopByDomain(db, spec.domain);
     if (!shop) shop = await createShop(db, { platform: spec.platform, domain: spec.domain, name: spec.name, plan: 'curtain', settings });

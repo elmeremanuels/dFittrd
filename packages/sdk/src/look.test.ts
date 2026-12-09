@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** D55: the shopper's avatar among the product photos (look.v1.js). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { galleryOf, placeLook } from './look';
+import { galleryOf, placeLook, stopLooks } from './look';
 
 const APP = 'https://app.curtain.test';
 
@@ -12,6 +12,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  stopLooks();
   vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
@@ -87,5 +88,21 @@ describe('D55: the avatar among the product photos', () => {
     expect(document.querySelector('slideshow-slides')!.children).toHaveLength(1);
     document.body.innerHTML = '<ul class="media-gallery__grid"><li class="product-media-container is-active">1</li></ul>';
     expect(placeLook({ app: APP, shop: 'pk_test_abcdef', product: 'p1', slot: 2, title: 'You' })!.className).toBe('product-media-container');
+  });
+
+  it('a theme that re-renders its gallery gets the picture back; a gallery that appears later gets it too', async () => {
+    document.body.innerHTML = '<main></main>';
+    expect(placeLook({ app: APP, shop: 'pk_test_abcdef', product: 'p1', slot: 2, title: 'You' })).toBeNull();
+    document.querySelector('main')!.innerHTML = '<ul class="media-gallery__grid"><li class="m">1</li><li class="m">2</li></ul>';
+    await new Promise((r) => setTimeout(r, 150));
+    const first = document.querySelector('[data-curtain-look]')!;
+    expect(first.parentElement!.children[1]).toBe(first);
+    // Re-rendered: the theme drops the old gallery and draws a new one.
+    document.querySelector('main')!.innerHTML = '<ul class="media-gallery__grid"><li class="m">1</li><li class="m">2</li><li class="m">3</li></ul>';
+    expect(document.querySelector('[data-curtain-look]')).toBeNull();
+    await new Promise((r) => setTimeout(r, 150));
+    const again = document.querySelector('[data-curtain-look]')!;
+    expect(again.parentElement!.children[1]).toBe(again);
+    expect(document.querySelectorAll('[data-curtain-look]')).toHaveLength(1);
   });
 });

@@ -149,8 +149,9 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = phase.s === 'working';
   // D50: the avatar's figure is the shopper's: the avatar's own once made, else "Body type", else what they pick here.
-  const [picked, setPicked] = useState<'female' | 'male' | null>(null);
-  const family: 'female' | 'male' | null = avatar?.family ?? bodyType ?? picked;
+  // Always shown before the avatar is made, "Body type" preselected: a stored choice can be a sizing habit, not the body.
+  const [picked, setPicked] = useState<'female' | 'male' | null>(bodyType);
+  const family: 'female' | 'male' | null = avatar?.family ?? picked;
   // D44: a top or a jacket is shown with a plain bottom the shopper picks; the family's first one is the default.
   const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family ?? 'female'] : [];
   const [bottomPick, setBottom] = useState<WearWith | null>(null);
@@ -437,20 +438,18 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
               {embedStrings().header.privacy}
             </a>
           </p>
-          {bodyType ? null : (
-            // D50: one question, only when "Body type" was left open: the figure is never guessed from the garment or the face.
-            <fieldset className="mt-2" data-testid="see-it-on-me-figure">
-              <legend className="font-semibold text-ink">{t.figureQuestion}</legend>
-              <div className="mt-1 grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-cream p-1">
-                {(['female', 'male'] as const).map((f) => (
-                  <label key={f} className={`flex min-h-9 cursor-pointer items-center justify-center rounded-full text-xs font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-coral ${picked === f ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-white'}`}>
-                    <input type="radio" name="see-it-on-me-figure" value={f} checked={picked === f} onChange={() => setPicked(f)} className="sr-only" />
-                    {t.figure[f]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
+          {/* D50: the figure is the shopper's answer, never guessed from the garment or the face. */}
+          <fieldset className="mt-2" data-testid="see-it-on-me-figure">
+            <legend className="font-semibold text-ink">{t.figureQuestion}</legend>
+            <div className="mt-1 grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-cream p-1">
+              {(['female', 'male'] as const).map((f) => (
+                <label key={f} className={`flex min-h-9 cursor-pointer items-center justify-center rounded-full text-xs font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-coral ${picked === f ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-white'}`}>
+                  <input type="radio" name="see-it-on-me-figure" value={f} checked={picked === f} onChange={() => setPicked(f)} className="sr-only" />
+                  {t.figure[f]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="mt-2 flex gap-2">
             <button type="button" className="btn-primary flex-1 text-sm" disabled={!family} onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
               {t.consentYes}

@@ -734,9 +734,11 @@ Founder, 9 Dec 2026: "I made an avatar of myself and it turned into a woman; the
 me" took the figure (and the AI prompt's wording) from the garment's audience, so on a women's item every avatar was
 made with a women's figure, the shopper's face included.
 
-1. **From the shopper**: "Body type" on About you when given (Women's / Men's sizing). When it was left open, the
-   consent step asks one question, "Your avatar's figure: Women's figure · Men's figure", and "Yes, use my face" waits
-   for the answer. Never guessed from the garment or from the face.
+1. **From the shopper**: the consent step always asks "Your avatar's figure: Women's figure · Men's figure", with
+   "Body type" from About you preselected; "Yes, use my face" waits for an answer. Never guessed from the garment or
+   from the face. Always shown because a stored "Body type" can be a sizing habit: the live check found a man's own
+   profile on "Women's sizing" (the label read as "I buy women's sizes"). The Body type options are renamed to
+   "Women's figure" / "Men's figure" for the same reason.
 2. **Kept with the avatar**: once made, the avatar's own figure is used for every garment put on it, and the bottoms
    offered with a top (D44) follow that figure.
 3. **Old avatars**: one kept on the device whose figure contradicts "Body type" is not shown; the next one made

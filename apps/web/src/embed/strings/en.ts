@@ -738,7 +738,7 @@ export const EN: EmbedCatalogue = {
     preference: 'How do you like it to fit?',
     preferences: { snug: 'Snug', regular: 'Regular', relaxed: 'Relaxed' },
     bodyType: 'Body type',
-    sex: { unspecified: 'Not specified', female: 'Women’s sizing', male: 'Men’s sizing' },
+    sex: { unspecified: 'Not specified', female: 'Women’s figure', male: 'Men’s figure' },
     knowsMeasurements: 'I know my measurements',
     moreDetail: 'Add more detail',
     tape: 'Measured with a tape',

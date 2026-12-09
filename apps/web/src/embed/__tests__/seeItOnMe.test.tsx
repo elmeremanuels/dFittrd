@@ -190,11 +190,17 @@ describe('See it on me', () => {
     expect(a.wear).toHaveLength(0);
   });
 
-  it('D50: a body type given on About you is used without asking', () => {
-    render(<SeeItOnMe {...props} bodyType="male" getApi={() => api().api} deps={deps()} />);
+  it('D50: a body type given on About you is preselected, and the shopper can still change it', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} bodyType="female" getApi={() => a.api} deps={deps()} />);
     fireEvent.click(screen.getByTestId('see-it-on-me-start'));
-    expect(screen.queryByTestId('see-it-on-me-figure')).toBeNull();
+    expect(screen.getByRole('radio', { name: t.figure.female })).toBeChecked();
     expect(screen.getByTestId('see-it-on-me-yes')).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    expect(a.avatar[0]).toMatchObject({ family: 'male' });
   });
 
   it('offers a top with jeans, a skirt or trousers; a pick makes one new picture and an earlier one comes back free (D44)', async () => {

@@ -337,7 +337,10 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
 
   const choose = (addToCart = false): void => {
     if (!data || !shownSize) return;
-    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size: shownSize, ...(addToCart && context.cart ? { addToCart: true as const } : {}) });
+    const bag = addToCart && context.cart;
+    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size: shownSize, ...(bag ? { addToCart: true as const } : {}) });
+    // D47: counted for the shop's dashboard (the size label only); a miss changes nothing for the shopper.
+    if (sent && bag && !mock) void api().bagAdded?.(token, { intentToken: data.trySession.intentToken, size: shownSize.slice(0, 16) }).catch(() => undefined);
     setChosen(sent ? shownSize : null);
     setChooseFallback(sent ? null : shownSize);
   };

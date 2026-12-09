@@ -1,4 +1,4 @@
-import { AlertCircle, BarChart3, LogOut, ShieldCheck, ShoppingCart, TrendingUp } from 'lucide-react';
+import { AlertCircle, BarChart3, LogOut, ShieldCheck, ShoppingBag, ShoppingCart, TrendingUp } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router';
 import { CATEGORY_TEXT, MERCHANT_PLAN_TEXT, productNoticeLines, type SetupResponse } from '@curtain/schema';
@@ -306,8 +306,15 @@ export function MerchantOverview(): ReactNode {
     <div className="space-y-6">
       {d.setup && d.setup.next !== null ? <SetupChecklist setup={d.setup} onConfirm={d.confirmSetup} live={d.mode === 'live'} /> : null}
       <PeriodPicker />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label={o.fitSessions} value={d.usage.totals.fitSessions.toLocaleString()} icon={<TrendingUp className="h-5 w-5" aria-hidden />} hint={o.planHint(d.usage.plan.name)} />
+        <StatCard
+          label={o.bagAdds}
+          value={(d.usage.totals.bagAdds ?? 0).toLocaleString()}
+          icon={<ShoppingBag className="h-5 w-5" aria-hidden />}
+          hint={o.bagAddsHint(d.usage.totals.bagAddsAdvised ?? 0, d.usage.totals.bagAdds ?? 0)}
+          tone={(d.usage.totals.bagAdds ?? 0) > 0 ? 'ok' : 'ink'}
+        />
         <StatCard label={o.saveRate} value={totalSwipes ? pct(saves / totalSwipes) : c.none} icon={<ShoppingCart className="h-5 w-5" aria-hidden />} hint={o.swipes(totalSwipes)} />
         <StatCard
           label={o.abandoned}

@@ -379,6 +379,9 @@ export const trySessions = pgTable(
     fitShownAt: ts('fit_shown_at'),
     recommendedSize: text('recommended_size'),
     fitConfidence: real('fit_confidence'),
+    /** D47: the shopper pressed "Add size M to bag" in the popup (first press wins), and the size. No order data. */
+    bagAddedAt: ts('bag_added_at'),
+    bagSize: text('bag_size'),
   },
   (t) => [
     uniqueIndex('try_sessions_jti_uq').on(t.tokenJti),

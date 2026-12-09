@@ -46,6 +46,51 @@ final class Frontend {
 		add_filter( 'script_loader_tag', array( self::class, 'script_tag' ), 10, 2 );
 		add_action( 'init', array( self::class, 'hook_button' ) );
 		add_shortcode( 'curtain_button', array( self::class, 'shortcode' ) );
+		// D47: the size chosen in Curtain's popup travels on the order line ("Add size M to bag" only).
+		add_filter( 'woocommerce_add_cart_item_data', array( self::class, 'cart_item_fit' ), 10, 1 );
+		add_action( 'woocommerce_checkout_create_order_line_item', array( self::class, 'order_item_fit' ), 10, 3 );
+		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( self::class, 'hide_fit_from_shopper' ), 10, 1 );
+	}
+
+	/** Order item meta key: shown to the merchant in the order screen, hidden from the shopper (emails, account). */
+	public const FIT_META = 'Curtain fit';
+
+	/**
+	 * The `curtain_fit` field the SDK adds to the cart form on "Add size M to bag" (a size label, at most 16 characters).
+	 *
+	 * @param array<string,mixed> $data Cart item data.
+	 * @return array<string,mixed>
+	 */
+	public static function cart_item_fit( $data ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce's own add-to-cart form has no nonce; a size label only.
+		$raw = isset( $_POST['curtain_fit'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['curtain_fit'] ) ) : '';
+		$size = substr( trim( $raw ), 0, 16 );
+		if ( '' !== $size && is_array( $data ) ) {
+			$data['curtain_fit'] = $size;
+		}
+		return $data;
+	}
+
+	/**
+	 * @param \WC_Order_Item_Product $item     The new order item.
+	 * @param string                 $cart_key Cart item key.
+	 * @param array<string,mixed>    $values   Cart item.
+	 */
+	public static function order_item_fit( $item, $cart_key, $values ): void {
+		if ( is_array( $values ) && ! empty( $values['curtain_fit'] ) && is_string( $values['curtain_fit'] ) ) {
+			$item->add_meta_data( self::FIT_META, substr( $values['curtain_fit'], 0, 16 ), true );
+		}
+	}
+
+	/**
+	 * @param array<int|string,object> $meta Formatted meta of an order item.
+	 * @return array<int|string,object>
+	 */
+	public static function hide_fit_from_shopper( $meta ) {
+		if ( is_admin() || ! is_array( $meta ) ) {
+			return $meta;
+		}
+		return array_filter( $meta, static fn ( $m ): bool => ! ( is_object( $m ) && isset( $m->key ) && self::FIT_META === $m->key ) );
 	}
 
 	public static function hook_button(): void {

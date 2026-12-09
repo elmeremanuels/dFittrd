@@ -245,6 +245,7 @@
         <div class="stats">
           <div class="stat"><span class="subdued">Plan</span><b id="usage-plan">–</b></div>
           <div class="stat"><span class="subdued">Sizes shown this month</span><b id="usage-sessions">–</b></div>
+          <div class="stat"><span class="subdued">Added to bag from Curtain (30 days)</span><b id="usage-bag">–</b><span class="subdued" id="usage-bag-advised"></span></div>
           <div class="stat hidden" id="usage-renders-stat"><span class="subdued">AI pictures (30 days)</span><b id="usage-renders">–</b></div>
         </div>
         <div class="meter" aria-hidden="true"><i id="usage-meter" style="width:0%"></i></div>
@@ -617,6 +618,10 @@
         text('usage-plan', (plan.name === 'free' ? 'No plan' : legacy ? 'Retired plan (' + plan.legacyPlan + ') at its old price' : 'Curtain · ' + price) + (plan.paused ? ' · paused' : ''));
         text('usage-sessions', String(plan.sessionsUsedThisPeriod));
         text('usage-renders', String(u.totals.heroRenders));
+        // D47: "Add size M to bag" pressed in the popup; the order line carries the size ("_Curtain fit").
+        var bag = u.totals.bagAdds || 0;
+        text('usage-bag', String(bag));
+        text('usage-bag-advised', bag ? (u.totals.bagAddsAdvised || 0) + ' in the advised size' : '');
         $('usage-renders-stat').classList.toggle('hidden', !u.totals.heroRenders);
         $('usage-meter').style.width = '0%';
         text('usage-period', 'This month: ' + plan.periodStart + ' to ' + plan.periodEnd + '. Counted for your own information, never charged per size.');

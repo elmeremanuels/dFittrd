@@ -33,6 +33,8 @@
 import { and, eq, gte } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
+  BagAddedRequestSchema,
+  BagAddedResponseSchema,
   FitShownRequestSchema,
   FitShownResponseSchema,
   PeekQuerySchema,
@@ -152,6 +154,24 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
       const paired = await db.query.pairings.findFirst({ where: and(eq(pairings.deviceId, req.device!.id), eq(pairings.shopId, shop.id)) });
       if (!paired) throw notFound('pairing');
       return { shop: shopBranding(shop), garment, embed: { allowedOrigins: embedAllowedOrigins(shop, originOf(req.query.page)) } };
+    },
+  );
+
+  app.post(
+    '/v1/try/:token/bag',
+    { schema: { params: TryResolveParamsSchema, body: BagAddedRequestSchema, response: { 200: BagAddedResponseSchema } }, preHandler: requireDevice, config: { rateLimit } },
+    async (req) => {
+      const claims = await tokens.verifyTry(req.params.token, { graceSec: FIT_SHOWN_GRACE_SEC });
+      if (!claims) throw unauthorized('invalid or expired try token', 'invalid_try_token');
+      const session = await db.query.trySessions.findFirst({ where: eq(trySessions.tokenJti, claims.jti) });
+      if (!session) throw notFound('try session');
+      // Only the device that resolved the link, with its own intent token (as fit-shown).
+      if (!session.deviceId) throw conflict('not_resolved', 'resolve the try link first');
+      if (session.deviceId !== req.device!.id) throw forbidden('this try link was opened on another device', 'other_device');
+      if (session.intentToken !== req.body.intentToken) throw forbidden('intent token does not belong to this try link', 'intent_mismatch');
+      if (session.bagAddedAt) return { counted: false };
+      await db.update(trySessions).set({ bagAddedAt: now(), bagSize: req.body.size.trim().slice(0, 16) }).where(eq(trySessions.id, session.id));
+      return { counted: true };
     },
   );
 

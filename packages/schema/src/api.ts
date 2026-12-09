@@ -321,6 +321,15 @@ export type FitShownRequest = z.infer<typeof FitShownRequestSchema>;
 export const FitShownResponseSchema = z.object({ billed: z.boolean() });
 export type FitShownResponse = z.infer<typeof FitShownResponseSchema>;
 
+/**
+ * POST /v1/try/:token/bag (D47): the shopper pressed "Add size M to bag" in the popup. The size label only; first press
+ * wins. Counted for the merchant's dashboard; never billed, never an order or anything about the shopper.
+ */
+export const BagAddedRequestSchema = z.object({ intentToken: z.string().min(16).max(128), size: z.string().min(1).max(16) }).strict();
+export type BagAddedRequest = z.infer<typeof BagAddedRequestSchema>;
+export const BagAddedResponseSchema = z.object({ counted: z.boolean() });
+export type BagAddedResponse = z.infer<typeof BagAddedResponseSchema>;
+
 /** GET /v1/shops/:shopId/products?cursor&category&limit */
 export const ShopProductsQuerySchema = z.object({
   cursor: cursor.optional(),
@@ -800,6 +809,9 @@ export const UsageResponseSchema = z.object({
     fitSessions: z.number().int().nonnegative(),
     heroRenders: z.number().int().nonnegative(),
     costUsd: z.number().nonnegative(),
+    /** D47: "Add size M to bag" pressed in the popup in this range, and how many of those in the advised size. */
+    bagAdds: z.number().int().nonnegative().optional(),
+    bagAddsAdvised: z.number().int().nonnegative().optional(),
   }),
   plan: z.object({
     name: z.enum(PLAN_NAMES),

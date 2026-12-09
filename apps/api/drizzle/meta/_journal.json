@@ -85,6 +85,13 @@
       "when": 1796763020772,
       "tag": "0011_button_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796815394675,
+      "tag": "0012_bag_added",
+      "breakpoints": true
     }
   ]
 }

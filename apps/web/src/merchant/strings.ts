@@ -93,6 +93,9 @@ export interface ConsoleCatalogue {
   loadFailed: string;
   overview: {
     fitSessions: string;
+    /** D47: "Add size M to bag" pressed in the popup, and how many in the advised size. */
+    bagAdds: string;
+    bagAddsHint: (advised: number, total: number) => string;
     planHint: (plan: string) => string;
     saveRate: string;
     swipes: (n: number) => string;
@@ -333,6 +336,8 @@ export const CONSOLE_EN: ConsoleCatalogue = {
   loadFailed: 'Your shop could not be loaded just now. Check your internet connection and reload the page; if it keeps happening, email Curtain support.',
   overview: {
     fitSessions: 'Fit sessions (30 d)',
+    bagAdds: 'Added to bag from Curtain',
+    bagAddsHint: (advised, total) => (total ? `${advised} of ${total} in the advised size` : 'Shoppers press “Add size M to bag” in the popup'),
     planHint: (plan) => `${plan} plan`,
     saveRate: 'Save rate',
     swipes: (n) => `${n} swipes`,

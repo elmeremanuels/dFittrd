@@ -605,6 +605,26 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(document.querySelector('.pk-toast')).toBeNull();
   });
 
+  it('D47: the order line carries the size (Shopify `properties[_Curtain fit]`), and only while the theme reads the form', async () => {
+    mockFetch();
+    const { add } = dawnWithAdd();
+    let sent: string | null = null;
+    add.addEventListener('click', () => {
+      sent = new FormData(document.getElementById('product-form-main') as HTMLFormElement).get('properties[_Curtain fit]') as string | null;
+    });
+    await openOverlay();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(sent).toBe('M');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(document.querySelector('[data-curtain-line]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('"Only select" selects and marks but adds nothing; a merchant who turned both off gets neither', async () => {
     mockFetch();
     const { radios, add } = dawnWithAdd();

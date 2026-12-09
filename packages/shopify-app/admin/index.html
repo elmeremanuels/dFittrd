@@ -860,7 +860,8 @@
         setRadio('settings-btn-size', size);
         var p = $('settings-preview-btn');
         p.style.background = bg; p.style.color = fg; p.style.borderRadius = RADII[shape]; p.style.padding = PADS[size][0]; p.style.fontSize = PADS[size][1];
-        var low = contrast(bg, fg) < 4.5;
+        // Only about the merchant's own choice: Curtain's own pair is large bold text (3:1 holds), not theirs to fix.
+        var low = (!!v.buttonColor || !!v.buttonTextColor) && contrast(bg, fg) < 4.5;
         $('settings-contrast').classList.toggle('hidden', !low);
         var cart = $('settings-cart'); cart.checked = v.addToCart !== false; cart.setAttribute('aria-checked', String(cart.checked));
         var marker = $('settings-marker'); marker.checked = v.sizeMarker !== false; marker.setAttribute('aria-checked', String(marker.checked));

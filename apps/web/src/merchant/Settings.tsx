@@ -94,7 +94,8 @@ function ButtonLook({ s, busy, save }: { s: MerchantSettingsResponse; busy: bool
       </span>
     </div>
   );
-  const low = contrastRatio(bg, fg) < 4.5;
+  // Only about the merchant's own choice: Curtain's own pair is large bold text (3:1 holds), not theirs to fix.
+  const low = (!!(draft.buttonColor ?? s.buttonColor) || !!(draft.buttonTextColor ?? s.buttonTextColor)) && contrastRatio(bg, fg) < 4.5;
   return (
     <>
       <section className="card space-y-3 bg-white/80" aria-labelledby={`${id}-look`} data-testid="button-look">

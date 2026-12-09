@@ -32,7 +32,7 @@ done
 [ -r "$SECRETS_FILE" ] || { echo "write-env: secrets file $SECRETS_FILE missing or unreadable (scripts/deploy-bootstrap.sh creates it)" >&2; exit 1; }
 
 # A secrets file that other users can read is a finding, not a blocker on a single-user VPS.
-MODE="$(stat -c %a "$SECRETS_FILE")"
+MODE="$(stat -c %a "$SECRETS_FILE" 2>/dev/null || stat -f %Lp "$SECRETS_FILE")"  # GNU stat on the server, BSD on macOS
 case "$MODE" in
   600|640|400|440) ;;
   *) echo "write-env: warning: $SECRETS_FILE has mode $MODE; chmod 600 it" >&2 ;;

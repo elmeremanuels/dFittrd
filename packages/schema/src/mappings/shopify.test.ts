@@ -102,6 +102,20 @@ describe('fromShopifyProduct', () => {
     expect(completenessScore(draft).status).toBe('active');
   });
 
+  it('takes photos from featuredMedia / media (current Admin API), featured first, videos skipped', () => {
+    const node = {
+      id: 'gid://shopify/Product/1',
+      title: 'Linen Wrap Dress',
+      featuredMedia: { image: { url: 'https://cdn.shopify.com/s/files/1/aalter/wrap-2.jpg' } },
+      media: { nodes: [{ image: { url: 'https://cdn.shopify.com/s/files/1/aalter/wrap-1.jpg' } }, {}, { image: { url: 'https://cdn.shopify.com/s/files/1/aalter/wrap-2.jpg' } }] },
+    };
+    const draft = fromShopifyProduct(node, []);
+    expect(draft.productPhotos).toEqual(['https://cdn.shopify.com/s/files/1/aalter/wrap-2.jpg', 'https://cdn.shopify.com/s/files/1/aalter/wrap-1.jpg']);
+    // A product whose featured media is a video: the first photo still leads.
+    const video = fromShopifyProduct({ ...node, featuredMedia: {} }, []);
+    expect(video.productPhotos?.[0]).toBe('https://cdn.shopify.com/s/files/1/aalter/wrap-1.jpg');
+  });
+
   it('reads metafields from the product node when none are passed, and accepts a key→value record', () => {
     const withMeta = { ...PRODUCT, metafields: { edges: METAFIELDS.map((node) => ({ node })) } };
     const a = fromShopifyProduct(withMeta);

@@ -46,7 +46,8 @@ describe('parseBulkJsonl', () => {
     expect(r.products).toHaveLength(1);
     const p = r.products[0]!;
     expect(p.id).toBe(PRODUCT_GID);
-    expect(p.images?.nodes?.map((i) => i.url)).toEqual(['https://cdn.shopify.com/s/files/1/aalter/wrap-1.jpg', 'https://cdn.shopify.com/s/files/1/aalter/wrap-2.jpg']);
+    // The video line is skipped quietly; the two photos keep their order.
+    expect(p.media?.nodes?.map((m) => m.image?.url)).toEqual(['https://cdn.shopify.com/s/files/1/aalter/wrap-1.jpg', 'https://cdn.shopify.com/s/files/1/aalter/wrap-2.jpg']);
     expect(p.variants?.nodes?.[0]).toEqual({ price: '149.00', selectedOptions: [{ name: 'Size', value: 'S' }] });
     expect(p.metafields?.nodes?.find((mf) => mf.key === 'size_chart_type')?.value).toBe('body');
     expect(p.metafields?.nodes).toHaveLength(16);
@@ -63,7 +64,7 @@ describe('parseBulkJsonl', () => {
     ].join('\n');
     const r = parseBulkJsonl(text);
     expect(r.products).toHaveLength(1);
-    expect(r.products[0]!.images?.nodes).toEqual([{ url: 'https://cdn/x.jpg' }]);
+    expect(r.products[0]!.media?.nodes).toEqual([{ image: { url: 'https://cdn/x.jpg' } }]);
     expect(r.skipped.map((s) => s.reason)).toEqual(['invalid JSON', 'orphan child of gid://shopify/Product/404', 'unknown child type gid://shopify/Collection/5']);
   });
 

@@ -349,9 +349,9 @@ describe('contract: public-distribution app on an AUD development store', () => 
     for (const op of ['CurtainDefinition', 'CurtainInstallation', 'CurtainMetafieldsSet', 'CurtainProducts', 'CurtainProduct', 'CurtainBulkExport', 'CurtainBulkStatus', 'CurtainSubscribe', 'CurtainSubscriptions', 'CurtainBillingCurrency', 'CurtainPrimaryDomain', 'CurtainProductsCount', 'CurtainChartTargets', 'CurtainOnboarding']) {
       expect(ops, op).toContain(op);
     }
-    // Product.featuredImage / Product.images are deprecated in 2026-10 (still served). Replace with
-    // featuredMedia / media before they are removed; this list makes a new deprecated use visible.
-    expect([...h.fake.deprecatedUses].sort()).toEqual(['Product.featuredImage', 'Product.images']);
+    // No deprecated field is selected (featuredImage / images moved to featuredMedia / media, 9 Dec 2026);
+    // this makes a new deprecated use visible.
+    expect([...h.fake.deprecatedUses].sort()).toEqual([]);
   });
 });
 
@@ -453,8 +453,8 @@ describe('contract: SHOPIFY_DISTRIBUTION=public on an app the Dev Dashboard set 
  *   pnpm --filter @curtain/api shopify:schema 2026-10 /tmp/admin-2026-10.json
  *   CURTAIN_SHOPIFY_INTROSPECTION=/tmp/admin-2026-10.json pnpm --filter @curtain/api exec vitest run src/shopify/contract.test.ts
  */
-/** Product.featuredImage / Product.images: still served in 2026-10, to move to featuredMedia / media. */
-const KNOWN_DEPRECATED = ['The field Product.featuredImage is deprecated. Use `featuredMedia` instead.', 'The field Product.images is deprecated. Use `media` instead.'];
+/** Deprecated fields the code still selects on purpose: none (Product.featuredImage / images moved to featuredMedia / media). */
+const KNOWN_DEPRECATED: string[] = [];
 const INTROSPECTION = process.env.CURTAIN_SHOPIFY_INTROSPECTION;
 describe.skipIf(!INTROSPECTION)('contract: every document against the real Admin schema (CURTAIN_SHOPIFY_INTROSPECTION)', () => {
   it('validates with zero errors; the deprecated fields in use are exactly the known ones', () => {

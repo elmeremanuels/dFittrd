@@ -28,8 +28,8 @@ const productNode = (id = 'gid://shopify/Product/9001') => ({
   vendor: 'Aalter Studio',
   productType: 'Dress',
   status: 'ACTIVE',
-  featuredImage: { url: 'https://cdn.shopify.com/wrap.jpg' },
-  images: { nodes: [{ url: 'https://cdn.shopify.com/wrap.jpg' }] },
+  featuredMedia: { image: { url: 'https://cdn.shopify.com/wrap.jpg' } },
+  media: { nodes: [{ image: { url: 'https://cdn.shopify.com/wrap.jpg' } }] },
   priceRangeV2: { minVariantPrice: { amount: '189.00', currencyCode: 'EUR' } },
   variants: { nodes: [{ price: '189.00', selectedOptions: [{ name: 'Size', value: 'M' }] }] },
   metafields: {

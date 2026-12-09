@@ -296,6 +296,10 @@ export interface EmbedCatalogue {
     chooseOnPage: string;
     choose: (size: string) => string;
     chooseAnyway: (size: string) => string;
+    /** D45: the primary button when the shop page can take the size into the cart. */
+    addToBag: (size: string) => string;
+    /** D45: the secondary button next to it: only select the size on the page. */
+    selectOnly: (size: string) => string;
   };
   chart: {
     title: string;
@@ -758,6 +762,8 @@ export const EN: EmbedCatalogue = {
     chooseOnPage: 'Choose size {size} on the shop page.',
     choose: (size) => `Choose size ${size}`,
     chooseAnyway: (size) => `Select size ${size} anyway`,
+    addToBag: (size) => `Add size ${size} to bag`,
+    selectOnly: (size) => `Only select size ${size}`,
   },
   chart: {
     title: 'Size chart',

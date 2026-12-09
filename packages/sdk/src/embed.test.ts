@@ -566,3 +566,93 @@ describe('variant selection on real Dawn markup (F4)', () => {
     expect(sel.value).toBe('1004');
   });
 });
+
+describe('D45: Add to bag, the size mark and the button look', () => {
+  /** Dawn's radios plus the theme's own add-to-cart button, which the theme enables once a size is picked. */
+  function dawnWithAdd(): { radios: HTMLInputElement[]; add: HTMLButtonElement } {
+    const radios = dawnRadios();
+    document.body.insertAdjacentHTML('beforeend', '<button type="submit" name="add" form="product-form-main" disabled>Add to cart</button>');
+    const add = document.querySelector<HTMLButtonElement>('button[name="add"]')!;
+    radios.forEach((r) => r.addEventListener('change', () => (add.disabled = false)));
+    return { radios, add };
+  }
+  function statusFetch(status: Record<string, unknown>): void {
+    vi.stubGlobal('fetch', async (url: unknown) =>
+      isStatus(url) ? new Response(JSON.stringify({ paused: false, ...status }), { status: 200 }) : new Response(JSON.stringify(session), { status: 200 }),
+    );
+  }
+
+  it('tells the popup the page can add to the bag, then selects the size, presses the theme button and marks the size', async () => {
+    mockFetch();
+    const { radios, add } = dawnWithAdd();
+    const clicked = vi.fn();
+    add.addEventListener('click', clicked);
+    const b = await openOverlay();
+    const spy = vi.spyOn(frame().contentWindow!, 'postMessage');
+    post(msg('curtain:ready'));
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ type: 'curtain:context', cart: true }), EMBED_ORIGIN);
+    const seen: SizeSelectedDetail[] = [];
+    document.addEventListener('curtain:size-selected', (e) => seen.push((e as CustomEvent<SizeSelectedDetail>).detail), { once: true });
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    expect(radios[1]!.checked).toBe(true);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(seen[0]).toEqual({ size: 'M', productExternalId: 'p1', via: 'shopify', added: 'theme' });
+    // The mark: on the chosen size's label, and one line by the button; only after the shopper's own choice.
+    expect(document.querySelector('label[for="sz-1"]')!.getAttribute('data-curtain-fit')).toBe('Your fit');
+    expect(document.querySelectorAll('[data-curtain-fit]')).toHaveLength(1);
+    expect(b.nextElementSibling?.textContent).toBe('Size M is Curtain’s advice for you (an estimate).');
+    expect(document.querySelector('.pk-toast')).toBeNull();
+  });
+
+  it('"Only select" selects and marks but adds nothing; a merchant who turned both off gets neither', async () => {
+    mockFetch();
+    const { radios, add } = dawnWithAdd();
+    const clicked = vi.fn();
+    add.addEventListener('click', clicked);
+    await openOverlay();
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'L' }));
+    expect(radios[2]!.checked).toBe(true);
+    expect(clicked).not.toHaveBeenCalled();
+    expect(document.querySelector('label[for="sz-2"]')!.getAttribute('data-curtain-fit')).toBe('Your fit');
+    destroy();
+    closeModal();
+    document.body.innerHTML = '';
+
+    statusFetch({ addToCart: false, sizeMarker: false });
+    const again = dawnWithAdd();
+    again.add.addEventListener('click', clicked);
+    await openOverlay();
+    const spy = vi.spyOn(frame().contentWindow!, 'postMessage');
+    post(msg('curtain:ready'));
+    expect(spy.mock.calls[0]![0]).not.toHaveProperty('cart');
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
+    await flush();
+    expect(again.radios[1]!.checked).toBe(true);
+    expect(clicked).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-curtain-fit]')).toBeNull();
+  });
+
+  it('a theme button that stays off: the size is selected and the toast says the size', async () => {
+    mockFetch();
+    const radios = dawnRadios();
+    document.body.insertAdjacentHTML('beforeend', '<button type="submit" name="add" form="product-form-main" disabled>Sold out</button>');
+    await openOverlay();
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
+    await vi.waitFor(() => expect(document.querySelector('.pk-toast')?.textContent).toBe('Your size: M'), { timeout: 4000 });
+    expect(radios[1]!.checked).toBe(true);
+  });
+
+  it('applies the merchant’s button look as CSS variables; anything that is not a known value is dropped', async () => {
+    statusFetch({ look: { color: '#2F4F3A', textColor: '#FFFFFF', shape: 'square', size: 'large' } });
+    await openOverlay();
+    await flush();
+    const css = document.getElementById('curtain-sdk-look')!.textContent!;
+    expect(css).toBe(':root{--pk-btn-bg:#2F4F3A;--pk-btn-fg:#FFFFFF;--pk-btn-radius:0;--pk-btn-pad:.95em 1.9em;--pk-btn-font:1.1em}');
+    destroy();
+    statusFetch({ look: { color: 'red;}body{display:none', shape: 'blob' } });
+    await openOverlay();
+    await flush();
+    expect(document.getElementById('curtain-sdk-look')).toBeNull();
+  });
+});

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { VERSION } from './version';
 
 const root = new URL('..', import.meta.url);
-const BUDGET = 8 * 1024;
+const BUDGET = 10 * 1024; // D45 (9 Dec 2026): 8 KB until Add to bag and the size mark (+1.6 KB)
 const QR_BUDGET = 2 * 1024;
 
 async function bundle(entry: string, format: 'iife' | 'esm'): Promise<string> {
@@ -27,7 +27,7 @@ async function bundle(entry: string, format: 'iife' | 'esm'): Promise<string> {
 const gz = (text: string | Buffer): number => gzipSync(text, { level: 9 }).length;
 
 describe('size budget', () => {
-  it('the whole SDK (IIFE, es2019, minified) is under 8 KB gzipped', async () => {
+  it('the whole SDK (IIFE, es2019, minified) is under 10 KB gzipped', async () => {
     const js = await bundle('src/index.ts', 'iife');
     const size = gz(js);
     console.log(`sdk.v1.js: ${js.length} B raw, ${size} B gzipped`);

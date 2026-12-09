@@ -214,6 +214,23 @@ describe('EmbedApp', () => {
     expect(await screen.findByText(`Selected on the shop page: ${other}`)).toBeInTheDocument();
   });
 
+  it('D45: when the page can take it into the cart, the main button adds the size to the bag; "Only select" stays', async () => {
+    const user = userEvent.setup();
+    const { deps, parent } = setup();
+    await fillAbout(user);
+    await screen.findByTestId('embed-result');
+    expect(screen.queryByTestId('add-to-bag')).not.toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: { source: 'curtain', v: 1, type: 'curtain:context', locale: 'en', cart: true }, origin: SHOP_ORIGIN, source: deps.parent as MessageEventSource }));
+    });
+    const add = await screen.findByTestId('add-to-bag');
+    const size = add.textContent!.trim().replace(/^Add size (.+) to bag$/, '$1');
+    expect(screen.getByTestId('choose-size')).toHaveTextContent(`Only select size ${size}`);
+    await user.click(add);
+    const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
+    expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, addToCart: true }, SHOP_ORIGIN]);
+  });
+
   it('Escape asks the overlay to close', async () => {
     const user = userEvent.setup();
     const { parent } = setup();

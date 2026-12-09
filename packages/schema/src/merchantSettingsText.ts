@@ -48,6 +48,35 @@ export const SHOP_SETTINGS_TEXT = Object.freeze({
     title: 'The popup on your product page',
     wordmark: 'Show “Fit by Curtain”',
     wordmarkText: 'A small line at the bottom of the popup. The “Estimate” labels on the figure and on pictures always stay: they are not part of this switch. The link “Get the Curtain app” also stays.',
+    /** D45: the shop's colour in the popup (stored as brandColor, also in the console). */
+    color: 'Colour in the popup',
+    colorText: 'Used for the popup’s header and its main buttons. Leave it on Curtain’s colour if you are not sure.',
+  }),
+  /** D45: how the "Try it on" button looks on the product page. */
+  look: Object.freeze({
+    title: 'The button on your product page',
+    intro: 'How the “Try it on” button looks to your shoppers. The preview shows your choices. If you switched on “Use my theme’s button styling” in the theme editor, your theme’s own look wins.',
+    color: 'Button colour',
+    textColor: 'Text colour',
+    /** Back to Curtain's own colour. */
+    reset: 'Use Curtain’s colour',
+    shape: 'Shape',
+    shapes: Object.freeze({ pill: 'Round ends', rounded: 'Rounded corners', square: 'Square corners' }),
+    size: 'Size',
+    sizes: Object.freeze({ small: 'Small', medium: 'Medium', large: 'Large' }),
+    preview: 'Preview',
+    /** The preview button's own words (the block's label may differ on the shop). */
+    previewLabel: 'Try it on',
+    /** Under the preview when the two colours are too close to read (contrast below 4.5:1). */
+    lowContrast: 'The text is hard to read on this colour. Pick a darker or a lighter text colour.',
+  }),
+  /** D45: what happens after the size advice. */
+  cart: Object.freeze({
+    title: 'After the size advice',
+    addToCart: 'Add to bag from the popup',
+    addToCartText: 'The popup offers “Add size M to bag”: Curtain selects the size on your product page and presses your own add-to-cart button, so your cart works as always. Off: the popup only selects the size.',
+    sizeMarker: 'Mark the advised size on the page',
+    sizeMarkerText: 'After a shopper chose a size in the popup, the size picker shows “Your fit” on it, with one line under the button. Only that shopper sees it, and only until the page is reloaded.',
   }),
 });
 

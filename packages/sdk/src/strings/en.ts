@@ -20,6 +20,12 @@ export interface Strings {
   yourSize: (size: string) => string;
   /** Title of the size peek iframe. */
   peek: string;
+  /** D45: the tag on the chosen size's swatch in the size picker. */
+  fitTag: string;
+  /** D45: the line under the button after a size was chosen in the popup; `{size}` is the size. */
+  fitLine: string;
+  /** D45: the toast after the size went into the cart and the theme shows nothing of its own. */
+  addedToBag: (size: string) => string;
   /** Must stay identical to ESTIMATE_DISCLAIMER in @curtain/schema (asserted in tests). */
   disclaimer: string;
 }
@@ -41,5 +47,8 @@ export const EN: Strings = {
   openApp: 'Open in the Curtain app',
   yourSize: (z) => `Your size: ${z}`,
   peek: 'Your size',
+  fitTag: 'Your fit',
+  fitLine: 'Size {size} is Curtain’s advice for you (an estimate).',
+  addedToBag: (z) => `Size ${z} is in your bag`,
   disclaimer: ESTIMATE_DISCLAIMER,
 };

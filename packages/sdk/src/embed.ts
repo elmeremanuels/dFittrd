@@ -2,6 +2,7 @@ import type { Strings } from './i18n';
 import { openModal } from './modal';
 import type { ModalHandle } from './modal';
 import type { EmbedContextMessage, SizeSelectedDetail } from './types';
+import { addSizeToCart, findAddButton, markSize } from './cart';
 import { currentSize, selectSize } from './variant';
 
 export interface EmbedOptions {
@@ -15,6 +16,10 @@ export interface EmbedOptions {
   /** Sent to the iframe in `curtain:context`. */
   locale: string;
   sizeOption?: string;
+  /** D45: "Add to bag" is offered in the popup (when the page has an add-to-cart button for this product). */
+  addToCart?: boolean;
+  /** D45: after a choice the chosen size is marked on the page. */
+  sizeMarker?: boolean;
 }
 
 /** A short-lived polite status message on the merchant page ("Your size: M"). */
@@ -45,6 +50,8 @@ export function openEmbed(o: EmbedOptions): ModalHandle {
       const ctx: EmbedContextMessage = { source: 'curtain', v: 1, type: 'curtain:context', locale: o.locale };
       const current = currentSize(o.sizeOption, o.trigger);
       if (current) ctx.currentVariantSize = current;
+      // The popup offers "Add to bag" only where the page has the product's own add-to-cart button (or Shopify's cart).
+      if (o.addToCart && (findAddButton(o.trigger) || (window as { Shopify?: unknown }).Shopify)) ctx.cart = true;
       win.postMessage(ctx, origin);
     } else if (d.type === 'curtain:close') handle.close();
     else if (d.type === 'curtain:size-selected') {
@@ -52,10 +59,25 @@ export function openEmbed(o: EmbedOptions): ModalHandle {
       if (!size || size.length > 64) return;
       if (d.productExternalId != null && String(d.productExternalId) !== o.productExternalId) return;
       handle.close();
-      const via = selectSize(size, o.productExternalId, o.sizeOption, o.trigger);
-      if (via === 'toast') toast(o.strings.yourSize(size));
-      const detail: SizeSelectedDetail = { size, productExternalId: o.productExternalId, via };
-      (o.trigger || document).dispatchEvent(new CustomEvent('curtain:size-selected', { bubbles: true, detail }));
+      const done = (via: SizeSelectedDetail['via'], added: SizeSelectedDetail['added'] = null): void => {
+        if (via === 'toast') toast(o.strings.yourSize(size));
+        else if (o.sizeMarker !== false) {
+          try {
+            markSize(size, o.strings.fitTag, o.strings.fitLine, o.trigger);
+          } catch {
+            /* unknown theme markup: the size is selected all the same */
+          }
+        }
+        const detail: SizeSelectedDetail = { size, productExternalId: o.productExternalId, via, ...(added ? { added } : {}) };
+        (o.trigger || document).dispatchEvent(new CustomEvent('curtain:size-selected', { bubbles: true, detail }));
+      };
+      if (d.addToCart === true && o.addToCart) {
+        void addSizeToCart(size, o.productExternalId, o.sizeOption, o.trigger).then(({ via, added }) => {
+          // Selected but not added (the theme's button stayed off): the shopper sees the size and presses it.
+          if (via !== 'toast' && !added) toast(o.strings.yourSize(size));
+          done(via, added);
+        });
+      } else done(selectSize(size, o.productExternalId, o.sizeOption, o.trigger));
     }
   };
   addEventListener('message', onMessage);

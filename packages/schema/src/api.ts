@@ -548,7 +548,33 @@ export type SdkSessionRequest = z.infer<typeof SdkSessionRequestSchema>;
  */
 /** `preview=1`: asked from a theme editor preview (Shopify design mode), so it is not proof the button is live. */
 export const SdkShopStatusQuerySchema = z.object({ shop: z.string().regex(/^pk_(live|test)_[A-Za-z0-9]{6,32}$/), preview: z.literal('1').optional() });
-export const SdkShopStatusResponseSchema = z.object({ paused: z.boolean() });
+/** The shape of the "Try it on" button on the shop page (D45). */
+export const BUTTON_SHAPES = ['pill', 'rounded', 'square'] as const;
+export type ButtonShape = (typeof BUTTON_SHAPES)[number];
+export const BUTTON_SIZES = ['small', 'medium', 'large'] as const;
+export type ButtonSize = (typeof BUTTON_SIZES)[number];
+
+/**
+ * How the button looks on the shop page (D45), set by the merchant. Absent keys: Curtain's own look. A theme that
+ * styles the button itself (the block's "unstyled" switch) ignores all of it.
+ */
+export const ButtonLookSchema = z.object({
+  color: HexColorSchema.optional(),
+  textColor: HexColorSchema.optional(),
+  shape: z.enum(BUTTON_SHAPES).optional(),
+  size: z.enum(BUTTON_SIZES).optional(),
+});
+export type ButtonLook = z.infer<typeof ButtonLookSchema>;
+
+export const SdkShopStatusResponseSchema = z.object({
+  paused: z.boolean(),
+  /** D45: the merchant's button look; absent when nothing is set (an older api sends none). */
+  look: ButtonLookSchema.optional(),
+  /** D45: "Add to bag" in the popup puts the advised size in the cart. Absent: on. `false` only when the merchant turned it off. */
+  addToCart: z.literal(false).optional(),
+  /** D45: after the shopper chose a size in the popup, the page marks it in the size picker. Absent: on. */
+  sizeMarker: z.literal(false).optional(),
+});
 export type SdkShopStatusResponse = z.infer<typeof SdkShopStatusResponseSchema>;
 
 export const SdkSessionResponseSchema = z.object({
@@ -1213,6 +1239,15 @@ export const MerchantSettingsResponseSchema = z.object({
   brandColor: HexColorSchema.nullable().optional(),
   /** The shop's logo; null when none is set. Stored, not drawn in the popup yet (inventory row S16). */
   logoUrl: httpUrl.nullable().optional(),
+  /** D45: the button's colours, shape and size; null colour = Curtain's own. */
+  buttonColor: HexColorSchema.nullable().optional(),
+  buttonTextColor: HexColorSchema.nullable().optional(),
+  buttonShape: z.enum(BUTTON_SHAPES).optional(),
+  buttonSize: z.enum(BUTTON_SIZES).optional(),
+  /** D45: "Add to bag" in the popup (default on). */
+  addToCart: z.boolean().optional(),
+  /** D45: the chosen size is marked in the size picker on the page (default on). */
+  sizeMarker: z.boolean().optional(),
 });
 export type MerchantSettingsResponse = z.infer<typeof MerchantSettingsResponseSchema>;
 
@@ -1224,5 +1259,12 @@ export const MerchantSettingsUpdateRequestSchema = z.strictObject({
   brandColor: HexColorSchema.nullable().optional(),
   /** `null` removes the logo. https only: the popup's page is https. */
   logoUrl: z.url({ protocol: /^https$/ }).max(2048).nullable().optional(),
+  /** D45. `null` goes back to Curtain's own colour. */
+  buttonColor: HexColorSchema.nullable().optional(),
+  buttonTextColor: HexColorSchema.nullable().optional(),
+  buttonShape: z.enum(BUTTON_SHAPES).optional(),
+  buttonSize: z.enum(BUTTON_SIZES).optional(),
+  addToCart: z.boolean().optional(),
+  sizeMarker: z.boolean().optional(),
 });
 export type MerchantSettingsUpdateRequest = z.infer<typeof MerchantSettingsUpdateRequestSchema>;

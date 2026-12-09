@@ -5,9 +5,12 @@
 export const STYLE_ID = 'curtain-sdk-style';
 
 export const CSS = `
-.pk-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:.5em;padding:.75em 1.4em;border:0;border-radius:999px;background:#FF5A3C;color:#F5EFE7;font:inherit;font-weight:600;line-height:1.2;cursor:pointer;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease}
-.pk-btn:hover{box-shadow:0 4px 14px rgba(255,90,60,.35);transform:translateY(-1px)}
+.pk-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:.5em;padding:var(--pk-btn-pad,.75em 1.4em);border:0;border-radius:var(--pk-btn-radius,999px);background:var(--pk-btn-bg,#FF5A3C);color:var(--pk-btn-fg,#F5EFE7);font:inherit;font-size:var(--pk-btn-font,inherit);font-weight:600;line-height:1.2;cursor:pointer;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease}
+.pk-btn:hover{box-shadow:0 4px 14px rgba(26,22,18,.25);transform:translateY(-1px)}
 .pk-btn:focus-visible{outline:3px solid #1A1612;outline-offset:2px}
+[data-curtain-fit]{position:relative;box-shadow:0 0 0 2px var(--pk-btn-bg,#FF5A3C)!important;overflow:visible!important}
+[data-curtain-fit]::after{content:attr(data-curtain-fit);position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);padding:1px 7px;border-radius:999px;background:var(--pk-btn-bg,#FF5A3C);color:var(--pk-btn-fg,#F5EFE7);font:600 10px/1.5 Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none;z-index:2}
+.pk-fitnote{margin:.5em 0 0;font-size:.9em;opacity:.85}
 .pk-btn[data-curtain-state=loading]{opacity:.7;cursor:progress}
 .pk-root{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1A1612;line-height:1.4}
 .pk-overlay{position:absolute;inset:0;background:rgba(26,22,18,.55);animation:pk-fade .2s ease}

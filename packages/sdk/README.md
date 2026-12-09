@@ -23,7 +23,7 @@ click → POST {api}/v1/sdk/sessions { …, surface: 'button' } → { tryUrl, qr
       → desktop:     accessible QR modal ("Scan with your phone to try it on in Curtain")
 ```
 
-Vanilla TypeScript, **zero runtime dependencies**, es2019, **< 8 KB gzipped** (asserted in
+Vanilla TypeScript, **zero runtime dependencies**, es2019, **< 10 KB gzipped** (asserted in
 `src/size.test.ts` and at build time by `scripts/check-size.mjs`). The merchant page only ever
 learns "opened": no cookies, no storage, no tracking, no third-party requests, and nothing but the
 documented fields on the wire (`credentials: 'omit'`). `pageUrl` is sent as origin + path only (query

@@ -33,7 +33,8 @@ function renderAt(path: string, over: Partial<MerchantData> = {}) {
 describe('Settings: incomplete fabric details', () => {
   it('offers two plain choices, "show size advice anyway" chosen by default', () => {
     renderAt('/merchant/settings');
-    const radios = screen.getAllByRole('radio');
+    // The two policy choices (the button's shape and size, D45, are radios of their own further down).
+    const radios = screen.getAllByRole('radio').filter((r) => r.getAttribute('name')?.endsWith('-policy'));
     expect(radios).toHaveLength(2);
     expect(screen.getByRole('radio', { name: /Show size advice anyway/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Hold the product back until it is complete/ })).not.toBeChecked();
@@ -211,5 +212,29 @@ describe('Products: notices and the held-back state', () => {
     const { products } = renderAt('/merchant/products');
     const p = products.items[0]!;
     expect(screen.queryByTestId(`notices-${p.externalId}`)).toBeNull();
+  });
+});
+
+describe('Settings: the button on the product page and Add to bag (D45)', () => {
+  it('shows the button preview, saves shape and size, and turns Add to bag and the size mark off', async () => {
+    const { saveSettings } = renderAt('/merchant/settings');
+    const preview = screen.getByTestId('look-preview');
+    expect(preview).toHaveTextContent(t.settings.look.previewLabel);
+    expect(preview.style.borderRadius).toBe('999px');
+    await userEvent.click(screen.getByRole('radio', { name: t.settings.look.shapes.square }));
+    expect(saveSettings).toHaveBeenCalledWith({ buttonShape: 'square' });
+    await userEvent.click(screen.getByRole('radio', { name: t.settings.look.sizes.large }));
+    expect(saveSettings).toHaveBeenCalledWith({ buttonSize: 'large' });
+    const cart = screen.getByRole('switch', { name: t.settings.cart.addToCart });
+    expect(cart).toBeChecked();
+    await userEvent.click(cart);
+    expect(saveSettings).toHaveBeenCalledWith({ addToCart: false });
+    await userEvent.click(screen.getByRole('switch', { name: t.settings.cart.sizeMarker }));
+    expect(saveSettings).toHaveBeenCalledWith({ sizeMarker: false });
+  });
+
+  it('warns when the text colour is too close to the button colour', () => {
+    renderAt('/merchant/settings', { settings: { ...mockSettings(), buttonColor: '#FFFFFF', buttonTextColor: '#F5EFE7' } } as Partial<MerchantData>);
+    expect(screen.getByText(t.settings.look.lowContrast)).toBeInTheDocument();
   });
 });

@@ -123,7 +123,7 @@ can hook in.
 - The overlay is accessible: focus trap, Escape closes, `aria-modal`, return focus to the button,
   `prefers-reduced-motion`. The iframe gets `allow="camera; fullscreen"` and `title`, plus a
   loading state. The body is scroll-locked while the overlay is open.
-- The gzip budget stays at 8 KB for `sdk.v1.js`.
+- The gzip budget is 10 KB for `sdk.v1.js` (8 KB until D45 added Add to bag and the size mark).
 
 ### Framing and headers
 

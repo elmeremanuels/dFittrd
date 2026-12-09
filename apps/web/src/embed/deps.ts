@@ -136,5 +136,15 @@ export function resolveMock(token: string, referrer: string): TryResolveResponse
     trySession: { id: '00000000-0000-4000-8000-0000000000ab', expiresAt: new Date(now + 10 * 60_000).toISOString(), intentToken: `mock-intent-${id}-000000` },
     pairing: { created: false, pairedAt: new Date(now).toISOString() },
     embed: { allowedOrigins: import.meta.env.DEV && ref ? [ref] : [] },
+    // D46/D48 in a demo: the other demo garments as "What goes with it?" (reserved example.com links, no photos).
+    assistant: { pairsWith: mockPairs(garment) },
   };
+}
+
+function mockPairs(garment: GarmentPayload): NonNullable<TryResolveResponse['assistant']>['pairsWith'] {
+  const audience = garment.audience ?? 'women';
+  return Object.values(MOCK_GARMENTS_BY_ID)
+    .filter((g) => g.id !== garment.id && g.category !== garment.category && g.category !== 'accessory' && (g.audience ?? 'women') === audience)
+    .slice(0, 4)
+    .map((g) => ({ name: g.name, url: `https://example.com/products/${g.id}`, kind: g.category, ...(audience === 'men' ? {} : { garment: g }) }));
 }

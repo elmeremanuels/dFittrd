@@ -692,6 +692,8 @@ Founder, 9 Dec 2026 (roadmap step "assistant step 2", "ja, begin").
    score, and never for a men's item (no size without the 3D view, D20).
 3. **The link stays bare.** The size is not put in the suggestion's URL: the shop would see it before the shopper chose
    anything (D3).
-4. **SDK budget stays 10 KB** (gzip). Shopify suggests at most 10 KB compressed JS for a theme app extension, and the SDK
-   is at 10,062 B: the next feature on the shop page first makes room (trimming), instead of raising the budget.
+4. **SDK budget stays 10 KB** (gzip). Shopify suggests at most 10 KB compressed JS for a theme app extension. The SDK
+   was at 10,062 B; dropping tsup's extra rollup tree-shake pass (esbuild already tree-shakes) brought the script-tag
+   build to 9,713 B (ESM 9,998 B) with the same behaviour (checked in `pnpm demo`). The next feature on the shop page
+   still makes room first, instead of raising the budget.
 

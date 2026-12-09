@@ -1,4 +1,4 @@
-// Build-time budget guard (also asserted in src/size.test.ts): the IIFE must stay < 8 KB gzipped.
+// Build-time budget guard (also asserted in src/size.test.ts): both builds must stay < 10 KB gzipped (D45, D48).
 import { readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
@@ -16,6 +16,6 @@ for (const file of ['sdk.v1.js', 'sdk.v1.esm.js']) {
   if (!ok) failed = true;
 }
 if (failed) {
-  console.error('SDK bundle exceeds the 8 KB gzipped budget.');
+  console.error(`SDK bundle exceeds the ${BUDGET / 1024} KB gzipped budget.`);
   process.exit(1);
 }

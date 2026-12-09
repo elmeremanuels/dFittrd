@@ -140,11 +140,12 @@ describe('the 2D figure follows the same rule', () => {
       const r = render(<ResultScreen {...base} selected="12" />);
       const result = screen.getByTestId('embed-result');
       const note = screen.getByTestId('figure-not-drawn');
-      // the bar's height is on the result for the sentence, which sticks just above it, under the bar and the label in the stack
+      // the bar's height is on the result for the sentence, which sticks just above it: under the bar, over the figure's
+      // label track (D50: its body chip showed through the sentence); the estimate badge rides above it by its clearance
       expect(result.style.getPropertyValue('--bar-clear')).toBe('92px');
       expect(note.className).toMatch(/\bsticky\b/);
       expect(note.style.bottom).toBe('calc(var(--bar-clear, 0px) + 4px)');
-      expect(note.className).toMatch(/\bz-\[5\]/);
+      expect(note.className).toMatch(/\bz-\[15\]/);
       expect(note.className).toMatch(/\bbg-cream\b/); // it lies over the picture while it rides
       // the label's clearance round this figure is the bar, the sentence and the gap between them
       const frame = result.querySelector('.mirror-frame')!;

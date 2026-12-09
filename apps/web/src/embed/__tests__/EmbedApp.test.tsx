@@ -467,6 +467,27 @@ describe('EmbedApp', () => {
       expect(await store.persistedKeys()).toEqual([]);
     });
 
+    it('D50: the drawn figure is the shopper’s own: "Men’s figure" on a women’s dress draws the male figure', async () => {
+      const user = userEvent.setup();
+      setup();
+      await user.type(await screen.findByLabelText(/^Height/), '182');
+      await user.type(screen.getByLabelText(/^Weight/), '80');
+      await user.click(screen.getByTestId('more-detail'));
+      await user.selectOptions(screen.getByLabelText(/^Body type/), 'male');
+      await user.click(screen.getByTestId('see-my-size'));
+      await heading();
+      expect(garment.audience ?? 'women').not.toBe('men');
+      expect(document.querySelector('[data-testid="embed-result"] [data-figure="male"]')).not.toBeNull();
+    });
+
+    it('D50: without a body type the figure stays today’s figure', async () => {
+      const user = userEvent.setup();
+      setup();
+      await fillAbout(user);
+      await heading();
+      expect(document.querySelector('[data-testid="embed-result"] [data-figure="male"]')).toBeNull();
+    });
+
     it('D49: the figure and fit points are in view; the size chart sits in the closed "Size chart and details"', async () => {
       const user = userEvent.setup();
       setup();

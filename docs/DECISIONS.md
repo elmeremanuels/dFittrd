@@ -743,5 +743,10 @@ made with a women's figure, the shopper's face included.
    offered with a top (D44) follow that figure.
 3. **Old avatars**: one kept on the device whose figure contradicts "Body type" is not shown; the next one made
    replaces it ("New avatar" does so at any time). Nothing else on the device is deleted.
-4. **Not changed here**: the drawn 2D figure on the result keeps the women's figure for non-men's garments (the men's
-   2D figure stays tied to the men's 3D view, D20).
+4. **The drawn figure follows too** (founder, 10 Dec: "ja, doe maar"): the 2D figure on the result, the size peek on the
+   product page and the hero render's person image draw the male figure for "Men's figure" and today's figure
+   otherwise (`figureOf`). D20 still holds: a men's product with its required 3D view always draws the male figure, and
+   a men's product never shows a 2D figure only. The 3D view of a women's product stays on its women's body (the
+   drape is made on it).
+5. **Found on the way**: the "Size L is not drawn" sentence riding above the bar lay under the figure's label track,
+   so "Body from your answers" showed through it (on both figures). It now lies above the labels, under the bar.

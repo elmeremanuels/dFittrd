@@ -277,6 +277,14 @@ export function switchUnits(form: AboutForm, units: Units): AboutForm {
 }
 
 /**
+ * D50: the drawn figure is the shopper's own: "Men's figure" draws the male figure, anything else today's figure. A men's
+ * product with the required 3D view draws the male figure whatever was picked (its 3D body is male; EmbedApp).
+ */
+export function figureOf(sex: AboutForm['sex'] | undefined): 'female' | 'male' {
+  return sex === 'male' ? 'male' : 'female';
+}
+
+/**
  * A stored or partial About-you form (saved before units existed) as a complete one. A form saved
  * while the age-range question existed (removed by D25 point 6: nothing used it) still opens; its
  * `ageRange` is dropped here, so it is not kept in memory and is gone from the device at the next save.

@@ -26,7 +26,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, us
 import type { BodyProfile, TryResolveResponse } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { ApiError } from '@/api/client';
-import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, waistOnlyOf, type AboutField, type AboutForm } from './aboutYou';
+import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, type AboutField, type AboutForm } from './aboutYou';
 import { embedStrings } from './strings';
 import { AvatarPrompt } from './AvatarPrompt';
 import { isMockToken, mockTokensEnabled, resolveMock, type EmbedApi, type EmbedDeps } from './deps';
@@ -617,7 +617,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         avatarLabel={embedStrings().avatar.ui.open}
         // Slice M1b: the male 2D figure only beside the required 3D view on the male body, which
         // keeps the result hidden until it has settled and ends in "coming soon" when it fails.
-        figure={requires3d && bodyFamilyFor(data.garment) === 'male' ? 'male' : 'female'}
+        // D50: the shopper's own figure; a men's product with its required 3D view stays on the male body.
+        figure={requires3d && bodyFamilyFor(data.garment) === 'male' ? 'male' : figureOf(about.sex)}
         extra={
           <>
             {heroRendersEnabled(data) && !mock && !requires3d ? (
@@ -626,7 +627,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                     picked skin colour is never in that request (see HeroRender.tsx). It is the figure
                     as it was on screen before the avatar prompt: no face, the same hem width. */}
                 <div ref={heroAvatarRef} className="pointer-events-none absolute h-0 w-0 overflow-hidden" aria-hidden inert data-testid="hero-avatar">
-                  <AvatarView bare plain garment={data.garment} fit={embedFit.fit} size={shownSize} measurements={embedFit.userBody.measurements} heightCm={profile.measurements.height?.mean} hemSweepCm={ringInputsFor(data.garment)?.hem?.sweepCm[shownSize] ?? null} />
+                  <AvatarView bare plain family={figureOf(about.sex)} garment={data.garment} fit={embedFit.fit} size={shownSize} measurements={embedFit.userBody.measurements} heightCm={profile.measurements.height?.mean} hemSweepCm={ringInputsFor(data.garment)?.hem?.sweepCm[shownSize] ?? null} />
                 </div>
                 <HeroRenderPanel getApi={api} data={data} size={shownSize} getAvatarSvg={getAvatarSvg} />
               </>

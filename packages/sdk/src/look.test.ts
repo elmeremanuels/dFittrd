@@ -18,7 +18,7 @@ afterEach(() => {
 
 function horizon(): HTMLElement {
   document.body.innerHTML = `
-    <slideshow-slides data-hidden><slideshow-slide class="s">a</slideshow-slide></slideshow-slides>
+    <slideshow-component data-hidden><slideshow-slides data-hidden><slideshow-slide class="s">a</slideshow-slide></slideshow-slides></slideshow-component>
     <ul class="media-gallery__grid"><li class="product-media-container x">1</li><li class="product-media-container x">2</li><li class="product-media-container x">3</li></ul>
     <button data-curtain-product="p1">Try it on</button>`;
   return document.querySelector('.media-gallery__grid')!;
@@ -70,5 +70,22 @@ describe('D55: the avatar among the product photos', () => {
     expect(item.style.display).toBe('');
     send({ source: 'curtain', v: 1, type: 'curtain:peek-open' });
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  it('a WooCommerce flexslider keeps its track: the picture goes under the slider, above the thumbnails; no active state copied', () => {
+    document.body.innerHTML = `
+      <div class="woocommerce-product-gallery"><div class="flex-viewport"><div class="woocommerce-product-gallery__wrapper">
+        <div class="woocommerce-product-gallery__image flex-active-slide">a</div><div class="woocommerce-product-gallery__image">b</div>
+      </div></div><ol class="flex-control-thumbs"></ol></div>`;
+    const item = placeLook({ app: APP, shop: 'pk_test_abcdef', product: 'p1', slot: 2, title: 'You' })!;
+    expect(item.previousElementSibling?.className).toBe('flex-viewport');
+    expect(item.nextElementSibling?.className).toBe('flex-control-thumbs');
+    expect(document.querySelector('.woocommerce-product-gallery__wrapper')!.children).toHaveLength(2);
+    document.body.innerHTML = '<slideshow-component><slideshow-slides><slideshow-slide>a</slideshow-slide></slideshow-slides><div class="dots"></div></slideshow-component>';
+    const under = placeLook({ app: APP, shop: 'pk_test_abcdef', product: 'p1', slot: 2, title: 'You' })!;
+    expect(under.previousElementSibling?.tagName).toBe('SLIDESHOW-COMPONENT');
+    expect(document.querySelector('slideshow-slides')!.children).toHaveLength(1);
+    document.body.innerHTML = '<ul class="media-gallery__grid"><li class="product-media-container is-active">1</li></ul>';
+    expect(placeLook({ app: APP, shop: 'pk_test_abcdef', product: 'p1', slot: 2, title: 'You' })!.className).toBe('product-media-container');
   });
 });

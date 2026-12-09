@@ -34,9 +34,14 @@ export function galleryOf(doc: Document = document): Element | null {
 export function placeLook(o: { app: string; shop: string; product: string; slot: number; title: string; ui?: string; button?: Element | null }, doc: Document = document): Element | null {
   const g = galleryOf(doc);
   if (!g) return null;
+  // A JS slider owns its track: a slide added there breaks it (WooCommerce's flexslider) or cannot be reached (Horizon's
+  // slideshow draws no arrows for one photo). The picture then goes right under the slider, as a photo of its own.
+  const slider = g.closest('.flex-viewport') ?? (g.tagName === 'SLIDESHOW-SLIDES' ? g.closest('slideshow-component') : null);
   const first = g.children[0]!;
-  const item = doc.createElement(first.tagName.toLowerCase());
-  item.className = first.className;
+  const item = doc.createElement(slider ? 'div' : first.tagName.toLowerCase());
+  // The theme's look, without its state (the active slide, the selected photo).
+  if (!slider) item.className = first.className.replace(/\S*(active|selected|current)\S*/g, '').trim();
+  else (item as HTMLElement).style.marginTop = '1em';
   item.setAttribute('data-curtain-look', '');
   (item as HTMLElement).style.display = 'none';
   const f = doc.createElement('iframe');
@@ -44,9 +49,10 @@ export function placeLook(o: { app: string; shop: string; product: string; slot:
   f.src = `${o.app}/embed/look?shop=${encodeURIComponent(o.shop)}&product=${encodeURIComponent(o.product)}${o.ui ? '&' + o.ui : ''}`;
   f.referrerPolicy = 'origin';
   // The theme's own photo box wins (Horizon and Dawn give it a ratio and clip it); without one, 2:3.
-  f.style.cssText = 'display:block;width:100%;height:100%;aspect-ratio:2/3;border:0;background:transparent';
+  f.style.cssText = 'display:block;width:100%;height:100%;max-height:85vh;aspect-ratio:2/3;border:0;background:transparent';
   item.append(f);
-  g.insertBefore(item, g.children[Math.max(0, o.slot - 1)] ?? null);
+  if (slider) slider.after(item);
+  else g.insertBefore(item, g.children[Math.max(0, o.slot - 1)] ?? null);
   addEventListener('message', (e) => {
     const d = e.data;
     if (e.origin !== o.app || e.source !== f.contentWindow || !d || d.source !== 'curtain' || d.v !== 1) return;

@@ -822,8 +822,10 @@ Founder, 10 Dec 2026 ("begin fase E"): the avatar in the garment shows up as a p
    SDK itself stays under 10 KB). That script finds the theme's gallery — `[data-curtain-gallery]` first (the
    merchant's own mark), then Horizon/Dawn (`.media-gallery__grid`, `slideshow-slides`, `.product__media-list`) and
    WooCommerce (`.woocommerce-product-gallery__wrapper`), the first one on screen — and adds one item at that place, a
-   copy of the theme's first item (its tag and classes) holding Curtain's frame `/embed/look` at 2:3. No gallery:
-   nothing is added.
+   copy of the theme's first item (its tag and classes, without active/selected state) holding Curtain's frame
+   `/embed/look`, filling the theme's photo box (2:3 without one). A JS slider owns its track (WooCommerce's
+   flexslider breaks on an added slide; Horizon's slideshow draws no arrows for one photo): there the picture goes
+   right under the slider, the place does not apply. No gallery: nothing is added.
 2. **Privacy (D3, D42).** The picture never enters the shop's page: the frame draws it from the shopper's own device
    storage (the avatar and the garment pictures kept under "Remember me"). The frame's one request is the peek's
    read-only lookup. The page hears one message, `curtain:look-show`, to the shop's own allowed origin, and stays

@@ -38,6 +38,7 @@ import { badRequest, conflict, forbidden, serviceUnavailable, unauthorized } fro
 import { HOUR } from '../lib/time.js';
 import { archiveProduct } from '../services/products.js';
 import { merchantSettings, updateMerchantSettings } from '../services/settings.js';
+import { storePrimaryDomain } from './primaryDomain.js';
 import { clearSettings, createShop, endConsoleAccess, findShopByDomain, issueMerchantKeys, updateSettings, type ShopRow } from '../services/shops.js';
 import { shopifyChartRoutes } from './charts.js';
 import { shopifyFabricFormRoutes } from './fabricForm.js';
@@ -143,8 +144,7 @@ export const shopifyRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       // Standalone embed (docs/STANDALONE.md §2): the primary domain is a postMessage target.
       try {
-        const primaryDomain = await shopify.fetchPrimaryDomainHost(shopDomain, accessToken);
-        if (primaryDomain && primaryDomain !== shopDomain) await updateSettings(db, shop.id, { primaryDomain });
+        await storePrimaryDomain(db, (await findShopByDomain(db, shopDomain)) ?? shop, await shopify.fetchPrimaryDomainHost(shopDomain, accessToken));
       } catch (err) {
         req.log.warn({ err, shopDomain }, 'primary domain could not be read; the embed posts to the myshopify.com origin only (continuing)');
       }
@@ -317,6 +317,12 @@ export const shopifyRoutes: FastifyPluginAsyncZod = async (app) => {
           // An uninstall is a clean cut: a console session or an unused sign-in link must not work
           // again when the shop is installed again.
           await endConsoleAccess(db, shop.id, now());
+          break;
+        }
+        case 'shop/update': {
+          // The shop connected, changed or removed its own domain: the embed must answer on it (primaryDomain.ts).
+          if (!shop) break;
+          await storePrimaryDomain(db, shop, payload.domain);
           break;
         }
         case 'app_subscriptions/update': {

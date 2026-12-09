@@ -3,6 +3,7 @@ import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { products, shopifySessions, shops, webhookLog } from './db/schema.js';
 import { hmacBase64 } from './lib/crypto.js';
+import { embedAllowedOrigins } from './services/embed.js';
 import { json, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
 const API_KEY = 'shpa_testkey';
@@ -176,6 +177,25 @@ describe('Shopify: webhooks (HMAC + GDPR), token exchange, sync job', () => {
     expect(res.headers.location).toBe('https://admin.shopify.com/store/aalter/apps/curtain');
     const bad = await t.app.inject({ method: 'GET', url: '/shopify/auth/callback?shop=evil.example.com' });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('shop/update keeps the shop’s own domain current, so the embed answers there; the myshopify address removes it', async () => {
+    const read = async () => (await t.handle.db.query.shops.findFirst({ where: eq(shops.id, shop.id) }))!;
+    const before = (await read()).settings.primaryDomain;
+    const res = await webhook('shop/update', { id: 1, domain: 'Shop.Aalter.Example.', myshopify_domain: SHOP });
+    expect(res.statusCode).toBe(200);
+    let s = await read();
+    expect(s.settings.primaryDomain).toBe('shop.aalter.example');
+    expect(embedAllowedOrigins(s, 'https://shop.aalter.example')).toContain('https://shop.aalter.example');
+    // Rubbish is ignored, the stored domain stays.
+    await webhook('shop/update', { id: 1, domain: 'https://evil.example/path' });
+    expect((await read()).settings.primaryDomain).toBe('shop.aalter.example');
+    // Back on the myshopify.com address: nothing extra is allowed any more.
+    await webhook('shop/update', { id: 1, domain: SHOP });
+    s = await read();
+    expect(s.settings.primaryDomain).toBeUndefined();
+    expect(embedAllowedOrigins(s, 'https://shop.aalter.example')).not.toContain('https://shop.aalter.example');
+    if (before) await t.handle.db.update(shops).set({ settings: { ...s.settings, primaryDomain: before } }).where(eq(shops.id, shop.id));
   });
 
   it('products/delete archives; app_subscriptions/update sets plan + paused; app/uninstalled pauses and drops the token', async () => {

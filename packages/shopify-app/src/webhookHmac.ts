@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DEFAULT_API_VERSION } from './types';
 
 /** Topics the api handles (apps/api/src/shopify/routes.ts SHOPIFY_TOPICS) — keep in sync with shopify.app.toml. */
-export const SHOPIFY_WEBHOOK_TOPICS = ['products/create', 'products/update', 'products/delete', 'app/uninstalled', 'app_subscriptions/update'] as const;
+export const SHOPIFY_WEBHOOK_TOPICS = ['products/create', 'products/update', 'products/delete', 'app/uninstalled', 'app_subscriptions/update', 'shop/update'] as const;
 export const SHOPIFY_COMPLIANCE_TOPICS = ['customers/data_request', 'customers/redact', 'shop/redact'] as const;
 export const ALL_WEBHOOK_TOPICS = [...SHOPIFY_WEBHOOK_TOPICS, ...SHOPIFY_COMPLIANCE_TOPICS] as const;
 export type ShopifyWebhookTopic = (typeof ALL_WEBHOOK_TOPICS)[number];

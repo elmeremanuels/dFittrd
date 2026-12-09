@@ -3,9 +3,11 @@
  * single-product chart, onboarding state) is checked for the exact metafieldsSet input and the
  * product sync job it queues.
  */
+import { eq } from 'drizzle-orm';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AU_WOMENS_BODY_TEMPLATE, MERCHANT_SETUP_TEXT } from '@curtain/schema';
+import { shops } from '../db/schema.js';
 import { json, makeApp, seedShop, type TestApp } from '../test/helpers.js';
 
 const API_KEY = 'shpa_testkey';
@@ -252,6 +254,23 @@ describe('Shopify size chart builder routes', () => {
     expect(body.adminUrl).toBe(`https://${SHOP}/admin/products/301`);
     expect(body.status).toBe('incomplete');
     expect(body.items.find((i: { key: string }) => i.key === 'sizeChart')).toMatchObject({ done: false, required: true });
+  });
+
+  it('opening the admin picks up a domain the shop connected after install, once per ten minutes', async () => {
+    handler = (q) =>
+      q.query.includes('CurtainPrimaryDomain')
+        ? { shop: { primaryDomain: { host: 'Shop.BohoHippyChic.com.au' } } }
+        : q.query.includes('CurtainOnboarding')
+          ? { currentAppInstallation: { id: 'gid://shopify/AppInstallation/9', metafield: null } }
+          : {};
+    const first = await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });
+    expect(first.statusCode).toBe(200);
+    const row = await t.handle.db.query.shops.findFirst({ where: eq(shops.id, shopId) });
+    expect(row?.settings.primaryDomain).toBe('shop.bohohippychic.com.au');
+    const asked = calls.filter((c) => c.query.includes('CurtainPrimaryDomain')).length;
+    expect(asked).toBe(1);
+    await t.app.inject({ method: 'GET', url: '/shopify/charts/onboarding', headers: await auth() });
+    expect(calls.filter((c) => c.query.includes('CurtainPrimaryDomain')).length).toBe(asked);
   });
 
   it('onboarding: reads the steps and stores the picked template on the AppInstallation', async () => {

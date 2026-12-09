@@ -16,6 +16,8 @@ import type {
   DeviceCreateRequest,
   DeviceTokenResponse,
   FitCohortResponse,
+  BagAddedRequest,
+  BagAddedResponse,
   FitShownRequest,
   FitShownResponse,
   HeroRenderAccepted,
@@ -405,6 +407,10 @@ export class ApiClient {
   /** Standalone embed billing event: the size label and confidence only — never a measurement (D3, D11). */
   fitShown(token: string, req: FitShownRequest): Promise<FitShownResponse> {
     return this.request('POST', `/v1/try/${encodeURIComponent(token)}/fit-shown`, req);
+  }
+  /** D47: "Add size M to bag" pressed in the popup: the size label only, counted for the merchant, never billed. */
+  bagAdded(token: string, req: BagAddedRequest): Promise<BagAddedResponse> {
+    return this.request('POST', `/v1/try/${encodeURIComponent(token)}/bag`, req);
   }
   shopProducts(shopId: string, query: Partial<ShopProductsQuery> = {}): Promise<ShopProductsResponse> {
     const q = new URLSearchParams();

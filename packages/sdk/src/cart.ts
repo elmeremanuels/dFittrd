@@ -26,6 +26,25 @@ const ADD_SELECTORS = [
 
 const SIZE_CONTROLS = 'input[type=radio],select';
 
+/**
+ * D47: the chosen size goes along on the order line, hidden from the shopper's cart: Shopify's `_`-prefixed line item
+ * property, WooCommerce's `curtain_fit` field (the plugin stores it on the order item). Only on "Add to bag", the
+ * shopper's own press. Removed again once the theme has read the form.
+ */
+function tagLine(form: HTMLFormElement | null, size: string): void {
+  if (!form) return;
+  const name = /\/cart\/add/.test(form.getAttribute('action') || '') ? 'properties[_Curtain fit]' : form.matches('form.cart,form.variations_form') ? 'curtain_fit' : '';
+  if (!name) return;
+  form.querySelectorAll('input[data-curtain-line]').forEach((e) => e.remove());
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = name;
+  input.value = size;
+  input.setAttribute('data-curtain-line', '');
+  form.append(input);
+  setTimeout(() => input.remove(), 1500);
+}
+
 /** The theme's add-to-cart buttons on the page (also those that belong to a cart form through `form=`). */
 function addButtons(): HTMLButtonElement[] {
   const set = new Set<HTMLButtonElement>(Array.from(document.querySelectorAll<HTMLButtonElement>(ADD_SELECTORS)));
@@ -71,7 +90,7 @@ interface ShopifyWindow {
 }
 
 /** Shopify without a usable theme button: the selected variant (`id` of the cart form) through `/cart/add.js`. */
-async function addThroughShopifyCart(scope?: Element | null): Promise<boolean> {
+async function addThroughShopifyCart(size: string, scope?: Element | null): Promise<boolean> {
   const w = window as unknown as ShopifyWindow;
   if (!w.Shopify) return false;
   const forms = Array.from(document.querySelectorAll<HTMLFormElement>('form[action*="/cart/add"]'));
@@ -84,7 +103,7 @@ async function addThroughShopifyCart(scope?: Element | null): Promise<boolean> {
   const res = await fetch(`${root}cart/add.js`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ items: [{ id: Number(id), quantity: 1 }] }),
+    body: JSON.stringify({ items: [{ id: Number(id), quantity: 1, properties: { '_Curtain fit': size } }] }),
     credentials: 'same-origin',
   });
   if (!res.ok) return false;
@@ -102,10 +121,11 @@ export async function addSizeToCart(size: string, productExternalId: string, siz
   try {
     const button = findAddButton(scope);
     if (button && (await whenUsable(button, waitMs))) {
+      tagLine(button.form ?? button.closest('form'), size);
       button.click();
       return { via, added: 'theme' };
     }
-    if (await addThroughShopifyCart(scope)) return { via, added: 'cart-page' };
+    if (await addThroughShopifyCart(size, scope)) return { via, added: 'cart-page' };
   } catch {
     /* the size is selected; the shopper presses the shop's own button */
   }

@@ -90,7 +90,7 @@ export function mockUsage(from: string, to: string): UsageResponse {
     from,
     to,
     days,
-    totals: { fitSessions: fit, heroRenders: hero, costUsd: Math.round(hero * 0.075 * 100) / 100 },
+    totals: { fitSessions: fit, heroRenders: hero, costUsd: Math.round(hero * 0.075 * 100) / 100, bagAdds: Math.round(fit * 0.18), bagAddsAdvised: Math.round(fit * 0.15) },
     plan: { name: 'curtain', includedSessions: 5000, overageEurPerSession: 0, priceUsdPerMonth: 8.99, periodStart: from, periodEnd: to, sessionsUsedThisPeriod: fit, paused: false },
   };
 }

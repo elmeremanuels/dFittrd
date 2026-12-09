@@ -32,6 +32,7 @@ function fakeApi(over: Partial<{ [K in keyof EmbedApi]: EmbedApi[K] }> = {}) {
   return {
     resolveTry: vi.fn(async () => resolved()),
     fitShown: vi.fn(async () => ({ billed: true })),
+    bagAdded: vi.fn(async () => ({ counted: true })),
     deleteMe: vi.fn(async () => ({ deleted: true, deviceId: 'd' }) as never),
     requestHeroRender: vi.fn(),
     heroRenderStatus: vi.fn(),
@@ -216,7 +217,7 @@ describe('EmbedApp', () => {
 
   it('D45: when the page can take it into the cart, the main button adds the size to the bag; "Only select" stays', async () => {
     const user = userEvent.setup();
-    const { deps, parent } = setup();
+    const { deps, parent, api } = setup();
     await fillAbout(user);
     await screen.findByTestId('embed-result');
     expect(screen.queryByTestId('add-to-bag')).not.toBeInTheDocument();
@@ -229,6 +230,8 @@ describe('EmbedApp', () => {
     await user.click(add);
     const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
     expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, addToCart: true }, SHOP_ORIGIN]);
+    // D47: counted for the shop (the size label only).
+    await waitFor(() => expect(api.bagAdded).toHaveBeenCalledWith(TOKEN, { intentToken: 'intent-token-0123456789', size }));
   });
 
   it('Escape asks the overlay to close', async () => {

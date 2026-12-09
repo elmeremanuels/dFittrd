@@ -165,3 +165,36 @@ describe('D46: the shopping assistant in the try response', () => {
     expect((await resolve()).assistant).toBeUndefined();
   });
 });
+
+describe('D47: "Add size M to bag" counted for the merchant', () => {
+  let t: TestApp;
+  let seeded: Awaited<ReturnType<typeof seedShop>>;
+  beforeAll(async () => {
+    t = await makeApp();
+    seeded = await seedShop(t);
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it('first press wins, only from the device and intent of the link; the usage totals count it and the advised share', async () => {
+    const d = await createDevice(t);
+    const s = await t.app.inject({ method: 'POST', url: '/v1/sdk/sessions', headers: { origin: 'https://merchant.example' }, payload: { shopKeyPrefix: seeded.publicKeyPrefix, productExternalId: 'aalter-studio-1', pageUrl: 'https://merchant.example/p' } });
+    const token = s.json<{ tryUrl: string }>().tryUrl.split('/try/')[1]!;
+    const bag = (body: object, auth = d.auth) => t.app.inject({ method: 'POST', url: `/v1/try/${token}/bag`, headers: auth, payload: body });
+    expect((await bag({ intentToken: 'x'.repeat(20), size: 'M' })).statusCode).toBe(409);
+    const resolved = await t.app.inject({ method: 'GET', url: `/v1/try/${token}`, headers: d.auth });
+    const intentToken = resolved.json<{ trySession: { intentToken: string } }>().trySession.intentToken;
+    await t.app.inject({ method: 'POST', url: `/v1/try/${token}/fit-shown`, headers: d.auth, payload: { intentToken, recommendedSize: 'M', confidence: 0.8 } });
+    expect((await bag({ intentToken: 'y'.repeat(20), size: 'M' })).statusCode).toBe(403);
+    const other = await createDevice(t);
+    expect((await bag({ intentToken, size: 'M' }, other.auth)).statusCode).toBe(403);
+    expect((await bag({ intentToken, size: 'M', bust: 92 })).statusCode).toBe(400);
+    expect((await bag({ intentToken, size: 'M' })).json()).toEqual({ counted: true });
+    expect((await bag({ intentToken, size: 'L' })).json()).toEqual({ counted: false });
+    const today = new Date().toISOString().slice(0, 10);
+    const usage = await t.app.inject({ method: 'GET', url: `/v1/merchant/usage?from=${today}&to=${today}`, headers: { authorization: `Bearer ${seeded.apiKey}` } });
+    expect(usage.statusCode, usage.body).toBe(200);
+    expect(usage.json<{ totals: object }>().totals).toMatchObject({ bagAdds: 1, bagAddsAdvised: 1 });
+  });
+});

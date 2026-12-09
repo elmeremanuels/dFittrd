@@ -664,3 +664,18 @@ but the api never switched it on, so no shop showed it.
 3. **What goes with it**: up to four other active products of the same shop and audience with an https product page,
    another kind of garment first; thumbnails through the api's media proxy. Only the shop's own products and links.
 4. **On by default**, with a switch "Shopping assistant in the popup" in the Shopify admin and the console.
+
+## D47 — Proof for the merchant: "Added to bag from Curtain", and the size on the order line
+
+Founder, 9 Dec 2026 (roadmap, "go on"): the strongest argument for a shop is that Curtain leads to purchases in the right size.
+
+1. **Counted.** "Add size M to bag" in the popup reports the size label once per try link (`POST /v1/try/:token/bag`:
+   the resolving device and its intent token only, first press wins, never billed). The dashboards show "Added to bag
+   from Curtain (30 days)" and how many of those were in the advised size (`try_sessions.bag_added_at`, `bag_size`).
+2. **On the order line.** On that same press only, the SDK adds the size to the theme's cart form for the moment the
+   theme reads it: Shopify `properties[_Curtain fit]` (the underscore hides it in the cart and checkout; the merchant
+   sees it in the order), WooCommerce `curtain_fit`, which the plugin stores as order item meta "Curtain fit", shown in
+   the order screen and hidden from the shopper's e-mails and account. A size label only, never a measurement.
+3. **D3 holds**: the size reaches the shop through the shopper's own press, as with "Choose size M".
+4. **Not yet**: reading orders and returns back into Curtain. On Shopify that needs `read_orders` and approval for
+   protected customer data; on hold until a real shop wants the returns report.

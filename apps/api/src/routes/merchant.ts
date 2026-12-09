@@ -57,7 +57,7 @@ import { merchantSettings, updateMerchantSettings } from '../services/settings.j
 import { merchantMenGate } from '../services/readiness.js';
 import { merchantSetup } from '../services/setup.js';
 import { connectTokenHash, createShop, findShopByConnectToken, findShopByDomain, isPaused, issueMerchantKeys, planInfo, updateSettings } from '../services/shops.js';
-import { billingAnomalyReport, fitSessionsBetween, usageDays } from '../services/usage.js';
+import { bagAddsBetween, billingAnomalyReport, fitSessionsBetween, usageDays } from '../services/usage.js';
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 
@@ -204,11 +204,12 @@ export const merchantRoutes: FastifyPluginAsyncZod = async (app) => {
     const used = await fitSessionsBetween(db, shop.id, period.start, utcDay(now()));
     // B2: a shop migrated from starter / pro still pays its old subscription until it switches.
     const legacyPlan = shop.plan === 'curtain' ? shop.settings.legacyPlan?.slice(0, 32) || undefined : undefined;
+    const bag = await bagAddsBetween(db, shop.id, req.query.from, req.query.to);
     return {
       from: req.query.from,
       to: req.query.to,
       days: days.map((d) => ({ day: d.day, fitSessions: d.fitSessions, heroRenders: d.heroRenders, costUsd: round2(d.costUsd) })),
-      totals: { ...totals, costUsd: round2(totals.costUsd) },
+      totals: { ...totals, costUsd: round2(totals.costUsd), bagAdds: bag.adds, bagAddsAdvised: bag.advised },
       plan: {
         name: shop.plan,
         includedSessions: spec.includedSessions,

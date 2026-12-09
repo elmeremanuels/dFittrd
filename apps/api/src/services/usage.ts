@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { billingAnomalies, pairings, usageDaily, usageEvents, type BillingAnomalyKind, type UsageKind } from '../db/schema.js';
+import { billingAnomalies, pairings, trySessions, usageDaily, usageEvents, type BillingAnomalyKind, type UsageKind } from '../db/schema.js';
 import type { Env } from '../env.js';
 import { DAY, dayEnd, dayStart, periodFor, utcDay } from '../lib/time.js';
 import { planInfo, type ShopRow } from './shops.js';
@@ -65,6 +65,18 @@ export async function fitSessionsBetween(db: Db, shopId: string, fromDay: string
     .from(usageEvents)
     .where(and(eq(usageEvents.shopId, shopId), eq(usageEvents.kind, 'fit_session'), gte(usageEvents.at, dayStart(fromDay)), lt(usageEvents.at, dayEnd(toDay))));
   return row?.n ?? 0;
+}
+
+/** D47: "Add size M to bag" pressed in the popup between two days, and how many in the size the popup advised. */
+export async function bagAddsBetween(db: Db, shopId: string, fromDay: string, toDay: string): Promise<{ adds: number; advised: number }> {
+  const [row] = await db
+    .select({
+      adds: sql<number>`count(*)::int`,
+      advised: sql<number>`count(*) filter (where ${trySessions.bagSize} = ${trySessions.recommendedSize})::int`,
+    })
+    .from(trySessions)
+    .where(and(eq(trySessions.shopId, shopId), gte(trySessions.bagAddedAt, dayStart(fromDay)), lt(trySessions.bagAddedAt, dayEnd(toDay))));
+  return { adds: row?.adds ?? 0, advised: row?.advised ?? 0 };
 }
 
 // ---------------------------------------------------------------------------------------------

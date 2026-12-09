@@ -197,7 +197,7 @@ Status as of 9 Nov 2026. "Code" means it exists and is tested offline; nothing i
 | 5.1.1 theme changes only through theme app extensions | done | — |
 | 5.1.2 block works in editor and storefront | verify | D6–D8 on Dawn and one more Online Store 2.0 theme; `shopify app build` (Theme Check) clean. |
 | 5.1.3 onboarding with a deep link | done | Help page with screenshots. |
-| Theme extension limits: Liquid ≤ 100 KB (enforced), JS ≤ 10 KB compressed (suggested), block name < 25 characters | done | `sdk.v1.js` ≤ 8,192 B gzip (CI budget), block name "Try it on". |
+| Theme extension limits: Liquid ≤ 100 KB (enforced), JS ≤ 10 KB compressed (suggested), block name < 25 characters | done | `sdk.v1.js` ≤ 10,240 B gzip (CI budget since D45; stays at Shopify's suggested 10 KB, D48), block name "Try it on". |
 | Storefront performance (Built for Shopify 2.2.1: at most 10 Lighthouse points lower) | not measured | Measure home, collection, product with and without the block on the review store (checklist D5). |
 | Admin API version | done | `2026-10` is the latest stable (supported until 16 Oct 2027). Bump `DEFAULT_API_VERSION` to `2027-07` in the summer of 2027. |
 | Deprecated fields in use | open | `Product.featuredImage` and `Product.images` are deprecated in 2026-10 (the harness lists them). Move to `featuredMedia` / `media` before Shopify removes them. |

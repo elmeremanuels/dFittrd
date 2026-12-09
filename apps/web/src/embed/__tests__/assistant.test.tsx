@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MOCK_GARMENTS } from '@curtain/schema';
 import { adviseSize, EMPTY_ABOUT, fitForProfile, profileFromAbout, type AboutForm } from '../aboutYou';
-import { assistantTips, colourFamily, coloursFor, toneOf } from '../assistant';
+import { assistantTips, colourFamily, coloursFor, pairSize, toneOf } from '../assistant';
 import { resetAvatarStoreForTests, saveTone } from '../avatarStore';
 import { ASSISTANT_HIDDEN_KEY, AssistantTips } from '../AssistantTips';
 
@@ -106,5 +106,27 @@ describe('shopping assistant tips', () => {
   it('renders nothing without tips', () => {
     const { container } = render(<AssistantTips tips={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('D48: a suggestion gets the size the engine advises for it, with the shopper’s preference, on this device', () => {
+    const profile = profileFromAbout(form({ knowsMeasurements: true, tape: true, bust: '92', waist: '74', hip: '100' }), 'dress', 0, dress);
+    for (const pref of ['snug', 'regular', 'relaxed'] as const) {
+      expect(pairSize(dress, profile, pref)).toBe(adviseSize(fitForProfile(dress, profile).fit, pref).size);
+    }
+    expect(pairSize(dress, profile, 'regular')).toMatch(/\S/);
+    // No data, or a men's item (no size without the 3D view): nothing.
+    expect(pairSize(undefined, profile, 'regular')).toBeNull();
+    expect(pairSize({ ...dress, audience: 'men' }, profile, 'regular')).toBeNull();
+  });
+
+  it('D48: "What goes with it?" shows the size per suggestion as an estimate, and nothing where there is none', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [] });
+    render(<AssistantTips tips={tips} pairs={[pair(1), pair(2)]} shopId="s1" sizeOf={(p) => (p.url.endsWith('-1') ? 'M' : null)} />);
+    fireEvent.click(screen.getByTestId('assistant-ask-more'));
+    const sizes = screen.getAllByTestId('assistant-pair-size');
+    expect(sizes).toHaveLength(1);
+    expect(sizes[0]).toHaveTextContent('Your size: M (estimate)');
+    expect(screen.getAllByTestId('assistant-pair')[0]).toContainElement(sizes[0]!);
   });
 });

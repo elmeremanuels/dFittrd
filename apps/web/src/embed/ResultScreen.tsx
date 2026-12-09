@@ -22,7 +22,7 @@ import { SizeChartTable } from './SizeChartTable';
 import { embedStrings, parts } from './strings';
 import type { Units } from './units';
 import { avatarSkinFlag, maleShapeFlag } from './look';
-import { assistantTips } from './assistant';
+import { assistantTips, pairSize } from './assistant';
 import { AssistantTips } from './AssistantTips';
 import type { AssistantPair } from '@curtain/schema';
 
@@ -378,6 +378,7 @@ export function ResultScreen({
             <AssistantTips
               tips={tips}
               pairs={assistant.pairsWith}
+              sizeOf={(p) => pairSize(p.garment, profile, preference)}
               colours={garment.colorways?.length ? garment.colorways.map((c) => ({ name: c.name, hex: c.hex })) : [{ name: '', hex: garment.primaryColorHex }]}
               shopId={assistant.shopId}
               remember={assistant.remember ?? false}

@@ -679,3 +679,19 @@ Founder, 9 Dec 2026 (roadmap, "go on"): the strongest argument for a shop is tha
 3. **D3 holds**: the size reaches the shop through the shopper's own press, as with "Choose size M".
 4. **Not yet**: reading orders and returns back into Curtain. On Shopify that needs `read_orders` and approval for
    protected customer data; on hold until a real shop wants the returns report.
+
+## D48 — The assistant says "Your size" for what goes with it
+
+Founder, 9 Dec 2026 (roadmap step "assistant step 2", "ja, begin").
+
+1. **Per suggestion, on the device.** Each "What goes with it?" suggestion carries that product's sizable garment data
+   (`assistant.pairsWith[].garment`: the shop's own, public chart, as for the product itself). The popup works out the
+   size with the same engine and the shopper's own preference and shows "Your size: M (estimate)" under the name.
+   Measurements never leave the device; nothing about the suggestions is sent back.
+2. **No size where it cannot be told**: an incomplete product, nothing that fits well, no fit point the profile can
+   score, and never for a men's item (no size without the 3D view, D20).
+3. **The link stays bare.** The size is not put in the suggestion's URL: the shop would see it before the shopper chose
+   anything (D3).
+4. **SDK budget stays 10 KB** (gzip). Shopify suggests at most 10 KB compressed JS for a theme app extension, and the SDK
+   is at 10,062 B: the next feature on the shop page first makes room (trimming), instead of raising the budget.
+

@@ -161,6 +161,17 @@ describe('D46: the shopping assistant in the try response', () => {
     const pairs = (await resolve()).assistant!.pairsWith;
     expect(pairs.map((p) => p.url)).toEqual(['https://merchant.example/products/monochrome']);
     expect(pairs[0]).toMatchObject({ image: 'https://cdn.merchant.example/m.jpg' });
+    // D48: the suggestion carries its own sizable garment, so the popup can say "Your size" on the device.
+    const g = (pairs[0] as { garment?: { sizeChart: { size: string }[]; audience?: string } }).garment;
+    expect(g?.sizeChart.length).toBeGreaterThan(0);
+    // A men's item never carries one (no size without the 3D view, D20).
+    const mono = (await t.handle.db.query.products.findFirst({ where: (p, { eq }) => eq(p.id, seeded.productIds['monochrome-02']!) }))!;
+    await t.handle.db.update(products).set({ payload: { ...mono.payload, audience: 'men' } }).where(eq(products.id, mono.id));
+    const menPairs = (await resolve()).assistant!.pairsWith;
+    const menPair = menPairs.find((p) => p.url.endsWith('/monochrome'));
+    expect(menPair).toBeDefined();
+    expect(menPair).not.toHaveProperty('garment');
+    await t.handle.db.update(products).set({ payload: mono.payload }).where(eq(products.id, mono.id));
     await t.handle.db.update(shops).set({ settings: { ...seeded.shop.settings, assistant: false } }).where(eq(shops.id, seeded.shop.id));
     expect((await resolve()).assistant).toBeUndefined();
   });

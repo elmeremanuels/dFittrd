@@ -39,11 +39,13 @@ export interface AssistantProps {
   remember?: boolean;
   /** The shop offers the face scan ("See it on me"), so the colour answer can point to it. */
   scan?: boolean;
+  /** D48: the advised size for a suggestion, worked out on this device (null: none shown). */
+  sizeOf?: (pair: AssistantPair) => string | null;
 }
 
 type Ask = 'size' | 'colour' | 'more';
 
-export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember = false, scan = false }: AssistantProps): ReactNode {
+export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember = false, scan = false, sizeOf }: AssistantProps): ReactNode {
   const t = embedStrings().assistant;
   const [hidden, setHidden] = useState(readHidden);
   const [ask, setAsk] = useState<Ask>('size');
@@ -121,11 +123,19 @@ export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember
                 {links.map((p) => {
                   // The shop's photo through the api's media proxy (the popup's image policy allows only its own hosts).
                   const thumb = mediaProxyUrl(shopId, p.image);
+                  const size = sizeOf?.(p) ?? null;
                   return (
                   <li key={p.url}>
                     <a href={p.url} target="_top" rel="noopener" className="flex items-center gap-2 rounded-lg border border-ink/10 bg-white p-1.5 hover:border-ink/40" data-testid="assistant-pair">
                       {thumb ? <img src={thumb} alt="" className="h-12 w-9 shrink-0 rounded object-cover" loading="lazy" /> : null}
-                      <span className="line-clamp-2 text-xs font-medium">{p.name}</span>
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 text-xs font-medium">{p.name}</span>
+                        {size ? (
+                          <span className="block text-[11px] text-ink-soft" data-testid="assistant-pair-size">
+                            {t.pairSize(size)}
+                          </span>
+                        ) : null}
+                      </span>
                     </a>
                   </li>
                   );

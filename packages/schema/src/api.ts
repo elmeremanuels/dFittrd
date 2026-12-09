@@ -273,6 +273,11 @@ export const TryResolveResponseSchema = z.object({
             kind: z.string().min(1).max(64).optional(),
             /** D46: the shop's own product photo, for a thumbnail. */
             image: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only').optional(),
+            /**
+             * D48: the product's sizable garment data (the shop's own, public), so the popup can say "Your size" for it on
+             * the device. Absent when it cannot be sized (incomplete, men's items without the 3D view): no size shown.
+             */
+            garment: GarmentPayloadSchema.optional(),
           }),
         )
         .max(6),

@@ -375,6 +375,8 @@ export interface EmbedCatalogue {
     roomAt: (point: string, smaller: string) => string;
     pairs: string;
     note: string;
+    /** D48: the advised size for a suggested product, worked out on this device from the shop's own chart. */
+    pairSize: (size: string) => string;
     /** D46: three fixed questions, one answer on screen at a time (as on the status page). */
     askSize: string;
     askColour: string;
@@ -873,6 +875,7 @@ export const EN: EmbedCatalogue = {
     roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
     pairs: 'Goes well with',
     note: 'Suggestions from the shop. Your measurements are not shared.',
+    pairSize: (size) => `Your size: ${size} (estimate)`,
     askSize: 'Which size for me?',
     askColour: 'Which colours suit me?',
     askMore: 'What goes with it?',

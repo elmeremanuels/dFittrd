@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   GarmentPayloadDraftSchema,
+  type AssistantPair,
   GarmentPayloadSchema,
   completenessScore,
   hasShopMeasurements,
@@ -296,9 +297,9 @@ export async function listActiveGarments(
  * same audience, with an https product page. Another kind of garment first ("goes well with"), then the same kind.
  * Only the shop's own products and links; the assistant never invents one.
  */
-export async function assistantPairs(db: Db, shopId: string, product: ProductRow, max = 4): Promise<{ name: string; url: string; kind?: string; image?: string }[]> {
+export async function assistantPairs(db: Db, shopId: string, product: ProductRow, max = 4): Promise<AssistantPair[]> {
   const rows = await db
-    .select({ id: products.id, payload: products.payload, category: products.category })
+    .select()
     .from(products)
     .where(and(eq(products.shopId, shopId), eq(products.status, 'active')))
     .orderBy(desc(products.updatedAt))
@@ -310,11 +311,14 @@ export async function assistantPairs(db: Db, shopId: string, product: ProductRow
   const same = usable.filter((r) => r.category === product.category);
   return [...other, ...same].slice(0, max).map((r) => {
     const image = r.payload.productPhotos?.[0];
+    // D48: the garment the popup sizes on the device; never a men's item (no size without the 3D view, D20).
+    const garment = tryGarment(r)?.garment;
     return {
       name: String(r.payload.name).slice(0, 200),
       url: r.payload.productUrl as string,
       ...(r.category ? { kind: r.category.slice(0, 64) } : {}),
       ...(https(image) ? { image } : {}),
+      ...(garment && garment.audience !== 'men' ? { garment } : {}),
     };
   });
 }

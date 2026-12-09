@@ -140,7 +140,7 @@ test('a dress too small for the shopper is not drawn, in 3D and in 2D; a size th
   await page.goto(`${baseURL}/embed/${TOKEN}`);
   await page.getByLabel(/^Height/).fill('168');
   await page.getByLabel(/^Weight/).fill('82');
-  await page.getByText('I know my measurements').click();
+  await page.getByTestId('more-detail').click();
   await page.getByLabel(/^Bust/).fill(String(BODY.bust));
   await page.getByLabel(/^Waist/).fill(String(BODY.waist));
   await page.getByLabel(/^Hip/).fill(String(BODY.hip));
@@ -210,7 +210,7 @@ test('a pull-on skirt whose waistband does not pass the hips is not drawn on the
   await page.goto(`${baseURL}/embed/${TOKEN}`);
   await page.getByLabel(/^Height/).fill('168');
   await page.getByLabel(/^Weight/).fill('62');
-  await page.getByText('I know my measurements').click();
+  await page.getByTestId('more-detail').click();
   await expect(page.getByLabel(/^Hip/)).toBeVisible();
   if (await page.getByLabel(/^Bust/).count()) await page.getByLabel(/^Bust/).fill(String(body.bust));
   await page.getByLabel(/^Waist/).fill(String(body.waist));

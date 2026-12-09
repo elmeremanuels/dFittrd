@@ -114,7 +114,7 @@ async function toResult(page: Page, baseURL: string, body: { bust: string; waist
   await page.goto(`${baseURL}/embed/${TOKEN}`);
   await page.getByLabel(/^Height/).fill('168');
   await page.getByLabel(/^Weight/).fill('62');
-  await page.getByText('I know my measurements').click();
+  await page.getByTestId('more-detail').click();
   // A bottom asks no bust: the embed estimates it from height and weight.
   await expect(page.getByLabel(/^Hip/)).toBeVisible();
   if (await page.getByLabel(/^Bust/).count()) await page.getByLabel(/^Bust/).fill(body.bust);

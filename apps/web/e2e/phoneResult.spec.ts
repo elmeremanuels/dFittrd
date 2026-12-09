@@ -94,7 +94,7 @@ async function aboutYou(page: Page, baseURL: string, body: { height: number; wei
   await page.goto(`${baseURL}/embed/${TOKEN}`);
   await page.getByLabel(/^Height/).fill(String(body.height));
   await page.getByLabel(/^Weight/).fill(String(body.weight));
-  await page.getByText('I know my measurements').click();
+  await page.getByTestId('more-detail').click();
   await expect(page.getByLabel(/^Waist/)).toBeVisible();
   const chest = page.getByLabel(/^(Bust|Chest)/);
   if (body.bust !== undefined && (await chest.count())) await chest.fill(String(body.bust));

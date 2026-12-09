@@ -336,7 +336,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
           ) : null}
           <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">{phase.worn ? t.caption(garmentName) : t.avatarCaption}</figcaption>
           {!phase.worn && avatar ? (
-            <button type="button" className="btn-coral mt-2 w-full text-sm" onClick={() => void wear(avatar)} data-testid="see-it-on-me-put-on">
+            <button type="button" className="btn-primary mt-2 w-full text-sm" onClick={() => void wear(avatar)} data-testid="see-it-on-me-put-on">
               <Shirt className="h-4 w-4" aria-hidden /> {t.putOn(garmentName)}
             </button>
           ) : null}
@@ -403,7 +403,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
               {note}
             </p>
           ) : null}
-          <button type="button" className="btn-coral mt-2 w-full text-sm" onClick={start} data-testid="see-it-on-me-start">
+          <button type="button" className="btn-primary mt-2 w-full text-sm" onClick={start} data-testid="see-it-on-me-start">
             {avatar ? t.title : t.start}
           </button>
         </>
@@ -425,7 +425,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
             </a>
           </p>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-coral flex-1 text-sm" onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
+            <button type="button" className="btn-primary flex-1 text-sm" onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
               {t.consentYes}
             </button>
             <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'idle' })}>
@@ -440,12 +440,12 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
           <p className="text-xs text-ink-soft">{t.selfieHint}</p>
           {/* The live scan first (status page, D31), "Upload a selfie" next to it at all times. Neither exists before the yes. */}
           {camera ? (
-            <button type="button" className="btn-coral mt-2 flex w-full items-center justify-center gap-2 text-sm" onClick={() => void onCamera()} data-testid="see-it-on-me-camera">
+            <button type="button" className="btn-primary mt-2 flex w-full items-center justify-center gap-2 text-sm" onClick={() => void onCamera()} data-testid="see-it-on-me-camera">
               <ScanFace className="h-4 w-4" aria-hidden /> {t.scanFace}
             </button>
           ) : null}
           {/* On a phone `capture="user"` opens the front camera. */}
-          <label className={`${camera ? 'btn-ghost' : 'btn-coral'} mt-2 flex w-full cursor-pointer items-center justify-center gap-2 text-sm`}>
+          <label className={`${camera ? 'btn-ghost' : 'btn-primary'} mt-2 flex w-full cursor-pointer items-center justify-center gap-2 text-sm`}>
             <Camera className="h-4 w-4" aria-hidden /> {camera ? t.uploadSelfie : t.selfie}
             <input ref={fileRef} type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => void onSelfie(e.target.files?.[0])} data-testid="see-it-on-me-file" />
           </label>
@@ -473,7 +473,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
             </div>
           </div>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-coral flex-1 text-sm" onClick={() => void build(phase.look)} data-testid="see-it-on-me-build">
+            <button type="button" className="btn-primary flex-1 text-sm" onClick={() => void build(phase.look)} data-testid="see-it-on-me-build">
               <Sparkles className="h-4 w-4" aria-hidden /> {t.build}
             </button>
             <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'selfie' })}>

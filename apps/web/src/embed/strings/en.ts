@@ -202,7 +202,6 @@ export interface EmbedCatalogue {
     notSaved: string;
     /** `{brand}` is the wordmark. */
     fitBy: string;
-    getApp: string;
     forgotten: string;
     forgottenLocalOnly: string;
   };
@@ -227,10 +226,10 @@ export interface EmbedCatalogue {
     bodyType: string;
     sex: { unspecified: string; female: string; male: string };
     knowsMeasurements: string;
+    /** D49: the one control that opens body type and known measurements. */
+    moreDetail: string;
     tape: string;
     emptyEstimated: string;
-    withoutThem: (bottom: boolean) => string;
-    withoutThemMen: (bottom: boolean) => string;
     submit: string;
     scan: string;
     scanNote: string;
@@ -271,6 +270,11 @@ export interface EmbedCatalogue {
     onPage: (size: string) => string;
     details: string;
     tabs: { fit: string; chart: string };
+    /** D49: the one closed section with the fit card, the size chart and the size-ring notes. */
+    detailsTitle: string;
+    /** D49: the line under "We recommend M". */
+    scoreLine: (pct: string) => string;
+    estimateWord: string;
     bodyLabel: string;
     /** The estimate label on the figure, on two short lines (a narrow badge beside the head). Read together: "Estimate · not measured". */
     estimateLines: readonly [string, string];
@@ -687,7 +691,6 @@ export const EN: EmbedCatalogue = {
     saved: 'Saved only in this browser, for this shop.',
     notSaved: 'Nothing is saved; closing this window clears it.',
     fitBy: 'Fit by {brand}',
-    getApp: 'Get the Curtain app',
     forgotten: 'Forgotten. Nothing about you is stored here any more.',
     forgottenLocalOnly: 'Deleted from this browser. We could not reach Curtain to delete the anonymous device; try again later.',
   },
@@ -734,11 +737,9 @@ export const EN: EmbedCatalogue = {
     bodyType: 'Body type',
     sex: { unspecified: 'Not specified', female: 'Women’s sizing', male: 'Men’s sizing' },
     knowsMeasurements: 'I know my measurements',
+    moreDetail: 'Add more detail',
     tape: 'Measured with a tape',
     emptyEstimated: 'Anything you leave empty is estimated from your height and weight, with a lower confidence.',
-    withoutThem: (bottom) => `Optional. Without them we estimate ${bottom ? 'waist and hip' : 'bust, waist and hip'} from your height and weight.`,
-    withoutThemMen: (bottom) =>
-      `Optional. Without them we estimate ${bottom ? 'waist and seat' : 'chest and waist'} from your height and weight${bottom ? '' : ', and do not check shoulders, neck or sleeves'}.`,
     submit: 'See my size',
     scan: 'More accurate: 30-second scan',
     scanNote: 'The scan runs in this browser. No photo or video leaves your device.',
@@ -775,6 +776,9 @@ export const EN: EmbedCatalogue = {
     onPage: (size) => `Selected on the shop page: ${size}`,
     details: 'Result details',
     tabs: { fit: 'How it fits', chart: 'Size chart' },
+    detailsTitle: 'Size chart and details',
+    scoreLine: (pct) => `${pct} fit`,
+    estimateWord: 'estimate',
     bodyLabel: 'Body from your answers',
     estimateLines: ['Estimate ·', 'not measured'],
     hideRings: 'Hide size rings',
@@ -866,8 +870,8 @@ export const EN: EmbedCatalogue = {
     waistOnlyNote: 'The leg length is not checked yet. Open the fitting room to add your inside leg.',
   },
   assistant: {
-    title: 'Tips for this item',
-    hide: 'Hide tips',
+    title: 'Ask about this item',
+    hide: 'Hide',
     show: 'Show tips',
     yourSize: (size) => `Size ${size} is the one for you here.`,
     looking: (selected, size) => `You are looking at size ${selected}; for you we advise ${size}.`,
@@ -876,9 +880,9 @@ export const EN: EmbedCatalogue = {
     pairs: 'Goes well with',
     note: 'Suggestions from the shop. Your measurements are not shared.',
     pairSize: (size) => `Your size: ${size} (estimate)`,
-    askSize: 'Which size for me?',
-    askColour: 'Which colours suit me?',
-    askMore: 'What goes with it?',
+    askSize: 'My size',
+    askColour: 'Colours',
+    askMore: 'Goes with it',
     toneLine: {
       warm: 'Your skin has a warm undertone: warm colours tend to suit it, like coral, peach, cream and deep red.',
       rosy: 'Your skin has a rosy undertone: cooler, softer colours tend to suit it, like blue, aqua, soft white and blush.',

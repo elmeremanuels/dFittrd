@@ -106,7 +106,7 @@ for (const product of PRODUCTS) {
     await page.goto(`${baseURL}/embed/${TOKEN}`);
     await page.getByLabel(/^Height/).fill('168');
     await page.getByLabel(/^Weight/).fill('62');
-    await page.getByText('I know my measurements').click();
+    await page.getByTestId('more-detail').click();
     await expect(page.getByLabel(/^Hip/)).toBeVisible();
     if (await page.getByLabel(/^Bust/).count()) await page.getByLabel(/^Bust/).fill(product.body.bust);
     await page.getByLabel(/^Waist/).fill(product.body.waist);

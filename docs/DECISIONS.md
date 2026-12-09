@@ -697,3 +697,33 @@ Founder, 9 Dec 2026 (roadmap step "assistant step 2", "ja, begin").
    build to 9,713 B (ESM 9,998 B) with the same behaviour (checked in `pnpm demo`). The next feature on the shop page
    still makes room first, instead of raising the budget.
 
+
+## D49 — A calm popup: one main action per screen, details one tap away
+
+Founder, 9 Dec 2026: "make the Try it on popup much cleaner; you don't want to see too many inputs and buttons at once
+… the assistant too, cleanly, because it is installed on all kinds of themes and sites."
+
+Grounded in: progressive disclosure (Nielsen Norman Group: show the few most important options first, the rest behind
+one clearly labelled control, no more than two levels), reducing cognitive load in forms (NN/g: only what the current
+step needs, optional fields marked), "one thing per page" (GOV.UK Design System), modals kept short and narrowly focused
+(Apple HIG, NN/g on modal dialogs), "one filled button per screen" (common mobile guidance), and Baymard's apparel
+research (a size finder complements the size chart, it does not replace it). Before: about 22 controls on the result,
+two coral buttons, the size stated twice.
+
+1. **One coral button per screen**, and it is the shop action: "See my size" on step 1, "Add size M to bag" (or "Choose
+   size M") on the result. Optional tools ("See it on me") use the dark or outline style; "Only select size M" is a
+   text button.
+2. **Step 1 asks only what is needed**: height, weight (and a garment's required field), how you like it to fit.
+   Body type and known measurements sit together behind one "Add more detail (optional)". Units are a quiet text switch.
+3. **The answer once, first**: "We recommend M", one line under it (fit score, "estimate", Edit). The fit card with
+   confidence and the engine's notes, the size chart and the units, and the size-ring explanation move into one
+   "Size chart and details" section, closed by default. When no size fits, the fit card stays in view.
+4. **No tabs**: the figure and "How size M fits you" are always shown; the size chart is in the details section.
+5. **The assistant is one neutral card, full width**: "Ask about this item", the three questions as one row of short
+   choices (My size · Colours · Goes with it), one answer under them, "Hide" kept (D46). Cream, ink and white only, no
+   shop or theme colours, so it reads the same on every theme.
+6. **A quieter footer**: "Remember me" with "Forget me" on one line, the saved note and "Fit by Curtain" on the
+   next. The "Get the Curtain app" link leaves the popup: a shop's fitting room is not the place to send its shoppers
+   away (NN/g: no non-essential asks in a modal).
+7. **Unchanged**: every estimate label (AGENTS.md), the privacy line, the men's gate (D20), the size marks on the page
+   (D45), and the popup in its own frame, so no theme CSS reaches it.

@@ -3,13 +3,13 @@
  * per-point fit for the size on screen, the avatar with the garment overlay, the confidence and
  * the estimate disclaimer, and the "Choose size X" action.
  */
-import { CheckCircle2, Pencil, ShoppingBag, Sparkles } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { CheckCircle2, Pencil, Plus, ShoppingBag, Sparkles } from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { BodyProfile, GarmentPayload } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { EstimateDisclaimer } from '@/components/EstimateBadge';
 import { FitPanel } from '@/components/FitPanel';
-import { shownSizeScore } from '@/lib/fitScore';
+import { shownFitScore, shownSizeScore } from '@/lib/fitScore';
 import { pct } from '@/lib/format';
 import type { FigureFamily } from '@/render/body';
 import { ringInputsFor } from '@/render/ringInputs';
@@ -25,9 +25,6 @@ import { avatarSkinFlag, maleShapeFlag } from './look';
 import { assistantTips, pairSize } from './assistant';
 import { AssistantTips } from './AssistantTips';
 import type { AssistantPair } from '@curtain/schema';
-
-const TABS = ['fit', 'chart'] as const;
-type TabKey = (typeof TABS)[number];
 
 const BAND_CLASS: Record<string, string> = {
   tight: 'bg-bad/10 text-bad',
@@ -117,7 +114,6 @@ export function ResultScreen({
   const shown = useMemo(() => fitWithAdvice(fit, advice, garment.category, profile, garment), [fit, advice, garment, profile]);
   // Men's garments (slice M2) name their points as menswear does: "Chest", "Seat", "Sleeve".
   const pointLabel = (point: string): string => pointLabelFor(point, garment.audience);
-  const [tab, setTab] = useState<TabKey>('fit');
   const [showRings, setShowRings] = useState(true);
   const heightCm = profile.measurements.height?.mean;
   const ringInputs = useMemo(() => ringInputsFor(garment), [garment]);
@@ -138,18 +134,6 @@ export function ResultScreen({
   // The not-drawn sentence rides just above the bar while its own place under the figure is out of sight (OI-105). The
   // figure's estimate label then stays above the sentence: its clearance is the bar plus the sentence.
   const [setFigureNote, figureNoteHeight] = useElementHeight<HTMLParagraphElement>();
-  const tabsId = useId();
-  const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
-  // WAI-ARIA tabs: arrow keys, Home and End move between the tabs (automatic activation).
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
-    const i = TABS.indexOf(tab);
-    const next = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i - 1 + TABS.length) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
-    const target = TABS[next];
-    if (!target) return;
-    e.preventDefault();
-    setTab(target);
-    tabRefs.current[target]?.focus();
-  };
 
   // F1: no size could be scored (e.g. a shoe without a shoe size): ask for what is missing instead
   // of presenting the engine's placeholder as a recommendation.
@@ -166,10 +150,7 @@ export function ResultScreen({
             {shoes ? t.noPointsShoes : t.noPointsOther}
           </p>
         </div>
-        <div className="flex justify-end">
-          <UnitToggle units={units} onChange={onUnits} />
-        </div>
-        <SizeChartTable garment={garment} recommended={null} units={units} />
+        <SizeChartTable garment={garment} recommended={null} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
         <div className="sticky bottom-0 z-20 -mx-4 bg-gradient-to-t from-cream via-cream to-cream/0 px-4 pt-4 pb-2">
           <button type="button" className="btn-coral w-full" onClick={onEdit} data-testid="edit-measurements">
             <Pencil className="h-4 w-4" aria-hidden /> {shoes ? t.addShoeSize : t.edit}
@@ -193,6 +174,10 @@ export function ResultScreen({
   // your hips" contradicts itself, so a marginal pull-on size shows the check instead of the number.
   const advisedPullOn = fit.perSize.find((s) => s.size === (advice.size ?? advice.closest))?.pullOn;
   const scoreNote = advice.size && advisedPullOn?.status === 'marginal' ? t.scorePullOnTight : undefined;
+  const score = shownFitScore(shown);
+  // D49: the fit card (confidence, the engine's notes) is a detail once a size is advised; when none fits it explains
+  // the closest size, so it stays in view.
+  const fitPanel = <FitPanel fit={shown} hasMeasurements scoreNote={scoreNote} waistOnly={waistOnly} />;
 
   return (
     <div className="space-y-4 pb-2" data-testid="embed-result" style={{ '--estimate-clear': `${barHeight}px`, '--bar-clear': `${barHeight}px` } as CSSProperties}>
@@ -216,13 +201,23 @@ export function ResultScreen({
           </p>
         ) : null}
         {advice.size || waistOnly !== null ? (
-          <button type="button" onClick={onEdit} className="chip mt-2 hover:bg-white" data-testid="edit-measurements">
-            <Pencil className="h-3.5 w-3.5" aria-hidden /> {t.edit}
-          </button>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft" data-testid="result-summary">
+            {advice.size ? (
+              <>
+                <span>{scoreNote ?? (score !== null ? t.scoreLine(pct(score)) : null)}</span>
+                <span aria-hidden>·</span>
+                <span>{t.estimateWord}</span>
+                <span aria-hidden>·</span>
+              </>
+            ) : null}
+            <button type="button" onClick={onEdit} className="inline-flex min-h-9 items-center gap-1 font-medium text-coral-ink underline-offset-2 hover:underline" data-testid="edit-measurements">
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> {t.edit}
+            </button>
+          </p>
         ) : null}
       </div>
 
-      <FitPanel fit={shown} hasMeasurements scoreNote={scoreNote} waistOnly={waistOnly} />
+      {advice.size ? null : fitPanel}
 
       {sizes.length > 1 ? (
         <div className="space-y-1.5">
@@ -264,33 +259,7 @@ export function ResultScreen({
         </div>
       ) : null}
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-white/60 p-1" role="tablist" aria-label={t.details}>
-            {TABS.map((key) => (
-              <button
-                key={key}
-                ref={(el) => {
-                  tabRefs.current[key] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`${tabsId}-tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`${tabsId}-panel-${key}`}
-                tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
-                onKeyDown={onTabKey}
-                className={`min-h-9 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${tab === key ? 'bg-ink text-white' : 'text-ink-soft hover:bg-white'}`}
-                data-testid={`tab-${key}`}
-              >
-                {t.tabs[key]}
-              </button>
-            ))}
-          </div>
-          <UnitToggle units={units} onChange={onUnits} />
-        </div>
-        <div role="tabpanel" id={`${tabsId}-panel-fit`} aria-labelledby={`${tabsId}-tab-fit`} hidden={tab !== 'fit'}>
+      <div className="space-y-4">
         <div className="grid items-start gap-4 min-[500px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
           <div className="mx-auto w-full max-w-[15rem] space-y-1.5">
             {/* The chip that says what tapping the figure does sits above it, so it is on screen
@@ -335,15 +304,10 @@ export function ResultScreen({
                   {showRings ? t.hideRings : t.showRings}
                 </button>
                 {showRings ? (
-                  <>
-                    <p>
-                      <span className="font-semibold text-ink">{t.ringsSolid(rings.size)}</span>
-                      {rings.ghosts.length > 0 ? ` ${t.ringsGhost(rings.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
-                    </p>
-                    {rings.notes.map((n) => (
-                      <p key={n}>{n}</p>
-                    ))}
-                  </>
+                  <p>
+                    <span className="font-semibold text-ink">{t.ringsSolid(rings.size)}</span>
+                    {rings.ghosts.length > 0 ? ` ${t.ringsGhost(rings.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
+                  </p>
                 ) : null}
               </div>
             ) : null}
@@ -374,6 +338,7 @@ export function ResultScreen({
               ) : null}
             </section>
           ) : null}
+        </div>
           {assistant ? (
             <AssistantTips
               tips={tips}
@@ -385,12 +350,26 @@ export function ResultScreen({
               scan={assistant.scan === true}
             />
           ) : null}
-        </div>
-        </div>
-        <div role="tabpanel" id={`${tabsId}-panel-chart`} aria-labelledby={`${tabsId}-tab-chart`} hidden={tab !== 'chart'}>
-          <SizeChartTable garment={garment} recommended={advice.size} units={units} />
-        </div>
       </div>
+
+      {/* D49: everything a shopper may want to check, one tap away, closed by default. */}
+      <details className="group border-y border-ink/10" data-testid="result-details">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          {t.detailsTitle}
+          <Plus className="h-4 w-4 text-ink-mute transition-transform group-open:rotate-45" aria-hidden />
+        </summary>
+        <div className="space-y-4 pb-4">
+          {advice.size ? fitPanel : null}
+          <SizeChartTable garment={garment} recommended={advice.size} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
+          {rings && showRings && rings.notes.length > 0 ? (
+            <div className="space-y-1 text-xs text-ink-mute" data-testid="size-rings-notes">
+              {rings.notes.map((n) => (
+                <p key={n}>{n}</p>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </details>
 
       <EstimateDisclaimer />
 
@@ -415,7 +394,7 @@ export function ResultScreen({
             <button type="button" className="btn-coral w-full" onClick={onAddToBag} data-testid="add-to-bag">
               <ShoppingBag className="h-4 w-4" aria-hidden /> {t.addToBag(selected)}
             </button>
-            <button type="button" className="btn-ghost w-full" onClick={onChoose} data-testid="choose-size">
+            <button type="button" className="mx-auto flex min-h-10 items-center justify-center px-3 text-sm font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline" onClick={onChoose} data-testid="choose-size">
               {t.selectOnly(selected)}
             </button>
           </>

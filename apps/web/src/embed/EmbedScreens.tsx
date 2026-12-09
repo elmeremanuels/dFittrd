@@ -63,14 +63,12 @@ export function EmbedFooter({
   onRemember,
   onForget,
   forgetStatus,
-  appUrl,
   wordmark = true,
 }: {
   remember: boolean;
   onRemember: (on: boolean) => void;
   onForget: () => void;
   forgetStatus: string | null;
-  appUrl: string;
   /** D25 point 7: `false` when the shop switched "Fit by Curtain" off. Estimate labels are not part of it. */
   wordmark?: boolean;
 }): ReactNode {
@@ -79,7 +77,7 @@ export function EmbedFooter({
   const t = s.footer;
   const [beforeBrand, afterBrand] = parts(t.fitBy, 'brand');
   return (
-    <footer className="mt-auto space-y-2 border-t border-ink/10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-ink-soft" data-testid="embed-footer">
+    <footer className="mt-auto space-y-1 border-t border-ink/10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-ink-soft" data-testid="embed-footer">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={id} className="flex cursor-pointer items-center gap-2">
           <input id={id} type="checkbox" role="switch" aria-checked={remember} checked={remember} onChange={(e) => onRemember(e.target.checked)} className="h-4 w-4" />
@@ -89,25 +87,21 @@ export function EmbedFooter({
           {t.forget}
         </button>
       </div>
-      {forgetStatus ? (
-        <p role="status" className="text-ink-mute">
-          {forgetStatus}
-        </p>
-      ) : (
-        <p className="text-ink-mute">{remember ? t.saved : t.notSaved}</p>
-      )}
-      <p className={`flex items-center gap-2 text-ink-mute ${wordmark ? 'justify-between' : 'justify-end'}`}>
+      {/* D49: the saved note and the wordmark share one quiet line; no link out of the shop's fitting room. */}
+      <div className="flex items-baseline justify-between gap-3 text-ink-mute">
+        {forgetStatus ? (
+          <p role="status">{forgetStatus}</p>
+        ) : (
+          <p>{remember ? t.saved : t.notSaved}</p>
+        )}
         {wordmark ? (
-          <span data-testid="embed-wordmark">
+          <span className="shrink-0" data-testid="embed-wordmark">
             {beforeBrand}
             <span className="font-display text-sm text-ink">Curtain</span>
             {afterBrand}
           </span>
         ) : null}
-        <a href={appUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
-          {t.getApp}
-        </a>
-      </p>
+      </div>
     </footer>
   );
 }
@@ -117,9 +111,25 @@ export function EmbedFooter({
 // ---------------------------------------------------------------------------
 
 /** cm/kg or in/lb, for every input and every number in the embed. Remembered per shopper. */
-export function UnitToggle({ units, onChange }: { units: Units; onChange: (u: Units) => void }): ReactNode {
+export function UnitToggle({ units, onChange, quiet = false }: { units: Units; onChange: (u: Units) => void; quiet?: boolean }): ReactNode {
   const name = useId();
   const t = embedStrings().units;
+  if (quiet)
+    // D49: the same two radios as small text, so the units never compete with the questions.
+    return (
+      <fieldset className="shrink-0" data-testid="unit-toggle">
+        <legend className="sr-only">{t.legend}</legend>
+        <div className="flex items-center text-xs">
+          {UNIT_SYSTEMS.map((u, i) => (
+            <label key={u} className={`flex min-h-9 cursor-pointer items-center rounded px-1.5 whitespace-nowrap has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-coral ${i > 0 ? 'border-l border-ink/15' : ''} ${units === u ? 'font-semibold text-ink' : 'text-ink-mute hover:text-ink'}`}>
+              <input type="radio" name={name} value={u} checked={units === u} onChange={() => onChange(u)} className="sr-only" />
+              <span className="sr-only">{t.name[u]}, </span>
+              {t.short[u]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
   return (
     <fieldset className="shrink-0" data-testid="unit-toggle">
       <legend className="sr-only">{t.legend}</legend>
@@ -294,7 +304,7 @@ export function AboutScreen({
             {t.title}
           </h2>
         </div>
-        <UnitToggle units={form.units} onChange={onUnits} />
+        <UnitToggle units={form.units} onChange={onUnits} quiet />
         <p className="w-full text-sm text-ink-soft">{t.intro(required.length > 0 ? 3 : 2)}</p>
       </div>
 
@@ -318,63 +328,63 @@ export function AboutScreen({
         </div>
       </fieldset>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <label htmlFor={sexId} className="eyebrow block">
-            {t.bodyType} {optional}
-          </label>
-          <select id={sexId} className="field-input text-base" value={form.sex} onChange={(e) => set('sex', e.target.value as AboutForm['sex'])}>
-            <option value="unspecified">{t.sex.unspecified}</option>
-            <option value="female">{t.sex.female}</option>
-            <option value="male">{t.sex.male}</option>
-          </select>
-        </div>
-      </div>
-
-      {fields.length > 0 ? (
-      <div className="card space-y-3 p-3">
-        <button type="button" className="flex w-full items-center justify-between gap-2 text-left text-sm font-medium" aria-expanded={form.knowsMeasurements} aria-controls="known-measurements" onClick={() => set('knowsMeasurements', !form.knowsMeasurements)}>
+      <div className="border-y border-ink/10">
+        <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-sm font-medium" aria-expanded={form.knowsMeasurements} aria-controls="known-measurements" onClick={() => set('knowsMeasurements', !form.knowsMeasurements)} data-testid="more-detail">
           <span className="flex items-center gap-2">
-            <Ruler className="h-4 w-4 text-coral" aria-hidden /> {t.knowsMeasurements}
+            <Ruler className="h-4 w-4 text-ink-mute" aria-hidden /> {t.moreDetail} {optional}
           </span>
-          <span aria-hidden className="text-ink-mute">
+          <span aria-hidden className="text-lg leading-none text-ink-mute">
             {form.knowsMeasurements ? '−' : '+'}
           </span>
         </button>
         {form.knowsMeasurements ? (
-          <div id="known-measurements" className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {fields.map((f) => (
-                <AboutNumber key={f} field={f} form={form} error={errors[f]} optional mens={mens} onChange={onChange} />
-              ))}
+          <div id="known-measurements" className="space-y-3 pb-4">
+            <div className="space-y-1">
+              <label htmlFor={sexId} className="eyebrow block">
+                {t.bodyType} {optional}
+              </label>
+              <select id={sexId} className="field-input text-base" value={form.sex} onChange={(e) => set('sex', e.target.value as AboutForm['sex'])}>
+                <option value="unspecified">{t.sex.unspecified}</option>
+                <option value="female">{t.sex.female}</option>
+                <option value="male">{t.sex.male}</option>
+              </select>
             </div>
-            {asksMensOnly ? (
-              <p className="text-xs text-ink-mute" data-testid="mens-typed">
-                {t.mensTyped}
-              </p>
+            {fields.length > 0 ? (
+              <>
+                <p className="eyebrow pt-1">{t.knowsMeasurements}</p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {fields.map((f) => (
+                    <AboutNumber key={f} field={f} form={form} error={errors[f]} optional mens={mens} onChange={onChange} />
+                  ))}
+                </div>
+                {asksMensOnly ? (
+                  <p className="text-xs text-ink-mute" data-testid="mens-typed">
+                    {t.mensTyped}
+                  </p>
+                ) : null}
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" role="switch" aria-checked={form.tape} checked={form.tape} onChange={(e) => set('tape', e.target.checked)} className="h-4 w-4" />
+                  {t.tape}
+                </label>
+                <p className="text-xs text-ink-mute">{t.emptyEstimated}</p>
+              </>
             ) : null}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" role="switch" aria-checked={form.tape} checked={form.tape} onChange={(e) => set('tape', e.target.checked)} className="h-4 w-4" />
-              {t.tape}
-            </label>
-            <p className="text-xs text-ink-mute">{t.emptyEstimated}</p>
           </div>
-        ) : (
-          <p className="text-xs text-ink-mute">{mens ? t.withoutThemMen(category === 'bottom') : t.withoutThem(category === 'bottom')}</p>
-        )}
+        ) : null}
       </div>
-      ) : null}
 
       <div className="space-y-2">
         <button type="submit" className="btn-coral w-full" data-testid="see-my-size">
           {t.submit}
         </button>
         {canScan ? (
-          <button type="button" className="btn-ghost w-full" onClick={() => onSubmit(true)}>
-            <Camera className="h-4 w-4" aria-hidden /> {t.scan}
-          </button>
+          <>
+            <button type="button" className="btn-ghost w-full" onClick={() => onSubmit(true)}>
+              <Camera className="h-4 w-4" aria-hidden /> {t.scan}
+            </button>
+            <p className="text-center text-xs text-ink-mute">{t.scanNote}</p>
+          </>
         ) : null}
-        {canScan ? <p className="text-center text-xs text-ink-mute">{t.scanNote}</p> : null}
       </div>
     </form>
   );

@@ -78,7 +78,7 @@ describe('embed strings (D21)', () => {
     render(
       <>
         <BlockedScreen kind="paused" onRetry={() => undefined} onClose={() => undefined} />
-        <EmbedFooter remember onRemember={() => undefined} onForget={() => undefined} forgetStatus={null} appUrl="https://app.example" />
+        <EmbedFooter remember onRemember={() => undefined} onForget={() => undefined} forgetStatus={null} />
       </>,
     );
     expect(screen.getByRole('heading', { name: '[xx] paused' })).toBeInTheDocument();

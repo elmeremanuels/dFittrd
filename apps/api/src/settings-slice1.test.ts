@@ -88,6 +88,9 @@ describe('slice 1: console settings, product-list notices, popup flags, paused s
         addToCart: true,
         sizeMarker: true,
         assistant: true,
+        // D55: the avatar is the operator's switch (off here); its photo place defaults to the second photo.
+        avatarOffered: false,
+        avatarPhotoSlot: 2,
       });
     });
 

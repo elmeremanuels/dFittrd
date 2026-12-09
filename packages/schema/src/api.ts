@@ -588,6 +588,11 @@ export const ButtonLookSchema = z.object({
 });
 export type ButtonLook = z.infer<typeof ButtonLookSchema>;
 
+/** D55: the last product-photo place the shop can give the avatar. */
+export const AVATAR_PHOTO_SLOT_MAX = 4;
+/** D55: the place when the shop chose none. */
+export const AVATAR_PHOTO_SLOT_DEFAULT = 2;
+
 export const SdkShopStatusResponseSchema = z.object({
   paused: z.boolean(),
   /** D45: the merchant's button look; absent when nothing is set (an older api sends none). */
@@ -596,6 +601,12 @@ export const SdkShopStatusResponseSchema = z.object({
   addToCart: z.literal(false).optional(),
   /** D45: after the shopper chose a size in the popup, the page marks it in the size picker. Absent: on. */
   sizeMarker: z.literal(false).optional(),
+  /**
+   * D55: the shop offers the avatar and shows it among the product photos, at this place (1 = first). Absent: not shown;
+   * the SDK then loads nothing for it. Says nothing about any shopper: the page learns whether one has an avatar only
+   * from the photo appearing, inside Curtain's own frame.
+   */
+  avatarSlot: z.number().int().min(1).max(AVATAR_PHOTO_SLOT_MAX).optional(),
 });
 export type SdkShopStatusResponse = z.infer<typeof SdkShopStatusResponseSchema>;
 
@@ -1275,6 +1286,10 @@ export const MerchantSettingsResponseSchema = z.object({
   sizeMarker: z.boolean().optional(),
   /** D46: the shopping assistant in the popup (default on). */
   assistant: z.boolean().optional(),
+  /** D55: the shop offers the avatar (operator switch); the photo place below is shown only then. */
+  avatarOffered: z.boolean().optional(),
+  /** D55: the avatar in the garment as the 1st–4th product photo; 0 = not shown. */
+  avatarPhotoSlot: z.number().int().min(0).max(AVATAR_PHOTO_SLOT_MAX).optional(),
 });
 export type MerchantSettingsResponse = z.infer<typeof MerchantSettingsResponseSchema>;
 
@@ -1294,5 +1309,7 @@ export const MerchantSettingsUpdateRequestSchema = z.strictObject({
   addToCart: z.boolean().optional(),
   sizeMarker: z.boolean().optional(),
   assistant: z.boolean().optional(),
+  /** D55: 0 (not shown) or the 1st–4th product photo. */
+  avatarPhotoSlot: z.number().int().min(0).max(AVATAR_PHOTO_SLOT_MAX).optional(),
 });
 export type MerchantSettingsUpdateRequest = z.infer<typeof MerchantSettingsUpdateRequestSchema>;

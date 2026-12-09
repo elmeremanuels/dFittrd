@@ -153,7 +153,9 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
       // Only a shopper who already used the fitting room on this shop (read, never created here).
       const paired = await db.query.pairings.findFirst({ where: and(eq(pairings.deviceId, req.device!.id), eq(pairings.shopId, shop.id)) });
       if (!paired) throw notFound('pairing');
-      return { shop: shopBranding(shop), garment, embed: { allowedOrigins: embedAllowedOrigins(shop, originOf(req.query.page)) } };
+      // D55: the avatar flag as on the try route, so the look frame among the product photos knows it may show.
+      const avatar = env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop);
+      return { shop: { ...shopBranding(shop), ...(avatar ? { avatar: true as const } : {}) }, garment, embed: { allowedOrigins: embedAllowedOrigins(shop, originOf(req.query.page)) } };
     },
   );
 

@@ -4,7 +4,7 @@
  * keys, each named in the DTOs: nothing else of the shop's stored settings (billing, operator
  * switches) is read or written here.
  */
-import type { ButtonLook, MerchantSettingsResponse, MerchantSettingsUpdateRequest } from '@curtain/schema';
+import { AVATAR_PHOTO_SLOT_DEFAULT, type ButtonLook, type MerchantSettingsResponse, type MerchantSettingsUpdateRequest } from '@curtain/schema';
 import type { Db } from '../db/client.js';
 import { notFound } from '../lib/errors.js';
 import { reapplyIncompleteProductData } from './products.js';
@@ -25,7 +25,14 @@ export function merchantSettings(shop: ShopRow): MerchantSettingsResponse {
     addToCart: shop.settings.addToCart !== false,
     sizeMarker: shop.settings.sizeMarker !== false,
     assistant: shop.settings.assistant !== false,
+    avatarOffered: shop.settings.avatar === true,
+    avatarPhotoSlot: avatarPhotoSlot(shop),
   };
+}
+
+/** D55: the product-photo place of the shopper's avatar (0 = not shown); 2 when the shop chose none. */
+export function avatarPhotoSlot(shop: ShopRow): number {
+  return shop.settings.avatarPhotoSlot ?? AVATAR_PHOTO_SLOT_DEFAULT;
 }
 
 /** What the SDK on the shop page needs of the merchant's choices (D45): only what differs from Curtain's own. */
@@ -64,6 +71,7 @@ export async function updateMerchantSettings(input: { db: Db; shop: ShopRow; bod
   if (b.addToCart !== undefined) set.addToCart = b.addToCart;
   if (b.sizeMarker !== undefined) set.sizeMarker = b.sizeMarker;
   if (b.assistant !== undefined) set.assistant = b.assistant;
+  if (b.avatarPhotoSlot !== undefined) set.avatarPhotoSlot = b.avatarPhotoSlot;
   const policy = b.incompleteProductData;
   const policyChanged = policy !== undefined && policy !== shop.incompleteProductData;
   const settingsChanged = Object.keys(b).some((k) => k !== 'incompleteProductData' && b[k as keyof typeof b] !== undefined);

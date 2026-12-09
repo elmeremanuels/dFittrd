@@ -812,3 +812,27 @@ Best of both (`docs/research/avatar-route-2026-12-10.md`):
    the mannequin's table at that chest). They shape the avatar only; the size advice is unchanged (said under them).
    In the shopper's units.
 3. The adjusted figure is the one sent (`snapshot`), and its chest and waist give the bust word.
+
+## D55 — The shopper's avatar among the product photos (northstar phase E, prototype)
+
+Founder, 10 Dec 2026 ("begin fase E"): the avatar in the garment shows up as a product photo, the shop picks its place.
+
+1. **Where.** The SDK asks `GET /v1/sdk/shop`; for a shop that offers the avatar (server switch and operator switch,
+   D42) it answers `avatarSlot` (1–4). Only then the SDK loads `/sdk/look.v1.js` (its own budget, 3 KB gzipped; the
+   SDK itself stays under 10 KB). That script finds the theme's gallery — `[data-curtain-gallery]` first (the
+   merchant's own mark), then Horizon/Dawn (`.media-gallery__grid`, `slideshow-slides`, `.product__media-list`) and
+   WooCommerce (`.woocommerce-product-gallery__wrapper`), the first one on screen — and adds one item at that place, a
+   copy of the theme's first item (its tag and classes) holding Curtain's frame `/embed/look` at 2:3. No gallery:
+   nothing is added.
+2. **Privacy (D3, D42).** The picture never enters the shop's page: the frame draws it from the shopper's own device
+   storage (the avatar and the garment pictures kept under "Remember me"). The frame's one request is the peek's
+   read-only lookup. The page hears one message, `curtain:look-show`, to the shop's own allowed origin, and stays
+   hidden otherwise; it learns that this visitor has an avatar here, nothing else. Without an avatar kept in the
+   browser the frame loads no React and no request.
+3. **What it shows.** The avatar in this garment when "See it on me" made it before, else the avatar alone with
+   "See this on me" (opens the fitting room, the peek's `curtain:peek-open`). Always labelled "You · AI estimate, not
+   a photo" and "Only you see this" (AGENTS.md rule 3).
+4. **Setting.** `avatarPhotoSlot` 0–4 (0 = not shown, absent = 2) in the console and the Shopify admin, under "After
+   the size advice", shown only where the avatar is offered.
+5. **Not yet.** Rendering the picture for a garment the shopper has not opened (phase E proper needs a server pass per
+   product, paid); a phone slideshow that already scrolled; one avatar across shops (founder/counsel decision).

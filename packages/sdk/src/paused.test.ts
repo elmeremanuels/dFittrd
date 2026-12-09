@@ -249,4 +249,25 @@ describe('a paused shop shows no button', () => {
       expect(shown(later.wrap)).toBe(true);
     });
   });
+
+  it('D55: a shop that shows the avatar among its photos loads look.v1.js once, with the app, shop, product and place', async () => {
+    status(() => json({ paused: false, avatarSlot: 3 }));
+    button('p 1');
+    init({ shop: SHOP, api: API, app: 'https://app.curtain.test' });
+    await settle();
+    window.Curtain!.scan();
+    const tags = [...document.querySelectorAll('script[src$="/sdk/look.v1.js"]')] as HTMLScriptElement[];
+    expect(tags).toHaveLength(1);
+    expect(tags[0]!.src).toBe(`${API}/sdk/look.v1.js`);
+    expect({ ...tags[0]!.dataset }).toMatchObject({ app: 'https://app.curtain.test', shop: SHOP, product: 'p 1', slot: '3' });
+    tags[0]!.remove();
+  });
+
+  it('D55: without a place (the avatar not shown) nothing is loaded', async () => {
+    status(() => json({ paused: false }));
+    button('p1');
+    init({ shop: SHOP, api: API, app: 'https://app.curtain.test' });
+    await settle();
+    expect(document.querySelector('script[src$="/sdk/look.v1.js"]')).toBeNull();
+  });
 });

@@ -8,6 +8,7 @@
  * React, the fit engine or the api client for it. Everything else mounts the React router.
  */
 import { currentFrame, isPeekPath, postCollapse, quickHasProfile } from './peekGate';
+import { hasKeptAvatar, isLookPath } from './lookTile';
 
 async function mountPeek(root: HTMLElement): Promise<void> {
   if ((await quickHasProfile()) === false) {
@@ -23,5 +24,7 @@ export function mountEmbed(root: HTMLElement): void {
     void mountPeek(root);
     return;
   }
+  // D55: no avatar kept here: the look tile stays hidden (the SDK keeps it so) and loads nothing more.
+  if (isLookPath(location.pathname) && !hasKeptAvatar()) return;
   void import('./mountRouter').then((m) => m.mountRouter(root));
 }

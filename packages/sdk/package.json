@@ -18,6 +18,7 @@
     },
     "./sdk.v1.js": "./dist/sdk.v1.js",
     "./sdk.v1.esm.js": "./dist/sdk.v1.esm.js",
+    "./look.v1.js": "./dist/look.v1.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -25,7 +26,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsup && node scripts/check-size.mjs",
+    "build": "rm -rf dist && tsup && node scripts/check-size.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint ."

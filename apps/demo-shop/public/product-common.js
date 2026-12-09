@@ -4,7 +4,8 @@ import { escapeHtml, garmentSvg } from './garments.js';
 const GALLERY_BG = ['#EFE8DD', '#E6E0D6', '#E3E7DE'];
 
 export function gallery(p, hex, cls) {
-  return `<div class="${cls} gallery">
+  // D55: `data-curtain-gallery` is where the shopper’s own avatar may appear among the photos (only they see it).
+  return `<div class="${cls} gallery" data-curtain-gallery>
     <div class="gallery-main" data-gallery-main>${garmentSvg(p, hex, { title: `${p.name}, flat lay` })}</div>
     <div class="gallery-thumbs" aria-hidden="true">
       ${GALLERY_BG.map((bg) => `<div class="thumb">${garmentSvg(p, hex, { background: bg })}</div>`).join('')}

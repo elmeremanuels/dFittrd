@@ -79,6 +79,11 @@ export const SHOP_SETTINGS_TEXT = Object.freeze({
     sizeMarkerText: 'After a shopper chose a size in the popup, the size picker shows “Your fit” on it, with one line under the button. Only that shopper sees it, and only until the page is reloaded.',
     assistant: 'Shopping assistant in the popup',
     assistantText: 'Answers three questions under the size advice: which size, which of this item’s colours suit the shopper (after a face scan, on their phone), and what else from your shop goes with it. No chat model, nothing sent.',
+    /** D55: shown only when the shop offers the avatar. `{n}` is the place, 1–4. */
+    avatarPhoto: 'The shopper’s avatar among your product photos',
+    avatarPhotoText: 'A shopper who made an avatar sees themselves in this item as one of your product photos, labelled as an AI estimate. Only that shopper sees it: the picture stays in Curtain’s frame on their device, your page never gets it.',
+    avatarPhotoOff: 'Not shown',
+    avatarPhotoPlace: 'As photo {n}',
   }),
 });
 

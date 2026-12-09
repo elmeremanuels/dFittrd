@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderResponseSchema } from '@curtain/schema';
 import { FakeAvatarProvider } from '@curtain/tryon-providers';
-import { ledgerEntries, products, shops } from './db/schema.js';
+import { ledgerEntries, pairings, products, shops } from './db/schema.js';
 import { createDevice, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
 async function jpeg(width: number, height: number, colour = '#c9b8a6'): Promise<string> {
@@ -64,6 +64,31 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
     expect(res.statusCode).toBe(403);
     expect(res.json().code ?? res.json().error?.code).toBe('avatar_off');
     expect(fake.calls).toHaveLength(0);
+  });
+
+  it('D55: the shop’s photo place reaches the SDK (default 2, 0 = none, only with the avatar on) and the peek says the avatar is offered', async () => {
+    const status = async () => (await t.app.inject({ method: 'GET', url: `/v1/sdk/shop?shop=${s.publicKeyPrefix}&preview=1` })).json();
+    const settings = (payload: object) => t.app.inject({ method: 'PUT', url: '/v1/merchant/settings', headers: { authorization: `Bearer ${s.apiKey}` }, payload });
+    expect(await status()).toEqual({ paused: false });
+    await setAvatar(true);
+    expect(await status()).toEqual({ paused: false, avatarSlot: 2 });
+    const got = await t.app.inject({ method: 'GET', url: '/v1/merchant/settings', headers: { authorization: `Bearer ${s.apiKey}` } });
+    expect(got.json()).toMatchObject({ avatarOffered: true, avatarPhotoSlot: 2 });
+    expect((await settings({ avatarPhotoSlot: 0 })).json()).toMatchObject({ avatarPhotoSlot: 0 });
+    expect(await status()).toEqual({ paused: false });
+    await settings({ avatarPhotoSlot: 4 });
+    expect(await status()).toEqual({ paused: false, avatarSlot: 4 });
+    expect((await settings({ avatarPhotoSlot: 5 })).statusCode).toBe(400);
+    expect((await settings({ avatarPhotoSlot: 1.5 })).statusCode).toBe(400);
+
+    const d = await createDevice(t);
+    await t.handle.db.insert(pairings).values({ deviceId: d.deviceId, shopId: s.shop.id, pseudonym: `ps_${d.deviceId.slice(0, 8)}`, source: 'embed', pairedAt: new Date() });
+    const peek = await t.app.inject({ method: 'GET', url: `/v1/peek?${new URLSearchParams({ shop: s.publicKeyPrefix, product: 'aalter-studio-1', page: 'http://localhost:5180/' }).toString()}`, headers: d.auth });
+    expect(peek.statusCode, peek.body).toBe(200);
+    expect(peek.json().shop.avatar).toBe(true);
+    await settings({ avatarPhotoSlot: 2 });
+    await setAvatar(false);
+    expect(await status()).toEqual({ paused: false });
   });
 
   it('makes the avatar with its outline and the figure’s, labelled, and writes one ledger line without the pictures', async () => {

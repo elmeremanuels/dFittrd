@@ -368,6 +368,8 @@ export interface EmbedCatalogue {
     waistOnly: (waist: string) => string;
     waistOnlyNote: string;
   };
+  /** D55: the shopper's avatar among the product photos (`/embed/look`). */
+  look: { you: string; onlyYou: string; seeOnMe: string; alt: string; altAvatar: string };
   /** The shopping assistant (shown only when the shop switched it on): short, text-only tips; the shopper can hide them. */
   assistant: {
     title: string;
@@ -869,6 +871,13 @@ export const EN: EmbedCatalogue = {
           ? `Size ${size} was not measured by the shop. Its waistband numbers are a rough estimate`
           : `Size ${size} was not measured by the shop. Its waistband numbers are estimated from the sizes next to it`,
     },
+  },
+  look: {
+    you: 'You · AI estimate, not a photo',
+    onlyYou: 'Only you see this',
+    seeOnMe: 'See this on me',
+    alt: 'You in this garment: an AI estimate, not a photo and not a guarantee of fit',
+    altAvatar: 'Your avatar: an AI estimate, not a photo',
   },
   peek: {
     yourSize: 'Your size: {size}',

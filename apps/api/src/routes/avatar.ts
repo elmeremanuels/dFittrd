@@ -26,7 +26,7 @@ import {
   TurnRenderRequestSchema,
   WearRenderRequestSchema,
 } from '@curtain/schema';
-import { AvatarProviderError, FAL_EDIT_USD, portraitPrompt, turnPrompt, wearKindOf, wearPrompt, type AvatarProvider } from '@curtain/tryon-providers';
+import { AvatarProviderError, FAL_EDIT_USD, portraitPrompt, turnPrompt, wearKindOf, wearPrompt, type AvatarProvider, type EditUse } from '@curtain/tryon-providers';
 import { requireDevice } from '../auth/device.js';
 import { HttpError, notFound, unprocessable } from '../lib/errors.js';
 import { fetchPublicBytes } from '../lib/safeFetch.js';
@@ -125,9 +125,19 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
     if (r === 'server') throw new HttpError(503, 'avatar_busy', 'many people are trying this right now');
   };
 
-  /** One picture counted against the shop's images, as the realism layer and the hero render are. */
-  const count = (shop: ShopRow, product: ProductRow, deviceId: string): Promise<boolean> =>
-    recordUsage(db, { shopId: shop.id, deviceId, productId: product.id, kind: 'hero_render', costUsd: FAL_EDIT_USD, idempotencyKey: `avatar:${randomUUID()}` });
+  /**
+   * One picture counted against the shop's images, as the realism layer and the hero render are, at the price of the
+   * model that made it. `spend` set the first model's price aside; what the second model costs on top is added to the day.
+   */
+  const count = (shop: ShopRow, product: ProductRow, deviceId: string, use: EditUse): Promise<boolean> => {
+    if (use.usd > FAL_EDIT_USD) day.allow(deviceId, 0, use.usd - FAL_EDIT_USD, { calls: Number.MAX_SAFE_INTEGER, usd: Number.MAX_SAFE_INTEGER }, now());
+    return recordUsage(db, { shopId: shop.id, deviceId, productId: product.id, kind: 'hero_render', costUsd: use.usd, idempotencyKey: `avatar:${randomUUID()}` });
+  };
+  /** The model that made a picture: the first one unless the provider says otherwise. */
+  const usage = (): { use: EditUse; report: (u: EditUse) => void } => {
+    const box = { use: { model: 'nano-banana-2', usd: FAL_EDIT_USD } as EditUse, report: (u: EditUse): void => void (box.use = u) };
+    return box;
+  };
 
   /** One of the shop's own photos of a product as a JPEG data URL, fetched through the SSRF guard; null when unreadable. */
   const photoOf = async (product: ProductRow, photoUrl: string): Promise<string | null> => {
@@ -158,25 +168,26 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!face) throw unprocessable('not_a_head_crop', 'the face must be a small head-and-neck crop, at most 700 px a side');
       spend(req.device!.id, b.withFigureMask ? 3 : 2, 1);
       const p = provider();
+      const used = usage();
       let image: string;
       let mask: string;
       let figureMask: string | undefined;
       try {
         const prompt = portraitPrompt({ family: b.family, bust: b.bust, description: b.description });
-        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [face.url, figure.url] }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
+        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [face.url, figure.url], report: used.report }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
         mask = await p.outline(image);
       } catch (err) {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'avatar render failed');
         throw providerFailure(err);
       }
-      await count(shop, product, req.device!.id);
+      await count(shop, product, req.device!.id, used.use);
       await writeLedger(db, {
         deviceId: req.device!.id,
         shopId: shop.id,
         productExternalId: product.externalId,
         kind: 'hero_render',
         inputs: ['avatarFigure', 'headCrop'],
-        payloadSummary: { bytes: figure.bytes + face.bytes, fields: ['figure', 'face', 'description', 'family', 'bust'], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
+        payloadSummary: { bytes: figure.bytes + face.bytes, fields: ['figure', 'face', 'description', 'family', 'bust'], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
       });
       return { image, mask, ...(figureMask ? { figureMask } : {}), ...base };
     },
@@ -199,23 +210,24 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!garment) throw unprocessable('no_product_photo', 'the product photo could not be read');
       spend(req.device!.id, 2, 1);
       const p = provider();
+      const used = usage();
       let image: string;
       let mask: string;
       try {
-        image = await p.edit({ prompt: wearPrompt({ family: b.family, bust: b.bust, kind, with: b.with ?? null, fit: b.fit ?? null }), images: [avatar.url, garment], seed: b.seed });
+        image = await p.edit({ prompt: wearPrompt({ family: b.family, bust: b.bust, kind, with: b.with ?? null, fit: b.fit ?? null }), images: [avatar.url, garment], seed: b.seed, report: used.report });
         mask = await p.outline(image);
       } catch (err) {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'wear render failed');
         throw providerFailure(err);
       }
-      await count(shop, product, req.device!.id);
+      await count(shop, product, req.device!.id, used.use);
       await writeLedger(db, {
         deviceId: req.device!.id,
         shopId: shop.id,
         productExternalId: product.externalId,
         kind: 'hero_render',
         inputs: ['avatarPicture'],
-        payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
+        payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
       });
       return { image, mask, ...base };
     },
@@ -237,25 +249,26 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       const shopPhotos = (await Promise.all((product.payload.productPhotos ?? []).slice(0, 3).map((u) => photoOf(product, u)))).filter((u): u is string => !!u);
       spend(req.device!.id, b.withFigureMask ? 3 : 2, 1);
       const p = provider();
+      const used = usage();
       let image: string;
       let mask: string;
       let figureMask: string | undefined;
       try {
         const prompt = turnPrompt({ family: b.family, bust: b.bust, view: b.view, fit: b.fit ?? null, photos: shopPhotos.length });
-        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [worn.url, figure.url, ...shopPhotos], seed: b.seed }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
+        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [worn.url, figure.url, ...shopPhotos], seed: b.seed, report: used.report }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
         mask = await p.outline(image);
       } catch (err) {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'turn render failed');
         throw providerFailure(err);
       }
-      await count(shop, product, req.device!.id);
+      await count(shop, product, req.device!.id, used.use);
       await writeLedger(db, {
         deviceId: req.device!.id,
         shopId: shop.id,
         productExternalId: product.externalId,
         kind: 'hero_render',
         inputs: ['avatarPicture', 'avatarFigure'],
-        payloadSummary: { bytes: worn.bytes + figure.bytes, fields: ['worn', 'figure', 'view', 'seed', 'family', 'bust', ...(b.fit ? ['fit'] : [])], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
+        payloadSummary: { bytes: worn.bytes + figure.bytes, fields: ['worn', 'figure', 'view', 'seed', 'family', 'bust', ...(b.fit ? ['fit'] : [])], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
       });
       return { image, mask, ...(figureMask ? { figureMask } : {}), ...base };
     },

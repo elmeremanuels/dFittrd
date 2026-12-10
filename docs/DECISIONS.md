@@ -917,3 +917,29 @@ side could be turned. Fixed at the source (`stations` ends on the range's end ex
 `maleV2.ts` no longer assume a section) with a test over every stature from 150 to 210 cm; 4,808 bodies of both
 families built without a failure.
 
+## D59 — A second picture model when the first one stands still (10 Dec 2026)
+
+**What happened.** During the first live turn (D58), every avatar picture on the live demo ended after 100 s with
+"That did not work this time". Measured from the API container: fal's queue for Nano Banana 2 stood at place 223 to
+262 and did not move for half an hour, while fal's status page said "operational", BiRefNet answered in 3 s, and the
+two sister models answered in 16 s (Nano Banana) and 27 s (Nano Banana Pro).
+
+**Decision (Claude, on the founder's standing go-ahead; founder may reverse).** `FalAvatarProvider.edit` asks Nano
+Banana Pro (`fal-ai/nano-banana-pro/edit`) when the first model fails, or as well when it has not answered after 40 s;
+the first picture wins and the other request is dropped. After that the second model is asked first for 10 minutes,
+so a shopper waits about half a minute instead of 100 s for nothing. A declined picture and an empty balance are not
+asked again. Same inputs, same wording, same `X-Fal-Store-IO: 0`, same checks on the device.
+
+**Why Pro and not the older Nano Banana.** Pro keeps the face and the garment better; the older one is cheaper
+(0.039 USD) but weaker on likeness, and the checks on the device would refuse more pictures. Quality first.
+
+**Cost.** Pro is 0.15 USD per picture against 0.08 (read 10 Dec 2026), only while the first model is down. The route
+records the model that made each picture in the privacy ledger (`model`) and its price in `usage_events`, and adds
+the difference to the day budget (`AVATAR_USD_PER_DAY`). Not known: whether fal still bills a dropped request that was
+waiting in its queue; if it does, a picture made during the first 40 s of an outage costs 0.23 USD once per 10 minutes.
+
+**Off switch.** `new FalAvatarProvider({ fallback: false })` (no env switch yet; add one if the founder wants it).
+
+**Checked.** Five provider tests (first model answers; fails; slow; both fail or hang; declined, balance and off) and
+one route test (ledger and usage carry the second model and its price).
+

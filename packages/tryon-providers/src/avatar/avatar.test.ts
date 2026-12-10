@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findBanned } from '../registry.js';
-import { FAL_EDIT_MODEL, FAL_OUTLINE_MODEL, FalAvatarProvider, portraitPrompt, skinWordsOf, turnPrompt, wearKindOf, wearPrompt, wearWithFor, type AvatarProviderError } from './index.js';
+import { FAL_EDIT_FALLBACK_MODEL, FAL_EDIT_FALLBACK_USD, FAL_EDIT_MODEL, FAL_EDIT_USD, FAL_OUTLINE_MODEL, FalAvatarProvider, type EditUse, portraitPrompt, skinWordsOf, turnPrompt, wearKindOf, wearPrompt, wearWithFor, type AvatarProviderError } from './index.js';
 import type { FetchLike, FetchRequestInit } from '../types.js';
 
 describe('avatar wording (moved from the status page proxy)', () => {
@@ -136,6 +136,89 @@ describe('FalAvatarProvider', () => {
 
   it('uses no banned model (AGENTS.md rule 6)', () => {
     expect(findBanned(FAL_EDIT_MODEL)).toBeUndefined();
+    expect(findBanned(FAL_EDIT_FALLBACK_MODEL)).toBeUndefined();
     expect(findBanned(FAL_OUTLINE_MODEL)).toBeUndefined();
+  });
+
+  describe('the second model (10 Dec 2026: the first one stood still at fal for half an hour)', () => {
+    const PICTURE = { images: [{ url: 'data:image/jpeg;base64,AAA' }] };
+    const SECOND = { images: [{ url: 'data:image/jpeg;base64,BBB' }] };
+    const modelOf = (url: string): string => url.replace('https://fal.run/', '');
+    /** A fetch whose answer per model is a picture, a status, or 'hang' (answers only when the request is dropped). */
+    function service(plan: Record<string, () => 'hang' | { status: number; body: unknown }>): { fetch: FetchLike; asked: string[]; dropped: string[] } {
+      const asked: string[] = [];
+      const dropped: string[] = [];
+      const fetch: FetchLike = (url, init) => {
+        const model = modelOf(url);
+        asked.push(model);
+        const a = plan[model]!();
+        if (a === 'hang')
+          return new Promise((_, reject) => {
+            (init as { signal?: AbortSignal }).signal?.addEventListener('abort', () => {
+              dropped.push(model);
+              reject(new Error('aborted'));
+            });
+          });
+        return Promise.resolve({ ok: a.status < 300, status: a.status, headers: { get: () => 'image/jpeg' }, json: async () => a.body, text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) });
+      };
+      return { fetch, asked, dropped };
+    }
+    const ask = async (p: FalAvatarProvider): Promise<{ image: string; use: EditUse | null }> => {
+      let use: EditUse | null = null;
+      const image = await p.edit({ prompt: 'x', images: [], report: (u) => (use = u) });
+      return { image, use };
+    };
+
+    it('is not asked while the first model answers', async () => {
+      const f = service({ [FAL_EDIT_MODEL]: () => ({ status: 200, body: PICTURE }), [FAL_EDIT_FALLBACK_MODEL]: () => ({ status: 200, body: SECOND }) });
+      const r = await ask(new FalAvatarProvider({ apiKey: 'k', fetch: f.fetch }));
+      expect(r).toEqual({ image: 'data:image/jpeg;base64,AAA', use: { model: 'nano-banana-2', usd: FAL_EDIT_USD } });
+      expect(f.asked).toEqual([FAL_EDIT_MODEL]);
+    });
+
+    it('makes the picture when the first model fails, is asked first for a while, and then the first model again', async () => {
+      let t = 1_000;
+      let firstWorks = false;
+      const f = service({ [FAL_EDIT_MODEL]: () => (firstWorks ? { status: 200, body: PICTURE } : { status: 500, body: {} }), [FAL_EDIT_FALLBACK_MODEL]: () => ({ status: 200, body: SECOND }) });
+      const p = new FalAvatarProvider({ apiKey: 'k', fetch: f.fetch, holdMs: 600_000, now: () => t });
+      expect(await ask(p)).toEqual({ image: 'data:image/jpeg;base64,BBB', use: { model: 'nano-banana-pro', usd: FAL_EDIT_FALLBACK_USD } });
+      expect(f.asked).toEqual([FAL_EDIT_MODEL, FAL_EDIT_FALLBACK_MODEL]);
+      t += 300_000;
+      firstWorks = true;
+      expect((await ask(p)).use!.model).toBe('nano-banana-pro');
+      expect(f.asked).toEqual([FAL_EDIT_MODEL, FAL_EDIT_FALLBACK_MODEL, FAL_EDIT_FALLBACK_MODEL]);
+      t += 300_001;
+      expect((await ask(p)).use!.model).toBe('nano-banana-2');
+      expect(f.asked.at(-1)).toBe(FAL_EDIT_MODEL);
+    });
+
+    it('is asked as well when the first model is slow, and the slow request is dropped', async () => {
+      const f = service({ [FAL_EDIT_MODEL]: () => 'hang', [FAL_EDIT_FALLBACK_MODEL]: () => ({ status: 200, body: SECOND }) });
+      const p = new FalAvatarProvider({ apiKey: 'k', fetch: f.fetch, hedgeMs: 15 });
+      expect(await ask(p)).toEqual({ image: 'data:image/jpeg;base64,BBB', use: { model: 'nano-banana-pro', usd: FAL_EDIT_FALLBACK_USD } });
+      expect(f.asked).toEqual([FAL_EDIT_MODEL, FAL_EDIT_FALLBACK_MODEL]);
+      expect(f.dropped).toEqual([FAL_EDIT_MODEL]);
+    });
+
+    it('gives one failure when both models fail, and stops within the time limit when both hang', async () => {
+      const both = service({ [FAL_EDIT_MODEL]: () => ({ status: 500, body: {} }), [FAL_EDIT_FALLBACK_MODEL]: () => ({ status: 503, body: {} }) });
+      await expect(new FalAvatarProvider({ apiKey: 'k', fetch: both.fetch }).edit({ prompt: 'x', images: [] })).rejects.toSatisfy((e: AvatarProviderError) => e.code === 'render');
+      const hang = service({ [FAL_EDIT_MODEL]: () => 'hang', [FAL_EDIT_FALLBACK_MODEL]: () => 'hang' });
+      const started = Date.now();
+      await expect(new FalAvatarProvider({ apiKey: 'k', fetch: hang.fetch, hedgeMs: 15, timeoutMs: 80 }).edit({ prompt: 'x', images: [] })).rejects.toSatisfy((e: AvatarProviderError) => e.code === 'render');
+      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(hang.dropped.sort()).toEqual([FAL_EDIT_MODEL, FAL_EDIT_FALLBACK_MODEL].sort());
+    });
+
+    it('is not asked for a declined picture or an empty balance, and can be switched off', async () => {
+      for (const [status, body, code] of [[422, { detail: [{ type: 'content_policy_violation' }] }, 'refused'], [403, {}, 'balance']] as const) {
+        const f = service({ [FAL_EDIT_MODEL]: () => ({ status, body }), [FAL_EDIT_FALLBACK_MODEL]: () => ({ status: 200, body: SECOND }) });
+        await expect(new FalAvatarProvider({ apiKey: 'k', fetch: f.fetch }).edit({ prompt: 'x', images: [] })).rejects.toSatisfy((e: AvatarProviderError) => e.code === code);
+        expect(f.asked).toEqual([FAL_EDIT_MODEL]);
+      }
+      const off = service({ [FAL_EDIT_MODEL]: () => ({ status: 500, body: {} }), [FAL_EDIT_FALLBACK_MODEL]: () => ({ status: 200, body: SECOND }) });
+      await expect(new FalAvatarProvider({ apiKey: 'k', fetch: off.fetch, fallback: false }).edit({ prompt: 'x', images: [] })).rejects.toSatisfy((e: AvatarProviderError) => e.code === 'render');
+      expect(off.asked).toEqual([FAL_EDIT_MODEL]);
+    });
   });
 });

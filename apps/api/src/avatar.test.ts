@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderResponseSchema } from '@curtain/schema';
 import { FakeAvatarProvider } from '@curtain/tryon-providers';
-import { ledgerEntries, pairings, products, shops } from './db/schema.js';
+import { ledgerEntries, pairings, products, shops, usageEvents } from './db/schema.js';
 import { createDevice, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
 async function jpeg(width: number, height: number, colour = '#c9b8a6'): Promise<string> {
@@ -206,6 +206,25 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
     for (let i = 0; i < 7; i++) codes.push((await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody() })).statusCode);
     // 12 calls a day, 2 per garment picture: six pictures, then 429.
     expect(codes).toEqual([200, 200, 200, 200, 200, 200, 429]);
+  });
+
+  it('records the second model and its price when that one made the picture (the first one stood still, 10 Dec 2026)', async () => {
+    const d = await createDevice(t);
+    fake.use = { model: 'nano-banana-pro', usd: 0.15 };
+    try {
+      const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody() });
+      expect(res.statusCode).toBe(200);
+      const line = (await t.handle.db.select().from(ledgerEntries).where(eq(ledgerEntries.deviceId, d.deviceId))).at(-1)!;
+      expect(line.payloadSummary).toMatchObject({ provider: 'fake', model: 'nano-banana-pro', retentionHours: 0 });
+      const use = (await t.handle.db.select().from(usageEvents).where(eq(usageEvents.deviceId, d.deviceId))).at(-1)!;
+      expect(Number(use.costUsd)).toBeCloseTo(0.15);
+    } finally {
+      fake.use = null;
+    }
+    const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody() });
+    expect(res.statusCode).toBe(200);
+    const line = (await t.handle.db.select().from(ledgerEntries).where(eq(ledgerEntries.deviceId, d.deviceId))).at(-1)!;
+    expect(line.payloadSummary).toMatchObject({ model: 'nano-banana-2' });
   });
 
   it('passes a declined picture on as one word', async () => {

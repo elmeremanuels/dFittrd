@@ -154,7 +154,7 @@ export const EnvSchema = z.object({
    * embed) for the shops whose `settings.avatar` the operator switched on. Default OFF: the routes answer 404.
    */
   AVATAR_RENDERS: bool.default(false),
-  /** `fake` (tests and development only; refused in production) or `fal` (Nano Banana 2 + BiRefNet; needs FAL_API_KEY). */
+  /** `fake` (tests and development only; refused in production) or `fal` (Nano Banana 2, with Nano Banana Pro when that one fails or is slow, + BiRefNet; needs FAL_API_KEY). */
   AVATAR_PROVIDER: z.enum(['fake', 'fal']).default('fake'),
   /**
    * Hard limit per device per UTC day, in provider calls (pictures and outlines, our retries included). The shopper

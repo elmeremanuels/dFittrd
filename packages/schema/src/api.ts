@@ -1224,7 +1224,35 @@ export const WearRenderRequestSchema = z
   .refine((r) => !r.with || WEAR_WITH_BY_FAMILY[r.family].includes(r.with), { message: 'this choice is not offered for this figure', path: ['with'] });
 export type WearRenderRequest = z.infer<typeof WearRenderRequestSchema>;
 
-/** 200 from either route: the picture and its outline inline; nothing is stored. Always labelled. */
+/**
+ * D58: the avatar in the garment from another side. The views a shopper can turn to; `front` is the picture of
+ * `/v1/renders/wear` itself and is never asked for here.
+ */
+export const TURN_VIEWS = ['side', 'back'] as const;
+export type TurnView = (typeof TURN_VIEWS)[number];
+
+/**
+ * POST /v1/renders/turn: the avatar in the garment, seen from the side or from behind. Two pictures, both made by us:
+ * the garment on the avatar (the answer of `/v1/renders/wear`) and our own 3D figure turned to that side. No field for
+ * a photo of a body or a face (AGENTS.md rule 1); unknown keys are refused. The fit words are D56's.
+ */
+export const TurnRenderRequestSchema = z.strictObject({
+  shopId: uuid,
+  productId: z.string().min(1).max(128),
+  worn: jpegDataUrl(2_600_000),
+  figure: jpegDataUrl(2_600_000),
+  view: z.enum(TURN_VIEWS),
+  seed: z.number().int().min(0).max(9999),
+  family: z.enum(['female', 'male']),
+  bust: z.enum(['small', 'medium', 'full']),
+  fit: WearFitSchema.optional(),
+  /** Ask for the turned figure's outline too (the first try of a side view: the device checks the depth against it). */
+  withFigureMask: z.boolean().default(false),
+  consent: avatarConsent,
+});
+export type TurnRenderRequest = z.infer<typeof TurnRenderRequestSchema>;
+
+/** 200 from these routes: the picture and its outline inline; nothing is stored. Always labelled. */
 export const AvatarRenderResponseSchema = z.object({
   image: z.string().min(16),
   mask: z.string().min(16),

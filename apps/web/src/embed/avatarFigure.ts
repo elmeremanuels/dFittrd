@@ -19,7 +19,8 @@ async function settled(canvas: HTMLCanvasElement, ms: number): Promise<void> {
   while (canvas.dataset.body === 'realistic-loading' && performance.now() < until) await new Promise((r) => setTimeout(r, 100));
 }
 
-export async function figureSnapshot(input: FigureInput, appBase = ''): Promise<string> {
+/** `yawDeg` (D58): 0 the front, 90 the side, 180 the back. */
+export async function figureSnapshot(input: FigureInput, appBase = '', yawDeg = 0): Promise<string> {
   const { mountFigureView } = await import('@curtain/garment-viewer/figureView');
   const canvas = document.createElement('canvas');
   // Off screen but laid out, so the renderer has a size; the still is drawn at its own size.
@@ -42,7 +43,7 @@ export async function figureSnapshot(input: FigureInput, appBase = ''): Promise<
   try {
     await settled(canvas, 12_000);
     view.render();
-    return view.snapshot(1024, 1536, { hair: false });
+    return view.snapshot(1024, 1536, { hair: false, ...(yawDeg ? { yawDeg } : {}) });
   } finally {
     view.dispose();
     canvas.remove();

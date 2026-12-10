@@ -190,6 +190,51 @@ export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | nul
   return fill(WEAR[input.kind] + fitSentence(input.fit, w) + WEAR_KEEP, w);
 }
 
+/** D58: the sides the avatar in the garment can be turned to. */
+export type TurnView = 'side' | 'back';
+
+const TURN_VIEW: Record<TurnView, string> = {
+  side: 'the side: {she} has made a quarter turn and stands in full profile, facing the same way as the figure in image 2',
+  back: 'behind: {she} has turned around and stands with {her} back to the camera, as the figure in image 2 does; {her} face cannot be seen',
+};
+const TURN_HAIR: Record<TurnView, string> = {
+  side: 'the same colour, length and style as in image 1, now seen from the side',
+  back: 'the same colour, length and style as in image 1, now seen from behind',
+};
+const TURN =
+  'Image 1 is a studio photograph of a {person} in an outfit. Make a new photograph of the same {person} in the same outfit, taken from {view}. ' +
+  '{She} stands exactly like the figure in image 2: the same pose with the arms hanging slightly away from the body, the same body shape, width and ' +
+  'depth, the same framing with the full body in frame from head to both bare feet. Use image 2 only for the pose, the body shape and the framing: ' +
+  'not its colour, its bare head or its floor. Keep everything else of image 1: {her} identity, {her} skin, {her} hair ({turnhair}), and every ' +
+  'piece of clothing exactly as {she} wears it there, with its print, colours, fabric, cut, sleeves and length, and the same fit: not tighter and ' +
+  'not looser. {fit}{photos}Do not slim {herobj} and do not reshape {her} {bust}.{bustline} The same plain cream backdrop with no line between wall ' +
+  'and floor, the same soft even light, bare feet. One real photograph.';
+
+/** The sentence about the shop's own photos, for `count` of them from image 3 on; '' without any. */
+function turnPhotos(count: number): string {
+  if (count <= 0) return '';
+  const which = count === 1 ? 'Image 3 is the shop\'s photo' : `Images 3 to ${count + 2} are the shop's photos`;
+  return (
+    `${which} of the garment: use ${count === 1 ? 'it' : 'them'} only to see how the garment looks from this side. Where no photo shows this side, ` +
+    'continue its fabric, colour and pattern plainly: do not invent a print, a text, a logo, a pocket, a zip or any other detail. Take nothing else ' +
+    'from the shop\'s photos: not a model, a pose, a body, a face or the background. '
+  );
+}
+
+/**
+ * D58: the avatar in the garment from the side or from behind. Image 1 is the garment on the avatar (the front picture
+ * the shopper already saw), image 2 our 3D figure turned to that side, then up to three of the shop's photos, which may
+ * or may not show that side: the wording never lets the model invent a detail they do not show.
+ */
+export function turnPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; view: TurnView; fit?: WearFitWords | null; photos: number }): string {
+  const w = wordsFor(input.family, input.bust);
+  w['{view}'] = fill(TURN_VIEW[input.view], w);
+  w['{turnhair}'] = TURN_HAIR[input.view];
+  w['{fit}'] = fitSentence(input.fit, w);
+  w['{photos}'] = turnPhotos(Math.min(3, Math.max(0, Math.floor(input.photos))));
+  return fill(TURN, w);
+}
+
 /** The wear wording for a shop's garment category; null for what cannot be put on the avatar (shoes, accessories). */
 export function wearKindOf(category: string): WearKind | null {
   return category === 'dress' || category === 'top' || category === 'outerwear' || category === 'bottom' ? category : null;

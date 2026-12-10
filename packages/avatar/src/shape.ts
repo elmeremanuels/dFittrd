@@ -100,6 +100,69 @@ export function garmentKept(figure: Bands, worn: Bands | null): boolean {
 }
 
 /**
+ * D58, the side view: how deep the body is at the waist and at the hips, and at its deepest above the waist, as a share
+ * of the height from the neck to the feet, read from the outline of a person in profile. The front measure cannot be
+ * used: it finds the shoulders as the first row wider than a fifth of the height, and a body in profile is nowhere
+ * that wide. Here the neck is the narrowest row under the head; the waist and hip rows are the same shares of the
+ * neck-to-feet length as in `bandsOfMask` (the body's heights do not change when it turns).
+ */
+export interface ProfileBands {
+  waist: number;
+  hip: number;
+  /** The deepest row between the neck and the waist (chest, shoulder blades, a held-forward arm). */
+  upper: number;
+}
+
+export function profileBandsOfMask(on: (x: number, y: number) => boolean, W: number, Himg: number): ProfileBands | null {
+  let top = -1;
+  let bot = -1;
+  /** The longest unbroken run per row: a hand or a strand of hair standing free of the body is left out. */
+  const w: number[] = [];
+  for (let y = 0; y < Himg; y++) {
+    let best = 0;
+    let run = 0;
+    for (let x = 0; x < W; x++) {
+      if (on(x, y)) {
+        run++;
+        if (run > best) best = run;
+      } else run = 0;
+    }
+    if (best > 0) {
+      if (top < 0) top = y;
+      bot = y;
+    }
+    w.push(best);
+  }
+  const H = bot - top;
+  if (top < 0 || H < 80) return null;
+  let neck = top + Math.round(0.08 * H);
+  for (let y = neck; y <= top + Math.round(0.24 * H); y++) if (w[y]! > 0 && w[y]! < w[neck]!) neck = y;
+  const B = bot - neck;
+  if (B < 60 || !w[neck]) return null;
+  const rows = (f0: number, f1: number): number[] => w.slice(neck + Math.round(f0 * B), neck + Math.round(f1 * B));
+  const med = (f0: number, f1: number): number => {
+    const v = rows(f0, f1).sort((a, b) => a - b);
+    return v.length ? v[Math.floor(v.length / 2)]! / B : 0;
+  };
+  const waist = med(0.24, 0.3);
+  const hip = med(0.36, 0.42);
+  const upper = Math.max(0, ...rows(0.03, 0.22)) / B;
+  return waist > 0 && hip > 0 && upper > 0 ? { waist, hip, upper } : null;
+}
+
+/**
+ * A picture from the side against the figure from the same side: the body is not made thinner (0.9: a profile outline
+ * is narrow, so one pixel weighs more than in the front view), and it did turn: a picture still taken from the front
+ * is far wider above the waist than any profile. Measured on our own figures (10 Dec 2026, 1024×1536 stills): in
+ * profile the deepest row above the waist is 0.14 (men) and 0.15 (women) of the neck-to-feet length, from the front
+ * 0.36 and 0.38, so 2.5 times as wide; a view 30° off profile is still about 2. More than 1.6 of the figure's depth
+ * there is refused, which leaves room for a thick jacket. Clothes may add depth at the waist and hips without limit.
+ */
+export function profileKept(figure: ProfileBands, photo: ProfileBands | null): boolean {
+  return !!photo && photo.waist / figure.waist >= 0.9 && photo.hip / figure.hip >= 0.9 && photo.upper / figure.upper <= 1.6;
+}
+
+/**
  * The bust in one word, for the photo's wording: a front outline cannot measure how far a bust stands out, so the photo
  * model is told (founder, 3 Dec 2026: a photo drew a far larger bust than the 3D figure). From the chest and waist
  * girths the figure itself is drawn from: the size chart's rows differ by 17.5 cm, which the figure draws as a modest

@@ -486,6 +486,15 @@ export interface EmbedCatalogue {
     sizeHint: string;
     sizeCaption: (garment: string, size: string) => string;
     putOnSize: (garment: string, size: string) => string;
+    /** D58: the picture from the side and from behind, picked under the picture. */
+    turnTitle: string;
+    turnNames: Record<'front' | 'side' | 'back', string>;
+    turnHint: string;
+    turnSwipe: string;
+    turning: (view: 'side' | 'back') => string;
+    turnCaption: (view: 'side' | 'back', garment: string) => string;
+    turnAlt: (view: 'side' | 'back', garment: string) => string;
+    turnNotKept: (view: 'side' | 'back') => string;
     left: (n: number) => string;
     save: string;
     newAvatar: string;
@@ -1016,6 +1025,17 @@ export const EN: EmbedCatalogue = {
     sizeHint: 'Each size makes one new picture, drawn as your size advice says it fits.',
     sizeCaption: (garment, size) => `Your avatar in the ${garment}, size ${size}: an AI estimate of the fit your size advice gives, not a guarantee.`,
     putOnSize: (garment, size) => `Put the ${garment} in size ${size} on me`,
+    turnTitle: 'Turn around',
+    turnNames: { front: 'Front', side: 'Side', back: 'Back' },
+    turnHint: 'Each side makes one new picture.',
+    turnSwipe: 'Swipe the picture to turn.',
+    turning: (view) => (view === 'side' ? 'Turning your avatar to the side…' : 'Turning your avatar around…'),
+    turnCaption: (view, garment) =>
+      view === 'side'
+        ? `Your avatar in the ${garment}, from the side: an AI estimate with the proportions of your figure.`
+        : `Your avatar in the ${garment}, from behind: an AI estimate. The back follows the shop’s photos where they show it; where they do not, it is a guess.`,
+    turnAlt: (view, garment) => `You in the ${garment} from ${view === 'side' ? 'the side' : 'behind'}, photo-real AI estimate`,
+    turnNotKept: (view) => `The picture from ${view === 'side' ? 'the side' : 'behind'} did not keep your figure three times, so we do not show it.`,
     left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
     save: 'Send or save',
     newAvatar: 'New avatar',

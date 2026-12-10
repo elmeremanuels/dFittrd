@@ -6,6 +6,8 @@
  *    (D19), with its outline (and the figure's, on the first try): the device checks the shape (`@curtain/avatar`).
  *  - POST /v1/renders/wear: the shop's garment, from its own product photo (fetched here, never uploaded by the
  *    shopper), onto the avatar, with the outline.
+ *  - POST /v1/renders/turn (D58): that picture seen from the side or from behind, from the picture itself, our 3D
+ *    figure turned to that side and up to three of the shop's photos, with the outline (and the turned figure's).
  *
  * Guards: the server switch `AVATAR_RENDERS` (default off: 404) and the shop's `settings.avatar` (operator, default
  * off); a device token (`requireDevice`) and the avatar consent; the pictures are decoded, size-checked and re-encoded
@@ -21,9 +23,10 @@ import {
   AvatarRenderRequestSchema,
   AvatarRenderResponseSchema,
   ESTIMATE_DISCLAIMER,
+  TurnRenderRequestSchema,
   WearRenderRequestSchema,
 } from '@curtain/schema';
-import { AvatarProviderError, FAL_EDIT_USD, portraitPrompt, wearKindOf, wearPrompt, type AvatarProvider } from '@curtain/tryon-providers';
+import { AvatarProviderError, FAL_EDIT_USD, portraitPrompt, turnPrompt, wearKindOf, wearPrompt, type AvatarProvider } from '@curtain/tryon-providers';
 import { requireDevice } from '../auth/device.js';
 import { HttpError, notFound, unprocessable } from '../lib/errors.js';
 import { fetchPublicBytes } from '../lib/safeFetch.js';
@@ -126,6 +129,19 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
   const count = (shop: ShopRow, product: ProductRow, deviceId: string): Promise<boolean> =>
     recordUsage(db, { shopId: shop.id, deviceId, productId: product.id, kind: 'hero_render', costUsd: FAL_EDIT_USD, idempotencyKey: `avatar:${randomUUID()}` });
 
+  /** One of the shop's own photos of a product as a JPEG data URL, fetched through the SSRF guard; null when unreadable. */
+  const photoOf = async (product: ProductRow, photoUrl: string): Promise<string | null> => {
+    const key = `${product.id}:${photoUrl}`;
+    const hit = photos.get(key, now().getTime());
+    if (hit) return hit;
+    const bytes = await fetchPublicBytes(publicTransport, photoUrl, { lookup, maxBytes: 12 * 1024 * 1024, timeoutMs: 15_000, contentTypePrefix: 'image/' }).catch(() => null);
+    const jpeg = bytes ? await sharp(bytes, { limitInputPixels: 6000 * 6000 }).rotate().flatten({ background: '#ffffff' }).resize({ width: 1024, height: 1536, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer().catch(() => null) : null;
+    if (!jpeg) return null;
+    const url = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+    photos.set(key, url, now().getTime());
+    return url;
+  };
+
   const provider = (): AvatarProvider => app.ctx.avatar();
   const base = { label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
   const routeConfig = { rateLimit: { max: 20, timeWindow: '1 minute' } };
@@ -179,15 +195,8 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       // The shop's own photo, fetched here through the SSRF guard: the first product photo the shop sent.
       const photoUrl = product.payload.productPhotos?.[0];
       if (!photoUrl) throw unprocessable('no_product_photo', 'the shop sent no photo of this product');
-      const key = `${product.id}:${photoUrl}`;
-      let garment = photos.get(key, now().getTime());
-      if (!garment) {
-        const bytes = await fetchPublicBytes(publicTransport, photoUrl, { lookup, maxBytes: 12 * 1024 * 1024, timeoutMs: 15_000, contentTypePrefix: 'image/' }).catch(() => null);
-        const jpeg = bytes ? await sharp(bytes, { limitInputPixels: 6000 * 6000 }).rotate().flatten({ background: '#ffffff' }).resize({ width: 1024, height: 1536, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer().catch(() => null) : null;
-        if (!jpeg) throw unprocessable('no_product_photo', 'the product photo could not be read');
-        garment = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
-        photos.set(key, garment, now().getTime());
-      }
+      const garment = await photoOf(product, photoUrl);
+      if (!garment) throw unprocessable('no_product_photo', 'the product photo could not be read');
       spend(req.device!.id, 2, 1);
       const p = provider();
       let image: string;
@@ -209,6 +218,46 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
       });
       return { image, mask, ...base };
+    },
+  );
+
+  app.post(
+    '/v1/renders/turn',
+    { schema: { body: TurnRenderRequestSchema, response: { 200: AvatarRenderResponseSchema } }, preHandler: requireDevice, bodyLimit: 8 * 1024 * 1024, config: routeConfig },
+    async (req) => {
+      const b = req.body;
+      const { shop, product } = await gate(b.shopId, b.productId);
+      if (!wearKindOf(String(product.payload.category ?? ''))) throw unprocessable('avatar_not_wearable', 'this product cannot be shown on the avatar');
+      const worn = await cleanPicture(b.worn, 'avatar');
+      const figure = await cleanPicture(b.figure, 'figure');
+      if (!worn) throw unprocessable('not_an_avatar', 'the picture must be upright, at most 2048 px');
+      if (!figure) throw unprocessable('not_a_figure', 'the figure must be the 3D view, upright, at most 2048 px');
+      // The shop's own photos (three at most): one of them may show this side of the garment. None is no reason to stop:
+      // the garment is in the picture already.
+      const shopPhotos = (await Promise.all((product.payload.productPhotos ?? []).slice(0, 3).map((u) => photoOf(product, u)))).filter((u): u is string => !!u);
+      spend(req.device!.id, b.withFigureMask ? 3 : 2, 1);
+      const p = provider();
+      let image: string;
+      let mask: string;
+      let figureMask: string | undefined;
+      try {
+        const prompt = turnPrompt({ family: b.family, bust: b.bust, view: b.view, fit: b.fit ?? null, photos: shopPhotos.length });
+        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [worn.url, figure.url, ...shopPhotos], seed: b.seed }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
+        mask = await p.outline(image);
+      } catch (err) {
+        req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'turn render failed');
+        throw providerFailure(err);
+      }
+      await count(shop, product, req.device!.id);
+      await writeLedger(db, {
+        deviceId: req.device!.id,
+        shopId: shop.id,
+        productExternalId: product.externalId,
+        kind: 'hero_render',
+        inputs: ['avatarPicture', 'avatarFigure'],
+        payloadSummary: { bytes: worn.bytes + figure.bytes, fields: ['worn', 'figure', 'view', 'seed', 'family', 'bust', ...(b.fit ? ['fit'] : [])], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
+      });
+      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base };
     },
   );
 };

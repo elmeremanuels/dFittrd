@@ -161,6 +161,45 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
     }
   });
 
+  it('D58: turns the garment on the avatar to the side or the back, from the picture, our turned figure and the shop\'s photos', async () => {
+    const d = await createDevice(t);
+    const turnBody = (over: Record<string, unknown> = {}) => ({ shopId: s.shop.id, productId: 'aalter-studio-1', worn: avatar, figure, view: 'side', seed: 42, family: 'female', bust: 'medium', withFigureMask: true, consent: consent(), ...over });
+    fake.calls.length = 0;
+    const side = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', headers: d.auth, payload: turnBody({ fit: { size: 'M', bands: { hip: 'snug' } } }) });
+    expect(side.statusCode).toBe(200);
+    const r = AvatarRenderResponseSchema.parse(side.json());
+    expect(r.label).toBe(AVATAR_ESTIMATE_LABEL);
+    expect(r.figureMask).toBeDefined();
+    // the picture, the figure and the shop's one photo; the figure's outline and the picture's
+    expect(fake.calls.filter((c) => c.op === 'edit')).toEqual([expect.objectContaining({ images: 3, seed: 42 })]);
+    expect(fake.calls.filter((c) => c.op === 'outline')).toHaveLength(2);
+    const prompt = fake.calls.find((c) => c.op === 'edit')!.prompt!;
+    expect(prompt).toContain('full profile');
+    expect(prompt).toContain('Image 3 is the shop\'s photo');
+    expect(prompt).toContain('This is size M on her');
+    const line = (await t.handle.db.select().from(ledgerEntries).where(eq(ledgerEntries.deviceId, d.deviceId))).at(-1)!;
+    expect(line.inputs).toEqual(['avatarPicture', 'avatarFigure']);
+    expect(line.payloadSummary.fields).toEqual(['worn', 'figure', 'view', 'seed', 'family', 'bust', 'fit']);
+    expect(JSON.stringify(line)).not.toContain('base64');
+
+    fake.calls.length = 0;
+    const back = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', headers: d.auth, payload: turnBody({ view: 'back', withFigureMask: false }) });
+    expect(back.statusCode).toBe(200);
+    expect(AvatarRenderResponseSchema.parse(back.json()).figureMask).toBeUndefined();
+    expect(fake.calls.find((c) => c.op === 'edit')!.prompt).toContain('back to the camera');
+
+    // no other view, no field for anything else (a photo of a body has no place to go), no number in the fit
+    for (const over of [{ view: 'front' }, { view: 'top' }, { photo: avatar }, { body: avatar }, { fit: { size: 'M', bands: { hip: 104 } } }, { worn: 'data:text/html;base64,AAAA' }]) {
+      const bad = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', headers: d.auth, payload: turnBody(over) });
+      expect(bad.statusCode).toBe(400);
+    }
+    // a picture lying on its side is not a figure
+    const wide = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', headers: d.auth, payload: turnBody({ figure: await jpeg(768, 512) }) });
+    expect(wide.statusCode).toBe(422);
+    const anon = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', payload: turnBody() });
+    expect(anon.statusCode).toBe(401);
+  });
+
   it('stops a device at its daily calls', async () => {
     const d = await createDevice(t);
     const codes: number[] = [];

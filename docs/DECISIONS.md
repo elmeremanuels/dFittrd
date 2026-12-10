@@ -876,3 +876,36 @@ Founder, 10 Dec 2026 ("Maak Te strak, Strak en goed"), after D56.
 3. **In the picture.** The three levels get wording the model draws differently: too tight strains, stretches and
    creases and rides up ("make that unmistakable"); tight lies flat against the body without strain; a good fit has a
    little ease and falls smoothly. One closing sentence names the level of the whole size. Words only (D56 point 2).
+
+## D58 — Turn around: the avatar in the garment from the side and from behind, with a check per side
+
+Claude, 10 Dec 2026, on the founder's standing go-ahead for the northstar ("turns it around"; plan phase D point 1,
+B1: "checks per angle"). Before this the picture had one side: the front.
+
+1. **Front, Side, Back.** Under the garment on the avatar the fitting room offers "Turn around". A side is one new
+   picture (the 20 per visit count it), made once and kept on the device under `<product>[@size][~bottom]^side|^back`;
+   after that it comes back at once, and a swipe on the picture moves between the sides that are on the device (a
+   swipe never makes a picture). A new size, bottom or avatar starts at the front again. Twelve garment pictures are
+   kept per shop (was eight).
+2. **What is sent** (`POST /v1/renders/turn`): the front picture the shopper already saw (our own output) and our 3D
+   figure turned 90° or 180°, drawn on the device from the figure the avatar was made from (kept with the avatar on
+   the device since this decision; older avatars use the advice's measurements). The fit words of D56 go with it. No
+   new kind of data: no photo, no face crop, no number. The api adds up to three of the shop's own photos, fetched by
+   the api. Guards, limits, the ledger line and the label are those of `/v1/renders/wear`.
+3. **The wording.** The same person in the same outfit, standing like the turned figure, the fit unchanged. The
+   shop's photos are used only for how the garment looks from that side; where none shows it the model must continue
+   fabric, colour and pattern plainly and invent no print, text, logo, pocket or zip.
+4. **A check per side, on the device; a picture that fails is never shown** (three tries, then the front stays with
+   one line saying why):
+   - *Back*: the outline is the front's mirror, so it is held to the avatar's own waist and hips (not narrower than
+     0.92), and no face may be found in it: a face means the person was not turned.
+   - *Side*: the front measure cannot read a profile (it finds the shoulders by width). A profile measure
+     (`profileBandsOfMask`) reads the depth at the waist and hips and the deepest row above the waist, against our
+     figure from the same side: not thinner than 0.9, and not more than 1.6 of the figure above the waist. Measured
+     on our figures: a front view is 2.5 times a profile there, a view 30° off profile about 2, so a picture that
+     did not turn is refused.
+5. **Said plainly.** The caption of the back says it is drawn from the shop's photos where they show it and is a
+   guess where they do not. Every picture keeps the AI-estimate label (AGENTS.md rule 3).
+6. **Not yet.** A turn you can drag smoothly (that needs the 3D drape of phase C or many more pictures); a measured
+   check that the side picture shows the size's fit; the turned pictures in the shop's own gallery (D55).
+

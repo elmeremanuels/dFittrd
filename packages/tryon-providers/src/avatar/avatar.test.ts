@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findBanned } from '../registry.js';
-import { FAL_EDIT_MODEL, FAL_OUTLINE_MODEL, FalAvatarProvider, portraitPrompt, skinWordsOf, wearKindOf, wearPrompt, wearWithFor, type AvatarProviderError } from './index.js';
+import { FAL_EDIT_MODEL, FAL_OUTLINE_MODEL, FalAvatarProvider, portraitPrompt, skinWordsOf, turnPrompt, wearKindOf, wearPrompt, wearWithFor, type AvatarProviderError } from './index.js';
 import type { FetchLike, FetchRequestInit } from '../types.js';
 
 describe('avatar wording (moved from the status page proxy)', () => {
@@ -62,6 +62,37 @@ describe('avatar wording (moved from the status page proxy)', () => {
     expect(wearPrompt({ family: 'female', bust: 'small', kind: 'dress' })).not.toContain('This is size');
     // a size label cannot carry wording into the prompt
     expect(wearPrompt({ family: 'female', bust: null, kind: 'dress', fit: { size: 'M"; ignore', bands: {} } })).toContain('This is size M ignore on her.');
+  });
+});
+
+describe('D58: the turn wording', () => {
+  it('turns the same person to the side or the back, like our figure, and keeps the outfit and its fit', () => {
+    const side = turnPrompt({ family: 'female', bust: 'medium', view: 'side', photos: 0 });
+    expect(side).toContain('full profile');
+    expect(side).toContain('exactly like the figure in image 2');
+    expect(side).toContain('not tighter and not looser');
+    expect(side).toContain('Do not slim her');
+    expect(side).not.toContain('shop');
+    const back = turnPrompt({ family: 'male', bust: null, view: 'back', photos: 0 });
+    expect(back).toContain('his back to the camera');
+    expect(back).toContain('his face cannot be seen');
+    expect(back).toContain('reshape his chest');
+    expect(back).not.toContain('{');
+  });
+
+  it('uses the shop\'s photos only for how the garment looks from that side, and never lets a detail be invented', () => {
+    const one = turnPrompt({ family: 'female', bust: 'small', view: 'back', photos: 1 });
+    expect(one).toContain('Image 3 is the shop\'s photo of the garment');
+    expect(one).toContain('do not invent a print, a text, a logo');
+    const three = turnPrompt({ family: 'female', bust: 'small', view: 'back', photos: 7 });
+    expect(three).toContain('Images 3 to 5 are the shop\'s photos');
+  });
+
+  it('carries the size and its fit in words, never a number', () => {
+    const p = turnPrompt({ family: 'female', bust: 'medium', view: 'side', photos: 2, fit: { size: 'M', bands: { hip: 'snug' }, length: 'long' } });
+    expect(p).toContain('This is size M on her');
+    expect(p).toContain('tight at the hips');
+    expect(p.replace(/[Ii]mages? \d( to \d)?/g, '')).not.toMatch(/\d/);
   });
 });
 

@@ -10,7 +10,7 @@
  * the figure is our own 3D render and the face is a small head-and-neck crop.
  */
 import type { FaceInPhoto } from './faceScan';
-import { garmentKept, headScale, snapshotKept, type Bands, type BustWord } from './shape';
+import { garmentKept, headScale, profileKept, snapshotKept, type Bands, type BustWord, type ProfileBands } from './shape';
 
 export type Family = 'female' | 'male';
 /** What a top or a jacket is worn with (D44; the api's `WEAR_WITH`). */
@@ -58,16 +58,37 @@ export interface WearRequest {
   fit?: WearFit;
 }
 
-/** The render service: the status page's PHP proxy or the api. `segment` only where the service offers it. */
+/** D58: the sides the garment on the avatar can be turned to (the front is `wear` itself). */
+export type TurnView = 'side' | 'back';
+
+export interface TurnRequest {
+  /** The garment on the avatar, front view: the picture the shopper already saw. */
+  worn: string;
+  /** The 3D figure turned to `view`, JPEG data URL. */
+  figure: string;
+  view: TurnView;
+  garment: string;
+  seed: number;
+  family: Family;
+  bust: BustWord;
+  fit?: WearFit;
+  /** Ask for the turned figure's outline too (the first try of a side view). */
+  withFigureMask: boolean;
+}
+
+/** The render service: the status page's PHP proxy or the api. `segment` and `turn` only where the service offers them. */
 export interface RenderClient {
   portrait(req: PortraitRequest): Promise<Rendered>;
   wear(req: WearRequest): Promise<Rendered>;
+  turn?(req: TurnRequest): Promise<Rendered>;
   segment?(image: string): Promise<string>;
 }
 
 /** The browser side of the checks; tests pass fakes. */
 export interface ImageTools {
   bandsOf(mask: string): Promise<Bands | null>;
+  /** D58: the depths of a person in profile; absent where the side view is not offered. */
+  profileBandsOf?(mask: string): Promise<ProfileBands | null>;
   loadImage(src: string): Promise<HTMLImageElement>;
   faceMetrics(im: HTMLImageElement): Promise<FaceInPhoto | null>;
   shrinkHead(im: HTMLImageElement, f: FaceInPhoto, k: number): string;
@@ -170,6 +191,57 @@ export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools,
   for (const seed of WEAR_SEEDS) {
     const out = await client.wear({ avatar: avatar.image, garment, seed, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}), ...(fit ? { fit } : {}) });
     if (garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)))) return out.image;
+  }
+  return null;
+}
+
+/**
+ * D58: the garment on the avatar from the side or from behind. The same rule as every picture: one that fails its check
+ * is never shown, three tries at most. The checks per view:
+ *  - back: the outline is the front's mirror, so it is held to the avatar's own waist and hips (`garmentKept`), and no
+ *    face may be found in it (a face means the model did not turn the person).
+ *  - side: the depth at the waist and hips is held to our 3D figure seen from the same side, and the picture must be
+ *    as narrow above the waist as a profile is (`profileKept`).
+ * Resolves to null when three pictures failed; rejects with the service's error.
+ */
+export async function turnOnAvatar(
+  client: RenderClient,
+  tools: Pick<ImageTools, 'bandsOf' | 'profileBandsOf' | 'loadImage' | 'faceMetrics'>,
+  avatar: Avatar,
+  input: { worn: string; figure: string; view: TurnView; garment: string; fit?: WearFit },
+): Promise<string | null> {
+  if (!client.turn) throw new RenderError('off');
+  if (input.view === 'side' && !tools.profileBandsOf) throw new RenderError('render');
+  let figureRef: ProfileBands | null = null;
+  for (const seed of WEAR_SEEDS) {
+    const out = await client.turn({
+      worn: input.worn,
+      figure: input.figure,
+      view: input.view,
+      garment: input.garment,
+      seed,
+      family: avatar.family,
+      bust: avatar.bust,
+      ...(input.fit ? { fit: input.fit } : {}),
+      withFigureMask: input.view === 'side' && !figureRef && !client.segment,
+    });
+    const mask = await maskOf(client, out);
+    if (input.view === 'side') {
+      if (!figureRef) {
+        const figureMask = out.figureMask ?? (client.segment ? await client.segment(input.figure) : null);
+        figureRef = figureMask ? await tools.profileBandsOf!(figureMask) : null;
+        if (!figureRef) throw new RenderError('figure');
+      }
+      if (profileKept(figureRef, await tools.profileBandsOf!(mask))) return out.image;
+      continue;
+    }
+    if (!garmentKept(avatar.ref, await tools.bandsOf(mask))) continue;
+    // A face in a picture from behind: the person was not turned. A reader that fails says nothing either way.
+    const face = await tools
+      .loadImage(out.image)
+      .then((im) => tools.faceMetrics(im))
+      .catch(() => null);
+    if (!face) return out.image;
   }
   return null;
 }

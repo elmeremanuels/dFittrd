@@ -7,12 +7,24 @@
  */
 import { AVATAR_PICTURES_PER_SESSION } from '@curtain/schema';
 import type { Avatar } from '@curtain/avatar';
+import type { FigureBody } from '@curtain/garment-viewer/figureView';
+
+/**
+ * The avatar as kept on this device. D58: with the figure it was made from (the shopper's measurements and their own
+ * adjustments, D54), so the same figure can be drawn from the side and the back. On this device only, as the profile.
+ */
+export interface KeptAvatar extends Avatar {
+  body?: FigureBody;
+}
 
 const KEY = (shopId: string) => `curtain.avatar.v1.${shopId}`;
 const WEAR = (shopId: string) => `curtain.avatarwear.v1.${shopId}`;
 const SHOWN = (shopId: string) => `curtain.avatarshown.v1.${shopId}`;
-/** Garment pictures kept per shop: the newest first, so the storage stays small (a picture is ~150 kB). */
-const KEEP_WEAR = 8;
+/**
+ * Garment pictures kept per shop: the newest first, so the storage stays small (a picture is ~150 kB). Twelve since D58:
+ * one garment in one size is up to three pictures (front, side, back).
+ */
+const KEEP_WEAR = 12;
 
 const memory = new Map<string, string>();
 let shownInMemory = new Map<string, number>();
@@ -48,16 +60,16 @@ export function figureChosen(avatar: Pick<Avatar, 'id'>): boolean {
   return Number.isFinite(made) && made >= FIGURE_ASKED_SINCE;
 }
 
-export function loadAvatar(shopId: string, persist: boolean): Avatar | null {
+export function loadAvatar(shopId: string, persist: boolean): KeptAvatar | null {
   try {
     const v = read(KEY(shopId), persist);
-    return v ? (JSON.parse(v) as Avatar) : null;
+    return v ? (JSON.parse(v) as KeptAvatar) : null;
   } catch {
     return null;
   }
 }
 
-export function saveAvatar(shopId: string, avatar: Avatar, persist: boolean): void {
+export function saveAvatar(shopId: string, avatar: KeptAvatar, persist: boolean): void {
   write(KEY(shopId), JSON.stringify(avatar), persist);
   // A new avatar: the pictures of the old one go.
   write(WEAR(shopId), null, persist);

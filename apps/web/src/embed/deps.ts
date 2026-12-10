@@ -10,7 +10,7 @@ import { originOf, type ParentWindowLike } from './protocol';
 import type { FaceFeaturesView } from './FacePhotoRows';
 import { createEmbedStore, lookStorageEnabled, type EmbedStore } from './storage';
 
-export type EmbedApi = Pick<ApiClient, 'resolveTry' | 'resolvePeek' | 'fitShown' | 'deleteMe' | 'requestHeroRender' | 'heroRenderStatus'> & Partial<Pick<ApiClient, 'requestRealism' | 'requestAvatar' | 'requestWear' | 'bagAdded'>>;
+export type EmbedApi = Pick<ApiClient, 'resolveTry' | 'resolvePeek' | 'fitShown' | 'deleteMe' | 'requestHeroRender' | 'heroRenderStatus'> & Partial<Pick<ApiClient, 'requestRealism' | 'requestAvatar' | 'requestWear' | 'requestTurn' | 'bagAdded'>>;
 
 /** What the on-device face step returns (the type of `faceLookFromPhoto`, without importing the worker code). */
 export interface FaceLookResultLike {

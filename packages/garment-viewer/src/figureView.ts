@@ -85,10 +85,11 @@ export interface FigureView {
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
   /**
-   * A still of the whole figure at a fixed size, front view (yaw 0), framed head to feet, as a JPEG data URL: the input
-   * of the photo-real finish, independent of the canvas size on screen. The view on screen is restored afterwards.
+   * A still of the whole figure at a fixed size, front view (yaw 0) unless `yawDeg` turns it (D58: 90 the side, 180 the
+   * back), framed head to feet, as a JPEG data URL: the input of the photo-real finish, independent of the canvas size on
+   * screen. The view on screen is restored afterwards.
    */
-  snapshot(width: number, height: number, options?: { quality?: number; hair?: boolean }): string;
+  snapshot(width: number, height: number, options?: { quality?: number; hair?: boolean; yawDeg?: number }): string;
   /** Whether a face is on the head now. */
   hasFace(): boolean;
   dispose(): void;
@@ -260,7 +261,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        figure.group.rotation.y = 0;
+        figure.group.rotation.y = ((options.yawDeg ?? 0) * Math.PI) / 180;
         stage.frame(60, m.statureCm);
         // A little more room all round, so the feet never touch the bottom edge.
         camera.position.sub(controls.target).multiplyScalar(1.1).add(controls.target);

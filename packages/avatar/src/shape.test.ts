@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, snapshotKept } from './shape';
+import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, profileBandsOfMask, profileKept, snapshotKept } from './shape';
 
 /** A front-view figure as a mask, 300 × 600: head, neck, shoulders with A-pose arms, torso, hips, two legs. */
 function figure(opts: { waist?: number; hip?: number; hair?: boolean; bun?: boolean } = {}): (x: number, y: number) => boolean {
@@ -101,5 +101,62 @@ describe('head-size correction field', () => {
       expect(last - w).toBeLessThan(0.12);
       last = w;
     }
+  });
+});
+
+/** A figure in profile as a mask, 300 × 600: head, neck, chest, waist, seat, legs; optionally hair down the back and a hand held forward. */
+function profile(opts: { waist?: number; hip?: number; chest?: number; hair?: boolean; hand?: boolean } = {}): (x: number, y: number) => boolean {
+  const waist = opts.waist ?? 44;
+  const hip = opts.hip ?? 52;
+  const chest = opts.chest ?? 50;
+  const cx = 150;
+  const top = 40;
+  return (x, y) => {
+    const dx = x - cx;
+    if (y < top || y > 560) return false;
+    if (y < top + 50) return dx > -20 - (opts.hair ? 10 : 0) && dx < 20; // head (hair behind it)
+    if (y < top + 62) return dx > -11 - (opts.hair ? 14 : 0) && dx < 11; // neck (hair hangs behind it)
+    if (y < top + 180) {
+      const k = (y - (top + 62)) / 118;
+      const half = (chest + (waist - chest) * k) / 2;
+      return Math.abs(dx) < half;
+    }
+    if (y < top + 300) {
+      const k = Math.min(1, (y - (top + 180)) / 60);
+      const half = (waist + (hip - waist) * k) / 2;
+      if (opts.hand && y > top + 250 && dx > half + 8 && dx < half + 20) return true; // a hand standing free in front
+      return Math.abs(dx) < half;
+    }
+    return Math.abs(dx) < 16; // legs, one behind the other
+  };
+}
+const depths = (on: (x: number, y: number) => boolean) => profileBandsOfMask(on, 300, 600);
+
+describe('D58: the side view (depth at waist and hips against our figure in profile)', () => {
+  it('reads a profile, and hair down the back or a free hand does not move it', () => {
+    const bare = depths(profile())!;
+    expect(bare.waist).toBeGreaterThan(0.05);
+    expect(bare.hip).toBeGreaterThan(bare.waist);
+    expect(bare.upper).toBeGreaterThanOrEqual(bare.waist);
+    const dressed = depths(profile({ hair: true, hand: true }))!;
+    expect(dressed.waist / bare.waist).toBeGreaterThan(0.93);
+    expect(dressed.waist / bare.waist).toBeLessThan(1.07);
+    expect(dressed.hip / bare.hip).toBeGreaterThan(0.93);
+    expect(dressed.hip / bare.hip).toBeLessThan(1.07);
+    expect(profileKept(bare, dressed)).toBe(true);
+  });
+
+  it('refuses a thinner body, lets clothes add depth, and refuses a picture that did not turn', () => {
+    const fig = depths(profile())!;
+    expect(profileKept(fig, depths(profile({ waist: 36, hip: 44 })))).toBe(false);
+    expect(profileKept(fig, depths(profile({ waist: 60, hip: 70, chest: 58 })))).toBe(true);
+    // the same person still seen from the front: shoulders and arms make it far wider above the waist than a profile
+    expect(profileKept(fig, depths(figure()))).toBe(false);
+    expect(profileKept(fig, null)).toBe(false);
+  });
+
+  it('gives nothing for an empty or tiny outline', () => {
+    expect(profileBandsOfMask(() => false, 300, 600)).toBeNull();
+    expect(profileBandsOfMask((x, y) => y > 10 && y < 50 && x > 10 && x < 20, 300, 600)).toBeNull();
   });
 });

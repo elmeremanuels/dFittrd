@@ -133,10 +133,45 @@ export function portraitPrompt(input: { family: AvatarFamily; bust: AvatarBust |
   return fill(PORTRAIT, { ...w, '{skin}': skinWordsOf(input.description, input.family) });
 }
 
-export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; kind: WearKind; with?: WearWith | null }): string {
+/**
+ * D56: the size the garment is shown in and how it fits, as the fit engine said it on the device: one band per girth and
+ * the length. Words only; the bands are the advice's own, so the picture and the advice say the same.
+ */
+export type WearFitGirth = 'bust' | 'waist' | 'hip' | 'shoulder' | 'thigh';
+export type WearFitBand = 'tight' | 'snug' | 'good' | 'roomy' | 'loose';
+export interface WearFitWords {
+  size: string;
+  bands: Partial<Record<WearFitGirth, WearFitBand>>;
+  length?: 'short' | 'good' | 'long';
+}
+
+const GIRTH_WORDS: Record<WearFitGirth, string> = { bust: '{bust}', waist: 'waist', hip: 'hips', shoulder: 'shoulders', thigh: 'thighs' };
+const BAND_WORDS: Record<WearFitBand, string> = {
+  tight: 'tight at the {zone}: the fabric pulls and creases there',
+  snug: 'close-fitting at the {zone}, lying against the body',
+  good: 'a regular, comfortable fit at the {zone}',
+  roomy: 'a little room at the {zone}',
+  loose: 'loose at the {zone}, standing away from the body',
+};
+const GIRTH_ORDER: readonly WearFitGirth[] = ['shoulder', 'bust', 'waist', 'hip', 'thigh'];
+
+/** The fit in one sentence, or '' without one. Exported for the tests. */
+export function fitSentence(fit: WearFitWords | null | undefined, w: Record<string, string>): string {
+  if (!fit) return '';
+  const parts = GIRTH_ORDER.filter((g) => fit.bands[g]).map((g) => BAND_WORDS[fit.bands[g]!].replace('{zone}', GIRTH_WORDS[g]));
+  const size = fit.size.replace(/[^\p{L}\p{N} ./()+-]/gu, '').slice(0, 16);
+  let text = `This is size ${size} on {herobj}`;
+  text += parts.length ? `, and it fits {herobj} like this: ${parts.join('; ')}.` : '.';
+  if (fit.length === 'short') text += ' In this size it is too short for {herobj}: it ends higher on {her} body than on the model.';
+  if (fit.length === 'long') text += ' In this size it is too long for {herobj}: it ends lower on {her} body than on the model.';
+  text += ' Show exactly this fit, nothing tighter or looser. ';
+  return fill(text, w);
+}
+
+export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | null; kind: WearKind; with?: WearWith | null; fit?: WearFitWords | null }): string {
   const w = wordsFor(input.family, input.bust);
   w['{with}'] = WITH_WORDS[wearWithFor(input.family, input.with)];
-  return fill(WEAR[input.kind] + WEAR_KEEP, w);
+  return fill(WEAR[input.kind] + fitSentence(input.fit, w) + WEAR_KEEP, w);
 }
 
 /** The wear wording for a shop's garment category; null for what cannot be put on the avatar (shoes, accessories). */

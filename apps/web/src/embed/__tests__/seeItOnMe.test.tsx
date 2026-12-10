@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, WearRenderRequestSchema, type AvatarRenderRequest, type WearRenderRequest } from '@curtain/schema';
 import { ApiError } from '@/api/client';
 import { SeeItOnMe, type SeeItOnMeDeps } from '../SeeItOnMe';
-import { resetAvatarStoreForTests } from '../avatarStore';
+import { loadAvatar, loadWear, resetAvatarStoreForTests } from '../avatarStore';
 import type { EmbedApi } from '../deps';
 import { embedStrings } from '../strings';
 
@@ -46,7 +46,7 @@ function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRende
     }),
     requestWear: vi.fn(async (r: WearRenderRequest) => {
       wear.push(r);
-      return { image: JPEG(`worn-${r.seed}${r.with ? `-${r.with}` : ''}`), mask: mask(0.21, 0.31), ...base };
+      return { image: JPEG(`worn-${r.seed}${r.with ? `-${r.with}` : ''}${r.fit ? `@${r.fit.size}` : ''}`), mask: mask(0.21, 0.31), ...base };
     }),
     ...over,
   } as unknown as EmbedApi;
@@ -211,6 +211,37 @@ describe('See it on me', () => {
     expect(a.wear.slice(before.wear).every((r) => r.family === 'male')).toBe(true);
     await waitFor(() => screen.getByTestId('see-it-on-me-with-shorts'));
     expect(screen.queryByTestId('see-it-on-me-with-skirt')).toBeNull();
+  });
+
+  it('D56: the garment goes on in the advised size with its fit in words; another size is one new picture, passed up to the popup', async () => {
+    const a = api();
+    const fitOf = (size: string, hip: 'snug' | 'good' | 'roomy') => ({ size, bands: { hip } });
+    const sizes = { recommended: 'M', size: 'M', sizes: [{ size: 'S', fit: fitOf('S', 'snug') }, { size: 'M', fit: fitOf('M', 'good') }, { size: 'L', fit: fitOf('L', 'roomy') }] };
+    const onSize = vi.fn();
+    const { rerender } = render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={sizes} onSize={onSize} />);
+    selfieThrough();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'M'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    expect(a.wear[0]).toMatchObject({ fit: { size: 'M', bands: { hip: 'good' } } });
+    expect(a.wear.every((w) => WearRenderRequestSchema.safeParse(w).success)).toBe(true);
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.sizeCaption('Linen Dress', 'M'));
+    expect(screen.getByTestId('see-it-on-me-size-M')).toHaveAttribute('aria-checked', 'true');
+    // the advised size's picture is the plain product key the shop's gallery reads (D55)
+    expect(loadWear(SHOP, loadAvatar(SHOP, true)!.id, 'p1', true)).toBe(JPEG('worn-42@M'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@L')));
+    expect(onSize).toHaveBeenLastCalledWith('L');
+    expect(a.wear.at(-1)).toMatchObject({ fit: { size: 'L', bands: { hip: 'roomy' } } });
+    // the popup's size follows; back to M comes from this device, S waits for a press
+    rerender(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={{ ...sizes, size: 'L' }} onSize={onSize} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-M'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    const calls = a.wear.length;
+    rerender(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={{ ...sizes, size: 'S' }} onSize={onSize} />);
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'S'));
+    expect(a.wear).toHaveLength(calls);
   });
 
   it('D50: a body type given on About you is preselected, and the shopper can still change it', async () => {

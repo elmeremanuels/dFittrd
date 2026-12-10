@@ -15,6 +15,12 @@ import { garmentKept, headScale, snapshotKept, type Bands, type BustWord } from 
 export type Family = 'female' | 'male';
 /** What a top or a jacket is worn with (D44; the api's `WEAR_WITH`). */
 export type WearWith = 'jeans' | 'skirt' | 'trousers' | 'shorts';
+/** D56: the size a garment is shown in on the avatar, and the fit engine's band per girth and for the length. */
+export interface WearFit {
+  size: string;
+  bands: Partial<Record<'bust' | 'waist' | 'hip' | 'shoulder' | 'thigh', 'tight' | 'snug' | 'good' | 'roomy' | 'loose'>>;
+  length?: 'short' | 'good' | 'long';
+}
 
 /** What the render service answered: the picture, and its outline when the service made that in the same call. */
 export interface Rendered {
@@ -48,6 +54,8 @@ export interface WearRequest {
   bust: BustWord;
   /** D44: what a top or a jacket is worn with; left out means the family's default. */
   with?: WearWith;
+  /** D56: the size it is shown in and how that size fits, in the advice's words (never a number). */
+  fit?: WearFit;
 }
 
 /** The render service: the status page's PHP proxy or the api. `segment` only where the service offers it. */
@@ -158,9 +166,9 @@ export const WEAR_SEEDS = [42, 7, 1234] as const;
  * Put a garment on the avatar. Resolves to the picture, or null when it came out narrower than the figure three times
  * (not shown then).
  */
-export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string, withBottom?: WearWith): Promise<string | null> {
+export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string, withBottom?: WearWith, fit?: WearFit): Promise<string | null> {
   for (const seed of WEAR_SEEDS) {
-    const out = await client.wear({ avatar: avatar.image, garment, seed, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}) });
+    const out = await client.wear({ avatar: avatar.image, garment, seed, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}), ...(fit ? { fit } : {}) });
     if (garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)))) return out.image;
   }
   return null;

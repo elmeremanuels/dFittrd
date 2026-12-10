@@ -193,7 +193,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       let image: string;
       let mask: string;
       try {
-        image = await p.edit({ prompt: wearPrompt({ family: b.family, bust: b.bust, kind, with: b.with ?? null }), images: [avatar.url, garment], seed: b.seed });
+        image = await p.edit({ prompt: wearPrompt({ family: b.family, bust: b.bust, kind, with: b.with ?? null, fit: b.fit ?? null }), images: [avatar.url, garment], seed: b.seed });
         mask = await p.outline(image);
       } catch (err) {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'wear render failed');
@@ -206,7 +206,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         productExternalId: product.externalId,
         kind: 'hero_render',
         inputs: ['avatarPicture'],
-        payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : [])], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
+        payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: 'nano-banana-2', retentionHours: 0, shopId: shop.id },
       });
       return { image, mask, ...base };
     },

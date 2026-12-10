@@ -838,3 +838,27 @@ Founder, 10 Dec 2026 ("begin fase E"): the avatar in the garment shows up as a p
    the size advice", shown only where the avatar is offered.
 5. **Not yet.** Rendering the picture for a garment the shopper has not opened (phase E proper needs a server pass per
    product, paid); a phone slideshow that already scrolled; one avatar across shops (founder/counsel decision).
+
+## D56 — The avatar in your size: switch sizes on the picture, the advice and the picture say the same
+
+Claude, 10 Dec 2026, on the founder's standing go-ahead for the northstar ("in their own size … switches S, M and L,
+and the advice and the picture always agree"). Before this the garment went on the avatar with no size at all.
+
+1. **The size on the picture.** Under the garment on the avatar the fitting room offers the advised size and the one
+   below and above it (chart order; a size picked further away in the advice is added). The first picture is the
+   size the advice shows. A pick is one new picture (the 20 per visit of D32 point 3 count it); a picture made before
+   comes back from the device. The caption names the size; the label stays (AGENTS.md rule 3).
+2. **The fit in words, from the advice.** With the garment the page sends the size label and the fit engine's own
+   band for that size per girth (shoulders, bust, waist, hips, thighs: tight, snug, good, roomy or loose) and whether
+   the length is short or long. Never a number or a measurement, as the bust word (D32 point 1); computed on the
+   device (rule 4), processed in memory, never stored or passed to the merchant. The wording tells the model "this
+   is size M on him, and it fits him like this: …; show exactly this fit". The shape check still refuses a picture
+   that slims the figure.
+3. **One size in the popup.** A size picked on the picture becomes the popup's size (its advice, "How size M fits
+   you", the bag button); a size picked in the advice moves the picture: from the device when made before, else the
+   button names the size and waits for a press (no picture is made unasked).
+4. **The gallery (D55) shows the advised size.** Its picture keeps the plain product key on the device; other sizes
+   are kept under `<product>@<size>`.
+5. **Limits.** The bands are coarse: two sizes with the same bands get the same words, and the model draws them
+   alike; the picture is an estimate of the advice, not a measured drape (that is phase C, B2). Without a scored
+   point (no fit data) no size is named.

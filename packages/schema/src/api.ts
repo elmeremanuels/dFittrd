@@ -1187,6 +1187,25 @@ export const WEAR_WITH_BY_FAMILY: Record<'female' | 'male', readonly WearWith[]>
 /** The garment categories the choice applies to. */
 export const WEAR_WITH_CATEGORIES: readonly string[] = ['top', 'outerwear'];
 
+/**
+ * D56: the size the garment is shown in on the avatar, and how that size fits the shopper in words: the band the fit
+ * engine gave each girth (on the device) and whether the length is short or long. Never a number, never a measurement:
+ * the same as the bust word (D32 point 1). Nothing of it is stored or passed to the merchant.
+ */
+export const WEAR_FIT_GIRTHS = ['bust', 'waist', 'hip', 'shoulder', 'thigh'] as const;
+export const WEAR_FIT_BANDS = ['tight', 'snug', 'good', 'roomy', 'loose'] as const;
+export const WEAR_FIT_LENGTHS = ['short', 'good', 'long'] as const;
+export const WearFitSchema = z.strictObject({
+  size: z
+    .string()
+    .min(1)
+    .max(16)
+    .regex(/^[\p{L}\p{N} ./()+-]+$/u),
+  bands: z.partialRecord(z.enum(WEAR_FIT_GIRTHS), z.enum(WEAR_FIT_BANDS)),
+  length: z.enum(WEAR_FIT_LENGTHS).optional(),
+});
+export type WearFit = z.infer<typeof WearFitSchema>;
+
 /** POST /v1/renders/wear: the shop's garment on the avatar. The garment's photo is fetched by the api from the shop. */
 export const WearRenderRequestSchema = z
   .strictObject({
@@ -1198,6 +1217,8 @@ export const WearRenderRequestSchema = z
     bust: z.enum(['small', 'medium', 'full']),
     /** D44: what a top or a jacket is worn with; left out means the family's default (jeans). */
     with: z.enum(WEAR_WITH).optional(),
+    /** D56: the size it is shown in and how it fits, in words; left out means no size is named. */
+    fit: WearFitSchema.optional(),
     consent: avatarConsent,
   })
   .refine((r) => !r.with || WEAR_WITH_BY_FAMILY[r.family].includes(r.with), { message: 'this choice is not offered for this figure', path: ['with'] });

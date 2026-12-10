@@ -21,6 +21,7 @@ import { figureSnapshot } from './avatarFigure';
 import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone } from './avatarStore';
 import { toneOf } from './assistant';
 import { embedStrings } from './strings';
+import type { AvatarSizes } from './sizeOnAvatar';
 
 interface FaceRead {
   headJpeg: string | null;
@@ -65,6 +66,10 @@ export interface SeeItOnMeProps {
   onAvatar?: (avatar: Avatar | null) => void;
   /** D51: "No selfie? Colour the drawing": opens the drawing's colour sheet. Absent: not shown. */
   onColourDrawing?: () => void;
+  /** D56: the sizes the garment can be shown in on the avatar, with how each fits; absent: no size is named. */
+  sizes?: AvatarSizes | null;
+  /** D56: a size picked under the picture; the popup's advice shows the same size. */
+  onSize?: (size: string) => void;
 }
 
 export interface SeeItOnMeDeps {
@@ -145,7 +150,7 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric' }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric', sizes = null, onSize }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
   // D52: the avatar kept on this device is always the one shown, whatever "Body type" says: hiding it when the two
@@ -170,8 +175,14 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family ?? 'female'] : [];
   const [bottomPick, setBottom] = useState<WearWith | null>(null);
   const bottom: WearWith | null = bottomPick && choices.includes(bottomPick) ? bottomPick : (choices[0] ?? null);
-  /** The device's key for this garment's picture: the default keeps the plain product key (pictures made before D44). */
-  const wearKey = (w: WearWith | null): string => (w && w !== choices[0] ? `${productId}~${w}` : productId);
+  // D56: the size on the avatar; the popup's size leads, a pick under the picture is passed up to it.
+  const [sizeNow, setSizeNow] = useState<string | null>(sizes?.size ?? null);
+  /**
+   * The device's key for this garment's picture: the default (the advised size, the first bottom) keeps the plain
+   * product key, which the shop's gallery reads (D55) and pictures made before D44/D56 used.
+   */
+  const wearKey = (w: WearWith | null, size: string | null = sizeNow): string =>
+    productId + (sizes && size && size !== sizes.recommended ? `@${size}` : '') + (w && w !== choices[0] ? `~${w}` : '');
 
   // The shrinkHead helper is synchronous in the steps; load the module once so it can be called directly.
   const imageMod = useRef<typeof ImageModule | null>(null);
@@ -200,7 +211,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         const api = getApi();
         if (!api.requestWear) throw new RenderError('off');
         try {
-          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), consent: consent() });
+          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), ...(r.fit ? { fit: r.fit } : {}), consent: consent() });
           return { image: res.image, mask: res.mask };
         } catch (e) {
           throw new RenderError(wordOf(e));
@@ -221,14 +232,15 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   };
 
   /** The garment on the avatar: from this device when it was made before, else one call (three at most). */
-  const wear = async (a: Avatar, w: WearWith | null = bottom): Promise<void> => {
-    const key = wearKey(w);
+  const wear = async (a: Avatar, w: WearWith | null = bottom, size: string | null = sizeNow): Promise<void> => {
+    const key = wearKey(w, size);
     const kept = loadWear(shopId, a.id, key, remember);
     if (kept) return setPhase({ s: 'shown', image: kept, worn: true });
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.wearing(garmentName), step: 3 });
     try {
-      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined);
+      const fit = sizes?.sizes.find((x) => x.size === size)?.fit;
+      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined, fit);
       if (!image) return setPhase({ s: 'error', line: t.garmentNotKept(garmentName) });
       saveWear(shopId, a.id, key, image, remember);
       shown();
@@ -345,6 +357,18 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   useEffect(() => {
     onAvatar?.(avatar);
   }, [avatar, onAvatar]);
+  // D56: a size picked in the popup's advice: the avatar follows, from this device when that picture was made before,
+  // else the button names the size (a new picture is never made without a press).
+  const popupSize = sizes?.size ?? null;
+  useEffect(() => {
+    if (!popupSize || popupSize === sizeNow) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the popup's size, once per change
+    setSizeNow(popupSize);
+    if (phase.s !== 'shown' || !phase.worn || !avatar) return;
+    const kept = loadWear(shopId, avatar.id, wearKey(bottom, popupSize), remember);
+    setPhase(kept ? { s: 'shown', image: kept, worn: true } : { s: 'shown', image: avatar.image, worn: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new size from the popup
+  }, [popupSize]);
 
   return (
     <section ref={sectionRef} className="scroll-mt-4 rounded-xl border border-line bg-white/70 p-3" data-testid="see-it-on-me" aria-labelledby="see-it-on-me-title">
@@ -380,11 +404,42 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
               {t.meetTitle}
             </p>
           ) : null}
-          <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">{phase.worn ? t.caption(garmentName) : t.avatarCaption}</figcaption>
+          <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute" data-testid="see-it-on-me-caption">
+            {phase.worn ? (sizes && sizeNow ? t.sizeCaption(garmentName, sizeNow) : t.caption(garmentName)) : t.avatarCaption}
+          </figcaption>
           {!phase.worn && avatar ? (
             <button type="button" className="btn-primary mt-2 w-full text-sm" onClick={() => void wear(avatar)} data-testid="see-it-on-me-put-on">
-              <Shirt className="h-4 w-4" aria-hidden /> {t.putOn(garmentName)}
+              <Shirt className="h-4 w-4" aria-hidden /> {sizes && sizeNow ? t.putOnSize(garmentName, sizeNow) : t.putOn(garmentName)}
             </button>
+          ) : null}
+          {phase.worn && avatar && sizes && sizes.sizes.length > 1 ? (
+            <div className="mt-2" data-testid="see-it-on-me-size">
+              <p id="see-it-on-me-size-title" className="text-[11px] font-semibold text-ink">
+                {t.sizeTitle}
+              </p>
+              <div role="radiogroup" aria-labelledby="see-it-on-me-size-title" className="mt-1 flex flex-wrap gap-1.5">
+                {sizes.sizes.map(({ size }) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={sizeNow === size}
+                    className={`chip text-xs ${sizeNow === size ? 'bg-ink text-cream' : 'border border-line bg-white text-ink'}`}
+                    onClick={() => {
+                      if (sizeNow === size) return;
+                      setSizeNow(size);
+                      onSize?.(size);
+                      void wear(avatar, bottom, size);
+                    }}
+                    data-testid={`see-it-on-me-size-${size}`}
+                  >
+                    {size}
+                    {size === sizes.recommended ? <span className="ml-1 text-[10px] opacity-70">· {t.sizeAdvised}</span> : null}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] text-ink-mute">{t.sizeHint}</p>
+            </div>
           ) : null}
           {phase.worn && avatar && choices.length > 1 ? (
             <div className="mt-2" data-testid="see-it-on-me-with">

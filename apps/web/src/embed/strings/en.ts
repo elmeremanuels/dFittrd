@@ -480,6 +480,12 @@ export interface EmbedCatalogue {
     withTitle: string;
     withNames: Record<'jeans' | 'skirt' | 'trousers' | 'shorts', string>;
     withHint: string;
+    /** D56: the size on the avatar, picked under the picture. */
+    sizeTitle: string;
+    sizeAdvised: string;
+    sizeHint: string;
+    sizeCaption: (garment: string, size: string) => string;
+    putOnSize: (garment: string, size: string) => string;
     left: (n: number) => string;
     save: string;
     newAvatar: string;
@@ -1005,6 +1011,11 @@ export const EN: EmbedCatalogue = {
     withTitle: 'Worn with',
     withNames: { jeans: 'Jeans', skirt: 'Skirt', trousers: 'Trousers', shorts: 'Shorts' },
     withHint: 'Each choice makes one new picture.',
+    sizeTitle: 'Size on you',
+    sizeAdvised: 'advised',
+    sizeHint: 'Each size makes one new picture, drawn as your size advice says it fits.',
+    sizeCaption: (garment, size) => `Your avatar in the ${garment}, size ${size}: an AI estimate of the fit your size advice gives, not a guarantee.`,
+    putOnSize: (garment, size) => `Put the ${garment} in size ${size} on me`,
     left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
     save: 'Send or save',
     newAvatar: 'New avatar',

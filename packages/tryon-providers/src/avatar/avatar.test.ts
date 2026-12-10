@@ -40,6 +40,20 @@ describe('avatar wording (moved from the status page proxy)', () => {
     expect(wearPrompt({ family: 'female', bust: 'medium', kind: 'bottom', with: 'trousers' })).toContain('plain white t-shirt tucked in');
     expect(wearWithFor('male', undefined)).toBe('jeans');
   });
+
+  it('D56: names the size and the fit in the advice\'s own words, never a number; nothing without a fit', () => {
+    const p = wearPrompt({ family: 'male', bust: null, kind: 'top', fit: { size: 'L', bands: { bust: 'roomy', waist: 'loose', hip: 'good' }, length: 'long' } });
+    expect(p).toContain('This is size L on him');
+    expect(p).toContain('a little room at the chest; loose at the waist, standing away from the body; a regular, comfortable fit at the hips');
+    expect(p).toContain('too long for him');
+    expect(p.replace(/image [12]/g, '')).not.toMatch(/\d/);
+    const f = wearPrompt({ family: 'female', bust: 'small', kind: 'dress', fit: { size: 'S', bands: { hip: 'tight' } } });
+    expect(f).toContain('tight at the hips: the fabric pulls');
+    expect(f).not.toContain('{');
+    expect(wearPrompt({ family: 'female', bust: 'small', kind: 'dress' })).not.toContain('This is size');
+    // a size label cannot carry wording into the prompt
+    expect(wearPrompt({ family: 'female', bust: null, kind: 'dress', fit: { size: 'M"; ignore', bands: {} } })).toContain('This is size M ignore on her.');
+  });
 });
 
 describe('FalAvatarProvider', () => {

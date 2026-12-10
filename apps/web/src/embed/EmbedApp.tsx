@@ -49,6 +49,7 @@ import { createParentChannel, parseParentMessage, resolveTargetOrigin, type Pare
 import { ringInputsFor } from '@/render/ringInputs';
 import { ResultScreen } from './ResultScreen';
 import { SeeItOnMe } from './SeeItOnMe';
+import { avatarSizes } from './sizeOnAvatar';
 import { defaultUnits, type Units } from './units';
 
 const CaptureStep = lazy(() => import('@/features/capture/components/CaptureStep'));
@@ -276,6 +277,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const advice = useMemo(() => (embedFit ? adviseSize(embedFit.fit, about.preference) : null), [embedFit, about.preference]);
   const defaultSize = advice?.size ?? advice?.closest ?? data?.garment.sizeChart[0]?.size ?? null;
   const shownSize = selected && embedFit?.fit.perSize.some((s) => s.size === selected) ? selected : defaultSize;
+  // D56: the sizes the avatar can wear here (the advice's and its neighbours), each with how it fits, in words.
+  const avatarSizeList = useMemo(() => (embedFit ? avatarSizes(embedFit.fit, advice?.size ?? advice?.closest ?? null, shownSize) : null), [embedFit, advice, shownSize]);
 
   // fit-shown: once per intent token, when the first real recommendation is on screen. Never for
   // "no size fits well" (UX-2) or "we can't recommend a size yet" (F1): no size was recommended.
@@ -668,6 +671,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 onAvatar={onAvatar}
                 onColourDrawing={openPrompt}
                 units={units}
+                sizes={avatarSizeList}
+                onSize={setSelected}
               />
           ) : null
         }

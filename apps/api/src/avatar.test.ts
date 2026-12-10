@@ -146,6 +146,16 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
       expect(fake.calls[0]?.prompt).toContain('A-line midi skirt');
       const wrong = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ family: 'male', with: 'skirt' }) });
       expect(wrong.statusCode).toBe(400);
+      // D56: the size and its fit in words go into the wording; a number or another word does not pass.
+      fake.calls.length = 0;
+      const sized = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ fit: { size: 'M', bands: { bust: 'snug', hip: 'roomy' }, length: 'long' } }) });
+      expect(sized.statusCode).toBe(200);
+      expect(fake.calls[0]?.prompt).toContain('This is size M on her');
+      expect(fake.calls[0]?.prompt).toContain('a little room at the hips');
+      for (const fit of [{ size: 'M', bands: { hip: 104 } }, { size: 'M', bands: { hip: 'baggy' } }, { size: 'M', bands: {}, hipCm: 100 }, { size: '<b>M</b>', bands: {} }]) {
+        const bad = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ fit }) });
+        expect(bad.statusCode).toBe(400);
+      }
     } finally {
       await t.handle.db.update(products).set({ payload: row.payload }).where(eq(products.id, id));
     }

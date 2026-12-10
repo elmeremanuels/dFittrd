@@ -194,7 +194,7 @@ export function wearPrompt(input: { family: AvatarFamily; bust: AvatarBust | nul
 export type TurnView = 'side' | 'back';
 
 const TURN_VIEW: Record<TurnView, string> = {
-  side: 'the side: {she} has made a quarter turn and stands in full profile, facing the same way as the figure in image 2',
+  side: 'the side: {she} has made a quarter turn and stands in full profile, facing the right edge of the picture, the same way as the figure in image 2',
   back: 'behind: {she} has turned around and stands with {her} back to the camera, as the figure in image 2 does; {her} face cannot be seen',
 };
 const TURN_HAIR: Record<TurnView, string> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, profileBandsOfMask, profileKept, snapshotKept } from './shape';
+import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, profileBandsOfMask, profileCheck, profileKept, snapshotKept, type ProfileBands } from './shape';
 
 /** A front-view figure as a mask, 300 × 600: head, neck, shoulders with A-pose arms, torso, hips, two legs. */
 function figure(opts: { waist?: number; hip?: number; hair?: boolean; bun?: boolean } = {}): (x: number, y: number) => boolean {
@@ -104,8 +104,12 @@ describe('head-size correction field', () => {
   });
 });
 
-/** A figure in profile as a mask, 300 × 600: head, neck, chest, waist, seat, legs; optionally hair down the back and a hand held forward. */
-function profile(opts: { waist?: number; hip?: number; chest?: number; hair?: boolean; hand?: boolean } = {}): (x: number, y: number) => boolean {
+/**
+ * A figure in profile as a mask, 300 × 600: head, neck, chest, waist, seat, legs and feet that point right (or left, or
+ * are hidden by a hem); optionally hair down the back and a hand held forward.
+ */
+function profile(opts: { waist?: number; hip?: number; chest?: number; hair?: boolean; hand?: boolean; feet?: 'right' | 'left' | 'hidden' } = {}): (x: number, y: number) => boolean {
+  const feet = opts.feet ?? 'right';
   const waist = opts.waist ?? 44;
   const hip = opts.hip ?? 52;
   const chest = opts.chest ?? 50;
@@ -127,6 +131,7 @@ function profile(opts: { waist?: number; hip?: number; chest?: number; hair?: bo
       if (opts.hand && y > top + 250 && dx > half + 8 && dx < half + 20) return true; // a hand standing free in front
       return Math.abs(dx) < half;
     }
+    if (y > 546 && feet !== 'hidden') return feet === 'right' ? dx > -16 && dx < 46 : dx > -46 && dx < 16; // feet, toes forward
     return Math.abs(dx) < 16; // legs, one behind the other
   };
 }
@@ -153,6 +158,51 @@ describe('D58: the side view (depth at waist and hips against our figure in prof
     // the same person still seen from the front: shoulders and arms make it far wider above the waist than a profile
     expect(profileKept(fig, depths(figure()))).toBe(false);
     expect(profileKept(fig, null)).toBe(false);
+  });
+
+  it('reads which way the feet point: the figure\'s way is kept, the other way is a mirrored side view, a front is neither', () => {
+    const fig = depths(profile())!;
+    expect(fig.lean).toBeGreaterThan(0.02);
+    expect(depths(profile({ feet: 'left' }))!.lean).toBeLessThan(-0.02);
+    expect(Math.abs(depths(figure())!.lean)).toBeLessThan(0.005);
+    expect(profileCheck(fig, depths(profile({ waist: 60, hip: 70, chest: 58 })))).toBe('kept');
+    expect(profileCheck(fig, depths(profile({ feet: 'left' })))).toBe('mirrored');
+    // a figure that faces left: the same pictures, the other way round
+    const left = depths(profile({ feet: 'left' }))!;
+    expect(profileCheck(left, depths(profile({ feet: 'left' })))).toBe('kept');
+    expect(profileCheck(left, depths(profile()))).toBe('mirrored');
+    // thinner is refused whichever way it faces
+    expect(profileCheck(fig, depths(profile({ waist: 36, hip: 44, feet: 'left' })))).toBe('no');
+  });
+
+  it('a hem to the floor hides the feet: then a profile is known by how narrow it is above the waist', () => {
+    const fig = depths(profile())!;
+    const gown = depths(profile({ feet: 'hidden' }))!;
+    expect(Math.abs(gown.lean)).toBeLessThan(0.005);
+    expect(profileCheck(fig, gown)).toBe('kept');
+    expect(profileCheck(fig, { ...gown, upper: fig.upper * 1.31 })).toBe('no');
+    // with the feet in view a thick coat may be far deeper above the waist, but not as wide as a front view
+    expect(profileCheck(fig, { ...fig, upper: fig.upper * 1.55 })).toBe('kept');
+    expect(profileCheck(fig, { ...fig, upper: fig.upper * 1.85 })).toBe('no');
+  });
+
+  it('gives the verdict a person gave on 24 pictures of three bodies made with the live wording (11 Dec 2026)', () => {
+    // [waist, hip, upper, lean] as measured from the outlines; the pictures were looked at one by one.
+    const b = ([waist, hip, upper, lean]: number[]): ProfileBands => ({ waist: waist!, hip: hip!, upper: upper!, lean: lean! });
+    const cases = [
+      // a slim woman with long hair in a cropped hoodie
+      { figure: [0.132, 0.169, 0.156, 0.018], side: [[0.203, 0.178, 0.195, 0.043], [0.204, 0.18, 0.221, 0.044], [0.199, 0.174, 0.224, 0.047]], mirrored: [], frontOrBack: [[0.387, 0.214, 0.358, -0.001], [0.241, 0.238, 0.44, 0], [0.242, 0.236, 0.439, 0], [0.244, 0.236, 0.433, -0.002]] },
+      // a full woman in a slip dress, arms at her sides: from the front only 1.67 times as wide as our figure is deep
+      { figure: [0.17, 0.201, 0.194, 0.017], side: [[0.198, 0.206, 0.195, 0.042], [0.194, 0.202, 0.191, 0.042]], mirrored: [[0.191, 0.199, 0.185, -0.041]], frontOrBack: [[0.342, 0.268, 0.325, -0.001], [0.342, 0.313, 0.329, -0.001], [0.342, 0.273, 0.328, 0], [0.341, 0.266, 0.33, -0.001]] },
+      // a heavy man in an open denim jacket: in profile 1.5 times as deep above the waist as our figure
+      { figure: [0.167, 0.167, 0.173, 0.018], side: [[0.27, 0.273, 0.259, 0.042], [0.275, 0.281, 0.264, 0.041], [0.263, 0.269, 0.252, 0.039]], mirrored: [], frontOrBack: [[0.501, 0.298, 0.475, 0.001], [0.305, 0.288, 0.48, 0.002], [0.303, 0.287, 0.468, 0], [0.305, 0.286, 0.471, -0.001]] },
+    ];
+    for (const c of cases) {
+      const fig = b(c.figure);
+      for (const p of c.side) expect(profileCheck(fig, b(p)), `side ${p}`).toBe('kept');
+      for (const p of c.mirrored) expect(profileCheck(fig, b(p)), `mirrored ${p}`).toBe('mirrored');
+      for (const p of c.frontOrBack) expect(profileCheck(fig, b(p)), `front or back ${p}`).toBe('no');
+    }
   });
 
   it('gives nothing for an empty or tiny outline', () => {

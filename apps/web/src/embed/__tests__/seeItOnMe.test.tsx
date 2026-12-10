@@ -31,7 +31,7 @@ function deps(over: Partial<SeeItOnMeDeps> = {}): Partial<SeeItOnMeDeps> {
       },
       profileBandsOf: async (m: string) => {
         const [kind, w, h, u] = m.split(':');
-        return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u) } : null;
+        return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: 0.04 } : null;
       },
       loadImage: async () => ({ naturalWidth: 1024, naturalHeight: 1536, src: '' }) as HTMLImageElement,
       faceMetrics: async () => null,

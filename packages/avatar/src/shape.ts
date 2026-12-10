@@ -111,6 +111,11 @@ export interface ProfileBands {
   hip: number;
   /** The deepest row between the neck and the waist (chest, shoulder blades, a held-forward arm). */
   upper: number;
+  /**
+   * How far the feet reach forward of the shins, as a share of the body's height: positive when the person faces the
+   * right edge, negative the left. About 0 from the front or behind, and where a hem hides the feet.
+   */
+  lean: number;
 }
 
 export function profileBandsOfMask(on: (x: number, y: number) => boolean, W: number, Himg: number): ProfileBands | null {
@@ -147,19 +152,58 @@ export function profileBandsOfMask(on: (x: number, y: number) => boolean, W: num
   const waist = med(0.24, 0.3);
   const hip = med(0.36, 0.42);
   const upper = Math.max(0, ...rows(0.03, 0.22)) / B;
-  return waist > 0 && hip > 0 && upper > 0 ? { waist, hip, upper } : null;
+  // The feet against the shins: the middle of all the body's pixels in the lowest 2.5 % of the height and in the rows
+  // 7 to 14 % above the ground.
+  const middle = (y0: number, y1: number): number | null => {
+    let sum = 0;
+    let n = 0;
+    for (let y = Math.max(0, y0); y <= Math.min(Himg - 1, y1); y++)
+      for (let x = 0; x < W; x++)
+        if (on(x, y)) {
+          sum += x;
+          n++;
+        }
+    return n ? sum / n : null;
+  };
+  const feet = middle(bot - Math.round(0.025 * H), bot);
+  const shins = middle(bot - Math.round(0.14 * H), bot - Math.round(0.07 * H));
+  const lean = feet === null || shins === null ? 0 : (feet - shins) / H;
+  return waist > 0 && hip > 0 && upper > 0 ? { waist, hip, upper, lean } : null;
 }
 
 /**
- * A picture from the side against the figure from the same side: the body is not made thinner (0.9: a profile outline
- * is narrow, so one pixel weighs more than in the front view), and it did turn: a picture still taken from the front
- * is far wider above the waist than any profile. Measured on our own figures (10 Dec 2026, 1024×1536 stills): in
- * profile the deepest row above the waist is 0.14 (men) and 0.15 (women) of the neck-to-feet length, from the front
- * 0.36 and 0.38, so 2.5 times as wide; a view 30° off profile is still about 2. More than 1.6 of the figure's depth
- * there is refused, which leaves room for a thick jacket. Clothes may add depth at the waist and hips without limit.
+ * A picture from the side against the figure from the same side.
+ *
+ * **Not made thinner**: the depth at the waist and at the hips is at least 0.9 of the figure's (a profile outline is
+ * narrow, so one pixel weighs more than in the front view). Clothes and an arm in front of the body add depth, so this
+ * finds only plain slimming; it is no measure of fit.
+ *
+ * **Turned, and the right way** (11 Dec 2026, 27 pictures of three bodies made with the live wording and models: a
+ * slim woman with long hair in a hoodie, a full woman in a slip dress, a heavy man in a denim jacket). In every one of
+ * the 9 profiles the feet reach 0.039 to 0.047 of the body's height forward of the shins; in all 18 pictures from the
+ * front and behind 0.002 at most; our own figure 0.018. So: the feet point the figure's way by 0.02 or more. One
+ * profile in nine faced the other way: `mirrored`, a real side view that the caller keeps only when no better one
+ * comes.
+ *
+ * The first limit (10 Dec: the deepest row above the waist at most 1.6 of the figure's) did not hold up: the heavy
+ * man's profiles in the jacket measured 1.46 to 1.53, the full woman's pictures from the front and behind, arms at her
+ * sides, 1.67 to 1.70. It stays as a wide guard (1.8), and as the test where the feet say nothing (a hem to the
+ * floor): there 1.3, where her profiles measured 0.95 to 1.00 and no picture from the front came under 1.67.
  */
+export type ProfileCheck = 'kept' | 'mirrored' | 'no';
+const LEAN_TURNED = 0.02;
+
+export function profileCheck(figure: ProfileBands, photo: ProfileBands | null): ProfileCheck {
+  if (!photo || photo.waist / figure.waist < 0.9 || photo.hip / figure.hip < 0.9) return 'no';
+  const upper = photo.upper / figure.upper;
+  const lean = photo.lean * (figure.lean < 0 ? -1 : 1);
+  if (lean >= LEAN_TURNED) return upper <= 1.8 ? 'kept' : 'no';
+  if (lean <= -LEAN_TURNED) return upper <= 1.8 ? 'mirrored' : 'no';
+  return upper <= 1.3 ? 'kept' : 'no';
+}
+
 export function profileKept(figure: ProfileBands, photo: ProfileBands | null): boolean {
-  return !!photo && photo.waist / figure.waist >= 0.9 && photo.hip / figure.hip >= 0.9 && photo.upper / figure.upper <= 1.6;
+  return profileCheck(figure, photo) === 'kept';
 }
 
 /**

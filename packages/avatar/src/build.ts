@@ -10,7 +10,7 @@
  * the figure is our own 3D render and the face is a small head-and-neck crop.
  */
 import type { FaceInPhoto } from './faceScan';
-import { garmentKept, headScale, profileKept, snapshotKept, type Bands, type BustWord, type ProfileBands } from './shape';
+import { garmentKept, headScale, profileCheck, snapshotKept, type Bands, type BustWord, type ProfileBands } from './shape';
 
 export type Family = 'female' | 'male';
 /** What a top or a jacket is worn with (D44; the api's `WEAR_WITH`). */
@@ -200,8 +200,9 @@ export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools,
  * is never shown, three tries at most. The checks per view:
  *  - back: the outline is the front's mirror, so it is held to the avatar's own waist and hips (`garmentKept`), and no
  *    face may be found in it (a face means the model did not turn the person).
- *  - side: the depth at the waist and hips is held to our 3D figure seen from the same side, and the picture must be
- *    as narrow above the waist as a profile is (`profileKept`).
+ *  - side: the depth at the waist and hips is held to our 3D figure seen from the same side, and the feet must point
+ *    the figure's way (`profileCheck`). A side view that faces the other way gets one more try and is shown when
+ *    that try is no better.
  * Resolves to null when three pictures failed; rejects with the service's error.
  */
 export async function turnOnAvatar(
@@ -213,6 +214,7 @@ export async function turnOnAvatar(
   if (!client.turn) throw new RenderError('off');
   if (input.view === 'side' && !tools.profileBandsOf) throw new RenderError('render');
   let figureRef: ProfileBands | null = null;
+  let spare: string | null = null;
   for (const seed of WEAR_SEEDS) {
     const out = await client.turn({
       worn: input.worn,
@@ -232,7 +234,11 @@ export async function turnOnAvatar(
         figureRef = figureMask ? await tools.profileBandsOf!(figureMask) : null;
         if (!figureRef) throw new RenderError('figure');
       }
-      if (profileKept(figureRef, await tools.profileBandsOf!(mask))) return out.image;
+      const check = profileCheck(figureRef, await tools.profileBandsOf!(mask));
+      if (check === 'kept') return out.image;
+      // A true side view that faces the other way: one more try for one that faces the figure's way, else this one.
+      if (spare) return spare;
+      if (check === 'mirrored') spare = out.image;
       continue;
     }
     if (!garmentKept(avatar.ref, await tools.bandsOf(mask))) continue;
@@ -243,5 +249,5 @@ export async function turnOnAvatar(
       .catch(() => null);
     if (!face) return out.image;
   }
-  return null;
+  return spare;
 }

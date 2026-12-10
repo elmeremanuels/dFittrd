@@ -281,4 +281,20 @@ describe('shape v2 for typed measurements', () => {
       for (const r of m.rings) expect(Math.abs(meshRingCircumference(mesh, r)! / r.circumferenceCm - 1), `${r.id} ${JSON.stringify(input)}`).toBeLessThan(GIRTH_TOLERANCE);
     }
   });
+
+  it('builds at every stature a shopper can type (10 Dec 2026: 167.5, 174.5, 180.5 cm and five more stopped the figure)', () => {
+    // The top torso station came out one float step above the torso's range at these statures, so it had no section:
+    // no figure, so no avatar preview, no avatar and no turned view for those men.
+    const failed: number[] = [];
+    for (let h = 150; h <= 210; h += 0.5) {
+      try {
+        const m = buildMannequin(shapeForBody({ family: 'male', heightCm: h, chest: 100, waist: 86, hip: 100 }), { maleShape: 'v2' });
+        const torso = m.parts.find((p) => p.id === 'torso')!;
+        if (!torso.sections.every((s) => Number.isFinite(s.a) && Number.isFinite(s.b))) failed.push(h);
+      } catch {
+        failed.push(h);
+      }
+    }
+    expect(failed).toEqual([]);
+  });
 });

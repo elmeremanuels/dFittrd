@@ -909,3 +909,11 @@ B1: "checks per angle"). Before this the picture had one side: the front.
 6. **Not yet.** A turn you can drag smoothly (that needs the 3D drape of phase C or many more pictures); a measured
    check that the side picture shows the size's fit; the turned pictures in the shop's own gallery (D55).
 
+**D58 follow-up, 10 Dec 2026 (found on the live demo).** The first live turn answered "this browser cannot draw the 3D
+figure". Cause, older than D58: the men's figure v2 stopped at about one stature in fifteen (167.5, 174.5, 180.5 cm
+and more). The top torso station and the last arm section were computed one float step past the part's range, where
+the body has no section. For those men the figure preview (D54) stayed empty, "New avatar" could not be made and no
+side could be turned. Fixed at the source (`stations` ends on the range's end exactly; the arm and torso lookups of
+`maleV2.ts` no longer assume a section) with a test over every stature from 150 to 210 cm; 4,808 bodies of both
+families built without a failure.
+

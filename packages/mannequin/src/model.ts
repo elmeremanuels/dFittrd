@@ -262,7 +262,9 @@ export function stations(from: number, to: number, step: number, required: reado
   const hi = Math.max(from, to);
   const n = Math.max(1, Math.round((hi - lo) / step));
   const out: number[] = [];
-  for (let i = 0; i <= n; i++) out.push(lo + ((hi - lo) * i) / n);
+  // The last station is `hi` itself: `lo + (hi - lo)` can land one float step above it, and a station outside the part's
+  // range has no section (`torsoAt` gives null), which stopped the men's figure v2 at about one stature in fifteen.
+  for (let i = 0; i <= n; i++) out.push(i === n ? hi : lo + ((hi - lo) * i) / n);
   const req = required.filter((r) => r >= lo && r <= hi);
   const kept = out.filter((x) => req.every((r) => Math.abs(x - r) > step * 0.35));
   const all = [...kept, ...req].sort((p, q) => p - q);

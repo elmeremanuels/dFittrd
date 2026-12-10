@@ -29,6 +29,14 @@ const KEEP_WEAR = 12;
 const memory = new Map<string, string>();
 let shownInMemory = new Map<string, number>();
 
+/**
+ * D60: another page of the embed in this browser (the fitting room) changed what is kept: read storage again, not
+ * this page's copy. Called by the gallery tile on a `storage` event.
+ */
+export function forgetMemoryCopy(): void {
+  memory.clear();
+}
+
 function read(key: string, persist: boolean): string | null {
   if (memory.has(key)) return memory.get(key)!;
   if (!persist) return null;

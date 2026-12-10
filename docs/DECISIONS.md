@@ -952,3 +952,44 @@ second model's path is proven by the tests and by a direct call from the API con
 shopper picture. One garment and one body is not a calibration: the limits of `profileKept` stay as measured on our
 figures until more pictures are seen.
 
+**D58 calibration (11 Dec 2026).** 27 pictures of three bodies, made from the API container with the live wording and
+models on our own turned figures and three made-up faces (no shopper, no shop data): a slim woman with long hair in
+the cropped hoodie, a full woman in a slip dress, a heavy man in the denim jacket; for each the avatar, the garment,
+and three sides and three backs. Looked at one by one: every side is a true profile of the same person in the same
+garment, every back is right, nothing invented.
+
+- **The width limit of 10 Dec does not separate.** The heavy man's profiles in the open jacket are 1.46 to 1.53 times
+  as deep above the waist as our figure (limit 1.6); the full woman seen from the front or behind, arms at her sides,
+  is only 1.67 to 1.70. A thicker coat would have been refused, a full figure not turned nearly kept.
+- **The feet do.** In all 9 profiles the feet reach 0.039 to 0.047 of the body's height forward of the shins; in all
+  18 fronts and backs 0.002 at most. `profileBandsOfMask` now reads this (`lean`) and `profileCheck` asks 0.02 the
+  figure's way; the width stays as a wide guard (1.8) and as the test where a hem hides the feet (1.3).
+- **One side in nine faced the other way.** The wording now names the edge to face. On the device such a picture is
+  `mirrored`: one more try, and it is shown when that try is no better (never mirrored by us: a print would read
+  backwards).
+- **The back check held.** The full woman's slip dress came out 13 % narrower at the hips than her avatar in the
+  front picture and in two of three backs; those are refused (0.92), as slimming should be. A full figure in a
+  narrow garment will therefore see "could not keep your shape" more often than others; that is the rule working,
+  and phase C (the measured garment) is the real answer.
+- **Not measured by the side check:** slimming hidden behind an arm or a loose garment (they add depth), and fit.
+- Cost: 3 faces, 3 avatars, 3 garments, 18 turns at 0.08 USD = 2.16 USD; outlines free. The 24 measured pictures
+  are a test in `packages/avatar/src/shape.test.ts`.
+
+## D60 — The turned pictures among the product photos, and the tile follows the fitting room (11 Dec 2026)
+
+D55 put the avatar in this garment among the shop's product photos; D58 made the side and the back.
+
+1. **What.** Where the shopper turned the picture in the fitting room, the tile (`/embed/look`) shows those sides too:
+   two arrows, three dots and a swipe move between the pictures kept on this device for the advised size with the
+   first bottom (`<product>`, `<product>^side`, `<product>^back`). The tile never makes a picture and never asks the
+   server for one; turning is a paid picture and stays a choice in the fitting room.
+2. **Labels (AGENTS.md rule 3).** Front "You · AI estimate, not a photo", side "Your side · AI estimate, not a photo",
+   back "Your back · AI estimate, partly a guess" (the alt text says where the guess is: D58).
+3. **It follows the fitting room.** The fitting room and the tile are two pages of the embed with the same storage in
+   this browser. The tile listens to `storage`: a first picture of this garment, a new side, a new avatar or "Delete
+   my avatar" shows at once, without a reload and without a request. After "Delete my avatar" the tile is empty.
+4. **Privacy.** Unchanged from D55: the page hears `curtain:look-show` once and nothing when the shopper turns the
+   picture; the pictures never leave the frame.
+5. **Not done.** A phone slideshow that already scrolled (D55 point 5) still stands; so does the picture for a
+   garment the shopper has not opened.
+

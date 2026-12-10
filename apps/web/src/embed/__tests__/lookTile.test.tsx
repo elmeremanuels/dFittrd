@@ -6,7 +6,7 @@
  */
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -111,6 +111,87 @@ describe('D55: the look tile', () => {
     expect(await screen.findByTestId('look-image')).toHaveAttribute('src', 'data:image/png;base64,AVATAR');
     await userEvent.click(screen.getByTestId('look-open'));
     expect(posted(parent).map((m) => m.data.type)).toEqual(['curtain:look-show', 'curtain:peek-open']);
+  });
+
+  it('D60: the side and the back the shopper turned to are in the tile too: arrows, dots and a swipe; the back says it is partly a guess', async () => {
+    saveAvatar(SHOP_ID, AVATAR, true);
+    saveWear(SHOP_ID, 'avatar-1', garment.id, 'data:image/png;base64,WORN', true);
+    saveWear(SHOP_ID, 'avatar-1', `${garment.id}^side`, 'data:image/png;base64,SIDE', true);
+    saveWear(SHOP_ID, 'avatar-1', `${garment.id}^back`, 'data:image/png;base64,BACK', true);
+    // another size's side is not this tile's picture
+    saveWear(SHOP_ID, 'avatar-1', `${garment.id}@L^side`, 'data:image/png;base64,OTHER', true);
+    const { deps, parent } = makeDeps(await store());
+    render(<LookApp params={PARAMS} deps={deps} />);
+    const img = await screen.findByTestId('look-image');
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,WORN');
+    expect(screen.getByTestId('look-dots').children).toHaveLength(3);
+    await userEvent.click(screen.getByRole('button', { name: 'Turn to the next side' }));
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,SIDE');
+    expect(screen.getByTestId('look')).toHaveAttribute('data-view', 'side');
+    expect(screen.getByTestId('look-label')).toHaveTextContent('Your side · AI estimate, not a photo');
+    await userEvent.click(screen.getByRole('button', { name: 'Turn to the next side' }));
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,BACK');
+    expect(screen.getByTestId('look-label')).toHaveTextContent('partly a guess');
+    expect(img.getAttribute('alt')).toMatch(/where they do not, it is a guess/);
+    await userEvent.click(screen.getByRole('button', { name: 'Turn to the next side' }));
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,WORN');
+    await userEvent.click(screen.getByRole('button', { name: 'Turn to the previous side' }));
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,BACK');
+    // a swipe to the right: one side back; a small move is a tap, not a swipe
+    const tile = screen.getByTestId('look');
+    fireEvent.pointerDown(tile, { clientX: 100 });
+    fireEvent.pointerUp(tile, { clientX: 180 });
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,SIDE');
+    fireEvent.pointerDown(tile, { clientX: 100 });
+    fireEvent.pointerUp(tile, { clientX: 110 });
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,SIDE');
+    // turning tells the page nothing, and never the picture
+    expect(posted(parent).map((m) => m.data.type)).toEqual(['curtain:look-show']);
+  });
+
+  it('D60: one picture, no arrows; a side without the front picture is not shown', async () => {
+    saveAvatar(SHOP_ID, AVATAR, true);
+    saveWear(SHOP_ID, 'avatar-1', `${garment.id}^side`, 'data:image/png;base64,SIDE', true);
+    const { deps } = makeDeps(await store());
+    render(<LookApp params={PARAMS} deps={deps} />);
+    expect(await screen.findByTestId('look-image')).toHaveAttribute('src', 'data:image/png;base64,AVATAR');
+    expect(screen.queryByTestId('look-next')).toBeNull();
+    expect(screen.queryByTestId('look-dots')).toBeNull();
+    expect(screen.getByTestId('look-open')).toBeInTheDocument();
+  });
+
+  it('D60: follows the fitting room: a new picture or side appears without a reload, "Delete my avatar" empties the tile', async () => {
+    saveAvatar(SHOP_ID, AVATAR, true);
+    const { deps, api } = makeDeps(await store());
+    const { container } = render(<LookApp params={PARAMS} deps={deps} />);
+    const img = await screen.findByTestId('look-image');
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,AVATAR');
+    // The fitting room is another page of the embed: it writes this browser's storage, this page hears "storage".
+    const wearKey = `curtain.avatarwear.v1.${SHOP_ID}`;
+    const fromRoom = (list: Array<{ key: string; image: string }>): void => {
+      localStorage.setItem(wearKey, JSON.stringify(list));
+      act(() => void window.dispatchEvent(new StorageEvent('storage', { key: wearKey })));
+    };
+    fromRoom([{ key: `avatar-1:${garment.id}`, image: 'data:image/png;base64,WORN' }]);
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,WORN');
+    expect(screen.queryByTestId('look-open')).toBeNull();
+    expect(screen.queryByTestId('look-next')).toBeNull();
+    fromRoom([{ key: `avatar-1:${garment.id}^side`, image: 'data:image/png;base64,SIDE' }, { key: `avatar-1:${garment.id}`, image: 'data:image/png;base64,WORN' }]);
+    await userEvent.click(screen.getByTestId('look-next'));
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,SIDE');
+    // a change of something else in storage is not read
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'something.else' })));
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,SIDE');
+    // the side is gone again (a new avatar clears the pictures): back to what there is
+    fromRoom([{ key: `avatar-1:${garment.id}`, image: 'data:image/png;base64,WORN' }]);
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,WORN');
+    // "Delete my avatar"
+    localStorage.removeItem(wearKey);
+    localStorage.removeItem(`curtain.avatar.v1.${SHOP_ID}`);
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: `curtain.avatar.v1.${SHOP_ID}` })));
+    expect(container).toBeEmptyDOMElement();
+    // no second request for any of it
+    expect(api.resolvePeek).toHaveBeenCalledOnce();
   });
 
   it('stays hidden: no avatar, "Remember me" off, a shop without the avatar, or a page not on the shop’s list', async () => {

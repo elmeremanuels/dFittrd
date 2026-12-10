@@ -973,7 +973,7 @@ garment, every back is right, nothing invented.
   and phase C (the measured garment) is the real answer.
 - **Not measured by the side check:** slimming hidden behind an arm or a loose garment (they add depth), and fit.
 - Cost: 3 faces, 3 avatars, 3 garments, 18 turns at 0.08 USD = 2.16 USD; outlines free. The 24 measured pictures
-  are a test in `packages/avatar/src/shape.test.ts`.
+  are a test in `packages/avatar/src/shape.test.ts`; the script is `scripts/turn-calibration.mjs`.
 
 ## D60 — The turned pictures among the product photos, and the tile follows the fitting room (11 Dec 2026)
 
@@ -992,4 +992,9 @@ D55 put the avatar in this garment among the shop's product photos; D58 made the
    picture; the pictures never leave the frame.
 5. **Not done.** A phone slideshow that already scrolled (D55 point 5) still stands; so does the picture for a
    garment the shopper has not opened.
+
+**D58 calibration and D60, live check (11 Dec 2026).** Live = 26accc5. Woo demo, a man's avatar: the cropped hoodie's
+tile under the product photos shows three dots and two arrows and turns front, side, back with its own label per
+side. On the denim jacket (no picture yet) the fitting room made the front and the side (the new check, first seed,
+28 s); after closing the popup the tile showed the jacket on the avatar with arrows, without a reload.
 

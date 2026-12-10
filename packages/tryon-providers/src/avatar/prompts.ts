@@ -146,13 +146,26 @@ export interface WearFitWords {
 }
 
 const GIRTH_WORDS: Record<WearFitGirth, string> = { bust: '{bust}', waist: 'waist', hip: 'hips', shoulder: 'shoulders', thigh: 'thighs' };
+/**
+ * D57: three levels the shopper must be able to tell apart in the picture: too tight (the engine's `tight`), tight
+ * (`snug`) and a good fit; roomy and loose for the sizes above.
+ */
 const BAND_WORDS: Record<WearFitBand, string> = {
-  tight: 'tight at the {zone}: the fabric pulls and creases there',
-  snug: 'close-fitting at the {zone}, lying against the body',
-  good: 'a regular, comfortable fit at the {zone}',
-  roomy: 'a little room at the {zone}',
-  loose: 'loose at the {zone}, standing away from the body',
+  tight:
+    'too tight at the {zone}: the garment is visibly too small there, the fabric strains, stretches thin and pulls into tight horizontal creases, the seams pull and the hem rides up',
+  snug: 'tight at the {zone}: the fabric lies flat against the body with no spare fabric and shows the body\'s shape, but it does not strain or crease',
+  good: 'a good, regular fit at the {zone}: a little ease, the fabric falls smoothly without clinging and without bagging',
+  roomy: 'a little room at the {zone}: the fabric falls a little away from the body',
+  loose: 'loose at the {zone}: the fabric stands well away from the body and hangs in soft folds',
 };
+const OVERALL: Record<WearFitBand, string> = {
+  tight: 'Overall this size is too small for {herobj}: make that unmistakable.',
+  snug: 'Overall this size fits {herobj} tight: close to the body everywhere, but not straining.',
+  good: 'Overall this size fits {herobj} well.',
+  roomy: 'Overall this size is a little roomy on {herobj}.',
+  loose: 'Overall this size is too big for {herobj}: loose and baggy.',
+};
+const OVERALL_ORDER: readonly WearFitBand[] = ['tight', 'snug', 'loose', 'roomy', 'good'];
 const GIRTH_ORDER: readonly WearFitGirth[] = ['shoulder', 'bust', 'waist', 'hip', 'thigh'];
 
 /** The fit in one sentence, or '' without one. Exported for the tests. */
@@ -164,6 +177,9 @@ export function fitSentence(fit: WearFitWords | null | undefined, w: Record<stri
   text += parts.length ? `, and it fits {herobj} like this: ${parts.join('; ')}.` : '.';
   if (fit.length === 'short') text += ' In this size it is too short for {herobj}: it ends higher on {her} body than on the model.';
   if (fit.length === 'long') text += ' In this size it is too long for {herobj}: it ends lower on {her} body than on the model.';
+  const bands = Object.values(fit.bands);
+  const overall = OVERALL_ORDER.find((b) => bands.includes(b));
+  if (overall) text += ' ' + OVERALL[overall];
   text += ' Show exactly this fit, nothing tighter or looser. ';
   return fill(text, w);
 }

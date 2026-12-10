@@ -849,7 +849,7 @@ export const EN: EmbedCatalogue = {
   fit: {
     points: { bust: 'Chest', waist: 'Waist', hip: 'Hips', shoulder: 'Shoulders', thigh: 'Upper leg', inseam: 'Leg length', foot: 'Foot', neck: 'Neck', sleeve: 'Sleeve', length: 'Length' },
     pointsMen: POINTS_MEN,
-    bands: { tight: 'Tight', snug: 'Snug', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
+    bands: { tight: 'Too tight', snug: 'Tight', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
     asDesigned: 'as designed',
     moreRoom: (length) => `${length} more room than designed`,
     moreRoomForWaist: (length) => `${length} more room, so the waist fits`,

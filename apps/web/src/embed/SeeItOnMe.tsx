@@ -21,7 +21,7 @@ import { figureSnapshot } from './avatarFigure';
 import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone } from './avatarStore';
 import { toneOf } from './assistant';
 import { embedStrings } from './strings';
-import type { AvatarSizes } from './sizeOnAvatar';
+import type { AvatarSizes, SizeLevel } from './sizeOnAvatar';
 
 interface FaceRead {
   headJpeg: string | null;
@@ -39,6 +39,9 @@ type Phase =
   | { s: 'working'; line: string; step: 1 | 2 | 3 }
   | { s: 'shown'; image: string; worn: boolean }
   | { s: 'error'; line: string };
+
+/** D57: a size's level on its button, in the colours of the advice's own bands. */
+const LEVEL_CLASS: Record<SizeLevel, string> = { tight: 'text-bad', snug: 'text-warn', good: 'text-ok', roomy: 'text-ink-soft', loose: 'text-warn' };
 
 export interface SeeItOnMeProps {
   shopId: string;
@@ -418,7 +421,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
                 {t.sizeTitle}
               </p>
               <div role="radiogroup" aria-labelledby="see-it-on-me-size-title" className="mt-1 flex flex-wrap gap-1.5">
-                {sizes.sizes.map(({ size }) => (
+                {sizes.sizes.map(({ size, level }) => (
                   <button
                     key={size}
                     type="button"
@@ -434,6 +437,9 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
                     data-testid={`see-it-on-me-size-${size}`}
                   >
                     {size}
+                    <span className={`ml-1 text-[10px] ${sizeNow === size ? 'opacity-80' : LEVEL_CLASS[level]}`} data-testid={`see-it-on-me-size-level-${size}`}>
+                      · {embedStrings().fit.bands[level]}
+                    </span>
                     {size === sizes.recommended ? <span className="ml-1 text-[10px] opacity-70">· {t.sizeAdvised}</span> : null}
                   </button>
                 ))}

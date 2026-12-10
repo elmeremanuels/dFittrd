@@ -862,3 +862,17 @@ and the advice and the picture always agree"). Before this the garment went on t
 5. **Limits.** The bands are coarse: two sizes with the same bands get the same words, and the model draws them
    alike; the picture is an estimate of the advice, not a measured drape (that is phase C, B2). Without a scored
    point (no fit data) no size is named.
+
+## D57 — Three fit levels the shopper can tell apart: Too tight, Tight, Good fit
+
+Founder, 10 Dec 2026 ("Maak Te strak, Strak en goed"), after D56.
+
+1. **The words.** The fit engine's bands keep their names; what the shopper reads changes: `tight` is "Too tight"
+   (the size does not fit there), `snug` is "Tight" (close to the body, it fits), `good` stays "Good fit"; "Roomy" and
+   "Loose" are unchanged. One catalogue (`fit.bands`) feeds the badges, the size rings, the fit notes and the peek, so
+   every place says the same.
+2. **On the avatar.** Each size under the picture carries its level ("S · Too tight", "M · Tight", "L · Good fit"), in
+   the advice's colours. A size's level is its strictest girth: too tight before tight before loose before roomy.
+3. **In the picture.** The three levels get wording the model draws differently: too tight strains, stretches and
+   creases and rides up ("make that unmistakable"); tight lies flat against the body without strain; a good fit has a
+   little ease and falls smoothly. One closing sentence names the level of the whole size. Words only (D56 point 2).

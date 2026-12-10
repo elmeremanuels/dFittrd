@@ -44,11 +44,20 @@ describe('avatar wording (moved from the status page proxy)', () => {
   it('D56: names the size and the fit in the advice\'s own words, never a number; nothing without a fit', () => {
     const p = wearPrompt({ family: 'male', bust: null, kind: 'top', fit: { size: 'L', bands: { bust: 'roomy', waist: 'loose', hip: 'good' }, length: 'long' } });
     expect(p).toContain('This is size L on him');
-    expect(p).toContain('a little room at the chest; loose at the waist, standing away from the body; a regular, comfortable fit at the hips');
+    expect(p).toContain('a little room at the chest: the fabric falls a little away from the body; loose at the waist: the fabric stands well away');
+    expect(p).toContain('a good, regular fit at the hips');
+    expect(p).toContain('Overall this size is too big for him');
     expect(p).toContain('too long for him');
     expect(p.replace(/image [12]/g, '')).not.toMatch(/\d/);
     const f = wearPrompt({ family: 'female', bust: 'small', kind: 'dress', fit: { size: 'S', bands: { hip: 'tight' } } });
-    expect(f).toContain('tight at the hips: the fabric pulls');
+    expect(f).toContain('too tight at the hips: the garment is visibly too small there');
+    expect(f).toContain('Overall this size is too small for her');
+    // D57: tight (snug) and good read differently from too tight
+    const snug = wearPrompt({ family: 'female', bust: 'small', kind: 'dress', fit: { size: 'M', bands: { hip: 'snug', waist: 'good' } } });
+    expect(snug).toContain('tight at the hips: the fabric lies flat against the body');
+    expect(snug).toContain('a good, regular fit at the waist');
+    expect(snug).toContain('Overall this size fits her tight');
+    expect(snug).not.toContain('too small');
     expect(f).not.toContain('{');
     expect(wearPrompt({ family: 'female', bust: 'small', kind: 'dress' })).not.toContain('This is size');
     // a size label cannot carry wording into the prompt

@@ -121,7 +121,7 @@ describe('the 2D figure follows the same rule', () => {
     expect(screen.queryByTestId('garment-layer')).toBeNull();
     // The rings of the size are still there, with the engine's own word at the bust.
     expect(screen.getByTestId('size-rings-legend')).toBeInTheDocument();
-    expect(document.body).toHaveTextContent(/Tight/);
+    expect(document.body).toHaveTextContent(/Too tight/);
     r.rerender(<ResultScreen {...base} selected="16" />);
     expect(screen.queryByTestId('figure-not-drawn')).toBeNull();
     expect(screen.getByTestId('garment-layer')).toBeInTheDocument();

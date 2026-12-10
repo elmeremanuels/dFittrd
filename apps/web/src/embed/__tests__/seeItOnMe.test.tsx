@@ -216,7 +216,7 @@ describe('See it on me', () => {
   it('D56: the garment goes on in the advised size with its fit in words; another size is one new picture, passed up to the popup', async () => {
     const a = api();
     const fitOf = (size: string, hip: 'snug' | 'good' | 'roomy') => ({ size, bands: { hip } });
-    const sizes = { recommended: 'M', size: 'M', sizes: [{ size: 'S', fit: fitOf('S', 'snug') }, { size: 'M', fit: fitOf('M', 'good') }, { size: 'L', fit: fitOf('L', 'roomy') }] };
+    const sizes = { recommended: 'M', size: 'M', sizes: [{ size: 'S', fit: fitOf('S', 'snug'), level: 'snug' as const }, { size: 'M', fit: fitOf('M', 'good'), level: 'good' as const }, { size: 'L', fit: fitOf('L', 'roomy'), level: 'roomy' as const }] };
     const onSize = vi.fn();
     const { rerender } = render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={sizes} onSize={onSize} />);
     selfieThrough();
@@ -228,6 +228,9 @@ describe('See it on me', () => {
     expect(a.wear.every((w) => WearRenderRequestSchema.safeParse(w).success)).toBe(true);
     expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.sizeCaption('Linen Dress', 'M'));
     expect(screen.getByTestId('see-it-on-me-size-M')).toHaveAttribute('aria-checked', 'true');
+    // D57: each size says how it fits, in the advice's words
+    expect(screen.getByTestId('see-it-on-me-size-level-S')).toHaveTextContent('Tight');
+    expect(screen.getByTestId('see-it-on-me-size-level-M')).toHaveTextContent('Good fit');
     // the advised size's picture is the plain product key the shop's gallery reads (D55)
     expect(loadWear(SHOP, loadAvatar(SHOP, true)!.id, 'p1', true)).toBe(JPEG('worn-42@M'));
     fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));

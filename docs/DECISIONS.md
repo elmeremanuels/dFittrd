@@ -943,3 +943,12 @@ waiting in its queue; if it does, a picture made during the first 40 s of an out
 **Checked.** Five provider tests (first model answers; fails; slow; both fail or hang; declined, balance and off) and
 one route test (ledger and usage carry the second model and its price).
 
+**D58 and D59, live check (10 Dec 2026, late).** On the Woo demo, cropped hoodie, size S, a man's avatar: Side and
+Back were each made at the first seed (one picture each; the counter went 20, 19, 18) and passed the checks on the
+device. Side: the same man in profile, the cropped hem and the jeans kept. Back: the hood and the hem as on the
+front, no print invented. Kept pictures switch at once between Front, Side and Back. By then fal's queue for the
+first model moved again (16 s), so both pictures were made by Nano Banana 2 (0.08 USD each in `usage_events`): the
+second model's path is proven by the tests and by a direct call from the API container (27 s), not yet by a live
+shopper picture. One garment and one body is not a calibration: the limits of `profileKept` stay as measured on our
+figures until more pictures are seen.
+

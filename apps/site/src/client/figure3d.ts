@@ -108,11 +108,12 @@ export function initFigure3d(root: HTMLElement): void {
   let view: FigureView;
   /** The last face scan (kept in this page's memory only). */
   let lastLook: FaceLook | null = null;
-  /** Whose figure: a woman's (the realistic body) or a man's (the men's mannequin; the realistic body is female only). */
+  /** Whose figure: a woman's or a man's; each has its own realistic body (the men's since D61). */
   let family: 'female' | 'male' = 'female';
   const mount = (): FigureView =>
-    // Woman: the realistic body (CC0 MakeHuman, fitted on the device) with its own skin and studio light and the
-    // `neutral` rig: no outline. The asset is copied to /models/ by scripts/build.ts. Man: the lofted men's figure.
+    // The realistic body of the family (CC0 MakeHuman, fitted on the device) with its own skin and studio light and the
+    // `neutral` rig: no outline. Both assets are copied to /models/ by scripts/build.ts. The men's ring table is the
+    // shaped one (v2), which is also the lofted figure that stands in if the asset cannot load.
     mountFigureView(canvas, {
       family,
       body: read(),
@@ -121,7 +122,11 @@ export function initFigure3d(root: HTMLElement): void {
       frameStatureCm: 196,
       look: { skinHex: skinHex() },
       lighting: 'neutral',
-      ...(family === 'female' ? { bodyShape: 'realistic' as const, realisticSkin: true, realisticBodyUrl: '/models/female-v1.crb', hair: hairChoice(root) } : { maleShape: 'v2' as const }),
+      bodyShape: 'realistic' as const,
+      realisticSkin: true,
+      realisticBodyUrl: `/models/${family}-v1.crb`,
+      hair: hairChoice(root),
+      ...(family === 'male' ? { maleShape: 'v2' as const } : {}),
     });
   try {
     view = mount();

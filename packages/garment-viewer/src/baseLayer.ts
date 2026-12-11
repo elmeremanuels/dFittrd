@@ -238,8 +238,15 @@ function evaluateFields(
     }
   }
 
+  // The men's body (D61) gets a men's cut: trunks with a short straight leg and a waistband well above the hip ring
+  // (the men's hip ring sits only some 4 cm over the crotch, so the women's rise came out as a low slip), and a
+  // singlet that reaches the waistband instead of leaving a bare band.
+  const mens = asset.meta.family === 'male';
+  const waistSpan = rings.waist - rings.hip;
+  const briefsTop = rings.hip + (mens ? 0.6 : 0.34) * waistSpan;
+
   // --- Vest (plain fitted scoop-neck tank top) ---
-  const vestBot = rings.hip + 0.56 * (rings.waist - rings.hip);
+  const vestBot = mens ? briefsTop - 1.2 : rings.hip + 0.56 * waistSpan;
   const shSpan = Math.max(8, rings.shoulder - rings.chest);
   // Classic modest scoop neckline in front, higher tank back.
   const frontNeckMid = rings.chest + 0.68 * shSpan;
@@ -253,11 +260,12 @@ function evaluateFields(
   const topCap = shoulderTopY + 5;
 
   // --- Briefs (classic modest mid-rise briefs) ---
-  const briefsTop = rings.hip + 0.34 * (rings.waist - rings.hip);
   const hipCrotch = Math.max(6, rings.hip - rings.crotch);
   const sideLegY = rings.crotch + 0.44 * hipCrotch;
   const crotchFloorY = rings.crotch - 2.6;
   const gussetHalfX = clamp(0.18 * hipHalfX, 2.6, 4.0);
+  // Trunks: one level cut round each leg, a little under the thigh ring.
+  const trunksLegY = Math.min(rings.thigh - 1.5, rings.crotch - 6);
 
   for (let i = 0; i < nb; i++) {
     const ax = Math.abs(P[3 * i]!);
@@ -287,7 +295,7 @@ function evaluateFields(
     const frontLegY = crotchFloorY + (sideLegY - crotchFloorY) * Math.pow(uLeg, 0.7);
     const backLegY = crotchFloorY + (sideLegY - crotchFloorY) * (uLeg * uLeg);
     const legCutY = backLegY + frontW * (frontLegY - backLegY);
-    const dBriefsLeg = y - legCutY;
+    const dBriefsLeg = y - (mens ? trunksLegY : legCutY);
     const dBriefsArm = (0.14 - aw) * 18;
     briefsField[i] = Math.min(dBriefsTop, dBriefsLeg, dBriefsArm);
   }

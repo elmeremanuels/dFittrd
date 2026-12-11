@@ -61,7 +61,10 @@ export function FigurePreview({ family, body, skinHex, onAdjust, units = 'metric
           frame: 'body',
           lighting: 'neutral',
           ...(skinHex ? { look: { skinHex } } : {}),
-          ...(family === 'female' ? { bodyShape: 'realistic' as const, realisticSkin: true } : { maleShape: 'v2' as const }),
+          // The realistic body of the family (the men's since D61); the men's ring table is the shaped one (v2).
+          bodyShape: 'realistic' as const,
+          realisticSkin: true,
+          ...(family === 'male' ? { maleShape: 'v2' as const } : {}),
         });
         setDrawn(true);
       })

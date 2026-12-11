@@ -182,6 +182,10 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
           next.figure.dispose();
           return;
         }
+        // The eye spheres get their own white, iris and pupil (they were drawn in the skin material); the mannequin has
+        // no eyes at all, and no face: its head is smoothed to a plain form before anything is built on it.
+        const split = splitEyes(r.mesh.positions, r.mesh.indices, asset.meta.bodyVertexCount);
+        if (mannequin) mod.plainHead(r.mesh.positions, split.bodyIndices, asset.headWeight, asset.meta.bodyVertexCount);
         const g = meshGeometry(r.mesh);
         const made: { dispose(): void }[] = [];
         const old = next.figure.body.geometry;
@@ -189,15 +193,12 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         skin?.addMask(g);
         next.figure.setBody(g);
         old.dispose();
-        // The eye spheres get their own white, iris and pupil (they were drawn in the skin material).
-        const split = splitEyes(r.mesh.positions, r.mesh.indices, asset.meta.bodyVertexCount);
-        // The mannequin's eyes stay part of the one-coloured body: sculpted, not looking.
         const eyeView = split.eyeIndices.length && !mannequin ? createEyes(g.getAttribute('position') as THREE.BufferAttribute, split, eyeHex) : null;
         if (eyeView) {
           g.setIndex(Array.from(split.bodyIndices));
           next.figure.group.add(eyeView.mesh);
           made.push(eyeView);
-        }
+        } else if (mannequin && split.eyeIndices.length) g.setIndex(Array.from(split.bodyIndices));
         const base = mod.attachBaseLayer(next.figure, r.mesh, asset, next.m, mannequin ? { colour: shadeOf(mannequinHex(), 0.86) } : undefined);
         made.push(base);
         if (hair && hairMod) {

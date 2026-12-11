@@ -41,7 +41,7 @@ for (const [src, name] of fontFiles) cpSync(join(root, 'node_modules', src), joi
 /* the realistic body of the 3D figure on /status/ (CC0, MakeHuman; PROVENANCE.md goes with it) */
 const bodyAsset = join(root, 'node_modules', '@curtain', 'garment-viewer', 'assets', 'realistic-body');
 mkdirSync(join(dist, 'models'), { recursive: true });
-cpSync(join(bodyAsset, 'female-v1.crb'), join(dist, 'models', 'female-v1.crb'));
+for (const f of ['female-v1.crb', 'male-v1.crb']) cpSync(join(bodyAsset, f), join(dist, 'models', f));
 cpSync(join(bodyAsset, 'PROVENANCE.md'), join(dist, 'models', 'PROVENANCE.md'));
 
 /* the face scan of /status/ (on-device MediaPipe): the wasm runtime (classic variant: it runs on the page, not in a worker) and, when fetched, the two models */

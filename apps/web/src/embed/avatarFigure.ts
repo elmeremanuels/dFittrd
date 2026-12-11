@@ -36,11 +36,12 @@ export async function figureSnapshot(input: FigureInput, yawDeg = 0): Promise<st
     frame: 'body',
     lighting: 'neutral',
     ...(input.skinHex ? { look: { skinHex: input.skinHex } } : {}),
-    ...(input.family === 'female'
-      ? // The body asset is the viewer package's own file, built into this app (no `realisticBodyUrl`: until 11 Dec 2026 a
-        // path that only the marketing site serves was named here, so the shop's figure fell back to the lofted body).
-        { bodyShape: 'realistic' as const, realisticSkin: true }
-      : { maleShape: 'v2' as const }),
+    // The body asset is the viewer package's own file, built into this app (no `realisticBodyUrl`: until 11 Dec 2026 a
+    // path that only the marketing site serves was named here, so the shop's figure fell back to the lofted body).
+    // Both families have one (the men's since D61); the men's ring table is the shaped one (v2).
+    bodyShape: 'realistic' as const,
+    realisticSkin: true,
+    ...(input.family === 'male' ? { maleShape: 'v2' as const } : {}),
   });
   try {
     await settled(canvas, 12_000);

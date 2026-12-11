@@ -10,9 +10,10 @@
  * Without WebGL2, or when the viewer cannot load, `fallback` is shown instead (the drawn 2D figure). Nothing leaves the
  * device: the body asset is a static file of the app.
  */
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { RotateCw } from 'lucide-react';
 import type { FigureBody, FigureRing, FigureRingAnchor, FigureView } from '@curtain/garment-viewer/figureView';
+import { ESTIMATE_DISCLAIMER } from '@curtain/schema';
 import { EstimateBadge } from '@/components/EstimateBadge';
 import { RING_CHIP_CLASS, ringDashed, ringStroke } from '@/components/SizeRings';
 import { FEET_Y, HEAD_TOP_Y } from '@/render/body';
@@ -61,11 +62,16 @@ export interface Mannequin3DProps {
   onFail?: () => void;
   /** A small frame (the About step): the estimate label only, no hint and no body chip. */
   compact?: boolean;
+  /**
+   * A thumbnail (the size peek next to the shop's button, 64 px wide): a still picture. It cannot be turned or
+   * focused, nothing is written over it but the short estimate chip, and nothing shows until the figure is complete.
+   */
+  thumb?: boolean;
   className?: string;
   children?: ReactNode;
 }
 
-export function Mannequin3D({ family, body, rings = null, skinHex = null, label, bodyLabel, estimateLines, frameStatureCm, onFail, compact = false, className = '', children }: Mannequin3DProps): ReactNode {
+export function Mannequin3D({ family, body, rings = null, skinHex = null, label, bodyLabel, estimateLines, frameStatureCm, onFail, compact = false, thumb = false, className = '', children }: Mannequin3DProps): ReactNode {
   const t = embedStrings().result;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<FigureView | null>(null);
@@ -99,7 +105,7 @@ export function Mannequin3D({ family, body, rings = null, skinHex = null, label,
           lighting: 'neutral',
           controls: false,
           elevationDeg: 9,
-          frameDistance: compact ? 1 : 1.1,
+          frameDistance: thumb ? 0.88 : compact ? 1 : 1.1,
           rings: ringList,
           ...(frameStatureCm ? { frameStatureCm } : {}),
           ...(skinHex ? { look: { skinHex } } : {}),
@@ -184,29 +190,33 @@ export function Mannequin3D({ family, body, rings = null, skinHex = null, label,
     <div className={`relative h-full w-full ${className}`} data-testid="mannequin" data-figure={family} data-ready={ready ? 'true' : 'false'}>
       <canvas
         ref={canvasRef}
-        className="block h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
+        className={thumb ? 'pointer-events-none block h-full w-full' : 'block h-full w-full cursor-grab touch-pan-y active:cursor-grabbing'}
         role="img"
         aria-label={label}
-        tabIndex={0}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onKeyDown={(e) => {
-          // The same turn from the keyboard.
-          if (e.key === 'ArrowLeft') turnBy(-15);
-          else if (e.key === 'ArrowRight') turnBy(15);
-          else return;
-          e.preventDefault();
-        }}
+        {...(thumb
+          ? {}
+          : {
+              tabIndex: 0,
+              onPointerDown: down,
+              onPointerMove: move,
+              onPointerUp: up,
+              onPointerCancel: up,
+              onKeyDown: (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
+                // The same turn from the keyboard.
+                if (e.key === 'ArrowLeft') turnBy(-15);
+                else if (e.key === 'ArrowRight') turnBy(15);
+                else return;
+                e.preventDefault();
+              },
+            })}
         data-testid="mannequin-canvas"
       />
-      {!ready ? (
+      {!ready && !thumb ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center" role="status">
           <span className="rounded-full bg-cream/80 px-3 py-1 text-[11px] font-medium text-ink-soft">{t.mannequinLoading}</span>
         </div>
       ) : null}
-      {ready && !turned && !compact ? (
+      {ready && !turned && !compact && !thumb ? (
         <span className="pointer-events-none absolute top-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] whitespace-nowrap text-ink-soft shadow-sm" data-testid="mannequin-turn-hint">
           <RotateCw className="h-3 w-3" aria-hidden /> {t.mannequinTurn}
         </span>
@@ -239,14 +249,20 @@ export function Mannequin3D({ family, body, rings = null, skinHex = null, label,
         </ul>
       ) : null}
       {/* Every picture of a body is labelled an estimate (AGENTS.md rule 3). The badge rides above a bar that covers the foot of the frame (`--estimate-clear`). */}
-      <div className="pointer-events-none absolute inset-x-1.5 top-2 bottom-1.5 z-10 flex items-end gap-1" data-testid="avatar-labels">
-        <EstimateBadge {...(estimateLines ? { lines: estimateLines } : {})} className="sticky shrink-0 px-1.5 py-0.5 text-[10px] leading-tight" style={{ bottom: 'calc(var(--estimate-clear, 0px) + 0.375rem)' }} />
-        {bodyLabel && !compact ? (
-          <span className="chip min-w-0 rounded-xl bg-white/70 px-2 py-0.5 text-[10px] leading-tight" data-testid="avatar-body-chip">
-            {bodyLabel}
-          </span>
-        ) : null}
-      </div>
+      {thumb ? (
+        <span className="chip pointer-events-none absolute bottom-0.5 left-1/2 -translate-x-1/2 bg-ink/85 px-1.5 py-0 text-[9px] whitespace-nowrap text-cream shadow" title={ESTIMATE_DISCLAIMER} data-testid="estimate-badge">
+          {appStrings().shared.avatar.estimateShort}
+        </span>
+      ) : (
+        <div className="pointer-events-none absolute inset-x-1.5 top-2 bottom-1.5 z-10 flex items-end gap-1" data-testid="avatar-labels">
+          <EstimateBadge {...(estimateLines ? { lines: estimateLines } : {})} className="sticky shrink-0 px-1.5 py-0.5 text-[10px] leading-tight" style={{ bottom: 'calc(var(--estimate-clear, 0px) + 0.375rem)' }} />
+          {bodyLabel && !compact ? (
+            <span className="chip min-w-0 rounded-xl bg-white/70 px-2 py-0.5 text-[10px] leading-tight" data-testid="avatar-body-chip">
+              {bodyLabel}
+            </span>
+          ) : null}
+        </div>
+      )}
       {children}
     </div>
   );

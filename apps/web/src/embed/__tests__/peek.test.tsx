@@ -20,6 +20,17 @@ import { createEmbedStore, EmbedDb, type EmbedStore } from '../storage';
 
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
 
+/** D61: the 3D viewer, replaced by a recorder (jsdom has no WebGL; without `mannequin3d` the peek never asks for it). */
+const viewer = vi.hoisted(() => ({ mounts: [] as { canvas: HTMLCanvasElement; opts: Record<string, unknown> }[], fail: false }));
+vi.mock('@curtain/garment-viewer/figureView', () => ({
+  mountFigureView: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => {
+    if (viewer.fail) throw new Error('no viewer');
+    viewer.mounts.push({ canvas, opts });
+    canvas.dataset.body = 'realistic';
+    return { setBody: () => {}, setRings: () => {}, setYaw: () => {}, setLook: () => {}, dispose: () => {} };
+  },
+}));
+
 const SHOP_ORIGIN = 'https://aalter-studio.example';
 const SHOP_ID = '00000000-0000-4000-8000-0000000000e1';
 const SHOP_KEY = 'pk_' + 'test_abcdef123456';
@@ -200,6 +211,43 @@ describe('PeekApp', () => {
     expect(PEEK_HEIGHT).toBe(112); // packages/sdk PEEK_HEIGHT
     expect(screen.getByTestId('peek')).toHaveStyle({ height: `${PEEK_HEIGHT}px` });
     expect(api.fitShown).not.toHaveBeenCalled();
+  });
+
+  it('D61: with WebGL2 the thumbnail is the shop mannequin of the shopper’s figure: a still picture with the estimate chip, and the same single height', async () => {
+    viewer.mounts.length = 0;
+    viewer.fail = false;
+    const { deps, parent } = makeDeps(await store({ sex: 'male', height: '182', weight: '80' }));
+    render(<PeekApp params={PARAMS} deps={deps} mannequin3d />);
+    await screen.findByTestId('peek-size');
+    await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+    const { opts, canvas } = viewer.mounts[0]!;
+    expect(opts).toMatchObject({ family: 'male', finish: 'mannequin', bodyShape: 'realistic', maleShape: 'v2', controls: false, body: { heightCm: 182 } });
+    expect((opts.body as { waist?: number }).waist).toBeGreaterThan(60);
+    // No rings at this size, and no colour unless the shopper picked one.
+    expect(opts.rings).toEqual([]);
+    expect(opts).not.toHaveProperty('look');
+    // A picture, not a control: it takes no pointer and no focus; the one button of the peek stays the button.
+    expect(canvas).not.toHaveAttribute('tabindex');
+    expect(canvas.className).toMatch(/pointer-events-none/);
+    expect(canvas).toHaveAttribute('aria-label', expect.stringMatching(/mannequin/i));
+    const avatar = screen.getByTestId('peek-avatar');
+    expect(avatar.querySelector('svg[role="img"]')).toBeNull();
+    expect(screen.getByTestId('estimate-badge')).toHaveTextContent('Estimate');
+    expect(screen.queryByTestId('mannequin-turn-hint')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    await waitFor(() => expect(posted(parent)).toHaveLength(1));
+    expect(posted(parent)[0]!.data).toEqual({ source: 'curtain', v: 1, type: 'curtain:peek-size', height: PEEK_HEIGHT });
+  });
+
+  it('D61: when the viewer cannot load, the drawn figure stands in', async () => {
+    viewer.mounts.length = 0;
+    viewer.fail = true;
+    const { deps } = makeDeps(await store());
+    render(<PeekApp params={PARAMS} deps={deps} mannequin3d />);
+    await screen.findByTestId('peek-size');
+    await waitFor(() => expect(screen.getByTestId('peek-avatar').querySelector('svg[role="img"]')).not.toBeNull());
+    expect(screen.getByTestId('estimate-badge')).toHaveTextContent('Estimate');
+    viewer.fail = false;
   });
 
   it('D50: the peek draws the shopper’s own figure ("Men’s figure": the male figure)', async () => {

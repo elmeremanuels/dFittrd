@@ -1060,3 +1060,25 @@ byte-identical after a re-bake with the final script.
   marketing site's men's figure stay the lofted one: the turn-around check (D58) was calibrated on it, and the site
   copies only the women's file. The lofted men's figure with the featureless head still stands in when the asset
   cannot load.
+
+**D61, second round (11 Dec 2026, founder: "fix what does not hold yet").**
+
+- **A plain face.** The mannequin kept the sculpted average face of the body asset, which is nobody's but is a face.
+  Its head is now smoothed on the device before it is drawn (`mannequinHead.ts`, part of the lazy body chunk): the eye
+  sockets are filled (the eye spheres are not drawn at all), the inside of the mouth and the nostrils are drawn flat
+  between their rims, a relaxation takes out lids, lips and ear folds, and the head is brought back to its own size
+  with the crown at the stature. What stays is a skull, a brow, the ridge of a nose and a chin. Nothing under the head
+  moves. About 80 ms per figure. The avatar's figure and the status page keep the full face (they are not mannequins).
+- **A men's base layer.** On the men's body the base layer (D30) is trunks with a short straight leg and a waistband
+  six tenths of the way from the hip ring to the waist, and a singlet that reaches the waistband (`baseLayer.ts`, by
+  the asset's family). The women's cut is unchanged.
+- **The men's body everywhere a body is drawn.** The figure that is shown and sent for the avatar (D54,
+  `avatarFigure.ts`, `FigurePreview.tsx`) and the marketing site's figure (`figure3d.ts`; the build copies both
+  assets to `/models/`) use the men's baked body with its skin, as the women's do. The lofted men's figure remains
+  only as the stand-in when the asset cannot load. The turn-around check (D58) looks at the picture that comes back,
+  not at the figure that goes out.
+- **The mannequin in the size peek.** The thumbnail next to the shop's button is the same mannequin, as a still
+  picture (it takes no pointer and no focus), with the short "Estimate" chip. It loads the viewer only for a shopper
+  who already has a profile on this shop (the peek's gate, unchanged); the height the page sees is unchanged. The
+  drawn figure stands in without WebGL2 or when the viewer fails. It no longer shows the garment drawn on the figure.
+

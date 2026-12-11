@@ -17,11 +17,16 @@ import { envelope } from './protocol';
 import { embedStrings, parts } from './strings';
 import { avatarSkinFlag } from './look';
 import { figureOf, normalizeAbout } from './aboutYou';
+import { Mannequin3D } from './Mannequin3D';
+import { hasWebGL2 } from './webgl2';
 
 type PeekState = { kind: 'loading' } | { kind: 'none' } | { kind: 'shown'; data: PeekResult };
 
-export function PeekApp({ params, deps }: { params: PeekParams | null; deps: PeekDeps }): ReactNode {
+export function PeekApp({ params, deps, mannequin3d }: { params: PeekParams | null; deps: PeekDeps; /** D61: draw the 3D mannequin (default: wherever this browser has WebGL2). */ mannequin3d?: boolean }): ReactNode {
   const [state, setState] = useState<PeekState>({ kind: 'loading' });
+  // D61: the thumbnail is the same shop mannequin as in the fitting room; the drawn figure where 3D cannot be drawn.
+  const [canDraw3d] = useState(() => mannequin3d ?? hasWebGL2());
+  const [mannequinFailed, setMannequinFailed] = useState(false);
 
   // One load per mount, also when StrictMode runs the effect twice: a second run would repeat the lookup.
   const loading = useRef<Promise<PeekResult | null> | null>(null);
@@ -56,6 +61,7 @@ export function PeekApp({ params, deps }: { params: PeekParams | null; deps: Pee
   const { garment, remembered, embedFit, outcome, targetOrigin, skinHex } = state.data;
   const open = (): void => deps.parent?.postMessage(envelope({ type: 'curtain:peek-open' }), targetOrigin);
   const size = outcome.kind === 'size' ? outcome.size : null;
+  const family = figureOf(normalizeAbout(remembered.about).sex);
   const t = embedStrings().peek;
   const [beforeSize, afterSize] = parts(t.yourSize, 'size');
 
@@ -67,8 +73,17 @@ export function PeekApp({ params, deps }: { params: PeekParams | null; deps: Pee
       data-outcome={outcome.kind}
     >
       <div className="h-24 w-16 shrink-0 overflow-hidden rounded-xl bg-white/70" data-testid="peek-avatar">
-        {embedFit ? (
-          <AvatarView compact garment={garment} fit={embedFit.fit} size={size} measurements={embedFit.userBody.measurements} heightCm={remembered.profile.measurements.height?.mean} skinHex={skinHex} skinShading={avatarSkinFlag()} family={figureOf(normalizeAbout(remembered.about).sex)} />
+        {embedFit && canDraw3d && !mannequinFailed ? (
+          <Mannequin3D
+            thumb
+            family={family}
+            body={{ heightCm: remembered.profile.measurements.height?.mean, bust: embedFit.userBody.measurements.bust, waist: embedFit.userBody.measurements.waist, hip: embedFit.userBody.measurements.hip }}
+            skinHex={skinHex}
+            label={embedStrings().result.mannequinAlt(family, garment.name, size)}
+            onFail={() => setMannequinFailed(true)}
+          />
+        ) : embedFit ? (
+          <AvatarView compact garment={garment} fit={embedFit.fit} size={size} measurements={embedFit.userBody.measurements} heightCm={remembered.profile.measurements.height?.mean} skinHex={skinHex} skinShading={avatarSkinFlag()} family={family} />
         ) : null}
       </div>
       <div className="min-w-0 flex-1 overflow-hidden">

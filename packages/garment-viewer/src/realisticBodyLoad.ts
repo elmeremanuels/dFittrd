@@ -15,6 +15,7 @@ import { BASE_LAYER_GROUP, baseLayerRingsOf, createBaseLayer, type BaseLayerOpti
 import type { SkinOverride } from './scene';
 export { realisticSkinCare, realisticSkinMaterial, skinMaskOf } from './realisticSkin';
 export { useStudioLight } from './studioLight';
+export { plainHead } from './mannequinHead';
 export {
   BASE_LAYER_COLOUR,
   BASE_LAYER_GROUP,

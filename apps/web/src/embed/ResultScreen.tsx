@@ -14,6 +14,8 @@ import { pct } from '@/lib/format';
 import type { FigureFamily } from '@/render/body';
 import { ringInputsFor } from '@/render/ringInputs';
 import { ringOverlayFor } from '@/render/rings';
+import { hasWebGL2 } from './Garment3D';
+import { Mannequin3D } from './Mannequin3D';
 import { notDrawnNote } from './notDrawn';
 import { NOT_DRAWN_GAP_PX, NotDrawnLine, useElementHeight } from './NotDrawnLine';
 import { bandText, fitWithAdvice, gapText, neighbourSizes, pointLabelFor, priorKeys, usablePoints, waistOnlyOf, type EmbedFit, type FitPreference, type SizeAdvice } from './aboutYou';
@@ -74,6 +76,8 @@ export interface ResultScreenProps {
    * the male body is mounted: the result is hidden until that view has settled (EmbedApp).
    */
   figure?: FigureFamily;
+  /** D61: draw the figure as the 3D mannequin (default: wherever this browser has WebGL2). Tests and the look review set it. */
+  mannequin3d?: boolean;
   /**
    * The shopper's own face tile (slice 5, `VITE_AVATAR_FACE_PHOTO=live` only): drawn on the 2D
    * head, shown large in a round chip on the figure, with the label C27 under the figure. A
@@ -109,6 +113,7 @@ export function ResultScreen({
   onAvatar,
   avatarLabel,
   figure = 'female',
+  mannequin3d,
   face = null,
   assistant,
 }: ResultScreenProps): ReactNode {
@@ -118,6 +123,10 @@ export function ResultScreen({
   // Men's garments (slice M2) name their points as menswear does: "Chest", "Seat", "Sleeve".
   const pointLabel = (point: string): string => pointLabelFor(point, garment.audience);
   const [showRings, setShowRings] = useState(true);
+  // D61: the figure is the 3D mannequin wherever this browser can draw it; the drawn figure stays for the rest.
+  const [canDraw3d] = useState(() => mannequin3d ?? hasWebGL2());
+  const [mannequinFailed, setMannequinFailed] = useState(false);
+  const mannequin = canDraw3d && !mannequinFailed;
   const heightCm = profile.measurements.height?.mean;
   const ringInputs = useMemo(() => ringInputsFor(garment), [garment]);
   const priorGirths = useMemo(() => priorKeys(profile), [profile]);
@@ -271,7 +280,20 @@ export function ResultScreen({
             <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
               {/* overflow-clip, not hidden: the frame must not be a scroll box, or the estimate label could not ride above the bar. */}
               <div ref={avatarRef} className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]">
-                <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
+                {mannequin ? (
+                  <Mannequin3D
+                    family={figure}
+                    body={{ heightCm, bust: userBody.measurements.bust, waist: userBody.measurements.waist, hip: userBody.measurements.hip }}
+                    rings={showRings ? rings : null}
+                    skinHex={skinHex}
+                    label={t.mannequinAlt(figure, garment.name, advice.noPoints ? null : selected)}
+                    bodyLabel={t.bodyLabel}
+                    estimateLines={t.estimateLines}
+                    onFail={() => setMannequinFailed(true)}
+                  />
+                ) : (
+                  <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
+                )}
               </div>
               {face ? (
                 // The head is about 30 px wide at phone size: the face is shown large here as well.
@@ -286,7 +308,8 @@ export function ResultScreen({
                   type="button"
                   onClick={onAvatar}
                   aria-haspopup="dialog"
-                  className="group absolute inset-0 flex items-start justify-center rounded-[2.5rem] focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream focus-visible:outline-none"
+                  // Over the 3D mannequin only the chip is the button: the figure itself is dragged to turn it.
+                  className={`group absolute inset-x-0 top-0 flex items-start justify-center rounded-[2.5rem] focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream focus-visible:outline-none ${mannequin ? 'h-10' : 'bottom-0'}`}
                   data-testid="avatar-open"
                 >
                   <span className="chip min-h-8 max-w-full bg-white/90 px-3 py-1 text-xs leading-tight shadow group-hover:bg-white">

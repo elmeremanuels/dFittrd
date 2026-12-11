@@ -31,12 +31,11 @@ interface FigurePreviewProps {
   units?: 'metric' | 'imperial';
   /** Tests: draw no 3D (jsdom has no WebGL). Default: whether this browser has WebGL2. */
   draw?: boolean;
-  appBase?: string;
 }
 
 const round = (v: number): number => Math.round(v * 2) / 2;
 
-export function FigurePreview({ family, body, skinHex, onAdjust, units = 'metric', draw, appBase = '' }: FigurePreviewProps): ReactNode {
+export function FigurePreview({ family, body, skinHex, onAdjust, units = 'metric', draw }: FigurePreviewProps): ReactNode {
   const t = embedStrings().seeOnMe;
   const canDraw = draw ?? hasWebGL2();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -62,7 +61,7 @@ export function FigurePreview({ family, body, skinHex, onAdjust, units = 'metric
           frame: 'body',
           lighting: 'neutral',
           ...(skinHex ? { look: { skinHex } } : {}),
-          ...(family === 'female' ? { bodyShape: 'realistic' as const, realisticSkin: true, realisticBodyUrl: `${appBase}/models/female-v1.crb` } : { maleShape: 'v2' as const }),
+          ...(family === 'female' ? { bodyShape: 'realistic' as const, realisticSkin: true } : { maleShape: 'v2' as const }),
         });
         setDrawn(true);
       })
@@ -74,7 +73,7 @@ export function FigurePreview({ family, body, skinHex, onAdjust, units = 'metric
       setDrawn(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new view per figure and skin; the body follows below
-  }, [canDraw, family, skinHex, appBase]);
+  }, [canDraw, family, skinHex]);
 
   const bodyKey = JSON.stringify(body);
   useEffect(() => {

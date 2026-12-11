@@ -583,6 +583,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         garment={data.garment}
         editing={flow.editing}
         canScan={deps.canScan}
+        figure={figureOf(about.sex)}
         onChange={(f) => {
           setAbout(f);
           if (Object.keys(errors).length > 0) setErrors(validateAbout(f, data.garment.category, data.garment));

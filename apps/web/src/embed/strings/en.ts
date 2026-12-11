@@ -225,6 +225,8 @@ export interface EmbedCatalogue {
     preferences: Record<FitPreference, string>;
     bodyType: string;
     sex: { unspecified: string; female: string; male: string };
+    /** D61: the mannequin next to the form. */
+    mannequin: { alt: (family: 'female' | 'male') => string; legend: string; female: string; male: string; note: string };
     knowsMeasurements: string;
     /** D49: the one control that opens body type and known measurements. */
     moreDetail: string;
@@ -280,6 +282,10 @@ export interface EmbedCatalogue {
     estimateLines: readonly [string, string];
     hideRings: string;
     showRings: string;
+    /** D61: the 3D mannequin of the size advice. */
+    mannequinAlt: (family: 'female' | 'male', garmentName: string, size: string | null) => string;
+    mannequinTurn: string;
+    mannequinLoading: string;
     ringsSolid: (size: string) => string;
     ringsGhost: (sizes: string[]) => string;
     ringsEstimates: string;
@@ -776,6 +782,13 @@ export const EN: EmbedCatalogue = {
     preferences: { snug: 'Snug', regular: 'Regular', relaxed: 'Relaxed' },
     bodyType: 'Body type',
     sex: { unspecified: 'Not specified', female: 'Women’s figure', male: 'Men’s figure' },
+    mannequin: {
+      alt: (family) => `A plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) that takes your proportions as you type: an estimate, not a picture of you. Drag sideways or use the arrow keys to turn it.`,
+      legend: 'Figure',
+      female: 'Woman',
+      male: 'Man',
+      note: 'Takes your proportions as you type.',
+    },
     knowsMeasurements: 'I know my measurements',
     moreDetail: 'Add more detail',
     tape: 'Measured with a tape',
@@ -823,6 +836,10 @@ export const EN: EmbedCatalogue = {
     estimateLines: ['Estimate ·', 'not measured'],
     hideRings: 'Hide size rings',
     showRings: 'Show size rings',
+    mannequinAlt: (family, garmentName, size) =>
+      `A plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) with your proportions, an estimate from your answers${size ? `, with rings that show how ${garmentName} in size ${size} sits at each point` : ''}. Drag sideways or use the arrow keys to turn it.`,
+    mannequinTurn: 'Drag to turn',
+    mannequinLoading: 'Building your mannequin…',
     ringsSolid: (size) => `Solid rings: size ${size}.`,
     ringsGhost: (sizes) => `Faint dashed rings: size ${sizes.join(' and ')}.`,
     ringsEstimates: 'Dashed coloured rings are estimates.',

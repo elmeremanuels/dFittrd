@@ -94,17 +94,9 @@ export function bodyFamilyFor(garment: Pick<GarmentPayload, 'audience'>): 'femal
   return garmentBodyFamily(garment);
 }
 
-/** WebGL2 on a throwaway canvas (the viewer chunk is not loaded for this check). */
-export function hasWebGL2(): boolean {
-  try {
-    if (typeof document === 'undefined') return false;
-    const gl = document.createElement('canvas').getContext('webgl2');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return !!gl;
-  } catch {
-    return false;
-  }
-}
+import { hasWebGL2 } from './webgl2';
+
+export { hasWebGL2 };
 
 export interface Garment3DProps {
   asset: GarmentAssetRef | null | undefined;

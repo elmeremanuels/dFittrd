@@ -144,7 +144,7 @@ const defaultDeps: SeeItOnMeDeps = {
     return takeFacePhoto();
   },
   hasCamera: () => typeof navigator !== 'undefined' && typeof (navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia === 'function',
-  snapshot: ({ yawDeg, ...input }) => figureSnapshot(input, '', yawDeg ?? 0),
+  snapshot: ({ yawDeg, ...input }) => figureSnapshot(input, yawDeg ?? 0),
   tools: {
     bandsOf: async (m) => (await import('@curtain/avatar/image')).bandsOf(m),
     profileBandsOf: async (m) => (await import('@curtain/avatar/image')).profileBandsOf(m),

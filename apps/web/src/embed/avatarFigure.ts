@@ -20,7 +20,7 @@ async function settled(canvas: HTMLCanvasElement, ms: number): Promise<void> {
 }
 
 /** `yawDeg` (D58): 0 the front, 90 the side, 180 the back. */
-export async function figureSnapshot(input: FigureInput, appBase = '', yawDeg = 0): Promise<string> {
+export async function figureSnapshot(input: FigureInput, yawDeg = 0): Promise<string> {
   const { mountFigureView } = await import('@curtain/garment-viewer/figureView');
   const canvas = document.createElement('canvas');
   // Off screen but laid out, so the renderer has a size; the still is drawn at its own size.
@@ -37,7 +37,9 @@ export async function figureSnapshot(input: FigureInput, appBase = '', yawDeg = 
     lighting: 'neutral',
     ...(input.skinHex ? { look: { skinHex: input.skinHex } } : {}),
     ...(input.family === 'female'
-      ? { bodyShape: 'realistic' as const, realisticSkin: true, realisticBodyUrl: `${appBase}/models/female-v1.crb` }
+      ? // The body asset is the viewer package's own file, built into this app (no `realisticBodyUrl`: until 11 Dec 2026 a
+        // path that only the marketing site serves was named here, so the shop's figure fell back to the lofted body).
+        { bodyShape: 'realistic' as const, realisticSkin: true }
       : { maleShape: 'v2' as const }),
   });
   try {

@@ -393,6 +393,23 @@ export function mergeAboutIntoScan(scan: BodyProfile, form: AboutForm, category:
   return { ...scan, measurements };
 }
 
+/**
+ * D61: the body the About-you mannequin draws while the shopper types. The same estimate the size advice starts from
+ * (typed girths as typed, the rest from height and weight), as soon as the height is a number in range; with the height
+ * alone the figure only grows. Null before that: the mannequin then stands as the family's standard figure.
+ */
+export function liveFigureBody(form: AboutForm, category: GarmentCategory, garment?: AboutGarment): { heightCm: number; bust?: number; waist?: number; hip?: number } | null {
+  const errors = validateAbout(form, category, garment);
+  if (errors.height) return null;
+  const m = profileFromAbout(errors.weight ? { ...form, weight: '' } : form, category, 0, garment).measurements;
+  const heightCm = m.height?.mean;
+  if (!heightCm) return null;
+  if (errors.weight) return { heightCm };
+  const girth = (k: 'bust' | 'waist' | 'hip'): number | undefined => (errors[k] ? undefined : m[k]?.mean);
+  const bust = girth('bust'), waist = girth('waist'), hip = girth('hip');
+  return { heightCm, ...(bust ? { bust } : {}), ...(waist ? { waist } : {}), ...(hip ? { hip } : {}) };
+}
+
 /** Which measurements came from the prior (shown as "estimated from height and weight"). */
 export function priorKeys(profile: BodyProfile): BodyMeasurementKey[] {
   return (Object.entries(profile.measurements) as [BodyMeasurementKey, { source: string } | undefined][]).filter(([, m]) => m?.source === 'prior').map(([k]) => k);

@@ -998,3 +998,47 @@ tile under the product photos shows three dots and two arrows and turns front, s
 side. On the denim jacket (no picture yet) the fitting room made the front and the side (the new check, first seed,
 28 s); after closing the popup the tile showed the jacket on the avatar with arrows, without a reload.
 
+## D61 — The figure is a shop mannequin in 3D, one for women and one for men (11 Dec 2026)
+
+Founder, 11 Dec 2026, passing on feedback from a first reader of the app: the drawn figure of the size advice should be
+a 3D mannequin, "an image everybody knows", fully anonymous, one for men and one for women, that takes the shopper's
+proportions; the women's model of the status page may be the base.
+
+1. **What.** Wherever the browser has WebGL2, the figure of the size advice is a 3D shop mannequin
+   (`apps/web/src/embed/Mannequin3D.tsx`, `finish: 'mannequin'` of `mountFigureView`): the whole figure in one matte,
+   light stone colour, with no skin, no eye colour, no hair and no face of anyone. It is built on the device from the
+   same numbers the size advice uses and changes with them. The drawn 2D figure stays where 3D cannot be drawn (no
+   WebGL2, the viewer fails to load), in the size peek next to the shop's button, and as the hidden input of the hero
+   render.
+2. **Two mannequins.** Women: the realistic body of the status page (the CC0 MakeHuman base mesh, fitted to the ring
+   table on the device), in the mannequin finish, with its base layer (D30) in a shade of the same colour. Men: see
+   the note under this decision. The shopper's choice of figure (D50) picks the mannequin; nothing is guessed.
+3. **From the first step.** "About you" shows the mannequin next to the fields. It stands as the family's standard
+   figure, grows with the height as it is typed and takes its girths once height and weight are both numbers in range:
+   the same estimate the advice will start from (`liveFigureBody`), typed girths as typed. A switch under it, "Woman |
+   Man", is the form's own body-type field (until now only under "Add more detail"); it sets the mannequin and the
+   prior, as that field always did.
+4. **Size rings in 3D.** The rings of the 2D figure (the garment's girth per point, from the fit engine's own output)
+   hang round the mannequin as real rings (`figureRings.ts`): a ring wider than the body stands off it, a narrower one
+   cuts in and stays faintly visible through the body. Neighbouring sizes are thin dashed ghosts; an estimated girth is
+   dashed. The chips with the words ("Good fit · about 4 cm room") follow their rings as the figure turns, and the
+   sentences for screen readers are unchanged. Nothing new is measured or scored (AGENTS.md rule 4).
+5. **Turning.** Drag sideways, or the arrow keys. The viewer's own orbit controls are off here: no zoom, and a finger
+   or a wheel moving up or down still scrolls the popup. Over the mannequin only the chip "Make my avatar" opens the
+   avatar; over the drawn figure the whole figure still does (D19).
+6. **Label (AGENTS.md rule 3).** The mannequin always carries "Estimate · not measured"; on the result also "Body from
+   your answers".
+7. **Colour.** A shopper who picked a skin colour for the drawing (D19) gets the mannequin in that colour. It stays a
+   mannequin: one colour, no face.
+8. **Privacy.** Nothing leaves the device: the body asset is a static file of the app, the numbers stay in the page.
+9. **Fixed with it.** The shop's figure for the avatar (D54, the still that is sent) named an address for the women's
+   body that only the marketing site serves, so in the shop it silently fell back to the lofted body. It now uses the
+   app's own copy of the asset, as the status page does.
+10. **Not done.** The garment itself on the mannequin (that is the 3D view of a product with a 3D asset, and phase C);
+    the small figure of the size peek; a language other than English.
+
+**D61, the men's mannequin (11 Dec 2026, first release).** The men's mannequin is the lofted men's figure (shape v2)
+with a head without features, in the same finish. It takes the same numbers, but it is plainer than the women's. A
+men's body from the same CC0 source as the women's is being baked with the same pipeline; until it is in, this one
+stands.
+

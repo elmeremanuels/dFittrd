@@ -81,6 +81,7 @@ describe('the 3D shop mannequin (D61)', () => {
     await waitFor(() => expect(viewer.mounts).toHaveLength(1));
     const { opts, canvas } = lastMount();
     expect(opts).toMatchObject({ family: 'female', finish: 'mannequin', frame: 'body', controls: false, bodyShape: 'realistic', body: { heightCm: 170, bust: 92, waist: 74, hip: 100 } });
+    expect(opts).not.toHaveProperty('maleShape');
     // No colour, face, hair or eyes are asked for, and no address for the asset: the app's own file.
     for (const key of ['look', 'hair', 'eyeHex', 'realisticSkin', 'realisticBodyUrl']) expect(opts).not.toHaveProperty(key);
     expect(canvas).toHaveAttribute('aria-label', 'The mannequin');
@@ -94,7 +95,8 @@ describe('the 3D shop mannequin (D61)', () => {
   it('the men’s mannequin is the men’s figure; a picked colour tints it; new numbers reshape it without a new view', async () => {
     const { rerender } = render(<Mannequin3D family="male" body={{ heightCm: 182 }} skinHex="#8d5a3c" label="m" />);
     await waitFor(() => expect(viewer.mounts).toHaveLength(1));
-    expect(lastMount().opts).toMatchObject({ family: 'male', finish: 'mannequin', maleShape: 'v2', look: { skinHex: '#8d5a3c' } });
+    // The men's baked body, on the men's shaped ring table (which is also the figure that stands in if the asset fails).
+    expect(lastMount().opts).toMatchObject({ family: 'male', finish: 'mannequin', bodyShape: 'realistic', maleShape: 'v2', look: { skinHex: '#8d5a3c' } });
     rerender(<Mannequin3D family="male" body={{ heightCm: 190, bust: 110, waist: 96, hip: 104 }} skinHex="#8d5a3c" label="m" />);
     await waitFor(() => expect(callsOf('setBody')).toContainEqual({ heightCm: 190, bust: 110, waist: 96, hip: 104 }));
     expect(viewer.mounts).toHaveLength(1);
@@ -215,7 +217,7 @@ describe('the mannequin on About you (D61)', () => {
     await waitFor(() => expect(callsOf('setBody').at(-1)).toMatchObject({ heightCm: 180, waist: expect.any(Number) as number }));
     // The men's figure is a new view (another body); the form's body type follows the switch.
     await user.click(screen.getByTestId('about-figure-male'));
-    await waitFor(() => expect(lastMount().opts).toMatchObject({ family: 'male', maleShape: 'v2' }));
+    await waitFor(() => expect(lastMount().opts).toMatchObject({ family: 'male', bodyShape: 'realistic', maleShape: 'v2' }));
     expect(screen.getByTestId('about-figure-male')).toBeChecked();
     expect(callsOf('dispose').length).toBeGreaterThan(0);
   });

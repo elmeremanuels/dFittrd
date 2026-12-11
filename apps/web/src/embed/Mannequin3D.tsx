@@ -103,7 +103,10 @@ export function Mannequin3D({ family, body, rings = null, skinHex = null, label,
           rings: ringList,
           ...(frameStatureCm ? { frameStatureCm } : {}),
           ...(skinHex ? { look: { skinHex } } : {}),
-          ...(family === 'female' ? { bodyShape: 'realistic' as const } : { maleShape: 'v2' as const }),
+          // Both mannequins are the baked body of their family; the men's ring table is the shaped one (v2), which is also
+          // the lofted figure that stands in when the asset cannot load.
+          bodyShape: 'realistic' as const,
+          ...(family === 'male' ? { maleShape: 'v2' as const } : {}),
           onRings: (list: FigureRingAnchor[]) => {
             setAnchors((prev) => {
               const next: Record<string, number> = {};

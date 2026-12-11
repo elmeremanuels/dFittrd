@@ -1,7 +1,8 @@
 /**
- * Offline bake of the realistic body asset (docs/research/realistic-avatar-route.md §7, route B spike; female family).
+ * Offline bake of the realistic body assets (docs/research/realistic-avatar-route.md §7, route B spike): one file per
+ * family, `female-v1.crb` (the default) and `male-v1.crb` (`--family=male`).
  *
- *   pnpm --filter @curtain/garment-viewer exec tsx scripts/bake-realistic-body.ts <source dir> [<out file>]
+ *   pnpm --filter @curtain/garment-viewer exec tsx scripts/bake-realistic-body.ts <source dir> [<out file>] [--family=male] [--fetch]
  *
  * <source dir> holds the MPFB2 files listed in SOURCES at their repository paths (fetched with `--fetch`, which runs
  * curl against raw.githubusercontent.com at the pinned commit). Every file is checked against its sha256 before use;
@@ -10,11 +11,15 @@
  * assets/realistic-body/PROVENANCE.md.
  *
  * Steps: the base mesh's `body` group plus the two low-poly eye helpers; the default MakeHuman female (gender 0, the
- * three ethnic female-young targets at 1/3 each, average muscle, weight, height, cup); decimetres to centimetres, floor
- * at y = 0; both arms turned about their shoulder joint to the mannequin's A-pose (32° from vertical, in the frontal
- * plane) with MakeHuman's own arm skin weights; quads split into triangles; four shape targets kept as sparse deltas
- * (weight ±, cup ±); the levels that correspond to the 12 rings and the loop girths there measured for the fit's shape
- * solve; positions and deltas quantised to int16.
+ * three ethnic female-young targets at 1/3 each, average muscle, weight, height, cup) or male (gender 1, the three
+ * ethnic male-young targets at 1/3 each, average muscle, weight, height); decimetres to centimetres, floor at y = 0;
+ * both arms turned about their shoulder joint to the mannequin's A-pose (32° from vertical, in the frontal plane) with
+ * MakeHuman's own arm skin weights; quads split into triangles; four shape targets kept as sparse deltas (weight ±,
+ * cup ±; the male file's two cup targets are empty); the levels that correspond to the 12 rings and the loop girths
+ * there measured for the fit's shape solve; positions and deltas quantised to int16.
+ *
+ * MakeHuman's `universal-<gender>-young-averagemuscle-averageweight` targets are not read: both are empty files at the
+ * pinned commit (the average is the base mesh plus the ethnic targets), so the default body needs nothing from them.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -41,7 +46,7 @@ type V3 = [number, number, number];
 const REPOSITORY = 'https://github.com/makehumancommunity/mpfb2';
 const COMMIT = '9de0707fdc88438d7c53a1a2ac7937d9221e2431';
 const T = 'src/mpfb/data/targets';
-/** Every file the bake reads, with the sha256 it was checked against (read 2026-11-21). */
+/** Every file the bake reads, with the sha256 it was checked against (read 2026-11-21; the male targets 2026-12-11). */
 export const SOURCES: Readonly<Record<string, string>> = {
   'LICENSE.md': '5cefb60680cb9efd4550a2e65d719021cfbec9dad3658481d11d48ae863ce04d',
   'LICENSE.ASSETS.md': 'f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c',
@@ -55,30 +60,116 @@ export const SOURCES: Readonly<Record<string, string>> = {
   [`${T}/macrodetails/universal-female-young-averagemuscle-minweight.target.gz`]: '5c65527e5d6e83b98ffa3da5bd61372eff70f89e95585bdacd0e3f70e48062aa',
   [`${T}/breast/female-young-averagemuscle-averageweight-maxcup-averagefirmness.target.gz`]: '70e67e082034a80cb6a88abac95d6e11d305f769c98f2d70374dea97fa98c604',
   [`${T}/breast/female-young-averagemuscle-averageweight-mincup-averagefirmness.target.gz`]: 'd891d82f4514e72f7d5691d8c83b934a195006ecd7b37954158b7b5fd9fb0804',
+  [`${T}/macrodetails/african-male-young.target.gz`]: '05ed84d6df36e788cdfa8da0be15376850524b960cf2f17f3e592b9cf7d21c85',
+  [`${T}/macrodetails/asian-male-young.target.gz`]: '0928ed8b9f08f60afb9884cf9e9f33a939ed3a85d7f136de9ccc88a76981d6d7',
+  [`${T}/macrodetails/caucasian-male-young.target.gz`]: 'ffe69537e53148edff2776204ba48cf3bf1f3cbc72966592c8a562ab80b07333',
+  [`${T}/macrodetails/universal-male-young-averagemuscle-maxweight.target.gz`]: '13b79074ecf00a0d028495a51865ae9e86c06b5801b6a614257b455ffbec7d10',
+  [`${T}/macrodetails/universal-male-young-averagemuscle-minweight.target.gz`]: 'e4a993057e265088e082ee2aeccc860505e759b27251dc63a78314e1f8c78a16',
 };
 
-const TARGET_FILES: Record<ShapeTarget, string> = {
-  'weight+': `${T}/macrodetails/universal-female-young-averagemuscle-maxweight.target.gz`,
-  'weight-': `${T}/macrodetails/universal-female-young-averagemuscle-minweight.target.gz`,
-  'cup+': `${T}/breast/female-young-averagemuscle-averageweight-maxcup-averagefirmness.target.gz`,
-  'cup-': `${T}/breast/female-young-averagemuscle-averageweight-mincup-averagefirmness.target.gz`,
-};
-const ETHNIC = ['african', 'asian', 'caucasian'].map((e) => `${T}/macrodetails/${e}-female-young.target.gz`);
+type Family = RealisticBodyMeta['family'];
 
 /** The mannequin's A-pose: arms 32° from vertical (`A_POSE_ARM_DEG` of @curtain/mannequin). */
 const A_POSE_DEG = 32;
-/** The mannequin's shoulder ring sits 0.84 cm above its shoulder joint at stature 168 (female M): the same share of stature. */
-const SHOULDER_RING_ABOVE_JOINT = 0.84 / 168;
-/** The neck ring under the chin, share of stature (3 cm on the 159 cm base): mid-neck, where a tape goes round it. */
-const NECK_BELOW_CHIN = 3 / 159;
-/** The mannequin's underbust ring between its waist and chest rings (female M: 104.2, 114.2, 121.0 cm). */
-const UNDERBUST_SHARE = (114.2 - 104.2) / (121.0 - 104.2);
+
+/**
+ * What differs between the two families: the MakeHuman targets, and where the family's ring table (`@curtain/mannequin`,
+ * the base size: female M at 168 cm, male M at 174 cm with `maleShape: 'v2'`) puts the rings that have no landmark of
+ * their own on the mesh. Everything else (pose, joints, triangles, quantisation) is one recipe.
+ */
+interface Recipe {
+  /** The default MakeHuman body of the family: these macro targets at 1/3 each (MakeHuman's default ethnic mix). */
+  ethnic: string[];
+  /** The shape targets; `null` leaves the slot empty (no deltas, the girths of the base). */
+  targets: Record<ShapeTarget, string | null>;
+  /** How far the mannequin's shoulder ring sits above its shoulder joint, share of stature. */
+  shoulderRingAboveJoint: number;
+  /** The neck ring under the chin, share of stature: where a tape goes round the neck. */
+  neckBelowChin: number;
+  /** The mannequin's underbust ring between its waist and chest rings. */
+  underbustShare: number;
+  /** How far the mannequin's thigh ring sits under its crotch, share of stature. */
+  thighUnderCrotch: number;
+  /**
+   * `widest`: the chest ring is the bust, the widest torso section under the armpit. `forward`: it is the level of
+   * the most forward point of the chest, which is how the male table's chest level is defined (ANSUR II chest
+   * height, `MALE_LEVELS` in @curtain/mannequin). A man's torso girth keeps growing up to the armpit, so `widest`
+   * would only find the top of the scanned range there.
+   */
+  chest: 'widest' | 'forward';
+  /**
+   * The mannequin's hip ring between its crotch and waist levels, or `null`: the seat is then the most backward point
+   * of the buttocks. On the male mesh that point is a plateau (the back stays within 0.5 cm of it over 7.5 cm of
+   * height), so the level inside the plateau nearest the table's share is taken: with the plain extreme the seat sat
+   * 7.2 cm over the crotch against the table's 4.0 cm, and the fit squeezed everything between them into a crease.
+   */
+  hipShare: number | null;
+  /**
+   * Whether the chin's level is written to the asset. With it the fit makes the neck ring a knot of its vertical warp
+   * (`fitRealisticBody`, step 2); without it the body is stretched evenly from the chest to the top of the head.
+   */
+  chinInAsset: boolean;
+  sourceName: string;
+}
+
+const RECIPES: Record<Family, Recipe> = {
+  female: {
+    ethnic: ['african', 'asian', 'caucasian'].map((e) => `${T}/macrodetails/${e}-female-young.target.gz`),
+    targets: {
+      'weight+': `${T}/macrodetails/universal-female-young-averagemuscle-maxweight.target.gz`,
+      'weight-': `${T}/macrodetails/universal-female-young-averagemuscle-minweight.target.gz`,
+      'cup+': `${T}/breast/female-young-averagemuscle-averageweight-maxcup-averagefirmness.target.gz`,
+      'cup-': `${T}/breast/female-young-averagemuscle-averageweight-mincup-averagefirmness.target.gz`,
+    },
+    // The shoulder ring sits 0.84 cm above the shoulder joint at stature 168.
+    shoulderRingAboveJoint: 0.84 / 168,
+    // 3 cm on the 159 cm base: mid-neck.
+    neckBelowChin: 3 / 159,
+    // Female M: waist, underbust and chest rings at 104.2, 114.2 and 121.0 cm.
+    underbustShare: (114.2 - 104.2) / (121.0 - 104.2),
+    thighUnderCrotch: (76.44 - 72.2) / 168,
+    chest: 'widest',
+    hipShare: null,
+    chinInAsset: false,
+    sourceName: 'MakeHuman base mesh hm08, female macro targets, default rig weights (via MPFB2)',
+  },
+  male: {
+    ethnic: ['african', 'asian', 'caucasian'].map((e) => `${T}/macrodetails/${e}-male-young.target.gz`),
+    // No cup for a man. The slots stay empty rather than carry another target (muscle, say): the fit's solve reads the
+    // second slider as a bust (chest minus underbust) and only ever its lower half, which would be wrong for either.
+    targets: {
+      'weight+': `${T}/macrodetails/universal-male-young-averagemuscle-maxweight.target.gz`,
+      'weight-': `${T}/macrodetails/universal-male-young-averagemuscle-minweight.target.gz`,
+      'cup+': null,
+      'cup-': null,
+    },
+    // Male M: shoulder joint at 140.2875 cm, shoulder ring at 141.114 cm, stature 174.
+    shoulderRingAboveJoint: (141.114 - 140.2875) / 174,
+    // 1.5 cm on the 173 cm base. A man's neck is short under the jaw on this mesh: the loop is 38.0 cm at its
+    // narrowest (0.4 cm under the chin), 39.9 cm here, and already 50 cm at the female's share (3.3 cm), which lies in
+    // the trapezius. 39.9 cm over the mesh's chest is the male table's neck over chest (M: 39.5 over 98).
+    neckBelowChin: 1.5 / 173,
+    // The male table's underbust is 40 % of the way down from the chest level to the waist level.
+    underbustShare: 0.6,
+    // Male M: crotch at 84 cm, thigh ring at 78.910 cm.
+    thighUnderCrotch: (84 - 78.910) / 174,
+    chest: 'forward',
+    // Male levels: crotch 84 / 174, hip 0.506 and waist 0.621 of stature.
+    hipShare: (0.506 - 84 / 174) / (0.621 - 84 / 174),
+    chinInAsset: true,
+    sourceName: 'MakeHuman base mesh hm08, male macro targets, default rig weights (via MPFB2)',
+  },
+};
 
 function main(): void {
   const args = process.argv.slice(2);
   const fetchMissing = args.includes('--fetch');
-  const [srcDir, outFile = join(dirname(new URL(import.meta.url).pathname), '..', 'assets', 'realistic-body', 'female-v1.crb')] = args.filter((a) => !a.startsWith('--'));
-  if (!srcDir) throw new Error('usage: bake-realistic-body.ts <source dir> [<out file>] [--fetch]');
+  const familyArg = args.find((a) => a.startsWith('--family='))?.slice('--family='.length) ?? 'female';
+  if (familyArg !== 'female' && familyArg !== 'male') throw new Error(`unknown family ${familyArg} (female or male)`);
+  const family: Family = familyArg;
+  const recipe = RECIPES[family];
+  const [srcDir, outFile = join(dirname(new URL(import.meta.url).pathname), '..', 'assets', 'realistic-body', `${family}-v1.crb`)] = args.filter((a) => !a.startsWith('--'));
+  if (!srcDir) throw new Error('usage: bake-realistic-body.ts <source dir> [<out file>] [--family=male] [--fetch]');
   const read = (path: string): Buffer => {
     const file = join(srcDir, path);
     if (!existsSync(file)) {
@@ -117,7 +208,7 @@ function main(): void {
   const nAll = all.length / 3;
   const P = Float64Array.from(all);
 
-  // --- The default MakeHuman female ----------------------------------------------------------
+  // --- The default MakeHuman body of the family --------------------------------------------------
   const target = (path: string): Map<number, V3> => {
     const out = new Map<number, V3>();
     for (const line of gunzipSync(read(path)).toString('utf8').split('\n')) {
@@ -128,7 +219,7 @@ function main(): void {
     }
     return out;
   };
-  for (const path of ETHNIC) for (const [i, d] of target(path)) for (let k = 0; k < 3; k++) P[3 * i + k] = P[3 * i + k]! + d[k]! / 3;
+  for (const path of recipe.ethnic) for (const [i, d] of target(path)) for (let k = 0; k < 3; k++) P[3 * i + k] = P[3 * i + k]! + d[k]! / 3;
 
   // Joint cubes (MakeHuman's own landmarks): the mean of the cube's vertices.
   const cube = (name: string): V3 => {
@@ -242,7 +333,8 @@ function main(): void {
   for (const t of SHAPE_TARGETS) {
     const ids: number[] = [];
     const deltas: number[] = [];
-    for (const [i, d] of target(TARGET_FILES[t])) {
+    const file = recipe.targets[t];
+    for (const [i, d] of file ? target(file) : []) {
       const k = remap[i]!;
       if (k < 0) continue;
       const dd = deltaFrame(k, [d[0] * 10, d[1] * 10, d[2] * 10]);
@@ -257,7 +349,7 @@ function main(): void {
   // --- Levels and girths ------------------------------------------------------------------------
   let top = -Infinity;
   for (let k = 0; k < n; k++) top = Math.max(top, posed[3 * k + 1]!);
-  const levels = findLevels(posed, indices, top, cm(cube('joint-l-knee'))[1], jointL[1]);
+  const levels = findLevels(posed, indices, top, cm(cube('joint-l-knee'))[1], jointL[1], recipe);
   const girthsOf = (p: Float64Array): Record<BodyRing, number> => {
     const out = {} as Record<BodyRing, number>;
     for (const r of BODY_RINGS) out[r] = levelGirth(p, indices, levels[r], r);
@@ -287,7 +379,7 @@ function main(): void {
   const meta: RealisticBodyMeta = {
     format: REALISTIC_BODY_FORMAT,
     version: REALISTIC_BODY_VERSION,
-    family: 'female',
+    family,
     vertexCount: n,
     bodyVertexCount: new Set(groups.get('body')!.flat()).size,
     triangleCount: indices.length / 3,
@@ -297,7 +389,7 @@ function main(): void {
     girths: Object.fromEntries(Object.entries(girths).map(([k, g]) => [k, Object.fromEntries(Object.entries(g).map(([r, v]) => [r, round(v)]))])) as RealisticBodyMeta['girths'],
     quant: { offset, step, deltaStep },
     targetCounts: SHAPE_TARGETS.map((t) => targets[t].ids.length),
-    source: { name: 'MakeHuman base mesh hm08, female macro targets, default rig weights (via MPFB2)', repository: REPOSITORY, commit: COMMIT, licence: 'CC0-1.0 (LICENSE.md section C, LICENSE.ASSETS.md)' },
+    source: { name: recipe.sourceName, repository: REPOSITORY, commit: COMMIT, licence: 'CC0-1.0 (LICENSE.md section C, LICENSE.ASSETS.md)' },
   };
   const asset: RealisticBodyAsset = { meta, positions: Float32Array.from(posed), indices, armWeight, headWeight, targets };
   const bytes = encodeRealisticBody(asset);
@@ -306,6 +398,7 @@ function main(): void {
   const topo = topology({ positions: posed, indices, vertexPart: new Uint8Array(n), partNames: ['body'] });
   console.log(JSON.stringify({
     out: outFile,
+    family,
     bytes: bytes.length,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     vertices: n,
@@ -370,12 +463,14 @@ function levelGirth(p: Float64Array, idx: Uint32Array, y: number, ring: BodyRing
  * horizontal sections every 0.25 cm: the crotch (lowest level with one torso section), the ankle (narrowest leg
  * between 4 and 14 cm), the calf (widest leg between ankle and knee), the knee (MakeHuman's knee joint), the thigh
  * (as far under the crotch as on the mannequin, by share of stature), the hip (widest torso up to 22 cm over the
- * crotch), the waist (narrowest torso over the hip), the chest (widest torso between the waist and the armpit), the
+ * crotch), the waist (narrowest torso over the hip), the chest (widest torso between the waist and the armpit; for a
+ * man the level of the most forward point of the chest), the
  * underbust (at the mannequin's share of the way from waist to chest), the shoulder
- * (MakeHuman's shoulder joint plus the mannequin's ring offset) and the neck (3 cm under the chin at the base
- * stature, the chin being where the section's front jumps forward).
+ * (MakeHuman's shoulder joint plus the mannequin's ring offset) and the neck (3 cm under the chin at the female base
+ * stature, 1.5 cm at the male, the chin being where the section's front jumps forward). The family's own numbers and
+ * rules are in its `Recipe`.
  */
-function findLevels(p: Float64Array, idx: Uint32Array, top: number, kneeJointY: number, shoulderJointY: number): RealisticBodyMeta['levels'] {
+function findLevels(p: Float64Array, idx: Uint32Array, top: number, kneeJointY: number, shoulderJointY: number, recipe: Recipe): RealisticBodyMeta['levels'] {
   const S = top;
   const torso = (y: number) => {
     const s = horizontalSections(p, idx, y).filter((x) => Math.abs(x.cu) < 4).sort((a, b) => b.loopCm - a.loopCm);
@@ -410,12 +505,19 @@ function findLevels(p: Float64Array, idx: Uint32Array, top: number, kneeJointY: 
   const ankle = arg(scan(4, 14, leg), (s) => s.loopCm, false);
   const knee = kneeJointY;
   const calf = arg(scan(ankle + 5, knee - 5, leg), (s) => s.loopCm, true);
-  const thigh = crotch - (76.44 - 72.2) / 168 * S;
+  const thigh = crotch - recipe.thighUnderCrotch * S;
   const waist = arg(scan(crotch + 15, crotch + 0.25 * S, torso), (s) => s.loopCm, false);
   const back = (s: { q: [number, number][] }): number => Math.min(...s.q.map((q) => q[1]));
   // The seat: the most backward point of the buttocks between the crotch and the waist (the girth just over the crotch
   // is inflated by the thighs' tops, so the widest section is not the hip).
-  const hip = arg(scan(crotch + 2, waist - 5, torso), back, false);
+  const seat = scan(crotch + 2, waist - 5, torso);
+  let hip = arg(seat, back, false);
+  if (recipe.hipShare !== null) {
+    const most = Math.min(...seat.map((r) => back(r.v)));
+    const plateau = seat.filter((r) => back(r.v) <= most + 0.5).map((r) => r.y);
+    hip = Math.min(Math.max(crotch + recipe.hipShare * (waist - crotch), plateau[0]!), plateau[plateau.length - 1]!);
+    console.error(`levels: seat plateau ${round(plateau[0]!)} to ${round(plateau[plateau.length - 1]!)}, hip ${round(hip)}`);
+  }
   // The armpit: the torso section's girth jumps where the arms join it.
   let armpit = 0;
   let prev = torso(waist)!.loopCm;
@@ -429,30 +531,32 @@ function findLevels(p: Float64Array, idx: Uint32Array, top: number, kneeJointY: 
     prev = s.loopCm;
   }
   if (!armpit) throw new Error('armpit not found');
-  const chest = arg(scan(waist + 5, armpit - 0.5, torso), (s) => s.loopCm, true);
   const front = (s: { q: [number, number][] }): number => Math.max(...s.q.map((q) => q[1]));
+  const chest = arg(scan(waist + 5, armpit - 0.5, torso), recipe.chest === 'forward' ? front : (s) => s.loopCm, true);
   // The mannequin's underbust is a proportion ring (40 % of the way from chest to waist girth), not the fold under the
   // breast: it sits at the same share of the way from waist to chest here, so the bust is not stretched vertically.
-  const underbust = waist + UNDERBUST_SHARE * (chest - waist);
-  const shoulder = shoulderJointY + SHOULDER_RING_ABOVE_JOINT * S;
-  // The chin: going up from the shoulder, the first level where the front of the section jumps forward (the jaw).
+  const underbust = waist + recipe.underbustShare * (chest - waist);
+  const shoulder = shoulderJointY + recipe.shoulderRingAboveJoint * S;
+  // The chin: going up from the shoulder, the first level where the front of the section is more than 2 cm in front
+  // of where it was 1 cm lower (the jaw). The woman's jaw makes that jump in one step of 0.25 cm; the man's slopes and
+  // takes several, so the step before is not enough to compare with.
   let chin = 0;
-  let lastFront = front(torso(shoulder)!);
+  const fronts = [front(torso(shoulder)!)];
   for (let y = shoulder + 0.25; y < shoulder + 0.15 * S; y += 0.25) {
     const s = torso(y);
     if (!s) continue;
     const f = front(s);
-    if (f > lastFront + 2) {
+    if (f > fronts[Math.max(0, fronts.length - 4)]! + 2) {
       chin = y;
       break;
     }
-    lastFront = f;
+    fronts.push(f);
   }
   if (!chin) throw new Error('chin not found');
-  // The neck ring: 3 cm (at stature 159) under the chin, mid-neck.
-  const neck = chin - NECK_BELOW_CHIN * S;
+  // The neck ring: under the chin by the family's share of stature.
+  const neck = chin - recipe.neckBelowChin * S;
   console.error(`levels: armpit ${round(armpit)}, chin ${round(chin)}`);
-  return { neck, shoulder, chest, underbust, waist, hip, thigh, knee, calf, ankle, crotch, top };
+  return { neck, shoulder, chest, underbust, waist, hip, thigh, knee, calf, ankle, crotch, top, ...(recipe.chinInAsset ? { chin } : {}) };
 }
 
 function signedVolume(p: ArrayLike<number>, idx: ArrayLike<number>): number {

@@ -1,13 +1,19 @@
-# Provenance: `female-v1.crb` (realistic body spike)
+# Provenance: `female-v1.crb` and `male-v1.crb` (realistic body spike)
 
-`female-v1.crb` is baked by `packages/garment-viewer/scripts/bake-realistic-body.ts` from MakeHuman assets read
-through the MPFB2 repository. Nothing else went into it: no skin texture, no hair, no eyebrows or lashes, no face
-work (D27), no SMPL, SMPL-X, FLAME, STAR, Anny or other body model, no scan, no photo of a person.
+Both files are baked by `packages/garment-viewer/scripts/bake-realistic-body.ts` (the male one with `--family=male`)
+from MakeHuman assets read through the MPFB2 repository. Nothing else went into them: no skin texture, no hair, no
+eyebrows or lashes, no face work (D27), no SMPL, SMPL-X, FLAME, STAR, Anny or other body model, no scan, no photo of a
+person.
 
 - File: `female-v1.crb`, 337,732 bytes, sha256 `426574e20b292f3c8cf74e624420e407a68ad4cd8e1c6ec3fc83d56b772f50f1`
   (the bake is deterministic: the same sources give the same bytes).
+- File: `male-v1.crb`, 330,720 bytes, sha256 `727d7684815d24194973d8c76dcbf5ad8fc6d1f05e56c70709a219f6ecfd1b1d`.
+  The same base mesh, joints, rig and skin weights as the female file, with the male targets of the table below; its
+  two cup targets are empty and it records the chin's level (`meta.levels.chin`).
 - Format: `curtain.realistic-body` version 1 (`src/realisticBody.ts`, `encodeRealisticBody` / `decodeRealisticBody`).
-- Read and baked on 21 November 2026 by an AI agent. Not a lawyer's reading.
+- The female file was read and baked on 21 November 2026, the male file on 11 December 2026 (the female file baked
+  again that day from freshly fetched sources came out byte for byte the same), both by an AI agent. Not a lawyer's
+  reading.
 
 ## Source
 
@@ -30,8 +36,17 @@ work (D27), no SMPL, SMPL-X, FLAME, STAR, Anny or other body model, no scan, no 
 | `src/mpfb/data/targets/macrodetails/universal-female-young-averagemuscle-minweight.target.gz` | shape target `weight-` | `5c65527e5d6e83b98ffa3da5bd61372eff70f89e95585bdacd0e3f70e48062aa` |
 | `src/mpfb/data/targets/breast/female-young-averagemuscle-averageweight-maxcup-averagefirmness.target.gz` | shape target `cup+` | `70e67e082034a80cb6a88abac95d6e11d305f769c98f2d70374dea97fa98c604` |
 | `src/mpfb/data/targets/breast/female-young-averagemuscle-averageweight-mincup-averagefirmness.target.gz` | shape target `cup-` | `d891d82f4514e72f7d5691d8c83b934a195006ecd7b37954158b7b5fd9fb0804` |
+| `src/mpfb/data/targets/macrodetails/african-male-young.target.gz` | `male-v1.crb` only: the default male (1/3 of each of the three ethnic male-young targets, MakeHuman's default mix) | `05ed84d6df36e788cdfa8da0be15376850524b960cf2f17f3e592b9cf7d21c85` |
+| `src/mpfb/data/targets/macrodetails/asian-male-young.target.gz` | the same | `0928ed8b9f08f60afb9884cf9e9f33a939ed3a85d7f136de9ccc88a76981d6d7` |
+| `src/mpfb/data/targets/macrodetails/caucasian-male-young.target.gz` | the same | `ffe69537e53148edff2776204ba48cf3bf1f3cbc72966592c8a562ab80b07333` |
+| `src/mpfb/data/targets/macrodetails/universal-male-young-averagemuscle-maxweight.target.gz` | `male-v1.crb` only: shape target `weight+` | `13b79074ecf00a0d028495a51865ae9e86c06b5801b6a614257b455ffbec7d10` |
+| `src/mpfb/data/targets/macrodetails/universal-male-young-averagemuscle-minweight.target.gz` | `male-v1.crb` only: shape target `weight-` | `e4a993057e265088e082ee2aeccc860505e759b27251dc63a78314e1f8c78a16` |
 | `src/mpfb/data/rigs/standard/rig.default.json` | bone hierarchy (which bones are the arm's and the head's) | `8b949de35c2dd70dbb5094e57a8586c3b9a9f650775a293212581a8f67be6797` |
 | `src/mpfb/data/rigs/standard/weights.default.json` | skin weights of the arm bones (to pose the arms and to blend the fitted arm into the torso) and of the head bones | `154b866774a8c2b055a8e86419f22a87b76c60440fdcb70bcb78345f00924e89` |
+
+The six female target rows are read for `female-v1.crb` only; the licence files, `base.obj` and the two rig files for
+both. `universal-female-young-averagemuscle-averageweight.target.gz` and its male counterpart are not read: both are
+empty at this commit (0 bytes unpacked), so MakeHuman's average body is the base mesh plus the ethnic targets.
 
 ## Licence, quoted from the files themselves
 
@@ -84,6 +99,7 @@ average, not a scan).
 
 ## Not taken in this spike
 
+- The base mesh's `helper-genital` group and every other helper but the two eyes: neither file has them.
 - MakeHuman skins (community uploads, CC0 per author with no warranty), hair packs (Hair 02 and 03 are CC-BY), eyebrows,
   eyelashes, proxies, clothes: none.
 - The MakeHuman Python or GLSL code (AGPL), the MPFB code (GPLv3): none.

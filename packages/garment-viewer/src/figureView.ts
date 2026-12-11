@@ -58,7 +58,7 @@ export interface FigureViewOptions {
    */
   frameStatureCm?: number;
   /**
-   * `realistic` (female family only): the CC0 MakeHuman body of the realistic body spike, fitted to the drawn body's
+   * `realistic`: the CC0 MakeHuman body of the figure's family (female, and male since D61), fitted to the drawn body's
    * ring girths on the device and swapped in for the lofted one once fitted (`realisticBodyLoad.ts`, a lazy chunk and
    * one GET of the package's asset; no shopper data in it). The lofted body stays when it cannot load.
    */
@@ -67,7 +67,7 @@ export interface FigureViewOptions {
   realisticSkin?: boolean;
   /** With the realistic body: hair (D28), built on the device. Absent or invalid: bald. */
   hair?: HairOptions;
-  /** Where the realistic body asset is fetched from (default: the package's own file). */
+  /** Where the realistic body asset is fetched from (default: the package's own file for the figure's family). */
   realisticBodyUrl?: string;
   /** The men's figure: `v2` is the shaped torso of the men's table (default `v1`, the lofted one). Male family only. */
   maleShape?: 'v1' | 'v2';
@@ -147,7 +147,8 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     ringsView.set(m, ringList);
     figure.group.add(ringsView.group);
   };
-  const realistic = opts.bodyShape === 'realistic' && family === 'female';
+  // Both families have a baked body (the male one since D61); a host asks for it per family.
+  const realistic = opts.bodyShape === 'realistic';
   let hair = realistic ? hairOf(opts.hair) : null;
   let lastBody: FigureBody | undefined = opts.body;
   let eyeHex: string | null = opts.eyeHex ?? null;
@@ -173,8 +174,9 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     for (const r of next.m.rings) rings[r.id] = r.circumferenceCm;
     void import('./realisticBodyLoad')
       .then(async (mod) => {
-        const asset = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
-        const r = await mod.realisticBodyFor(fetchFn, next.m, rings, () => 1, opts.realisticBodyUrl);
+        const url = opts.realisticBodyUrl ?? mod.REALISTIC_BODY_URLS[family];
+        const asset = await mod.loadRealisticBody(fetchFn, url);
+        const r = await mod.realisticBodyFor(fetchFn, next.m, rings, () => 1, url);
         const hairMod = hair && !mannequin ? await import('./realisticHairDraw') : null;
         if (mine !== token || disposed) {
           next.figure.dispose();

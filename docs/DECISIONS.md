@@ -1038,8 +1038,25 @@ proportions; the women's model of the status page may be the base.
 10. **Not done.** The garment itself on the mannequin (that is the 3D view of a product with a 3D asset, and phase C);
     the small figure of the size peek; a language other than English.
 
-**D61, the men's mannequin (11 Dec 2026, first release).** The men's mannequin is the lofted men's figure (shape v2)
-with a head without features, in the same finish. It takes the same numbers, but it is plainer than the women's. A
-men's body from the same CC0 source as the women's is being baked with the same pipeline; until it is in, this one
-stands.
+**D61, the men's mannequin (11 Dec 2026).** First release (957008a): the lofted men's figure (shape v2) with a head
+without features. Same day: the men's body from the same CC0 MakeHuman source and the same bake as the women's
+(`assets/realistic-body/male-v1.crb`, `bake-realistic-body.ts --family=male`, sources pinned by hash in the script,
+PROVENANCE.md and docs/LICENSES.md), fitted on the device to the men's ring table (v2). The women's file is
+byte-identical after a re-bake with the final script.
 
+- **What holds.** 625 bodies (stature 160 to 200, chest 86 to 130, waist 70 to 125, hip 85 to 125): neck, chest,
+  underbust, waist, hip, knee, calf, ankle, upper arm and wrist within 0.02 % of the table's girth; every mesh closed,
+  upright, floor and top within 0.001 cm; about 0.6 s per fit.
+- **What does not.** The shoulder ring is not a girth of this one-skin mesh (the men's table counts the torso without
+  the arms there), so it is not fitted (`girthFitted`); the breadth over the deltoids comes from the arm frames and is
+  0.9 to 3.4 cm wider than the table's. The thigh ring is up to 2.9 % off where a narrow seat (hip 85) meets a waist
+  of 84 or more (80 of the 625 bodies); the test holds it to 3.5 % there and to 0.5 % elsewhere. The thighs touch or
+  cross by up to 1.2 cm on normal sizes, as the women's do on large ones.
+- **Judgement calls.** The men's weight slider is solved from chest, waist and seat together, not from the seat alone
+  (the table's M would otherwise be a lean torso with a widened waist). Neck and chin are knots of the vertical warp
+  for the male asset only. The base layer is the women's cut on the men's body: a vest and low briefs; a men's cut is
+  not made.
+- **Where it is used.** The mannequin of the size advice only. The figure that is sent for the avatar (D54) and the
+  marketing site's men's figure stay the lofted one: the turn-around check (D58) was calibrated on it, and the site
+  copies only the women's file. The lofted men's figure with the featureless head still stands in when the asset
+  cannot load.

@@ -1,7 +1,9 @@
 /**
- * Realistic body spike (docs/research/realistic-avatar-route.md §7, route B), female family only: the MakeHuman CC0
- * base mesh, baked offline (`scripts/bake-realistic-body.ts`, provenance in `assets/realistic-body/PROVENANCE.md`),
- * deformed on the device so that its girth at each of the 12 D15 rings is the ring table's girth.
+ * Realistic body spike (docs/research/realistic-avatar-route.md §7, route B), one asset per family (female, male): the
+ * MakeHuman CC0 base mesh, baked offline (`scripts/bake-realistic-body.ts`, provenance in
+ * `assets/realistic-body/PROVENANCE.md`), deformed on the device so that its girth at each of the 12 D15 rings is the
+ * ring table's girth (for the male asset 11 of them: its shoulder ring is not a girth of the whole body, see
+ * `girthFitted`).
  *
  * What it is and is not:
  * - A drawn skin only. The ring table (the mannequin's rings and its collision field) stays the body of record for
@@ -31,7 +33,10 @@ export type BodyRing = (typeof BODY_RINGS)[number];
 /** Arm-chain rings (planes perpendicular to the arm axis, at a distance from the shoulder joint). */
 export const ARM_RINGS = ['upper_arm', 'wrist'] as const;
 export type ArmRing = (typeof ARM_RINGS)[number];
-/** The shape targets the asset carries, as signed sliders: `weight` (MakeHuman min/max weight), `cup` (min/max cup). */
+/**
+ * The shape targets the asset carries, as signed sliders: `weight` (MakeHuman min/max weight), `cup` (min/max cup).
+ * The male asset has no cup: its two cup targets are empty (no deltas) and its `cup` is always 0.
+ */
 export const SHAPE_TARGETS = ['weight+', 'weight-', 'cup+', 'cup-'] as const;
 export type ShapeTarget = (typeof SHAPE_TARGETS)[number];
 
@@ -39,14 +44,17 @@ export type ShapeTarget = (typeof SHAPE_TARGETS)[number];
 export interface RealisticBodyMeta {
   format: typeof REALISTIC_BODY_FORMAT;
   version: number;
-  family: 'female';
+  family: 'female' | 'male';
   vertexCount: number;
   /** Vertices of the body surface; the rest (from this index on) are the two eye spheres. */
   bodyVertexCount: number;
   triangleCount: number;
   statureCm: number;
-  /** Heights of the anatomical levels on the baked mesh that correspond to the mannequin's rings. */
-  levels: Record<BodyRing | 'crotch' | 'top', number>;
+  /**
+   * Heights of the anatomical levels on the baked mesh that correspond to the mannequin's rings. `chin` is in the male
+   * asset only: with it the neck ring is a knot of the fit's vertical warp (`fitRealisticBody`, step 2).
+   */
+  levels: Record<BodyRing | 'crotch' | 'top', number> & { chin?: number };
   /**
    * The left arm's centre line after the arm was posed to the A-pose: MakeHuman's shoulder and wrist joints projected
    * onto the least-squares line through the arm's section centres.
@@ -400,6 +408,14 @@ export interface FitResult {
  * The difference keeps the bust's own volume. `cup+` is not used: at full strength its breast falls through the bake's
  * underbust level (that level's girth grows 28 cm, the chest level's 4 cm), so the level girths read it as a smaller
  * bust; a bigger bust than MakeHuman's default comes from the per-ring scale.
+ *
+ * The male asset: no cup, and `weight` in [-1, 1] so that the bake's chest, waist and seat stand in the target's
+ * proportions as closely as they can (least squares on the three log ratios about their mean, so a body that is the
+ * bake's at another scale costs nothing). A man carries his weight at the waist more than at the seat, and MakeHuman's
+ * default man is lean (chest 93, waist 75, seat 98 cm at 173 cm): by the seat over stature alone the table's M (98,
+ * 86, 96 at 174) drew that lean torso a little lighter still (weight -0.35) and the per-ring scale then widened its
+ * waist by a sixth, ribs and all. A narrow seat under a full waist is the one place this costs: see the thigh note in
+ * `test/realisticBodyGirthMale.test.ts`.
  */
 export function shapeFor(meta: RealisticBodyMeta, target: FitTarget): { weight: number; cup: number } {
   const want = new Map(target.rings.map((r) => [r.id, r.girthCm]));
@@ -410,6 +426,21 @@ export function shapeFor(meta: RealisticBodyMeta, target: FitTarget): { weight: 
     const gc = c >= 0 ? c * (g['cup+'][r] - base) : -c * (g['cup-'][r] - base);
     return base + gw + gc;
   };
+  if (meta.family === 'male') {
+    let weight = 0;
+    let least = Infinity;
+    for (let wi = -20; wi <= 20; wi++) {
+      const w = wi / 20;
+      const ratios = (['chest', 'waist', 'hip'] as const).map((r) => Math.log(want.get(r)! / at(r, w, 0)));
+      const mean = (ratios[0]! + ratios[1]! + ratios[2]!) / 3;
+      const cost = ratios.reduce((sum, l) => sum + (l - mean) ** 2, 0) + 1e-5 * w * w;
+      if (cost < least) {
+        least = cost;
+        weight = w;
+      }
+    }
+    return { weight, cup: 0 };
+  }
   const seat = Math.log(want.get('hip')! / target.statureCm);
   const cupCm = want.get('chest')! - want.get('underbust')!;
   const chest = want.get('chest')!;
@@ -482,6 +513,18 @@ function planeBasis(a: V3): { u: V3; v: V3 } {
 }
 
 /**
+ * Whether the fit sets the mesh's loop girth at this ring to the ring table's. Every ring, but for the male asset's
+ * shoulder ring: the male table's shoulder ring is the torso at the shoulder line WITHOUT the arms (`families.ts` of
+ * @curtain/mannequin; 98.4 cm for M, set so that the lofted body with its arm tubes is ANSUR's bideltoid breadth), and
+ * this mesh is one skin, so the only loop it has at that height goes round both deltoids (about 120 cm for M). Held
+ * to the table's number the shoulders came out 4 to 7 cm narrower than the lofted body's (43.6 against 47.6 cm at the
+ * joints' height for M) with a pit over each collarbone. The breadth comes from the arm frames instead (step 4).
+ */
+export function girthFitted(meta: Pick<RealisticBodyMeta, 'family'>, ring: AnchorRing): boolean {
+  return !(meta.family === 'male' && ring === 'shoulder');
+}
+
+/**
  * Deform the asset so that its loop girth at every ring of `target` is the target girth:
  *
  * 1. shape sliders (weight, cup) from the target's seat over stature and chest minus underbust (`shapeFor`);
@@ -496,6 +539,9 @@ function planeBasis(a: V3): { u: V3; v: V3 } {
  *    section's area lies on the ring table's centre line or arm axis.
  *
  * The head takes a fifth of the neck's scale. The result is a plain `Mesh` (one part, `body`).
+ *
+ * The male asset differs in two places: its neck ring and chin are knots of the vertical warp (step 2), and the girth
+ * of its shoulder ring is left as the arms' placement makes it (`girthFitted`).
  */
 export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, options: FitOptions = {}): FitResult {
   const meta = asset.meta;
@@ -510,6 +556,15 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
   // The shoulder and neck rings are not knots: from the chest to the top of the head the body is stretched evenly, so the
   // slope from neck to shoulder keeps MakeHuman's proportions (with them as knots the trapezius was squashed flat).
   const knots = [{ x: 0, y: 0 }, { x: meta.levels.crotch, y: target.crotchY }, { x: meta.levels.top, y: target.statureCm }, ...BODY_RINGS.filter((r) => r !== 'shoulder' && r !== 'neck').map((r) => ({ x: meta.levels[r], y: h(r) }))];
+  // The male asset records its chin: the neck ring is then a knot too, and the head from the chin up keeps its own
+  // height (the stature's share it has on the bake), so the neck between them takes the difference. MakeHuman's man
+  // has a short neck under high shoulders: stretched evenly, the male table's neck ring (3.3 cm under the chin for M)
+  // cut through his trapezius, where the loop was 76 cm against the table's 39.5, and the girth correction then drew
+  // the neck above it as a 15 cm stalk. The shoulders come out squarer than MakeHuman's, as the table's are.
+  if (meta.levels.chin !== undefined) {
+    const chinY = target.statureCm * (1 - (meta.levels.top - meta.levels.chin) / meta.statureCm);
+    if (chinY > h('neck')) knots.push({ x: meta.levels.neck, y: h('neck') }, { x: meta.levels.chin, y: chinY });
+  }
   const warp = warpThrough(knots);
   const B = new Float64Array(3 * n);
   for (let i = 0; i < n; i++) {
@@ -742,7 +797,8 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
       const rr = ring.get(r)!;
       const s = sectionAt(out, idx, rr.centre, rr.normal, rr.u, rr.v);
       if (!s || !(s.loopCm > 0)) continue;
-      const f = rr.girthCm / s.loopCm;
+      // A ring that is not a girth of this mesh (`girthFitted`) gets no scale; its section is still centred below.
+      const f = girthFitted(meta, r) ? rr.girthCm / s.loopCm : 1;
       if (r === 'shoulder') shoulderBand *= Math.pow(f, 1.25);
       else if ((BODY_RINGS as readonly string[]).includes(r)) bodyScale[r as BodyRing] *= f;
       else armScale[r as ArmRing] *= f;

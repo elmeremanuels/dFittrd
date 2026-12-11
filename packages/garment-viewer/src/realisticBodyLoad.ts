@@ -34,21 +34,34 @@ export {
 /** The baked female body shipped with the package (`assets/realistic-body/`, CC0, PROVENANCE.md next to it). */
 export const REALISTIC_BODY_URL = new URL('../assets/realistic-body/female-v1.crb', import.meta.url).href;
 
+/**
+ * The baked body of each family shipped with the package: the female one above and the male one next to it (the same
+ * MakeHuman source and bake, PROVENANCE.md). Pass the family's address as the `url` of `loadRealisticBody` and
+ * `realisticBodyFor`; without one they load the female body, as before the male one existed.
+ */
+export const REALISTIC_BODY_URLS: Readonly<Record<RealisticBodyAsset['meta']['family'], string>> = {
+  female: REALISTIC_BODY_URL,
+  male: new URL('../assets/realistic-body/male-v1.crb', import.meta.url).href,
+};
+
 export type FetchBytes = (url: string) => Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }>;
 
-let cached: { url: string; asset: Promise<RealisticBodyAsset> } | null = null;
+/** One entry per address: a page that draws a woman and a man holds both assets and fetches each once. */
+const cached = new Map<string, Promise<RealisticBodyAsset>>();
 
-/** Fetch and decode the asset once per page (GET, no credentials, no referrer). */
+/** Fetch and decode an asset once per page and address (GET, no credentials, no referrer). */
 export function loadRealisticBody(fetchFn: FetchBytes, url = REALISTIC_BODY_URL): Promise<RealisticBodyAsset> {
-  if (cached && cached.url === url) return cached.asset;
+  const known = cached.get(url);
+  if (known) return known;
   const asset = (async () => {
     const res = await fetchFn(url);
     if (!res.ok) throw new Error('realistic body: fetch failed');
     return decodeRealisticBody(new Uint8Array(await res.arrayBuffer()));
   })();
-  cached = { url, asset };
+  cached.set(url, asset);
+  // A failed fetch is not kept: the next call tries again.
   asset.catch(() => {
-    if (cached?.asset === asset) cached = null;
+    if (cached.get(url) === asset) cached.delete(url);
   });
   return asset;
 }
@@ -56,10 +69,13 @@ export function loadRealisticBody(fetchFn: FetchBytes, url = REALISTIC_BODY_URL)
 /**
  * The realistic mesh for a drawn body: `drawn` is the mannequin the viewer draws (its ring heights, centres and arm
  * frames), `rings` the girths of the drawn body (the avatar's, which the collision field has too), `scaleAt` the
- * avatar's body girth scale (identity for a typed body).
+ * avatar's body girth scale (identity for a typed body). `url` is the asset of the drawn body's family
+ * (`REALISTIC_BODY_URLS[drawn.shape.family]`, or the host's own copy of that file); a male mannequin on the female
+ * asset, or the other way round, is refused rather than drawn as the wrong body.
  */
 export async function realisticBodyFor(fetchFn: FetchBytes, drawn: Mannequin, rings: Record<AnchorRing, number>, scaleAt: (y: number) => number, url?: string): Promise<FitResult> {
   const asset = await loadRealisticBody(fetchFn, url);
+  if (asset.meta.family !== drawn.shape.family) throw new Error(`realistic body: the ${asset.meta.family} asset cannot draw a ${drawn.shape.family} body`);
   return fitRealisticBody(asset, fitTargetOf(drawn, rings, scaleAt));
 }
 

@@ -67,6 +67,11 @@ export interface ResultScreenProps {
   onUnits: (u: Units) => void;
   /** The skin colour the shopper picked for the avatar (null: the standard colour). */
   skinHex?: string | null;
+  /**
+   * D61: the colour of the 3D mannequin, only when the shopper picked one by hand (null: the plain mannequin colour).
+   * A colour read from a face photo colours the drawing (D52) but never the mannequin, which is nobody.
+   */
+  mannequinHex?: string | null;
   /** Tapping the avatar opens the avatar prompt (D19). Without it the figure is not a control. */
   onAvatar?: (() => void) | undefined;
   /** The visible and spoken name of that control (the prompt's title). */
@@ -110,6 +115,7 @@ export function ResultScreen({
   units,
   onUnits,
   skinHex = null,
+  mannequinHex = null,
   onAvatar,
   avatarLabel,
   figure = 'female',
@@ -285,7 +291,7 @@ export function ResultScreen({
                     family={figure}
                     body={{ heightCm, bust: userBody.measurements.bust, waist: userBody.measurements.waist, hip: userBody.measurements.hip }}
                     rings={showRings ? rings : null}
-                    skinHex={skinHex}
+                    skinHex={mannequinHex}
                     label={t.mannequinAlt(figure, garment.name, advice.noPoints ? null : selected)}
                     bodyLabel={t.bodyLabel}
                     estimateLines={t.estimateLines}

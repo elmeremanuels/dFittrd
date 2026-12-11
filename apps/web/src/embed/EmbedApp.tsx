@@ -648,6 +648,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         units={units}
         onUnits={changeUnits}
         skinHex={look?.hex ?? null}
+        mannequinHex={look?.source === 'picked' ? look.hex : null}
         face={faceLive && faceTile && faceUrl ? { url: faceUrl, label: embedStrings().avatar.facePhoto.claims.c27 } : null}
         onAvatar={seeOnMe ? startAvatar : openPrompt}
         avatarLabel={seeOnMe ? (hasAvatar ? embedStrings().seeOnMe.seeOnMy : embedStrings().seeOnMe.makeMy) : embedStrings().avatar.ui.open}

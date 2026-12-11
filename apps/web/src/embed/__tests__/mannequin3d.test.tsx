@@ -45,13 +45,13 @@ afterEach(cleanup);
 const DRESS = MOCK_GARMENTS_BY_ID['aalter-studio-1']!;
 const ABOUT: AboutForm = { ...EMPTY_ABOUT, height: '170', weight: '65' };
 
-function Result({ garment = DRESS, mannequin3d = true, onAvatar }: { garment?: GarmentPayload; mannequin3d?: boolean; onAvatar?: () => void }) {
+function Result({ garment = DRESS, mannequin3d = true, onAvatar, skinHex = null, mannequinHex = null }: { garment?: GarmentPayload; mannequin3d?: boolean; onAvatar?: () => void; skinHex?: string | null; mannequinHex?: string | null }) {
   const profile = profileFromAbout(ABOUT, garment.category);
   const embedFit = fitForProfile(garment, profile);
   const advice = adviseSize(embedFit.fit, 'regular');
   const [selected, setSelected] = useState(advice.size!);
   return (
-    <ResultScreen garment={garment} profile={profile} embedFit={embedFit} advice={advice} preference="regular" selected={selected} onSelect={setSelected} onChoose={() => {}} onEdit={() => {}} returning={false} chooseFallback={null} chosen={null} currentVariantSize={null} units="metric" onUnits={() => {}} mannequin3d={mannequin3d} {...(onAvatar ? { onAvatar } : {})} />
+    <ResultScreen garment={garment} profile={profile} embedFit={embedFit} advice={advice} preference="regular" selected={selected} onSelect={setSelected} onChoose={() => {}} onEdit={() => {}} returning={false} chooseFallback={null} chosen={null} currentVariantSize={null} units="metric" onUnits={() => {}} mannequin3d={mannequin3d} skinHex={skinHex} mannequinHex={mannequinHex} {...(onAvatar ? { onAvatar } : {})} />
   );
 }
 
@@ -140,6 +140,16 @@ describe('the 3D shop mannequin (D61)', () => {
     await userEvent.click(screen.getByTestId('size-rings-toggle'));
     await waitFor(() => expect(callsOf('setRings').at(-1)).toEqual([]));
     expect(screen.queryByTestId('size-ring-chips')).not.toBeInTheDocument();
+  });
+
+  it('on the result: a colour read from a face photo does not colour the mannequin; one picked by hand does', async () => {
+    const a = render(<Result skinHex="#8d5a3c" />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+    expect(lastMount().opts).not.toHaveProperty('look');
+    a.unmount();
+    render(<Result skinHex="#8d5a3c" mannequinHex="#8d5a3c" />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(2));
+    expect(lastMount().opts).toMatchObject({ look: { skinHex: '#8d5a3c' } });
   });
 
   it('on the result: only the chip opens the avatar, so the figure itself can be turned', async () => {

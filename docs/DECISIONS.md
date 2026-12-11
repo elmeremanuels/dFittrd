@@ -1028,8 +1028,9 @@ proportions; the women's model of the status page may be the base.
    avatar; over the drawn figure the whole figure still does (D19).
 6. **Label (AGENTS.md rule 3).** The mannequin always carries "Estimate · not measured"; on the result also "Body from
    your answers".
-7. **Colour.** A shopper who picked a skin colour for the drawing (D19) gets the mannequin in that colour. It stays a
-   mannequin: one colour, no face.
+7. **Colour.** The mannequin is the plain mannequin colour. Only a shopper who picked a skin colour by hand (D19) gets
+   the mannequin in that colour; a colour read from a face photo (D52) colours the drawing and the avatar, never the
+   mannequin. It stays a mannequin either way: one colour, no face.
 8. **Privacy.** Nothing leaves the device: the body asset is a static file of the app, the numbers stay in the page.
 9. **Fixed with it.** The shop's figure for the avatar (D54, the still that is sent) named an address for the women's
    body that only the marketing site serves, so in the shop it silently fell back to the lofted body. It now uses the

@@ -3,13 +3,14 @@
  * girths are measured by the same independent slicer (`independentSlice.ts`) against the ring table `buildBody` makes
  * with `maleShape: 'v2'` (the men's body of record), never against the fit's own target or measure.
  *
- * Two things differ from the female test, and both are stated here rather than hidden in a looser bound:
+ * One thing differs from the female test, stated here rather than hidden in a looser bound: the shoulder ring is not a
+ * girth of this mesh (`girthFitted`). The male table's shoulder ring is the torso without the arms, and a one-skin mesh
+ * has only the loop round both deltoids there. What is checked instead is what that ring was set for: the breadth over
+ * the deltoids (`deltoidBreadthCm`), as the width of the mesh at the shoulder joints' height, within 0.5 cm.
  *
- * - The shoulder ring is not a girth of this mesh (`girthFitted`): the male table's shoulder ring is the torso without
- *   the arms, and a one-skin mesh has only the loop round both deltoids there. It is checked as a breadth instead.
- * - A narrow seat under a full waist (hip 85 cm with a waist over it): the shape solve draws MakeHuman's heavy man,
- *   whose thighs are far thicker than that seat's, and the fit's ten iterations do not bring the thigh ring in. The
- *   other eleven rings hold there; the thigh ring is bounded at 3.5 % (measured: up to 2.9 %).
+ * And one thing is checked that the female test does not have: the legs stay on their own side of the midline. The
+ * men's table stands the legs closer together than the thighs are wide, so the thighs meet; they must not pass
+ * through each other.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -24,18 +25,22 @@ const asset = decodeRealisticBody(readFileSync(FILE));
 const TOLERANCE_PCT = 0.5;
 /** How far the centre of a ring's drawn section may be from the ring centre, cm (the female test's). */
 const CENTRE_CM = 0.5;
-/** The thigh ring's bound on a narrow seat under a full waist (see the file comment). */
-const NARROW_SEAT_THIGH_PCT = 3.5;
+/** How far the breadth over the deltoids may be from the ring table's, cm. */
+const BREADTH_CM = 0.5;
+/**
+ * How far a leg's skin may lie across the midline, cm. The fit holds it on its own side; the hold comes in over the
+ * first 0.75 cm under the crotch, where up to 0.06 cm is left (until 11 Dec the thighs passed up to 3.8 cm through
+ * each other).
+ */
+const MIDLINE_CM = 0.1;
 
 type Body = { heightCm: number; bust: number; waist: number; hip: number };
 type RingRef = Pick<Mannequin['rings'][number], 'id' | 'centre' | 'normal' | 'u' | 'v' | 'part' | 'circumferenceCm'>;
 
 const build = (body: Partial<Body>): Mannequin => buildBody({ family: 'male', ...body }, { maleShape: 'v2' });
-/** A seat as narrow as the range allows with a waist that is not narrower: the one known limit. */
-const narrowSeat = (b: Body): boolean => b.hip <= 85 && b.waist >= b.hip - 1;
 
 /** Every ring (both sides for the limbs) measured on `mesh`; the problems found, empty when it passes. */
-function check(mesh: Pick<Mesh, 'positions' | 'indices' | 'partNames' | 'vertexPart'>, rings: readonly RingRef[], tolerancePct: (id: string) => number = () => TOLERANCE_PCT): string[] {
+function check(mesh: Pick<Mesh, 'positions' | 'indices' | 'partNames' | 'vertexPart'>, rings: readonly RingRef[]): string[] {
   const problems: string[] = [];
   for (const r0 of rings) {
     for (const r of r0.centre[0] !== 0 ? [r0, mirrored(r0 as RingRef & { centre: V3; normal: V3; u: V3; v: V3 })] : [r0]) {
@@ -47,7 +52,7 @@ function check(mesh: Pick<Mesh, 'positions' | 'indices' | 'partNames' | 'vertexP
       }
       if (girthFitted(asset.meta, r.id)) {
         const e = (100 * (s.loopCm - r.circumferenceCm)) / r.circumferenceCm;
-        if (Math.abs(e) > tolerancePct(r.id)) problems.push(`${name}: ${e.toFixed(2)} %`);
+        if (Math.abs(e) > TOLERANCE_PCT) problems.push(`${name}: ${e.toFixed(2)} %`);
       }
       // The mannequin's own measure, a second opinion on the loop (it too needs the centre inside).
       const g = meshRingCircumference(mesh as Mesh, r);
@@ -80,12 +85,44 @@ function standing(mesh: Mesh, m: Mannequin): string[] {
   return problems;
 }
 
-/** Breadth of the mesh within 1 cm of the shoulder joints' height, less the ring table's breadth over the deltoids, cm. */
-function overDeltoids(mesh: Mesh, m: Mannequin): number {
+/**
+ * Width of the mesh at the shoulder joints' height (every triangle edge that crosses that height, cut there; its own
+ * few lines, no code of the fit), less the ring table's breadth over the deltoids, cm.
+ */
+function overDeltoids(mesh: Pick<Mesh, 'positions' | 'indices'>, m: Mannequin): number {
   const y = m.arms.left.joint[1];
-  let half = 0;
-  for (let i = 0; i < mesh.positions.length; i += 3) if (Math.abs(mesh.positions[i + 1]! - y) <= 1) half = Math.max(half, Math.abs(mesh.positions[i]!));
-  return 2 * half - deltoidBreadthCm(m);
+  const P = mesh.positions, I = mesh.indices;
+  let lo = Infinity, hi = -Infinity;
+  for (let f = 0; f < I.length; f += 3) {
+    for (let e = 0; e < 3; e++) {
+      const a = I[f + e]!, b = I[f + ((e + 1) % 3)]!;
+      const da = P[3 * a + 1]! - y, db = P[3 * b + 1]! - y;
+      if (da > 0 === db > 0) continue;
+      const x = P[3 * a]! + (da / (da - db)) * (P[3 * b]! - P[3 * a]!);
+      lo = Math.min(lo, x);
+      hi = Math.max(hi, x);
+    }
+  }
+  return hi - lo - deltoidBreadthCm(m);
+}
+
+/** The vertices of each leg under the crotch, told apart on the bake (where the legs stand apart): [left, right]. */
+const LEGS = ((): [number[], number[]] => {
+  const left: number[] = [], right: number[] = [];
+  for (let i = 0; i < asset.meta.bodyVertexCount; i++) {
+    const x = asset.positions[3 * i]!;
+    if (asset.armWeight[i]! > 0 || asset.positions[3 * i + 1]! >= asset.meta.levels.crotch || x === 0) continue;
+    (x > 0 ? left : right).push(i);
+  }
+  return [left, right];
+})();
+
+/** How far the skin of either leg lies on the other leg's side of the midline, cm (0: nowhere). */
+function acrossMidline(mesh: Pick<Mesh, 'positions'>): number {
+  let across = 0;
+  for (const i of LEGS[0]) across = Math.max(across, -mesh.positions[3 * i]!);
+  for (const i of LEGS[1]) across = Math.max(across, mesh.positions[3 * i]!);
+  return across;
 }
 
 describe('male realistic body asset', () => {
@@ -145,7 +182,7 @@ describe('male realistic body: girths against the ring table, independent slicer
     XXL: { heightCm: 179, bust: 123, waist: 111, hip: 114.5 },
   };
   for (const [name, body] of Object.entries(TABLE)) {
-    it(`${name}: the typed chest, waist and hip and the other rings of buildBody (both sides) within ${TOLERANCE_PCT} %; closed, on the floor, as tall as typed`, () => {
+    it(`${name}: the typed chest, waist and hip and the other rings of buildBody (both sides) within ${TOLERANCE_PCT} %; closed, on the floor, as tall as typed; shoulders as broad as the table's`, () => {
       const m = build(body);
       // The ring table carries the typed girths as they are.
       expect(m.rings.find((r) => r.id === 'chest')!.circumferenceCm).toBeCloseTo(body.bust, 9);
@@ -155,15 +192,18 @@ describe('male realistic body: girths against the ring table, independent slicer
       expect(fit.shape.cup).toBe(0);
       expect(check(fit.mesh, m.rings)).toEqual([]);
       expect(standing(fit.mesh, m)).toEqual([]);
+      expect(Math.abs(overDeltoids(fit.mesh, m))).toBeLessThan(BREADTH_CM);
+      expect(acrossMidline(fit.mesh)).toBeLessThan(MIDLINE_CM);
     });
   }
 
   // The sweep: every combination of the ends and the middle of stature 160 to 200, chest 86 to 130, waist 70 to 125 and
-  // hip 85 to 125 cm (81 bodies, most of them nobody's: a 130 cm chest over a 70 cm waist is in it).
+  // hip 85 to 125 cm (81 bodies, most of them nobody's: a 130 cm chest over a 70 cm waist is in it, and so is a narrow
+  // seat under a full waist, hip 85 with waist 98 or 125, where the thigh ring was up to 2.9 % off until 11 Dec).
   const STATURES = [160, 180, 200], CHESTS = [86, 108, 130], WAISTS = [70, 98, 125], HIPS = [85, 105, 125];
   for (const heightCm of STATURES) {
     for (const bust of CHESTS) {
-      it(`sweep, stature ${heightCm}, chest ${bust}: 11 rings within ${TOLERANCE_PCT} % on every waist and hip; no NaN, closed, feet on the floor, top at the stature; shoulders as broad as the table's`, () => {
+      it(`sweep, stature ${heightCm}, chest ${bust}: 11 rings within ${TOLERANCE_PCT} % on every waist and hip; no NaN, closed, feet on the floor, top at the stature; shoulders within ${BREADTH_CM} cm of the table's breadth; legs on their own side`, () => {
         for (const waist of WAISTS) {
           for (const hip of HIPS) {
             const body = { heightCm, bust, waist, hip };
@@ -171,14 +211,12 @@ describe('male realistic body: girths against the ring table, independent slicer
             const fit = fitRealisticBody(asset, fitTargetOf(m));
             const label = JSON.stringify(body);
             expect(standing(fit.mesh, m), label).toEqual([]);
-            expect(check(fit.mesh, m.rings, (id) => (id === 'thigh' && narrowSeat(body) ? NARROW_SEAT_THIGH_PCT : TOLERANCE_PCT)), label).toEqual([]);
+            expect(check(fit.mesh, m.rings), label).toEqual([]);
             expect(fit.shape.cup, label).toBe(0);
             expect(Math.abs(fit.shape.weight), label).toBeLessThanOrEqual(1);
-            // The shoulder ring is not fitted; the breadth over the deltoids is the ring table's and up to 4.5 cm more
-            // (measured over a 625-body sweep: 0.9 to 3.4 cm; MakeHuman's deltoid is rounder than the lofted arm root).
-            const wider = overDeltoids(fit.mesh, m);
-            expect(wider, label).toBeGreaterThan(0);
-            expect(wider, label).toBeLessThan(4.5);
+            // The shoulder ring's girth is not fitted; the breadth over the deltoids is, to the ring table's.
+            expect(Math.abs(overDeltoids(fit.mesh, m)), label).toBeLessThan(BREADTH_CM);
+            expect(acrossMidline(fit.mesh), label).toBeLessThan(MIDLINE_CM);
           }
         }
       });
@@ -212,7 +250,20 @@ describe('male negative controls: the same check fails when the fit is wrong in 
     expect(check(fitRealisticBody(asset, target, { iterations: 0 }).mesh, m.rings).length).toBeGreaterThan(0);
   });
 
-  it('the shoulder ring held to the table\'s torso-only girth would be the narrow shoulders this asset avoids: its loop is a fifth over', () => {
+  it('without the table\'s breadth the shoulders are as wide as MakeHuman\'s deltoids make them, and the breadth check fails', () => {
+    const { shoulderBreadthCm: _breadth, ...unheld } = target;
+    const fit = fitRealisticBody(asset, unheld);
+    expect(overDeltoids(fit.mesh, m)).toBeGreaterThan(2 * BREADTH_CM);
+    // Nothing else moves with it: the girths hold either way.
+    expect(check(fit.mesh, m.rings)).toEqual([]);
+  });
+
+  it('a breadth target 2 cm wide fails the breadth check by those 2 cm', () => {
+    const fit = fitRealisticBody(asset, { ...target, shoulderBreadthCm: target.shoulderBreadthCm! + 2 });
+    expect(overDeltoids(fit.mesh, m)).toBeCloseTo(2, 1);
+  });
+
+  it('the shoulder ring held to the table\'s torso-only girth would be the narrow shoulders this asset avoids: its loop is a sixth over', () => {
     const fit = fitRealisticBody(asset, target);
     const shoulder = fit.rings.find((r) => r.id === 'shoulder')!;
     expect(shoulder.errorPct).toBeGreaterThan(15);

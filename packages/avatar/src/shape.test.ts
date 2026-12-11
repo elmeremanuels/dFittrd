@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, profileBandsOfMask, profileCheck, profileKept, snapshotKept, type ProfileBands } from './shape';
+import { bandsOfMask, bustWord, garmentKept, headScale, headWarpWeight, profileBandsOfMask, profileCheck, profileKept, snapshotKept, type Bands, type ProfileBands } from './shape';
 
 /** A front-view figure as a mask, 300 × 600: head, neck, shoulders with A-pose arms, torso, hips, two legs. */
 function figure(opts: { waist?: number; hip?: number; hair?: boolean; bun?: boolean } = {}): (x: number, y: number) => boolean {
@@ -203,6 +203,28 @@ describe('D58: the side view (depth at waist and hips against our figure in prof
       for (const p of c.mirrored) expect(profileCheck(fig, b(p)), `mirrored ${p}`).toBe('mirrored');
       for (const p of c.frontOrBack) expect(profileCheck(fig, b(p)), `front or back ${p}`).toBe('no');
     }
+  });
+
+  it('gives the same verdicts with the baked bodies as the figure that is sent (D61, 24 pictures, 11 Dec 2026)', () => {
+    // The shop now sends the baked women's and men's bodies (D61) instead of the lofted figure. The same three made-up
+    // people and garments, the live wording and model; every picture was looked at. The baked figure's own feet point
+    // forward more (0.040 to 0.053 against 0.018), its profile is a little slimmer; the verdicts do not change.
+    const b = ([waist, hip, upper, lean]: number[]): ProfileBands => ({ waist: waist!, hip: hip!, upper: upper!, lean: lean! });
+    const cases = [
+      { figure: [0.123, 0.147, 0.147, 0.04], side: [[0.197, 0.175, 0.216, 0.043], [0.201, 0.173, 0.203, 0.045], [0.203, 0.173, 0.208, 0.044]], frontOrBack: [[0.231, 0.239, 0.44, 0.002], [0.38, 0.203, 0.359, 0], [0.23, 0.233, 0.433, 0.001], [0.374, 0.202, 0.354, 0], [0.184, 0.212, 0.346, 0]] },
+      { figure: [0.169, 0.19, 0.196, 0.053], side: [[0.196, 0.205, 0.193, 0.041], [0.207, 0.207, 0.202, 0.039], [0.203, 0.209, 0.197, 0.041]], frontOrBack: [[0.234, 0.33, 0.348, 0.001], [0.232, 0.326, 0.346, 0.003], [0.301, 0.33, 0.347, -0.001], [0.365, 0.329, 0.348, -0.003], [0.368, 0.289, 0.377, -0.002]] },
+      { figure: [0.178, 0.167, 0.187, 0.044], side: [[0.249, 0.257, 0.24, 0.041], [0.252, 0.258, 0.247, 0.04], [0.258, 0.261, 0.244, 0.039]], frontOrBack: [[0.301, 0.282, 0.473, 0], [0.298, 0.282, 0.473, -0.001], [0.298, 0.282, 0.47, 0], [0.306, 0.288, 0.473, 0], [0.254, 0.262, 0.43, -0.001]] },
+    ];
+    for (const c of cases) {
+      const fig = b(c.figure);
+      for (const p of c.side) expect(profileCheck(fig, b(p)), `side ${p}`).toBe('kept');
+      for (const p of c.frontOrBack) expect(profileCheck(fig, b(p)), `front or back ${p}`).toBe('no');
+    }
+    // From the front, against the baked figure's own front outline: [waist, hip] as a share of the figure's.
+    const front = (waist: number, hip: number): Bands => ({ waist, hip, feet: 0.96 });
+    const fig = front(1, 1);
+    for (const [w, h] of [[1.167, 0.999], [1.278, 1.073], [1.089, 1.124]]) expect(snapshotKept(fig, front(w!, h!))).toBe(true);
+    for (const [w, h] of [[1.348, 0.965], [1.236, 1.064], [1.314, 1.233]]) expect(garmentKept(fig, front(w!, h!))).toBe(true);
   });
 
   it('gives nothing for an empty or tiny outline', () => {

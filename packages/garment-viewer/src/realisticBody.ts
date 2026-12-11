@@ -2,8 +2,8 @@
  * Realistic body spike (docs/research/realistic-avatar-route.md §7, route B), one asset per family (female, male): the
  * MakeHuman CC0 base mesh, baked offline (`scripts/bake-realistic-body.ts`, provenance in
  * `assets/realistic-body/PROVENANCE.md`), deformed on the device so that its girth at each of the 12 D15 rings is the
- * ring table's girth (for the male asset 11 of them: its shoulder ring is not a girth of the whole body, see
- * `girthFitted`).
+ * ring table's girth (for the male asset 11 of them: its shoulder ring is not a girth of the whole body, and its
+ * breadth over the deltoids is the table's instead, see `girthFitted`).
  *
  * What it is and is not:
  * - A drawn skin only. The ring table (the mannequin's rings and its collision field) stays the body of record for
@@ -18,7 +18,7 @@
  * Pure: no WebGL, no I/O. The loader (`realisticBodyLoad.ts`) fetches the bytes.
  */
 import { monotoneProfile, type AnchorRing } from '@curtain/anchors';
-import { loopLength, slice, type Loop, type Mannequin, type Mesh } from '@curtain/mannequin';
+import { deltoidBreadthCm, loopLength, slice, type Loop, type Mannequin, type Mesh } from '@curtain/mannequin';
 import { sample, type BodyField } from './collide';
 
 type V3 = [number, number, number];
@@ -198,6 +198,13 @@ export interface FitTarget {
   /** All 12 rings, left side for the limbs (the right is the mirror). */
   rings: FitRing[];
   arms: { left: FitArm; right: FitArm };
+  /**
+   * Breadth over the deltoids, cm (the mannequin's `deltoidBreadthCm`: twice the shoulder joint's offset plus the arm's
+   * half-width there). The fit holds a body whose shoulder ring is not a girth of its mesh to it (`girthFitted`: the
+   * male asset), as the width of the horizontal section at the shoulder joints' height. Absent: the shoulders stay as
+   * wide as the arms' placement makes them.
+   */
+  shoulderBreadthCm?: number;
 }
 
 /**
@@ -219,7 +226,7 @@ export function fitTargetOf(m: Mannequin, girths?: Partial<Record<AnchorRing, nu
     };
   });
   const arm = (f: Mannequin['arms']['left']): FitArm => ({ joint: [...f.joint] as V3, axis: [...f.axis] as V3, handCm: f.handCm });
-  return { statureCm: m.statureCm, crotchY: m.landmarks.crotch[1], rings, arms: { left: arm(m.arms.left), right: arm(m.arms.right) } };
+  return { statureCm: m.statureCm, crotchY: m.landmarks.crotch[1], rings, arms: { left: arm(m.arms.left), right: arm(m.arms.right) }, shoulderBreadthCm: deltoidBreadthCm(m) };
 }
 
 // ---------------------------------------------------------------------------
@@ -368,6 +375,18 @@ const FIT_ITERATIONS = 10;
  * C2 fade (smootherstep), so the change of scale leaves no ridge across the upper chest or upper back.
  */
 const SHOULDER_BAND_CM = 14;
+/**
+ * How strongly the shoulder band answers an error of the breadth over the deltoids (male asset): the outline at the
+ * shoulder joints moves by about 0.7 of the band's change (the arm's centre takes half of it, its radius 0.85).
+ */
+const BREADTH_GAIN = 1.4;
+/**
+ * Male asset: a leg's skin nearer to the midline than this is held back on its own side (`fitRealisticBody`, step 5),
+ * cm, and the height under the crotch over which that hold comes in (at the crotch itself the two legs are one skin;
+ * over 1.5 cm the skin just under it still lay 1 mm across, over 0.75 cm half of that).
+ */
+const LEG_CONTACT_CM = 1;
+const LEG_CONTACT_FADE_CM = 0.75;
 /** Stations along each arm, as shares of the way from the upper-arm ring to the wrist ring, where the section is centred on the axis. */
 const ARM_STATIONS = [0, 0.25, 0.5, 0.75, 1];
 
@@ -414,8 +433,8 @@ export interface FitResult {
  * bake's at another scale costs nothing). A man carries his weight at the waist more than at the seat, and MakeHuman's
  * default man is lean (chest 93, waist 75, seat 98 cm at 173 cm): by the seat over stature alone the table's M (98,
  * 86, 96 at 174) drew that lean torso a little lighter still (weight -0.35) and the per-ring scale then widened its
- * waist by a sixth, ribs and all. A narrow seat under a full waist is the one place this costs: see the thigh note in
- * `test/realisticBodyGirthMale.test.ts`.
+ * waist by a sixth, ribs and all. A narrow seat under a full waist then draws MakeHuman's heavy thighs, far thicker
+ * than that seat's; the legs' scale takes them down to the table's girth (`fitRealisticBody`, the male asset's legs).
  */
 export function shapeFor(meta: RealisticBodyMeta, target: FitTarget): { weight: number; cup: number } {
   const want = new Map(target.rings.map((r) => [r.id, r.girthCm]));
@@ -518,7 +537,13 @@ function planeBasis(a: V3): { u: V3; v: V3 } {
  * @curtain/mannequin; 98.4 cm for M, set so that the lofted body with its arm tubes is ANSUR's bideltoid breadth), and
  * this mesh is one skin, so the only loop it has at that height goes round both deltoids (about 120 cm for M). Held
  * to the table's number the shoulders came out 4 to 7 cm narrower than the lofted body's (43.6 against 47.6 cm at the
- * joints' height for M) with a pit over each collarbone. The breadth comes from the arm frames instead (step 4).
+ * joints' height for M) with a pit over each collarbone.
+ *
+ * What the fit holds there instead is the breadth over the deltoids (`FitTarget.shoulderBreadthCm`, the number the
+ * male table's shoulder ring was set for): the shoulder band scales the width only, not the depth, until the
+ * horizontal section at the shoulder joints' height is that wide. On the arms' placement alone it was 1.2 to 2.9 cm
+ * wider (MakeHuman's deltoid is rounder than the lofted arm root); the band takes up to 6 % off the width, which
+ * leaves no pit.
  */
 export function girthFitted(meta: Pick<RealisticBodyMeta, 'family'>, ring: AnchorRing): boolean {
   return !(meta.family === 'male' && ring === 'shoulder');
@@ -540,8 +565,9 @@ export function girthFitted(meta: Pick<RealisticBodyMeta, 'family'>, ring: Ancho
  *
  * The head takes a fifth of the neck's scale. The result is a plain `Mesh` (one part, `body`).
  *
- * The male asset differs in two places: its neck ring and chin are knots of the vertical warp (step 2), and the girth
- * of its shoulder ring is left as the arms' placement makes it (`girthFitted`).
+ * The male asset differs in three places: its neck ring and chin are knots of the vertical warp (step 2); its
+ * shoulder band sets the breadth over the deltoids and not the shoulder ring's girth (`girthFitted`); and its legs
+ * are told apart before they are moved and held on their own side of the midline (step 3, `closeLegs`).
  */
 export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, options: FitOptions = {}): FitResult {
   const meta = asset.meta;
@@ -664,12 +690,25 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
   legKnotsZ.sort((a, b) => a.x - b.x);
   const tdz = monotoneProfile(torsoKnotsZ), tdx = monotoneProfile(torsoKnotsX);
   const ldx = monotoneProfile(legKnotsX), ldz = monotoneProfile(legKnotsZ);
+  // The male asset's legs. MakeHuman's man stands with his legs apart (the thigh's centre 10 cm from the midline, the
+  // knee's 15), and the men's table puts the leg centres closer to the midline than the thigh is wide (M: 7.9 cm for a
+  // thigh of 9.3 cm radius), so moved to the table's centres the inner thigh of each leg lies across the midline. Two
+  // things follow, both for this asset only:
+  // - which leg a vertex belongs to (`legSide`) is read here, before the move. Read after it, as the female asset's
+  //   is, the skin across the midline counted as the other leg's and was scaled about that leg's centre: on a narrow
+  //   seat under a full waist (hip 85 cm) the thigh ring then did not converge (2.9 % off after ten iterations, worse
+  //   after twenty) and the thighs passed 3.8 cm through each other;
+  // - in step 5 each leg's skin is held on its own side of the midline (`LEG_CONTACT_CM`): the thighs press flat
+  //   against each other, as thighs do, and the ring's scale and centre are corrected with that in place.
+  const closeLegs = meta.family === 'male';
+  const legSide = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const y = B[3 * i + 1]!;
     const l = legness(y);
     const side = smoothSign(B[3 * i]!);
     B[3 * i] = B[3 * i]! + (1 - l) * tdx(y) + l * side * ldx(y);
     B[3 * i + 2] = B[3 * i + 2]! + (1 - l) * tdz(y) + l * ldz(y);
+    legSide[i] = closeLegs ? side : smoothSign(B[3 * i]!);
   }
 
   // 4. Arms: rigid onto the table's frame, stretched along the axis so the wrist joint lands at the wrist ring, and the
@@ -733,6 +772,8 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
   // The shoulder ring cuts through the arm roots, which follow the arm (step 4), not the body's scale: its girth is
   // set by a smooth band round the ring (`shoulderBand`), fading out over SHOULDER_BAND_CM.
   const shoulderY = h('shoulder');
+  // Where the shoulder ring is not a girth of the mesh, the band sets the breadth over the deltoids: the width only.
+  const widthOnly = !girthFitted(meta, 'shoulder');
   let shoulderBand = 1;
   const band = (y: number): number => 1 - smoother(Math.abs(y - shoulderY) / SHOULDER_BAND_CM);
   const out = new Float64Array(3 * n);
@@ -751,17 +792,27 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
     for (let i = 0; i < n; i++) {
       const y = B[3 * i + 1]!;
       const l = legness(y);
-      const cx = l * smoothSign(B[3 * i]!) * legCentreX(y);
+      const sg = legSide[i]!;
+      const cx = l * sg * legCentreX(y);
       let k = kb(y);
       const hw = asset.headWeight[i]!;
       if (hw > 0 && y > neckY) k = k + (1 + HEAD_SHARE * (k - 1) - k) * hw;
       const b = band(y);
       const kbandX = b > 0 ? Math.pow(shoulderBand, 0.9 * b) : 1;
-      const kbandZ = b > 0 ? Math.pow(shoulderBand, 1.1 * b) : 1;
-      const sg = smoothSign(B[3 * i]!);
+      const kbandZ = b > 0 && !widthOnly ? Math.pow(shoulderBand, 1.1 * b) : 1;
       let x = kbandX * (cx + k * (B[3 * i]! - cx) + (1 - l) * cxT(y) + l * sg * cxL(y));
       let yy = y;
       let z = kbandZ * (k * B[3 * i + 2]! + (1 - l) * czT(y) + l * czL(y));
+      if (closeLegs && y < target.crotchY) {
+        // Under the crotch: skin that would come within LEG_CONTACT_CM of the midline, or cross it, is held between
+        // the midline and that distance (C1 and monotone, so nothing folds): a flat contact between the thighs.
+        const own = Math.sign(P[3 * i]!);
+        const off = own * x;
+        if (own !== 0 && off < LEG_CONTACT_CM) {
+          const held = LEG_CONTACT_CM * Math.exp(off / LEG_CONTACT_CM - 1);
+          x = own * (off + smooth((target.crotchY - y) / LEG_CONTACT_FADE_CM) * (held - off));
+        }
+      }
       const w = asset.armWeight[i]!;
       if (w > 0) {
         const left = Math.sign(P[3 * i]!) >= 0;
@@ -778,7 +829,7 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
         const ab = band(ay) * (1 - smoother(s / armFade));
         const karmC = ab > 0 ? Math.pow(shoulderBand, 0.5 * ab) : 1;
         const karmR = ab > 0 ? Math.pow(shoulderBand, 0.85 * ab) : 1;
-        const karmZ = ab > 0 ? Math.pow(shoulderBand, 1.1 * ab) : 1;
+        const karmZ = ab > 0 && !widthOnly ? Math.pow(shoulderBand, 1.1 * ab) : 1;
         const axOut = karmC * c[0] + karmR * (ax - c[0]);
         const azOut = karmZ * az;
         x += w * (axOut - x);
@@ -806,6 +857,19 @@ export function fitRealisticBody(asset: RealisticBodyAsset, target: FitTarget, o
       if (tc) {
         tc.dx -= s.au;
         tc.dz -= s.av - (targetAvZ[r as BodyRing] ?? 0);
+      }
+    }
+    if (widthOnly && target.shoulderBreadthCm !== undefined) {
+      // The breadth over the deltoids: the width of the one section through the torso and both arm roots at the
+      // shoulder joints' height.
+      const s = sectionAt(out, idx, [0, tj[1], 0], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
+      if (s) {
+        let lo = Infinity, hi = -Infinity;
+        for (const pt of s.q) {
+          lo = Math.min(lo, pt[0]);
+          hi = Math.max(hi, pt[0]);
+        }
+        shoulderBand *= Math.pow(target.shoulderBreadthCm / (hi - lo), BREADTH_GAIN);
       }
     }
     if (options.centreArms !== false) {

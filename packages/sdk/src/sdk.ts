@@ -1,3 +1,4 @@
+import { clearSizeMark } from './cart';
 import { openEmbed } from './embed';
 import { localeTag, pickStrings } from './i18n';
 import { closeModal, openModal } from './modal';
@@ -161,6 +162,19 @@ function pageUrlOf(href: string): string {
  */
 const uiParam = (): string => (cfg.locale ? `ui=${encodeURIComponent(cfg.locale)}` : '');
 
+/** D55: the shop's place for the shopper's avatar among the product photos (0: not shown); look.v1.js is loaded once. */
+let lookSlot = 0;
+let looked = false;
+function loadLook(): void {
+  const b = document.querySelector(`[${PRODUCT_ATTR}]`);
+  if (looked || !lookSlot || !b || !cfg.app || shopState === PAUSED) return;
+  looked = true;
+  const s = document.createElement('script');
+  s.src = cfg.api + '/sdk/look.v1.js';
+  Object.assign(s.dataset, { app: cfg.app, shop: cfg.shop, product: b.getAttribute(PRODUCT_ATTR), slot: lookSlot, ui: uiParam() });
+  document.head.append(s);
+}
+
 function setState(elm: Element | null | undefined, loading: boolean): void {
   if (!elm) return;
   if (loading) {
@@ -220,13 +234,15 @@ function checkShop(): void {
   setTimeout(settle, STATUS_TIMEOUT);
   fetch(key, { credentials: 'omit' })
     .then((res) => res.ok && res.json())
-    .then((json: { paused?: unknown; look?: unknown; addToCart?: unknown; sizeMarker?: unknown } | null) => {
+    .then((json: { paused?: unknown; look?: unknown; addToCart?: unknown; sizeMarker?: unknown; avatarSlot?: unknown } | null) => {
       if (json && checkedFor === key) {
         shopCart = json.addToCart !== false;
         shopMarker = json.sizeMarker !== false;
         if (!cfg.unstyled) applyLook(json.look);
+        lookSlot = Number(json.avatarSlot) || 0;
       }
       settle(json && json.paused);
+      loadLook();
     }, settle);
 }
 
@@ -330,6 +346,7 @@ function bind(elm: Element): void {
   const product = elm.getAttribute(PRODUCT_ATTR);
   if (shopState !== PAUSED && cfg.app && product && cfg.shop && cfg.peek !== false && elm.getAttribute('data-curtain-peek') !== 'off')
     watchPeek(elm as HTMLElement, cfg.app, cfg.shop, product, pickStrings(cfg.locale).peek, uiParam());
+  loadLook();
 
   const click = (e: Event): void => {
     e.preventDefault();
@@ -428,6 +445,9 @@ export function destroy(): void {
   observer = null;
   closeModal();
   destroyPeeks();
+  clearSizeMark();
+  looked = false;
+  lookSlot = 0;
   for (const elm of Array.from(bound)) unbind(elm);
   document.getElementById(STYLE_ID)?.remove();
   document.querySelector('.pk-toast')?.remove();

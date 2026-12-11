@@ -4,6 +4,7 @@
  * device), and what goes with it (the shop's own products). No chat model, nothing sent. Open by default, one tap hides
  * it, remembered on this device for every shop (`localStorage`, best effort).
  */
+import { Sparkles } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AssistantPair } from '@curtain/schema';
 import { andList, coloursFor, type AssistantTip, type Tone } from './assistant';
@@ -39,11 +40,13 @@ export interface AssistantProps {
   remember?: boolean;
   /** The shop offers the face scan ("See it on me"), so the colour answer can point to it. */
   scan?: boolean;
+  /** D48: the advised size for a suggestion, worked out on this device (null: none shown). */
+  sizeOf?: (pair: AssistantPair) => string | null;
 }
 
 type Ask = 'size' | 'colour' | 'more';
 
-export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember = false, scan = false }: AssistantProps): ReactNode {
+export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember = false, scan = false, sizeOf }: AssistantProps): ReactNode {
   const t = embedStrings().assistant;
   const [hidden, setHidden] = useState(readHidden);
   const [ask, setAsk] = useState<Ask>('size');
@@ -84,26 +87,28 @@ export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember
     );
   };
 
+  // D49: one neutral card (cream, ink, white; no shop or theme colours) that reads the same on every theme. The three
+  // questions are one row of short, equal choices; one answer under them.
   return (
-    <section className="space-y-2 border-t border-ink/10 pt-3 text-sm" aria-labelledby="assistant-title" data-testid="assistant">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 id="assistant-title" className="eyebrow">
-          {t.title}
+    <section className="card space-y-3 p-3 text-sm" aria-labelledby="assistant-title" data-testid="assistant">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id="assistant-title" className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <Sparkles className="h-4 w-4 text-coral" aria-hidden /> {t.title}
         </h3>
-        <button type="button" className="text-xs text-ink-mute underline underline-offset-2" onClick={toggle} aria-expanded={!hidden} aria-controls="assistant-body" data-testid="assistant-toggle">
+        <button type="button" className="min-h-8 px-1 text-xs text-ink-mute underline-offset-2 hover:text-ink hover:underline" onClick={toggle} aria-expanded={!hidden} aria-controls="assistant-body" data-testid="assistant-toggle">
           {hidden ? t.show : t.hide}
         </button>
       </div>
       <div id="assistant-body" hidden={hidden} className="space-y-2">
         {questions.length > 1 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid gap-1 rounded-full border border-ink/10 bg-cream p-1" style={{ gridTemplateColumns: `repeat(${questions.length}, minmax(0, 1fr))` }}>
             {questions.map(([k, label]) => (
               <button
                 key={k}
                 type="button"
                 aria-pressed={shown === k}
                 onClick={() => setAsk(k)}
-                className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${shown === k ? 'border-ink bg-ink text-cream' : 'border-ink/20 bg-white hover:border-ink/50'}`}
+                className={`min-h-9 truncate rounded-full px-2 text-xs font-medium transition-colors ${shown === k ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-white'}`}
                 data-testid={`assistant-ask-${k}`}
               >
                 {label}
@@ -111,21 +116,29 @@ export function AssistantTips({ tips, pairs = [], colours = [], shopId, remember
             ))}
           </div>
         ) : null}
-        <div className="space-y-1.5 rounded-xl bg-ink/[0.04] px-3 py-2" aria-live="polite" data-testid="assistant-answer">
+        <div className="space-y-1.5 px-1 pt-1" aria-live="polite" data-testid="assistant-answer">
           {shown === 'size' ? sizeTips.map((x, i) => <p key={i}>{x.text}</p>) : null}
           {shown === 'colour' ? colourAnswer() : null}
           {shown === 'more' ? (
             <>
               <p>{t.pairs}:</p>
-              <ul className="grid grid-cols-2 gap-2">
+              <ul className="grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-2">
                 {links.map((p) => {
                   // The shop's photo through the api's media proxy (the popup's image policy allows only its own hosts).
                   const thumb = mediaProxyUrl(shopId, p.image);
+                  const size = sizeOf?.(p) ?? null;
                   return (
                   <li key={p.url}>
                     <a href={p.url} target="_top" rel="noopener" className="flex items-center gap-2 rounded-lg border border-ink/10 bg-white p-1.5 hover:border-ink/40" data-testid="assistant-pair">
                       {thumb ? <img src={thumb} alt="" className="h-12 w-9 shrink-0 rounded object-cover" loading="lazy" /> : null}
-                      <span className="line-clamp-2 text-xs font-medium">{p.name}</span>
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 text-xs font-medium">{p.name}</span>
+                        {size ? (
+                          <span className="block text-[11px] text-ink-soft" data-testid="assistant-pair-size">
+                            {t.pairSize(size)}
+                          </span>
+                        ) : null}
+                      </span>
                     </a>
                   </li>
                   );

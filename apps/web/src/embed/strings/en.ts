@@ -202,7 +202,6 @@ export interface EmbedCatalogue {
     notSaved: string;
     /** `{brand}` is the wordmark. */
     fitBy: string;
-    getApp: string;
     forgotten: string;
     forgottenLocalOnly: string;
   };
@@ -226,11 +225,13 @@ export interface EmbedCatalogue {
     preferences: Record<FitPreference, string>;
     bodyType: string;
     sex: { unspecified: string; female: string; male: string };
+    /** D61: the mannequin next to the form. */
+    mannequin: { alt: (family: 'female' | 'male') => string; legend: string; female: string; male: string; note: string };
     knowsMeasurements: string;
+    /** D49: the one control that opens body type and known measurements. */
+    moreDetail: string;
     tape: string;
     emptyEstimated: string;
-    withoutThem: (bottom: boolean) => string;
-    withoutThemMen: (bottom: boolean) => string;
     submit: string;
     scan: string;
     scanNote: string;
@@ -271,11 +272,20 @@ export interface EmbedCatalogue {
     onPage: (size: string) => string;
     details: string;
     tabs: { fit: string; chart: string };
+    /** D49: the one closed section with the fit card, the size chart and the size-ring notes. */
+    detailsTitle: string;
+    /** D49: the line under "We recommend M". */
+    scoreLine: (pct: string) => string;
+    estimateWord: string;
     bodyLabel: string;
     /** The estimate label on the figure, on two short lines (a narrow badge beside the head). Read together: "Estimate · not measured". */
     estimateLines: readonly [string, string];
     hideRings: string;
     showRings: string;
+    /** D61: the 3D mannequin of the size advice. */
+    mannequinAlt: (family: 'female' | 'male', garmentName: string, size: string | null) => string;
+    mannequinTurn: string;
+    mannequinLoading: string;
     ringsSolid: (size: string) => string;
     ringsGhost: (sizes: string[]) => string;
     ringsEstimates: string;
@@ -364,6 +374,18 @@ export interface EmbedCatalogue {
     waistOnly: (waist: string) => string;
     waistOnlyNote: string;
   };
+  /** D55: the shopper's avatar among the product photos (`/embed/look`). */
+  look: {
+    you: string;
+    onlyYou: string;
+    seeOnMe: string;
+    altAvatar: string;
+    /** D60: per side of the picture; the back says where it is a guess (D58). */
+    labels: Record<'front' | 'side' | 'back', string>;
+    alts: Record<'front' | 'side' | 'back', string>;
+    next: string;
+    previous: string;
+  };
   /** The shopping assistant (shown only when the shop switched it on): short, text-only tips; the shopper can hide them. */
   assistant: {
     title: string;
@@ -375,6 +397,8 @@ export interface EmbedCatalogue {
     roomAt: (point: string, smaller: string) => string;
     pairs: string;
     note: string;
+    /** D48: the advised size for a suggested product, worked out on this device from the shop's own chart. */
+    pairSize: (size: string) => string;
     /** D46: three fixed questions, one answer on screen at a time (as on the status page). */
     askSize: string;
     askColour: string;
@@ -425,6 +449,19 @@ export interface EmbedCatalogue {
     consentPoints: string[];
     consentYes: string;
     consentNo: string;
+    /** D51: the figure's chip when the shop offers the avatar, without and with a kept avatar, and the no-selfie way. */
+    makeMy: string;
+    seeOnMy: string;
+    colourDrawing: string;
+    /** D54: the figure that is sent, shown before the yes, and its sliders. */
+    figureSent: string;
+    figureSentAlt: string;
+    adjustFigure: string;
+    adjustNote: string;
+    shape: { shoulderCm: string; bust: string; waist: string; hip: string };
+    /** D50: asked before the avatar is made when "Body type" was left open. */
+    figureQuestion: string;
+    figure: { female: string; male: string };
     privacy: string;
     selfie: string;
     selfieHint: string;
@@ -459,6 +496,21 @@ export interface EmbedCatalogue {
     withTitle: string;
     withNames: Record<'jeans' | 'skirt' | 'trousers' | 'shorts', string>;
     withHint: string;
+    /** D56: the size on the avatar, picked under the picture. */
+    sizeTitle: string;
+    sizeAdvised: string;
+    sizeHint: string;
+    sizeCaption: (garment: string, size: string) => string;
+    putOnSize: (garment: string, size: string) => string;
+    /** D58: the picture from the side and from behind, picked under the picture. */
+    turnTitle: string;
+    turnNames: Record<'front' | 'side' | 'back', string>;
+    turnHint: string;
+    turnSwipe: string;
+    turning: (view: 'side' | 'back') => string;
+    turnCaption: (view: 'side' | 'back', garment: string) => string;
+    turnAlt: (view: 'side' | 'back', garment: string) => string;
+    turnNotKept: (view: 'side' | 'back') => string;
     left: (n: number) => string;
     save: string;
     newAvatar: string;
@@ -685,7 +737,6 @@ export const EN: EmbedCatalogue = {
     saved: 'Saved only in this browser, for this shop.',
     notSaved: 'Nothing is saved; closing this window clears it.',
     fitBy: 'Fit by {brand}',
-    getApp: 'Get the Curtain app',
     forgotten: 'Forgotten. Nothing about you is stored here any more.',
     forgottenLocalOnly: 'Deleted from this browser. We could not reach Curtain to delete the anonymous device; try again later.',
   },
@@ -730,13 +781,18 @@ export const EN: EmbedCatalogue = {
     preference: 'How do you like it to fit?',
     preferences: { snug: 'Snug', regular: 'Regular', relaxed: 'Relaxed' },
     bodyType: 'Body type',
-    sex: { unspecified: 'Not specified', female: 'Women’s sizing', male: 'Men’s sizing' },
+    sex: { unspecified: 'Not specified', female: 'Women’s figure', male: 'Men’s figure' },
+    mannequin: {
+      alt: (family) => `A plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) that takes your proportions as you type: an estimate, not a picture of you. Drag sideways or use the arrow keys to turn it.`,
+      legend: 'Figure',
+      female: 'Woman',
+      male: 'Man',
+      note: 'Takes your proportions as you type.',
+    },
     knowsMeasurements: 'I know my measurements',
+    moreDetail: 'Add more detail',
     tape: 'Measured with a tape',
     emptyEstimated: 'Anything you leave empty is estimated from your height and weight, with a lower confidence.',
-    withoutThem: (bottom) => `Optional. Without them we estimate ${bottom ? 'waist and hip' : 'bust, waist and hip'} from your height and weight.`,
-    withoutThemMen: (bottom) =>
-      `Optional. Without them we estimate ${bottom ? 'waist and seat' : 'chest and waist'} from your height and weight${bottom ? '' : ', and do not check shoulders, neck or sleeves'}.`,
     submit: 'See my size',
     scan: 'More accurate: 30-second scan',
     scanNote: 'The scan runs in this browser. No photo or video leaves your device.',
@@ -773,10 +829,17 @@ export const EN: EmbedCatalogue = {
     onPage: (size) => `Selected on the shop page: ${size}`,
     details: 'Result details',
     tabs: { fit: 'How it fits', chart: 'Size chart' },
+    detailsTitle: 'Size chart and details',
+    scoreLine: (pct) => `${pct} fit`,
+    estimateWord: 'estimate',
     bodyLabel: 'Body from your answers',
     estimateLines: ['Estimate ·', 'not measured'],
     hideRings: 'Hide size rings',
     showRings: 'Show size rings',
+    mannequinAlt: (family, garmentName, size) =>
+      `A plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) with your proportions, an estimate from your answers${size ? `, with rings that show how ${garmentName} in size ${size} sits at each point` : ''}. Drag sideways or use the arrow keys to turn it.`,
+    mannequinTurn: 'Drag to turn',
+    mannequinLoading: 'Building your mannequin…',
     ringsSolid: (size) => `Solid rings: size ${size}.`,
     ringsGhost: (sizes) => `Faint dashed rings: size ${sizes.join(' and ')}.`,
     ringsEstimates: 'Dashed coloured rings are estimates.',
@@ -822,7 +885,7 @@ export const EN: EmbedCatalogue = {
   fit: {
     points: { bust: 'Chest', waist: 'Waist', hip: 'Hips', shoulder: 'Shoulders', thigh: 'Upper leg', inseam: 'Leg length', foot: 'Foot', neck: 'Neck', sleeve: 'Sleeve', length: 'Length' },
     pointsMen: POINTS_MEN,
-    bands: { tight: 'Tight', snug: 'Snug', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
+    bands: { tight: 'Too tight', snug: 'Tight', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
     asDesigned: 'as designed',
     moreRoom: (length) => `${length} more room than designed`,
     moreRoomForWaist: (length) => `${length} more room, so the waist fits`,
@@ -851,6 +914,24 @@ export const EN: EmbedCatalogue = {
           : `Size ${size} was not measured by the shop. Its waistband numbers are estimated from the sizes next to it`,
     },
   },
+  look: {
+    you: 'You · AI estimate, not a photo',
+    onlyYou: 'Only you see this',
+    seeOnMe: 'See this on me',
+    altAvatar: 'Your avatar: an AI estimate, not a photo',
+    labels: {
+      front: 'You · AI estimate, not a photo',
+      side: 'Your side · AI estimate, not a photo',
+      back: 'Your back · AI estimate, partly a guess',
+    },
+    alts: {
+      front: 'You in this garment: an AI estimate, not a photo and not a guarantee of fit',
+      side: 'You in this garment from the side: an AI estimate, not a photo and not a guarantee of fit',
+      back: 'You in this garment from behind: an AI estimate. The back follows the shop’s photos where they show it; where they do not, it is a guess',
+    },
+    next: 'Turn to the next side',
+    previous: 'Turn to the previous side',
+  },
   peek: {
     yourSize: 'Your size: {size}',
     noneFits: 'No size fits well',
@@ -864,8 +945,8 @@ export const EN: EmbedCatalogue = {
     waistOnlyNote: 'The leg length is not checked yet. Open the fitting room to add your inside leg.',
   },
   assistant: {
-    title: 'Tips for this item',
-    hide: 'Hide tips',
+    title: 'Ask about this item',
+    hide: 'Hide',
     show: 'Show tips',
     yourSize: (size) => `Size ${size} is the one for you here.`,
     looking: (selected, size) => `You are looking at size ${selected}; for you we advise ${size}.`,
@@ -873,9 +954,10 @@ export const EN: EmbedCatalogue = {
     roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
     pairs: 'Goes well with',
     note: 'Suggestions from the shop. Your measurements are not shared.',
-    askSize: 'Which size for me?',
-    askColour: 'Which colours suit me?',
-    askMore: 'What goes with it?',
+    pairSize: (size) => `Your size: ${size} (estimate)`,
+    askSize: 'My size',
+    askColour: 'Colours',
+    askMore: 'Goes with it',
     toneLine: {
       warm: 'Your skin has a warm undertone: warm colours tend to suit it, like coral, peach, cream and deep red.',
       rosy: 'Your skin has a rosy undertone: cooler, softer colours tend to suit it, like blue, aqua, soft white and blush.',
@@ -929,7 +1011,7 @@ export const EN: EmbedCatalogue = {
     title: 'See it on me',
     pitch: 'A photo-real picture of you in this garment, made from your measurements and one selfie.',
     label: 'AI estimate · not a photo · not a guarantee of fit',
-    start: 'Build my avatar',
+    start: 'Make my avatar',
     consentTitle: 'Your avatar',
     consentBody: 'Take one selfie. Your phone reads it; then two things are sent to our picture partner to make your avatar:',
     consentPoints: [
@@ -938,6 +1020,16 @@ export const EN: EmbedCatalogue = {
     ],
     consentYes: 'Yes, use my face',
     consentNo: 'Not now',
+    makeMy: 'Make my avatar',
+    seeOnMy: 'See it on my avatar',
+    colourDrawing: 'No selfie? Colour the drawing',
+    figureSent: 'This figure and a cut-out of your head are all we send. No numbers, no photo of your body.',
+    figureSentAlt: 'The 3D figure your avatar is made from, drawn from your measurements on this device',
+    adjustFigure: 'Adjust my figure',
+    adjustNote: 'Shapes your avatar only; your size advice stays the same.',
+    shape: { shoulderCm: 'Shoulders', bust: 'Chest', waist: 'Waist', hip: 'Hips' },
+    figureQuestion: 'Your avatar’s figure',
+    figure: { female: 'Women’s figure', male: 'Men’s figure' },
     privacy: 'Nothing is kept by us or the picture partner. Your avatar stays on this device, and only while “Remember me” is on.',
     selfie: 'Take a selfie',
     selfieHint: 'Face the light, look straight at the camera, hair as you wear it.',
@@ -966,6 +1058,22 @@ export const EN: EmbedCatalogue = {
     withTitle: 'Worn with',
     withNames: { jeans: 'Jeans', skirt: 'Skirt', trousers: 'Trousers', shorts: 'Shorts' },
     withHint: 'Each choice makes one new picture.',
+    sizeTitle: 'Size on you',
+    sizeAdvised: 'advised',
+    sizeHint: 'Each size makes one new picture, drawn as your size advice says it fits.',
+    sizeCaption: (garment, size) => `Your avatar in the ${garment}, size ${size}: an AI estimate of the fit your size advice gives, not a guarantee.`,
+    putOnSize: (garment, size) => `Put the ${garment} in size ${size} on me`,
+    turnTitle: 'Turn around',
+    turnNames: { front: 'Front', side: 'Side', back: 'Back' },
+    turnHint: 'Each side makes one new picture.',
+    turnSwipe: 'Swipe the picture to turn.',
+    turning: (view) => (view === 'side' ? 'Turning your avatar to the side…' : 'Turning your avatar around…'),
+    turnCaption: (view, garment) =>
+      view === 'side'
+        ? `Your avatar in the ${garment}, from the side: an AI estimate with the proportions of your figure.`
+        : `Your avatar in the ${garment}, from behind: an AI estimate. The back follows the shop’s photos where they show it; where they do not, it is a guess.`,
+    turnAlt: (view, garment) => `You in the ${garment} from ${view === 'side' ? 'the side' : 'behind'}, photo-real AI estimate`,
+    turnNotKept: (view) => `The picture from ${view === 'side' ? 'the side' : 'behind'} did not keep your figure three times, so we do not show it.`,
     left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
     save: 'Send or save',
     newAvatar: 'New avatar',

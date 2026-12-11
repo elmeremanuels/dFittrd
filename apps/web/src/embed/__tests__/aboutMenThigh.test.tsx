@@ -163,7 +163,8 @@ describe('the form', () => {
     expect(embedStrings().about.hintsMen.thigh).toBe('Round the fullest part of one upper leg, near the top');
     expect(document.querySelector(`label[for="${thigh.id}"]`)).toHaveTextContent('Upper leg (optional)');
     const order = Array.from(document.querySelectorAll('#known-measurements label.eyebrow')).map((l) => l.textContent?.replace(/\s*\(optional\)\s*/, '').trim());
-    expect(order).toEqual(['Waist', 'Hips', 'Upper leg', 'Leg length']);
+    // D49: body type opens with the measurements, first.
+    expect(order).toEqual(['Body type', 'Waist', 'Hips', 'Upper leg', 'Leg length']);
     // The "we never estimate them" line is about neck, arm length and shoulder width only.
     expect(screen.queryByTestId('mens-typed')).toBeNull();
     expect(screen.getByText(embedStrings().about.emptyEstimated)).toBeTruthy();

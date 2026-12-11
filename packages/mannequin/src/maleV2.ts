@@ -550,7 +550,8 @@ export function maleShapeV2(m: Mannequin, options: BuildOptions = {}): Mannequin
   const above = torsoV1.sections
     .filter((s) => s.centre[1] > yn + 1e-6)
     .map((s): Section => {
-      const e = m.torsoAt(s.centre[1])!;
+      // A section the v1 torso has but `torsoAt` does not answer for keeps its own ellipse (never a crash).
+      const e = m.torsoAt(s.centre[1]) ?? s;
       const k = polygonCompensation(e.a, e.b, n);
       return { ...s, a: e.a * k, b: e.b * k };
     });
@@ -596,7 +597,10 @@ export function maleShapeV2(m: Mannequin, options: BuildOptions = {}): Mannequin
   const armSections = (f: ArmFrame): Section[] => {
     const sv1 = armV1.sections.map((s0) => Math.hypot(s0.centre[0] - armV1.sections[0]!.centre[0], s0.centre[1] - armV1.sections[0]!.centre[1], s0.centre[2] - armV1.sections[0]!.centre[2]));
     return [...capS, ...sv1].map((sAlong): Section => {
-      const e = m.armAt(Math.max(0, sAlong), 1)!;
+      // The last section's distance is a square root of the v1 arm's own end: it can land a float step past the arm's
+      // range, where `armAt` has no section (this stopped the figure at some statures). A hair inside is the same arm.
+      const sIn = Math.max(0, sAlong);
+      const e = (m.armAt(sIn, 1) ?? m.armAt(sIn - 1e-6, 1))!;
       // The cap: a dome over the joint instead of the v1 cone.
       const dome = sAlong < 0 ? Math.sqrt(Math.max(0.05, 1 - (sAlong / (0.72 * rootA)) ** 2)) : 1;
       const k = polygonCompensation(e.a, e.b, as);

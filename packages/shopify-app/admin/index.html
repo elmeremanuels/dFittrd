@@ -505,6 +505,11 @@
           <input type="checkbox" role="switch" class="switch" id="settings-assistant" aria-describedby="settings-assistant-text" />
           <div><label for="settings-assistant" id="settings-assistant-label" style="font-weight:550"></label><p class="subdued" id="settings-assistant-text" style="margin:2px 0 0"></p></div>
         </div>
+        <div class="hidden" id="settings-avatar-row" style="margin-top:10px">
+          <label for="settings-avatar-slot" id="settings-avatar-label" style="font-weight:550;display:block"></label>
+          <select id="settings-avatar-slot" aria-describedby="settings-avatar-text" style="margin-top:4px"></select>
+          <p class="subdued" id="settings-avatar-text" style="margin:2px 0 0"></p>
+        </div>
       </div>
       <h3 id="console-link-h" style="font-size:13px;margin:16px 0 6px"></h3>
       <p class="subdued" id="console-link-intro" style="margin:0 0 8px"></p>
@@ -860,11 +865,18 @@
         setRadio('settings-btn-size', size);
         var p = $('settings-preview-btn');
         p.style.background = bg; p.style.color = fg; p.style.borderRadius = RADII[shape]; p.style.padding = PADS[size][0]; p.style.fontSize = PADS[size][1];
-        var low = contrast(bg, fg) < 4.5;
+        // Only about the merchant's own choice: Curtain's own pair is large bold text (3:1 holds), not theirs to fix.
+        var low = (!!v.buttonColor || !!v.buttonTextColor) && contrast(bg, fg) < 4.5;
         $('settings-contrast').classList.toggle('hidden', !low);
         var cart = $('settings-cart'); cart.checked = v.addToCart !== false; cart.setAttribute('aria-checked', String(cart.checked));
         var marker = $('settings-marker'); marker.checked = v.sizeMarker !== false; marker.setAttribute('aria-checked', String(marker.checked));
         var helper = $('settings-assistant'); helper.checked = v.assistant !== false; helper.setAttribute('aria-checked', String(helper.checked));
+        // D55: only when the shop offers the avatar; 0 = not shown, 1-4 = that product photo.
+        $('settings-avatar-row').classList.toggle('hidden', v.avatarOffered !== true);
+        var slot = $('settings-avatar-slot');
+        if (!slot.options.length) for (var n = 0; n <= 4; n++) slot.add(new Option(n === 0 ? ST.cart.avatarPhotoOff : ST.cart.avatarPhotoPlace.replace('{n}', String(n)), String(n)));
+        slot.value = String(typeof v.avatarPhotoSlot === 'number' ? v.avatarPhotoSlot : 2);
+        slot.disabled = settings.busy;
         ['settings-btn-color', 'settings-btn-text', 'settings-popup-color', 'settings-cart', 'settings-marker', 'settings-assistant', 'settings-btn-color-reset', 'settings-btn-text-reset', 'settings-popup-color-reset'].forEach(function (id) { $(id).disabled = settings.busy; });
         document.querySelectorAll('input[name="settings-btn-shape"],input[name="settings-btn-size"]').forEach(function (r) { r.disabled = settings.busy; });
       }
@@ -928,6 +940,8 @@
         text('settings-marker-text', ST.cart.sizeMarkerText);
         text('settings-assistant-label', ST.cart.assistant);
         text('settings-assistant-text', ST.cart.assistantText);
+        text('settings-avatar-label', ST.cart.avatarPhoto);
+        text('settings-avatar-text', ST.cart.avatarPhotoText);
         function segment(box, name, values, labels, key) {
           values.forEach(function (value) {
             var id = name + '-' + value;
@@ -953,6 +967,7 @@
         $('settings-cart').addEventListener('change', function () { saveSettings({ addToCart: $('settings-cart').checked }); });
         $('settings-marker').addEventListener('change', function () { saveSettings({ sizeMarker: $('settings-marker').checked }); });
         $('settings-assistant').addEventListener('change', function () { saveSettings({ assistant: $('settings-assistant').checked }); });
+        $('settings-avatar-slot').addEventListener('change', function () { saveSettings({ avatarPhotoSlot: Number($('settings-avatar-slot').value) }); });
       })();
 
       // ---- the full console (inventory row S2) ------------------------------------------------------

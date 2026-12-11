@@ -23,7 +23,7 @@ export function ringStroke(ring: Pick<Ring, 'band'>): string {
  * Dashed: chart girths the engine did not score, and girths that are estimated or assumed for this
  * size (also the elastic band's). Solid: scored chart rings and girths tape-measured in this size.
  */
-function dashed(ring: Ring): boolean {
+export function ringDashed(ring: Ring): boolean {
   if (ring.source === 'chart') return ring.band === null || (ring.stretch !== undefined && ring.stretch.source !== 'measured');
   return ring.source !== 'measured' || ring.clamped === true;
 }
@@ -55,7 +55,7 @@ export function SizeRingsLayer({ overlay }: { overlay: RingOverlay }): ReactNode
       {overlay.selected.rings.map((r) => {
         const { front, back } = ringArcs(r.rx, r.ry, r.y);
         const stroke = ringStroke(r);
-        const dash = dashed(r) ? '4 2.5' : undefined;
+        const dash = ringDashed(r) ? '4 2.5' : undefined;
         return (
           <g key={r.key} data-testid={`size-ring-${r.key}`} data-band={r.band ?? 'none'} data-rx={r.rx.toFixed(1)} data-girth={r.garmentCm}>
             <path d={back} fill="none" stroke={stroke} strokeOpacity="0.35" strokeWidth="1" strokeDasharray="2 2" />
@@ -76,7 +76,7 @@ export function SizeRingsLayer({ overlay }: { overlay: RingOverlay }): ReactNode
   );
 }
 
-const CHIP_CLASS: Record<Band | 'none', string> = {
+export const RING_CHIP_CLASS: Record<Band | 'none', string> = {
   tight: 'border-bad/40 text-bad',
   snug: 'border-warn/40 text-warn',
   good: 'border-ok/40 text-ok',
@@ -96,7 +96,7 @@ export function SizeRingsChips({ overlay, topRem = 0.75, bottomRem = 0.75 }: { o
         {overlay.selected.rings.map((r) => (
           <span
             key={r.key}
-            className={`absolute flex -translate-y-1/2 flex-col rounded-md border bg-white/90 px-1 py-px text-[9px] leading-[1.15] shadow-sm ${r.key === 'hem' ? 'left-1 items-start text-left' : 'right-1 items-end text-right'} ${CHIP_CLASS[r.pullOn === 'blocked' ? 'tight' : r.pullOn === 'marginal' ? 'snug' : (r.band ?? 'none')]}`}
+            className={`absolute flex -translate-y-1/2 flex-col rounded-md border bg-white/90 px-1 py-px text-[9px] leading-[1.15] shadow-sm ${r.key === 'hem' ? 'left-1 items-start text-left' : 'right-1 items-end text-right'} ${RING_CHIP_CLASS[r.pullOn === 'blocked' ? 'tight' : r.pullOn === 'marginal' ? 'snug' : (r.band ?? 'none')]}`}
             // the hem chip sits on the left, above the ring, so it never hides the ring's right end
             style={{ top: `calc(${topRem}rem + (100% - ${topRem + bottomRem}rem) * ${((r.key === 'hem' ? r.y - r.ry - 14 : r.y) / VIEW_H).toFixed(4)})` }}
             data-testid={`size-ring-chip-${r.key}`}

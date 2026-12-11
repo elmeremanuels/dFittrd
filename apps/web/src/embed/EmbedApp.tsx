@@ -26,7 +26,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, us
 import type { BodyProfile, TryResolveResponse } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { ApiError } from '@/api/client';
-import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, waistOnlyOf, type AboutField, type AboutForm } from './aboutYou';
+import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, withFigure, type AboutField, type AboutForm } from './aboutYou';
 import { embedStrings } from './strings';
 import { AvatarPrompt } from './AvatarPrompt';
 import { isMockToken, mockTokensEnabled, resolveMock, type EmbedApi, type EmbedDeps } from './deps';
@@ -34,7 +34,9 @@ import { AboutScreen, BlockedScreen, EmbedFooter, EmbedFrame, LoadingScreen, Pro
 import { classifyError, flowReducer, INITIAL_FLOW } from './flow';
 import { bodyFamilyFor, Garment3D, hasWebGL2 } from './Garment3D';
 import { HeroRenderPanel, heroRendersEnabled } from './HeroRender';
-import { facePhotoEnabled, facePhotoMode, realisticBodyFlag, type SkinLook } from './look';
+import { facePhotoEnabled, facePhotoMode, lookForAvatarSkin, realisticBodyFlag, type SkinLook } from './look';
+import { figureChosen, loadAvatar } from './avatarStore';
+import type { Avatar } from '@curtain/avatar';
 import { HAIR_PALETTE, hairPickToOptions, type HairPick } from './hair';
 import { nearestPaletteId } from '@/features/capture/faceFeatures';
 import type { FaceFeaturesView } from './FacePhotoRows';
@@ -47,6 +49,7 @@ import { createParentChannel, parseParentMessage, resolveTargetOrigin, type Pare
 import { ringInputsFor } from '@/render/ringInputs';
 import { ResultScreen } from './ResultScreen';
 import { SeeItOnMe } from './SeeItOnMe';
+import { avatarSizes } from './sizeOnAvatar';
 import { defaultUnits, type Units } from './units';
 
 const CaptureStep = lazy(() => import('@/features/capture/components/CaptureStep'));
@@ -96,6 +99,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const [chosenUnits, setChosenUnits] = useState<Units | null>(null);
   /** The skin colour the shopper picked for the avatar (null: the standard colour). Never sent. */
   const [look, setLook] = useState<SkinLook | null>(null);
+  // D52: the shopper's avatar on this device (from "See it on me"); it leads the figure and, by default, the skin.
+  const [keptAvatar, setKeptAvatar] = useState<Avatar | null>(null);
+  const hasAvatar = keptAvatar !== null;
   const [promptOpen, setPromptOpen] = useState(false);
   // Slices 4 and 5 (VITE_AVATAR_FACE_PHOTO=live only): the face tile drawn from the shopper's photo,
   // the URL of it as drawn (matched to the colour on the body), and the state of the photo steps.
@@ -160,8 +166,12 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         const storedHair = realistic ? await store.loadHair(resolved.shop.id) : null;
         // D20.2: the face is back at once for a returning shopper who said "Remember my photo".
         const storedFace = faceLive ? await store.loadFace(resolved.shop.id) : null;
+        // D52: the avatar kept on this device leads: its figure is the shopper's "Body type" (when they chose it), and
+        // without a colour of their own the drawing takes the avatar's skin.
+        const kept = resolved.shop.avatar ? loadAvatar(resolved.shop.id, store.remember) : null;
         if (cancelled) return;
-        setLook(storedLook ?? storedFace?.look ?? null);
+        setKeptAvatar(kept);
+        setLook(storedLook ?? storedFace?.look ?? lookForAvatarSkin(kept?.skinHex));
         if (storedHair) setHairPick(storedHair);
         if (storedFace) {
           setFaceTile(storedFace.tile);
@@ -170,8 +180,11 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         setData(resolved);
         if (storedUnits) setChosenUnits(storedUnits);
         if (remembered) {
-          setAbout(normalizeAbout(remembered.about));
-          setProfile(remembered.profile);
+          const led = kept && figureChosen(kept) ? withFigure(normalizeAbout(remembered.about), remembered.profile, kept.family, resolved.garment.category, resolved.garment) : null;
+          setAbout(led?.about ?? normalizeAbout(remembered.about));
+          setProfile(led?.profile ?? remembered.profile);
+        } else if (kept && figureChosen(kept)) {
+          setAbout((a) => ({ ...a, sex: kept.family }));
         }
         dispatch({ type: 'resolved', paused: resolved.shop.paused, remembered: !!remembered });
       } catch (e) {
@@ -264,6 +277,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const advice = useMemo(() => (embedFit ? adviseSize(embedFit.fit, about.preference) : null), [embedFit, about.preference]);
   const defaultSize = advice?.size ?? advice?.closest ?? data?.garment.sizeChart[0]?.size ?? null;
   const shownSize = selected && embedFit?.fit.perSize.some((s) => s.size === selected) ? selected : defaultSize;
+  // D56: the sizes the avatar can wear here (the advice's and its neighbours), each with how it fits, in words.
+  const avatarSizeList = useMemo(() => (embedFit ? avatarSizes(embedFit.fit, advice?.size ?? advice?.closest ?? null, shownSize) : null), [embedFit, advice, shownSize]);
 
   // fit-shown: once per intent token, when the first real recommendation is on screen. Never for
   // "no size fits well" (UX-2) or "we can't recommend a size yet" (F1): no size was recommended.
@@ -335,14 +350,19 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     dispatch({ type: 'submitAbout', scan });
   };
 
-  const choose = (addToCart = false): void => {
+  const choose = async (addToCart = false): Promise<void> => {
     if (!data || !shownSize) return;
+    const size = shownSize;
     const bag = addToCart && context.cart;
-    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size: shownSize, ...(bag ? { addToCart: true as const } : {}) });
-    // D47: counted for the shop's dashboard (the size label only); a miss changes nothing for the shopper.
-    if (sent && bag && !mock) void api().bagAdded?.(token, { intentToken: data.trySession.intentToken, size: shownSize.slice(0, 16) }).catch(() => undefined);
-    setChosen(sent ? shownSize : null);
-    setChooseFallback(sent ? null : shownSize);
+    // D47: counted for the shop's dashboard (the size label only) BEFORE the page adds to its cart: a cart form that
+    // reloads the page (WooCommerce) would otherwise end this request. At most 1.2 s; a miss changes nothing for the shopper.
+    if (bag && !mock && api().bagAdded) {
+      const counted = api().bagAdded!(token, { intentToken: data.trySession.intentToken, size: size.slice(0, 16) }).catch(() => undefined);
+      await Promise.race([counted, new Promise((r) => setTimeout(r, 1200))]);
+    }
+    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size, ...(bag ? { addToCart: true as const } : {}) });
+    setChosen(sent ? size : null);
+    setChooseFallback(sent ? null : size);
   };
 
   const onRemember = async (on: boolean): Promise<void> => {
@@ -381,6 +401,24 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
 
   // --- the avatar prompt (D19) ------------------------------------------------------------------
   const openPrompt = (): void => setPromptOpen(true);
+  // D51: "Make my avatar" on the figure starts the avatar card; the card says whether a kept avatar is in use.
+  const [avatarStart, setAvatarStart] = useState(0);
+
+  const startAvatar = (): void => setAvatarStart((n) => n + 1);
+  // D52: a new avatar (or "Delete my avatar"): its figure becomes "Body type" (the advice follows), its skin the drawing's.
+  const onAvatar = (a: Avatar | null): void => {
+    if (a === keptAvatar) return;
+    setKeptAvatar(a);
+    if (!a || !data) return;
+    if (figureChosen(a) && profile) {
+      const led = withFigure(about, profile, a.family, data.garment.category, data.garment);
+      if (led.about !== about) {
+        setAbout(led.about);
+        setProfile(led.profile);
+      }
+    }
+    if (a.skinHex && (!look || look.source === 'photo')) setLook(lookForAvatarSkin(a.skinHex));
+  };
   const closePrompt = (refocus = true): void => {
     if (!promptOpen) return;
     setPromptOpen(false);
@@ -545,6 +583,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         garment={data.garment}
         editing={flow.editing}
         canScan={deps.canScan}
+        figure={figureOf(about.sex)}
         onChange={(f) => {
           setAbout(f);
           if (Object.keys(errors).length > 0) setErrors(validateAbout(f, data.garment.category, data.garment));
@@ -577,6 +616,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     );
   else if (flow.step === 'result' && profile && embedFit && advice && shownSize) {
     const requires3d = data.requires3d === true;
+    // D51: the shop offers the photo-real avatar here (not in a demo link, not beside a required 3D view).
+    const seeOnMe = data.shop.avatar === true && !mock && !requires3d;
     const result = (
       <ResultScreen
         garment={data.garment}
@@ -590,8 +631,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           setChosen(null);
           setChooseFallback(null);
         }}
-        onChoose={() => choose(false)}
-        onAddToBag={context.cart ? () => choose(true) : undefined}
+        onChoose={() => void choose(false)}
+        onAddToBag={context.cart ? () => void choose(true) : undefined}
         onEdit={() => {
           // A required 3D view is mounted again when the shopper comes back to the result.
           setView3dReady(false);
@@ -608,31 +649,16 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         onUnits={changeUnits}
         skinHex={look?.hex ?? null}
         face={faceLive && faceTile && faceUrl ? { url: faceUrl, label: embedStrings().avatar.facePhoto.claims.c27 } : null}
-        onAvatar={openPrompt}
-        avatarLabel={embedStrings().avatar.ui.open}
-        // Slice M1b: the male 2D figure only beside the required 3D view on the male body, which
-        // keeps the result hidden until it has settled and ends in "coming soon" when it fails.
-        figure={requires3d && bodyFamilyFor(data.garment) === 'male' ? 'male' : 'female'}
-        extra={
-          <>
-            {heroRendersEnabled(data) && !mock && !requires3d ? (
-              <>
-                {/* The hero render's person image: a separate figure in the standard colour, so the
-                    picked skin colour is never in that request (see HeroRender.tsx). It is the figure
-                    as it was on screen before the avatar prompt: no face, the same hem width. */}
-                <div ref={heroAvatarRef} className="pointer-events-none absolute h-0 w-0 overflow-hidden" aria-hidden inert data-testid="hero-avatar">
-                  <AvatarView bare plain garment={data.garment} fit={embedFit.fit} size={shownSize} measurements={embedFit.userBody.measurements} heightCm={profile.measurements.height?.mean} hemSweepCm={ringInputsFor(data.garment)?.hem?.sweepCm[shownSize] ?? null} />
-                </div>
-                <HeroRenderPanel getApi={api} data={data} size={shownSize} getAvatarSvg={getAvatarSvg} />
-              </>
-            ) : null}
-            {data.shop.avatar && !mock && !requires3d ? (
-              <SeeItOnMe
+        onAvatar={seeOnMe ? startAvatar : openPrompt}
+        avatarLabel={seeOnMe ? (hasAvatar ? embedStrings().seeOnMe.seeOnMy : embedStrings().seeOnMe.makeMy) : embedStrings().avatar.ui.open}
+        avatarCard={
+          seeOnMe ? (
+            <SeeItOnMe
                 shopId={data.shop.id}
                 productId={data.garment.id}
                 garmentName={data.garment.name}
                 category={data.garment.category}
-                family={bodyFamilyFor(data.garment) === 'male' ? 'male' : 'female'}
+                bodyType={about.sex === 'unspecified' ? null : about.sex}
                 body={{
                   heightCm: profile.measurements.height?.mean,
                   bust: embedFit.userBody.measurements.bust,
@@ -642,8 +668,33 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 getApi={api}
                 remember={remember}
                 termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
+                startSignal={avatarStart}
+                onAvatar={onAvatar}
+                onColourDrawing={openPrompt}
+                units={units}
+                sizes={avatarSizeList}
+                onSize={setSelected}
               />
+          ) : null
+        }
+        // Slice M1b: the male 2D figure only beside the required 3D view on the male body, which
+        // keeps the result hidden until it has settled and ends in "coming soon" when it fails.
+        // D50: the shopper's own figure; a men's product with its required 3D view stays on the male body.
+        figure={requires3d && bodyFamilyFor(data.garment) === 'male' ? 'male' : figureOf(about.sex)}
+        extra={
+          <>
+            {heroRendersEnabled(data) && !mock && !requires3d ? (
+              <>
+                {/* The hero render's person image: a separate figure in the standard colour, so the
+                    picked skin colour is never in that request (see HeroRender.tsx). It is the figure
+                    as it was on screen before the avatar prompt: no face, the same hem width. */}
+                <div ref={heroAvatarRef} className="pointer-events-none absolute h-0 w-0 overflow-hidden" aria-hidden inert data-testid="hero-avatar">
+                  <AvatarView bare plain family={figureOf(about.sex)} garment={data.garment} fit={embedFit.fit} size={shownSize} measurements={embedFit.userBody.measurements} heightCm={profile.measurements.height?.mean} hemSweepCm={ringInputsFor(data.garment)?.hem?.sweepCm[shownSize] ?? null} />
+                </div>
+                <HeroRenderPanel getApi={api} data={data} size={shownSize} getAvatarSvg={getAvatarSvg} />
+              </>
             ) : null}
+
             <Garment3D
               asset={data.asset}
               paused={data.shop.paused}
@@ -718,10 +769,11 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       {/* Behind the open prompt the page is inert: no focus, no clicks, not read out. */}
       <div className="contents" inert={showPrompt}>
         <ProductHeader shop={data?.shop ?? null} garment={flow.blocked === 'comingSoon' ? null : (data?.garment ?? null)} />
-        <main ref={mainRef} className="flex flex-1 flex-col px-4 py-4" aria-live="off">
+        {/* D53: the result uses the popup's width; questions and messages stay in a readable column. */}
+        <main ref={mainRef} className={`mx-auto flex w-full flex-1 flex-col px-4 py-4 sm:px-6 ${flow.step === 'result' ? '' : 'max-w-[560px] sm:px-4'}`} aria-live="off">
           {body}
         </main>
-        <EmbedFooter remember={remember} onRemember={(on) => void onRemember(on)} onForget={() => void forget()} forgetStatus={forgetStatus} appUrl={deps.appUrl} wordmark={data?.shop.hideWordmark !== true} />
+        <EmbedFooter remember={remember} onRemember={(on) => void onRemember(on)} onForget={() => void forget()} forgetStatus={forgetStatus} wordmark={data?.shop.hideWordmark !== true} />
       </div>
       {showPrompt ? (
         <AvatarPrompt
@@ -737,6 +789,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
           face={deps.facePhoto ?? facePhotoEnabled()}
           saved={store.persistsLooks}
+          // eslint-disable-next-line react-hooks/refs -- event handlers and state only; no ref is read while rendering (the compiler loses track once the avatar card is a prop, D51)
           {...(facePhotoState ? { facePhoto: facePhotoState } : {})}
           {...(realistic ? { hair: { pick: hairPick, onPick: pickHair, onClear: clearHair } } : {})}
         />

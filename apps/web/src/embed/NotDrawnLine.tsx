@@ -43,7 +43,8 @@ interface NotDrawnLineProps {
  * the picture the sentence was under the bar or below the screen while the shopper looked at a body without a garment
  * (OI-105). It is `sticky` now: while its place under the picture is out of sight it rides just above the bar
  * (`--bar-clear`, the bar's height, set by the result screen), over the foot of the picture, on its own background.
- * Without a bar the variable is unset and it rides at the bottom of the screen.
+ * Without a bar the variable is unset and it rides at the bottom of the screen. `z-[15]`: over the figure's label track
+ * (`z-10`, whose body chip showed through the sentence), under the bar (`z-20`); the estimate badge rides above it.
  *
  * A riding line lies over what is written before it in the same box and never over what comes after, so write it
  * straight under its picture: anything put between the picture and the sentence (the 3D view's size buttons were)
@@ -54,7 +55,7 @@ export function NotDrawnLine({ block, size, audience, units, testId, role, class
     <p
       ref={lineRef}
       role={role}
-      className={`sticky z-[5] rounded-lg bg-cream px-2 py-1.5 text-[11px] leading-snug text-ink-soft ring-1 ring-ink/10 ${className}`}
+      className={`sticky z-[15] rounded-lg bg-cream px-2 py-1.5 text-[11px] leading-snug text-ink-soft ring-1 ring-ink/10 ${className}`}
       style={{ bottom: `calc(var(--bar-clear, 0px) + ${NOT_DRAWN_GAP_PX}px)` }}
       data-testid={testId}
       data-anchor={block.anchor}

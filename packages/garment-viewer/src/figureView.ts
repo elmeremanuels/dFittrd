@@ -16,6 +16,12 @@ import type { FetchBytes } from './realisticBodyLoad';
 import { createEyes, splitEyes, type EyesView } from './eyes';
 import * as THREE from 'three';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
+import { createFigureRings, type FigureRing, type FigureRingAnchor } from './figureRings';
+
+export type { FigureRing, FigureRingAnchor, FigureRingLevel } from './figureRings';
+
+/** The shop mannequin's colour (D61): a warm, light stone. */
+export const MANNEQUIN_HEX = '#d8d0c4';
 
 export type FigureFrame = 'face' | 'head' | 'body';
 
@@ -44,8 +50,8 @@ export interface FigureViewOptions {
   frame?: FigureFrame;
   /** The body to draw (default: the family's base body). Held to `BODY_INPUT_LIMITS` by `@curtain/mannequin`. */
   body?: FigureBody;
-  /** Head mesh (default `neutral-v2`; a face texture fits only head v2). */
-  head?: Exclude<HeadKind, 'neutral' | 'egg'>;
+  /** Head mesh (default `neutral-v2`; a face texture fits only head v2). `egg`: no features at all (the lofted mannequin, D61). */
+  head?: Exclude<HeadKind, 'neutral'>;
   /**
    * With `frame: 'body'`: frame for a figure of this stature (cm) instead of the drawn one, and keep that
    * framing when `setBody` changes the height, so a taller body is seen to grow (the marketing site's sliders).
@@ -65,6 +71,25 @@ export interface FigureViewOptions {
   realisticBodyUrl?: string;
   /** The men's figure: `v2` is the shaped torso of the men's table (default `v1`, the lofted one). Male family only. */
   maleShape?: 'v1' | 'v2';
+  /**
+   * `mannequin` (D61): a shop mannequin. The whole figure in one matte colour (`MANNEQUIN_HEX`, or the look's
+   * `skinHex`), with no skin, no eye colour and no hair, so it is nobody: the figure for proportions, not a person.
+   * The realistic body keeps its base layer (D30), in a shade of the same colour. Default `skin`.
+   */
+  finish?: 'skin' | 'mannequin';
+  /** Size rings to draw round the figure from the start (`setRings`). */
+  rings?: readonly FigureRing[];
+  /** Called after every drawn frame with where each ring's label goes (shares of the canvas). */
+  onRings?: (anchors: FigureRingAnchor[]) => void;
+  /** With `frame: 'body'`: look down on the figure by this many degrees (default 0, level), so a ring reads as a ring. */
+  elevationDeg?: number;
+  /** With `frame: 'body'`: stand this many times as far back (default 1), for a frame with room round the figure. */
+  frameDistance?: number;
+  /**
+   * `false`: no orbit controls (no zoom, no wheel or touch capture): the host turns the figure with `setYaw`, so a page
+   * with the figure in it still scrolls under a finger or a wheel. Default `true`.
+   */
+  controls?: boolean;
   /** For tests: the fetch used for the asset. */
   fetch?: FetchBytes;
   /** With the realistic body: the iris colour (`#rrggbb`; default a mid brown). A display value only. */
@@ -82,13 +107,16 @@ export interface FigureView {
   setHair(hair: HairOptions | null): void;
   /** With the realistic body: the iris colour (`#rrggbb`), redrawn at once. */
   setEyes(hex: string | null): void;
+  /** The size rings round the figure (D61); an empty list takes them off. They follow the body and the turn. */
+  setRings(rings: readonly FigureRing[]): void;
   /** Draw one frame now (for timing and screenshots). */
   render(): void;
   /**
-   * A still of the whole figure at a fixed size, front view (yaw 0), framed head to feet, as a JPEG data URL: the input
-   * of the photo-real finish, independent of the canvas size on screen. The view on screen is restored afterwards.
+   * A still of the whole figure at a fixed size, front view (yaw 0) unless `yawDeg` turns it (D58: 90 the side, 180 the
+   * back), framed head to feet, as a JPEG data URL: the input of the photo-real finish, independent of the canvas size on
+   * screen. The view on screen is restored afterwards.
    */
-  snapshot(width: number, height: number, options?: { quality?: number; hair?: boolean }): string;
+  snapshot(width: number, height: number, options?: { quality?: number; hair?: boolean; yawDeg?: number }): string;
   /** Whether a face is on the head now. */
   hasFace(): boolean;
   dispose(): void;
@@ -105,8 +133,20 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     return { m, figure, faceUv: head === 'neutral-v2' ? faceUvOf(mesh) : null };
   };
   let { m, figure, faceUv } = build(opts.body);
-  const stage = new Stage(canvas, { controls: true, lighting: opts.lighting ?? 'neutral-v2' });
+  const stage = new Stage(canvas, { controls: opts.controls !== false, lighting: opts.lighting ?? 'neutral-v2' });
   stage.scene.add(figure.group);
+  const mannequin = opts.finish === 'mannequin';
+  // One matte material for the whole mannequin, whichever body is drawn; it takes the colour of the look, if any.
+  const plaster = mannequin ? new THREE.MeshStandardMaterial({ color: MANNEQUIN_HEX, roughness: 0.58, metalness: 0 }) : null;
+  const plasterSkin = plaster ? { material: plaster, setSkin: (hex: string | null) => void plaster.color.set(hex ?? MANNEQUIN_HEX) } : null;
+  const mannequinHex = (): string => parseSkinHex(lastLook?.skinHex) ?? MANNEQUIN_HEX;
+  const ringsView = createFigureRings();
+  let ringList: readonly FigureRing[] = opts.rings ?? [];
+  /** Put the rings on the figure on screen (after every change of body, figure or ring list). */
+  const placeRings = (): void => {
+    ringsView.set(m, ringList);
+    figure.group.add(ringsView.group);
+  };
   const realistic = opts.bodyShape === 'realistic' && family === 'female';
   let hair = realistic ? hairOf(opts.hair) : null;
   let lastBody: FigureBody | undefined = opts.body;
@@ -135,7 +175,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       .then(async (mod) => {
         const asset = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
         const r = await mod.realisticBodyFor(fetchFn, next.m, rings, () => 1, opts.realisticBodyUrl);
-        const hairMod = hair ? await import('./realisticHairDraw') : null;
+        const hairMod = hair && !mannequin ? await import('./realisticHairDraw') : null;
         if (mine !== token || disposed) {
           next.figure.dispose();
           return;
@@ -143,19 +183,20 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         const g = meshGeometry(r.mesh);
         const made: { dispose(): void }[] = [];
         const old = next.figure.body.geometry;
-        const skin = opts.realisticSkin ? mod.realisticSkinOf(asset) : null;
+        const skin = opts.realisticSkin && !mannequin ? mod.realisticSkinOf(asset) : null;
         skin?.addMask(g);
         next.figure.setBody(g);
         old.dispose();
         // The eye spheres get their own white, iris and pupil (they were drawn in the skin material).
         const split = splitEyes(r.mesh.positions, r.mesh.indices, asset.meta.bodyVertexCount);
-        const eyeView = split.eyeIndices.length ? createEyes(g.getAttribute('position') as THREE.BufferAttribute, split, eyeHex) : null;
+        // The mannequin's eyes stay part of the one-coloured body: sculpted, not looking.
+        const eyeView = split.eyeIndices.length && !mannequin ? createEyes(g.getAttribute('position') as THREE.BufferAttribute, split, eyeHex) : null;
         if (eyeView) {
           g.setIndex(Array.from(split.bodyIndices));
           next.figure.group.add(eyeView.mesh);
           made.push(eyeView);
         }
-        const base = mod.attachBaseLayer(next.figure, r.mesh, asset, next.m);
+        const base = mod.attachBaseLayer(next.figure, r.mesh, asset, next.m, mannequin ? { colour: shadeOf(mannequinHex(), 0.86) } : undefined);
         made.push(base);
         if (hair && hairMod) {
           const ringY = (id: string): number => next.m.rings.find((x) => x.id === id)?.centre[1] ?? 0;
@@ -176,6 +217,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         extras = made;
         eyes = eyeView;
         apply(lastLook);
+        placeRings();
         if (!(frameNow === 'body' && opts.frameStatureCm)) frameTo(frameNow);
         canvas.dataset.body = 'realistic';
         draw();
@@ -191,6 +233,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         ({ m, figure, faceUv } = fb);
         stage.scene.add(figure.group);
         apply(lastLook);
+        placeRings();
         canvas.dataset.body = 'procedural-fallback';
         draw();
       });
@@ -200,6 +243,13 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   let frameNow: FigureFrame = opts.frame ?? 'head';
   const apply = (look: Omit<AvatarLook, 'head'> | null | undefined): void => {
     lastLook = look;
+    if (plasterSkin) {
+      // The mannequin: one material, its own colour, and never a face.
+      figure.setSkinOverride(plasterSkin);
+      figure.setSkin(parseSkinHex(look?.skinHex));
+      stage.setSkinTone(mannequinHex());
+      return;
+    }
     if (look?.shading !== undefined) shading = skinShadingOf(look.shading);
     figure.setSkinShading(shading, opts.lighting ?? 'neutral-v2');
     figure.setSkin(parseSkinHex(look?.skinHex));
@@ -210,6 +260,14 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     frameNow = frame;
     if (frame === 'body') {
       stage.frame(60, opts.frameStatureCm ?? m.statureCm);
+      if (opts.elevationDeg || opts.frameDistance) {
+        const target = stage.controls.target;
+        const reach = stage.camera.position.distanceTo(target) * (opts.frameDistance ?? 1);
+        const up = ((opts.elevationDeg ?? 0) * Math.PI) / 180;
+        stage.camera.position.set(target.x, target.y + reach * Math.sin(up), target.z + reach * Math.cos(up));
+        stage.camera.lookAt(target);
+        stage.controls.update();
+      }
       return;
     }
     const y = (frame === 'face' ? 0.94 : 0.925) * m.statureCm;
@@ -228,16 +286,26 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     // The frame the view stops on is drawn once more with the outline (`render(true)`).
     clearTimeout(still);
     still = setTimeout(() => {
-      if (!disposed) stage.render(true);
+      if (disposed) return;
+      stage.render(true);
+      tellRings();
     }, 160);
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      if (!disposed) stage.render();
+      if (disposed) return;
+      stage.render();
+      tellRings();
     });
+  };
+  const tellRings = (): void => {
+    if (!opts.onRings) return;
+    stage.camera.updateMatrixWorld();
+    opts.onRings(ringsView.anchors(stage.camera));
   };
   stage.controls.addEventListener('change', draw);
   apply(opts.look);
+  placeRings();
   frameTo(opts.frame ?? 'head');
   draw();
   if (realistic) showRealistic(opts.body);
@@ -260,7 +328,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        figure.group.rotation.y = 0;
+        figure.group.rotation.y = ((options.yawDeg ?? 0) * Math.PI) / 180;
         stage.frame(60, m.statureCm);
         // A little more room all round, so the feet never touch the bottom edge.
         camera.position.sub(controls.target).multiplyScalar(1.1).add(controls.target);
@@ -313,8 +381,15 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       figure.group.rotation.y = yaw;
       stage.scene.add(figure.group);
       apply(lastLook);
+      placeRings();
       // A fixed body frame keeps the camera, so the change in size is visible; otherwise re-frame.
       if (!(frameNow === 'body' && opts.frameStatureCm)) frameTo(frameNow);
+      draw();
+    },
+    setRings: (rings) => {
+      if (disposed) return;
+      ringList = rings;
+      placeRings();
       draw();
     },
     render: () => {
@@ -328,9 +403,18 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       cancelAnimationFrame(raf);
       clearTimeout(still);
       stage.controls.removeEventListener('change', draw);
+      ringsView.dispose();
+      plaster?.dispose();
       figure.dispose();
       stage.controls.dispose();
       stage.renderer.dispose();
     },
   };
+}
+
+/** `hex` darkened in sRGB by `k` (0..1): the mannequin's base layer is a shade of the mannequin. */
+function shadeOf(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number): string => Math.round(Math.max(0, Math.min(255, v * k))).toString(16).padStart(2, '0');
+  return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }

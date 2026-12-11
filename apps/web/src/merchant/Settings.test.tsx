@@ -238,3 +238,10 @@ describe('Settings: the button on the product page and Add to bag (D45)', () => 
     expect(screen.getByText(t.settings.look.lowContrast)).toBeInTheDocument();
   });
 });
+
+describe('Settings: no contrast warning about Curtain’s own colours', () => {
+  it('stays quiet until the merchant picks a colour', () => {
+    renderAt('/merchant/settings', { settings: { ...mockSettings(), buttonColor: null, buttonTextColor: null } } as Partial<MerchantData>);
+    expect(screen.queryByText(t.settings.look.lowContrast)).not.toBeInTheDocument();
+  });
+});

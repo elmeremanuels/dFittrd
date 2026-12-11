@@ -55,9 +55,11 @@ describe('size rings on the result (route R5 mock)', () => {
     const legend = screen.getByTestId('size-rings-legend');
     expect(legend).toHaveTextContent(/estimate/i);
     // "size chart plus ease" is said of the waist ring only; the hip and hem rings are tape girths
-    expect(legend).toHaveTextContent(/The waist ring shows the size chart’s body girth plus the designed ease/);
-    expect(legend).not.toHaveTextContent(/Rings show the size chart/);
-    expect(legend).toHaveTextContent(/Elastic waistband: measured on sizes 8, 10 and 14; size 12 was not measured and is estimated/);
+    // D49: the longer ring notes sit in "Size chart and details".
+    const notes = within(screen.getByTestId('result-details')).getByTestId('size-rings-notes');
+    expect(notes).toHaveTextContent(/The waist ring shows the size chart’s body girth plus the designed ease/);
+    expect(notes).not.toHaveTextContent(/Rings show the size chart/);
+    expect(notes).toHaveTextContent(/Elastic waistband: measured on sizes 8, 10 and 14; size 12 was not measured and is estimated/);
   });
 
   it('switching size redraws the rings for that size', async () => {

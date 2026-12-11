@@ -111,7 +111,7 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const asset = readiness.requires3d ? readiness.asset : await activeAssetRef(db, env, shop, product, garment);
       // D46: the shopping assistant, on unless the shop turned it off; it only suggests the shop's own products.
-      const assistant = shop.settings.assistant !== false ? { pairsWith: await assistantPairs(db, shop.id, product) } : null;
+      const assistant = shop.settings.assistant !== false ? { pairsWith: await assistantPairs(db, shop, product) } : null;
       return {
         // D42: "See it on me" only with the server's avatar switch and the shop's own, and not for a paused shop.
         shop: { ...shopBranding(shop), ...(env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop) ? { avatar: true as const } : {}) },
@@ -153,7 +153,9 @@ export const tryRoutes: FastifyPluginAsyncZod = async (app) => {
       // Only a shopper who already used the fitting room on this shop (read, never created here).
       const paired = await db.query.pairings.findFirst({ where: and(eq(pairings.deviceId, req.device!.id), eq(pairings.shopId, shop.id)) });
       if (!paired) throw notFound('pairing');
-      return { shop: shopBranding(shop), garment, embed: { allowedOrigins: embedAllowedOrigins(shop, originOf(req.query.page)) } };
+      // D55: the avatar flag as on the try route, so the look frame among the product photos knows it may show.
+      const avatar = env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop);
+      return { shop: { ...shopBranding(shop), ...(avatar ? { avatar: true as const } : {}) }, garment, embed: { allowedOrigins: embedAllowedOrigins(shop, originOf(req.query.page)) } };
     },
   );
 

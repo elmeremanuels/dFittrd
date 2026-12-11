@@ -594,7 +594,7 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     const seen: SizeSelectedDetail[] = [];
     document.addEventListener('curtain:size-selected', (e) => seen.push((e as CustomEvent<SizeSelectedDetail>).detail), { once: true });
     post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
-    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    await vi.waitFor(() => expect(seen).toHaveLength(1), { timeout: 3000 });
     expect(radios[1]!.checked).toBe(true);
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(seen[0]).toEqual({ size: 'M', productExternalId: 'p1', via: 'shopify', added: 'theme' });
@@ -613,10 +613,10 @@ describe('D45: Add to bag, the size mark and the button look', () => {
       sent = new FormData(document.getElementById('product-form-main') as HTMLFormElement).get('properties[_Curtain fit]') as string | null;
     });
     await openOverlay();
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
     try {
       post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
-      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(1600);
       expect(sent).toBe('M');
       await vi.advanceTimersByTimeAsync(2000);
       expect(document.querySelector('[data-curtain-line]')).toBeNull();
@@ -653,13 +653,88 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(document.querySelector('[data-curtain-fit]')).toBeNull();
   });
 
+  it('Horizon (Shopify 2025+): radios in <variant-picker> with its own form; selects, adds and marks', async () => {
+    mockFetch();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<product-component>
+         <variant-picker><form class="variant-picker__form">
+           <fieldset class="variant-option"><legend>Colour</legend>
+             <label class="variant-option__button-label"><input type="radio" name="Colour-1__variant_picker" value="Bone" checked>Bone</label>
+           </fieldset>
+           <fieldset class="variant-option"><legend>Size</legend>
+             ${['XS', 'M', 'XL'].map((s, i) => `<label class="variant-option__button-label"><input type="radio" name="Size-1__variant_picker" value="${s}"${i ? '' : ' checked'}>${s}</label>`).join('')}
+           </fieldset>
+         </form></variant-picker>
+         <form action="/cart/add" method="post" data-type="add-to-cart-form"><input type="hidden" name="id" value="1">
+           <add-to-cart-component><button type="submit" name="add">Add to cart</button></add-to-cart-component>
+         </form>
+       </product-component>`,
+    );
+    const add = document.querySelector<HTMLButtonElement>('button[name="add"]')!;
+    let sent: string | null = null;
+    add.addEventListener('click', (e) => {
+      e.preventDefault();
+      sent = new FormData(add.form!).get('properties[_Curtain fit]') as string | null;
+    });
+    const b = button();
+    document.querySelector('product-component')!.append(b);
+    init({ shop: SHOP, api: API });
+    b.click();
+    await flush();
+    await flush();
+    const seen: SizeSelectedDetail[] = [];
+    document.addEventListener('curtain:size-selected', (e) => seen.push((e as CustomEvent<SizeSelectedDetail>).detail), { once: true });
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'XL', addToCart: true }));
+    await vi.waitFor(() => expect(seen).toHaveLength(1), { timeout: 3000 });
+    expect(seen[0]).toMatchObject({ via: 'shopify', added: 'theme' });
+    expect(document.querySelector<HTMLInputElement>('input[value="XL"]')!.checked).toBe(true);
+    expect(sent).toBe('XL');
+    expect(document.querySelector('input[value="XL"]')!.closest('label')!.getAttribute('data-curtain-fit')).toBe('Your fit');
+    // Horizon re-renders the picker after loading the variant: the tag comes back.
+    expect(document.querySelector('input[value="Bone"]')!.closest('label')!.hasAttribute('data-curtain-fit')).toBe(false);
+    const fs = document.querySelectorAll('fieldset')[1]!;
+    fs.innerHTML = fs.innerHTML.replace(/ data-curtain-fit="[^"]*"/g, '');
+    (fs.querySelector('input[value="XL"]') as HTMLInputElement).checked = true;
+    await vi.waitFor(() => expect(document.querySelector('input[value="XL"]')!.closest('label')!.getAttribute('data-curtain-fit')).toBe('Your fit'));
+  });
+
+  it('Horizon: presses only once the cart form carries the new variant (earlier it drops the order line property)', async () => {
+    mockFetch();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<variant-picker><form><fieldset><legend>Size</legend>
+         <label><input type="radio" name="Size-1" value="S" checked>S</label><label><input type="radio" name="Size-1" value="M">M</label>
+       </fieldset></form></variant-picker>
+       <form action="/cart/add" method="post"><input type="hidden" name="id" value="11">
+         <button type="submit" name="add">Add to cart</button></form>`,
+    );
+    // Like Horizon: the new variant arrives a moment after the change.
+    document.querySelector('fieldset')!.addEventListener('change', () => setTimeout(() => (document.querySelector<HTMLInputElement>('[name="id"]')!.value = '12'), 300));
+    const add = document.querySelector<HTMLButtonElement>('button[name="add"]')!;
+    let sent: [string | null, string | null] | null = null;
+    add.addEventListener('click', (e) => {
+      e.preventDefault();
+      const fd = new FormData(add.form!);
+      sent = [fd.get('id') as string | null, fd.get('properties[_Curtain fit]') as string | null];
+    });
+    const b = button();
+    document.body.append(b);
+    init({ shop: SHOP, api: API });
+    b.click();
+    await flush();
+    await flush();
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
+    await vi.waitFor(() => expect(sent).toEqual(['12', 'M']), { timeout: 2000 });
+  });
+
   it('a theme button that stays off: the size is selected and the toast says the size', async () => {
     mockFetch();
     const radios = dawnRadios();
     document.body.insertAdjacentHTML('beforeend', '<button type="submit" name="add" form="product-form-main" disabled>Sold out</button>');
     await openOverlay();
     post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
-    await vi.waitFor(() => expect(document.querySelector('.pk-toast')?.textContent).toBe('Your size: M'), { timeout: 4000 });
+    await vi.waitFor(() => expect(document.querySelector('.pk-toast')?.textContent).toBe('Your size: M'), { timeout: 6000 });
     expect(radios[1]!.checked).toBe(true);
   });
 

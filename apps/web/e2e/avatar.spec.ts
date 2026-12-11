@@ -110,7 +110,7 @@ test('avatar prompt: picking a skin colour makes no request, at 360 px, and the 
   }
   await expect(figure.getByText('Estimate · not measured')).toBeVisible();
   // At phone height the chip that says the figure can be tapped is on screen, above the sticky bar.
-  await page.getByRole('tab', { name: 'How it fits' }).scrollIntoViewIfNeeded();
+  await page.getByRole('radiogroup', { name: /Compare sizes/ }).scrollIntoViewIfNeeded();
   const chip = (await page.locator('[data-testid="avatar-open"] .chip').boundingBox())!;
   const bar = (await page.getByTestId('choose-size').boundingBox())!;
   expect(chip.y, 'the avatar chip is above the window').toBeGreaterThanOrEqual(0);

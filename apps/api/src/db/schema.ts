@@ -54,6 +54,11 @@ export interface ShopSettings {
   sizeMarker?: boolean;
   /** D46: `false` turns the shopping assistant in the popup off (default on). */
   assistant?: boolean;
+  /**
+   * D55: where the shopper's own avatar in the garment appears in the product photos: 1–4 (the first … fourth photo),
+   * 0 = not shown. Absent: 2. Only with the avatar offered (`avatar`, operator).
+   */
+  avatarPhotoSlot?: number;
   adsEnabled?: boolean;
   siteUrl?: string;
   /** Shopify: the storefront's primary domain host (e.g. `shop.example`), read at token exchange. */

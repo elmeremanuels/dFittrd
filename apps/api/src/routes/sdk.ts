@@ -26,7 +26,7 @@ import { safeFetch, UnsafeUrlError } from '../lib/safeFetch.js';
 import { originOf } from '../services/embed.js';
 import { findProduct } from '../services/products.js';
 import { shopperReadiness, surfaceOfSession } from '../services/readiness.js';
-import { sdkShopLook } from '../services/settings.js';
+import { avatarPhotoSlot, sdkShopLook } from '../services/settings.js';
 import { findShopById, findShopByPrefix, isPaused, type ShopRow } from '../services/shops.js';
 
 /** At most one `shops.button_seen_at` write an hour per shop. */
@@ -110,7 +110,9 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       // Short, so the button is back within a minute of the plan becoming active again.
       reply.header('cache-control', 'public, max-age=60');
-      return { paused: isPaused(shop), ...sdkShopLook(shop) };
+      // D55: the avatar's product-photo place, only where the avatar is offered at all (server switch and shop switch).
+      const slot = env.AVATAR_RENDERS && shop.settings.avatar === true && !isPaused(shop) ? avatarPhotoSlot(shop) : 0;
+      return { paused: isPaused(shop), ...sdkShopLook(shop), ...(slot > 0 ? { avatarSlot: slot } : {}) };
     },
   );
 
@@ -161,6 +163,19 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  // D55: the small script that puts the shopper's avatar among the product photos; the SDK loads it only for a shop
+  // that shows it (`avatarSlot`), so no other shop pays for it.
+  const lookFile = await resolveSdkFile(undefined, '@curtain/sdk/look.v1.js');
+  app.get('/sdk/look.v1.js', { config: { rateLimit: false } }, async (_req, reply) => {
+    if (!lookFile) throw notFound('sdk look bundle (build @curtain/sdk first)');
+    const js = await readFile(lookFile, 'utf8');
+    return reply
+      .header('content-type', 'application/javascript; charset=utf-8')
+      .header('cache-control', 'public, max-age=3600')
+      .header('cross-origin-resource-policy', 'cross-origin')
+      .send(js);
+  });
+
   const sdkFile = await resolveSdkFile(env.SDK_FILE);
   app.get('/sdk/v1.js', { config: { rateLimit: false } }, async (_req, reply) => {
     if (!sdkFile) throw notFound('sdk bundle (build @curtain/sdk first)');
@@ -173,11 +188,11 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 };
 
-export async function resolveSdkFile(override?: string): Promise<string | null> {
+export async function resolveSdkFile(override?: string, entry = '@curtain/sdk/sdk.v1.js'): Promise<string | null> {
   const candidates = override ? [override] : [];
   try {
     const require = createRequire(import.meta.url);
-    candidates.push(require.resolve('@curtain/sdk/sdk.v1.js'));
+    candidates.push(require.resolve(entry));
   } catch {
     /* not built */
   }

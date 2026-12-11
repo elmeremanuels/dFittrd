@@ -12,14 +12,16 @@ import { Camera, CheckCircle2, Download, RefreshCw, ScanFace, Shirt, Sparkles, T
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
-import { buildAvatar, bustWord, FINAL_ERRORS, RenderError, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type WearWith } from '@curtain/avatar';
+import { buildAvatar, bustWord, FINAL_ERRORS, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type TurnView, type WearWith } from '@curtain/avatar';
 import type * as ImageModule from '@curtain/avatar/image';
 import type { FigureBody } from '@curtain/garment-viewer/figureView';
+import { FigurePreview, type FigureShape } from './FigurePreview';
 import type { EmbedApi } from './deps';
 import { figureSnapshot } from './avatarFigure';
-import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone } from './avatarStore';
+import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone, type KeptAvatar } from './avatarStore';
 import { toneOf } from './assistant';
 import { embedStrings } from './strings';
+import type { AvatarSizes, SizeLevel } from './sizeOnAvatar';
 
 interface FaceRead {
   headJpeg: string | null;
@@ -38,13 +40,25 @@ type Phase =
   | { s: 'shown'; image: string; worn: boolean }
   | { s: 'error'; line: string };
 
+/** D58: the sides of the picture, and how far our 3D figure is turned for each. */
+type View = 'front' | TurnView;
+const VIEWS: readonly View[] = ['front', 'side', 'back'];
+const YAW_DEG: Record<TurnView, number> = { side: 90, back: 180 };
+
+/** D57: a size's level on its button, in the colours of the advice's own bands. */
+const LEVEL_CLASS: Record<SizeLevel, string> = { tight: 'text-bad', snug: 'text-warn', good: 'text-ok', roomy: 'text-ink-soft', loose: 'text-warn' };
+
 export interface SeeItOnMeProps {
   shopId: string;
   productId: string;
   garmentName: string;
   /** The garment's category: a top or a jacket offers what it is worn with (D44). */
   category?: string | null;
-  family: 'female' | 'male';
+  /**
+   * D50: the shopper's own figure, from "Body type" on About you (null: not given). Never the garment's audience: a man
+   * trying a women's top keeps a man's avatar. Without it the shopper picks the figure before the avatar is made.
+   */
+  bodyType: 'female' | 'male' | null;
   body: FigureBody;
   getApi: () => EmbedApi;
   /** "Remember me" is on: the avatar is kept on this device between visits. */
@@ -52,6 +66,18 @@ export interface SeeItOnMeProps {
   termsUrl: string;
   /** Tests inject these; default: the real ones (lazy chunks). */
   deps?: Partial<SeeItOnMeDeps>;
+  /** D51: raised by "Make my avatar" on the figure: the card scrolls into view and opens its first step. */
+  startSignal?: number;
+  /** D54: the shopper's units for the figure's sliders. */
+  units?: 'metric' | 'imperial';
+  /** D51/D52: the avatar in use (null: none). The popup then says "See it on my avatar" and follows its figure and skin. */
+  onAvatar?: (avatar: Avatar | null) => void;
+  /** D51: "No selfie? Colour the drawing": opens the drawing's colour sheet. Absent: not shown. */
+  onColourDrawing?: () => void;
+  /** D56: the sizes the garment can be shown in on the avatar, with how each fits; absent: no size is named. */
+  sizes?: AvatarSizes | null;
+  /** D56: a size picked under the picture; the popup's advice shows the same size. */
+  onSize?: (size: string) => void;
 }
 
 export interface SeeItOnMeDeps {
@@ -59,8 +85,11 @@ export interface SeeItOnMeDeps {
   /** The live face scan (`@curtain/avatar/camera`): an oval guide, one instruction at a time, the photo taken by itself. */
   takePhoto(): Promise<HTMLCanvasElement | null>;
   hasCamera(): boolean;
-  snapshot(input: { family: 'female' | 'male'; body: FigureBody; skinHex: string | null }): Promise<string>;
+  /** The 3D figure as a picture; `yawDeg` (D58) turns it: 90 the side, 180 the back. */
+  snapshot(input: { family: 'female' | 'male'; body: FigureBody; skinHex: string | null; yawDeg?: number }): Promise<string>;
   tools: ImageTools;
+  /** D54, tests: draw the figure preview in 3D (default: when the browser has WebGL2). */
+  drawFigure?: boolean;
 }
 
 /** The api's error code as one word the steps and the strings know. */
@@ -115,9 +144,10 @@ const defaultDeps: SeeItOnMeDeps = {
     return takeFacePhoto();
   },
   hasCamera: () => typeof navigator !== 'undefined' && typeof (navigator.mediaDevices as MediaDevices | undefined)?.getUserMedia === 'function',
-  snapshot: (input) => figureSnapshot(input),
+  snapshot: ({ yawDeg, ...input }) => figureSnapshot(input, yawDeg ?? 0),
   tools: {
     bandsOf: async (m) => (await import('@curtain/avatar/image')).bandsOf(m),
+    profileBandsOf: async (m) => (await import('@curtain/avatar/image')).profileBandsOf(m),
     loadImage: async (s) => (await import('@curtain/avatar/image')).loadImage(s),
     shrinkHead: () => {
       throw new Error('replaced below');
@@ -130,20 +160,42 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, family, body, getApi, remember, termsUrl, deps }: SeeItOnMeProps) {
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric', sizes = null, onSize }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
-  const [avatar, setAvatar] = useState<Avatar | null>(() => loadAvatar(shopId, remember));
+  // D52: the avatar kept on this device is always the one shown, whatever "Body type" says: hiding it when the two
+  // disagreed (D50) lost a man's avatar to a profile still on "Women's figure". The popup follows the avatar instead.
+  const [avatar, setAvatar] = useState<KeptAvatar | null>(() => loadAvatar(shopId, remember));
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [left, setLeft] = useState(() => picturesLeft(shopId));
   const [note, setNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = phase.s === 'working';
+  // D50: the avatar's figure is the shopper's: the avatar's own once made, else "Body type", else what they pick here.
+  // Always shown before the avatar is made, "Body type" preselected: a stored choice can be a sizing habit, not the body.
+  const [picked, setPicked] = useState<'female' | 'male' | null>(bodyType);
+  const family: 'female' | 'male' | null = avatar?.family ?? picked;
+  // A new avatar is made in the figure picked here, never the old avatar's: "New avatar" kept the old one's figure, so a
+  // man's second avatar came out as a woman (and every garment on it) while "Men's figure" showed as chosen.
+  const making: 'female' | 'male' | null = picked ?? avatar?.family ?? null;
+  // D54: the shopper's own adjustments to the figure (shoulders, chest, waist, hips), for the avatar only.
+  const [shape, setShape] = useState<FigureShape>({});
+  const figureBody: FigureBody = { ...body, ...shape };
   // D44: a top or a jacket is shown with a plain bottom the shopper picks; the family's first one is the default.
-  const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family] : [];
-  const [bottom, setBottom] = useState<WearWith | null>(choices[0] ?? null);
-  /** The device's key for this garment's picture: the default keeps the plain product key (pictures made before D44). */
-  const wearKey = (w: WearWith | null): string => (w && w !== choices[0] ? `${productId}~${w}` : productId);
+  const choices: readonly WearWith[] = category && WEAR_WITH_CATEGORIES.includes(category) ? WEAR_WITH_BY_FAMILY[family ?? 'female'] : [];
+  const [bottomPick, setBottom] = useState<WearWith | null>(null);
+  const bottom: WearWith | null = bottomPick && choices.includes(bottomPick) ? bottomPick : (choices[0] ?? null);
+  // D56: the size on the avatar; the popup's size leads, a pick under the picture is passed up to it.
+  const [sizeNow, setSizeNow] = useState<string | null>(sizes?.size ?? null);
+  /**
+   * The device's key for this garment's picture: the default (the advised size, the first bottom) keeps the plain
+   * product key, which the shop's gallery reads (D55) and pictures made before D44/D56 used.
+   */
+  const wearKey = (w: WearWith | null, size: string | null = sizeNow, v: View = 'front'): string =>
+    productId + (sizes && size && size !== sizes.recommended ? `@${size}` : '') + (w && w !== choices[0] ? `~${w}` : '') + (v !== 'front' ? `^${v}` : '');
+  // D58: the side of the picture on screen; a new size, bottom or avatar starts at the front again.
+  const [view, setView] = useState<View>('front');
+  const [turnNote, setTurnNote] = useState<string | null>(null);
 
   // The shrinkHead helper is synchronous in the steps; load the module once so it can be called directly.
   const imageMod = useRef<typeof ImageModule | null>(null);
@@ -172,8 +224,18 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
         const api = getApi();
         if (!api.requestWear) throw new RenderError('off');
         try {
-          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), consent: consent() });
+          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), ...(r.fit ? { fit: r.fit } : {}), consent: consent() });
           return { image: res.image, mask: res.mask };
+        } catch (e) {
+          throw new RenderError(wordOf(e));
+        }
+      },
+      turn: async (r) => {
+        const api = getApi();
+        if (!api.requestTurn) throw new RenderError('off');
+        try {
+          const res = await api.requestTurn({ shopId, productId, worn: r.worn, figure: r.figure, view: r.view, seed: r.seed, family: r.family, bust: r.bust, ...(r.fit ? { fit: r.fit } : {}), withFigureMask: r.withFigureMask, consent: consent() });
+          return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}) };
         } catch (e) {
           throw new RenderError(wordOf(e));
         }
@@ -193,20 +255,66 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
   };
 
   /** The garment on the avatar: from this device when it was made before, else one call (three at most). */
-  const wear = async (a: Avatar, w: WearWith | null = bottom): Promise<void> => {
-    const key = wearKey(w);
+  const wear = async (a: Avatar, w: WearWith | null = bottom, size: string | null = sizeNow): Promise<void> => {
+    setView('front');
+    setTurnNote(null);
+    const key = wearKey(w, size);
     const kept = loadWear(shopId, a.id, key, remember);
     if (kept) return setPhase({ s: 'shown', image: kept, worn: true });
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.wearing(garmentName), step: 3 });
     try {
-      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined);
+      const fit = sizes?.sizes.find((x) => x.size === size)?.fit;
+      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined, fit);
       if (!image) return setPhase({ s: 'error', line: t.garmentNotKept(garmentName) });
       saveWear(shopId, a.id, key, image, remember);
       shown();
       setPhase({ s: 'shown', image, worn: true });
     } catch (e) {
       fail(e);
+    }
+  };
+
+  /**
+   * D58: the picture from another side. From this device when it was made before; else one call (three at most) with
+   * the front picture and our 3D figure turned to that side. A picture that fails its check is not shown: the front
+   * stays, with one line saying why.
+   */
+  const turn = async (a: KeptAvatar, v: View): Promise<void> => {
+    setTurnNote(null);
+    const front = loadWear(shopId, a.id, wearKey(bottom), remember) ?? (phase.s === 'shown' && phase.worn && view === 'front' ? phase.image : null);
+    if (v === 'front' || !front) {
+      if (front) {
+        setView('front');
+        setPhase({ s: 'shown', image: front, worn: true });
+      } else void wear(a);
+      return;
+    }
+    const key = wearKey(bottom, sizeNow, v);
+    const kept = loadWear(shopId, a.id, key, remember);
+    if (kept) {
+      setView(v);
+      return setPhase({ s: 'shown', image: kept, worn: true });
+    }
+    const stay = (line: string): void => {
+      setView('front');
+      setPhase({ s: 'shown', image: front, worn: true });
+      setTurnNote(line);
+    };
+    if (picturesLeft(shopId) <= 0) return stay(t.reason('session') ?? t.failed);
+    setPhase({ s: 'working', line: t.turning(v), step: 3 });
+    try {
+      const figure = await d.snapshot({ family: a.family, body: a.body ?? body, skinHex: a.skinHex ?? null, yawDeg: YAW_DEG[v] }).catch(() => null);
+      if (!figure) return stay(t.reason('webgl') ?? t.failed);
+      const fit = sizes?.sizes.find((x) => x.size === sizeNow)?.fit;
+      const image = await turnOnAvatar(client, tools, a, { worn: front, figure, view: v, garment: productId, ...(fit ? { fit } : {}) });
+      if (!image) return stay(t.turnNotKept(v));
+      saveWear(shopId, a.id, key, image, remember);
+      shown();
+      setView(v);
+      setPhase({ s: 'shown', image, worn: true });
+    } catch (e) {
+      stay(t.reason(wordOf(e)) ?? t.failed);
     }
   };
 
@@ -246,26 +354,30 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
   };
 
   const build = async (look: FaceRead): Promise<void> => {
-    if (!look.headJpeg) return;
+    const family = making;
+    if (!look.headJpeg || !family) return;
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     setPhase({ s: 'working', line: t.building, step: 2 });
     try {
-      const figure = await d.snapshot({ family, body, skinHex: look.skinHex }).catch(() => null);
+      const figure = await d.snapshot({ family, body: figureBody, skinHex: look.skinHex }).catch(() => null);
       if (!figure) return setPhase({ s: 'error', line: t.reason('webgl') ?? t.failed });
       const built = await buildAvatar(
         client,
         tools,
-        { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(body.bust, body.waist), statureCm: body.heightCm ?? 168 },
+        { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(figureBody.bust, figureBody.waist), statureCm: figureBody.heightCm ?? 168 },
         (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 }),
       );
       if (!built) return setPhase({ s: 'error', line: t.notKept });
-      saveAvatar(shopId, built, remember);
+      // D52: the scan's skin colour goes with the avatar, so the drawing in the popup can match it.
+      // D58: the figure it was made from stays with it on this device, so the same figure can be turned later.
+      const made: KeptAvatar = { ...built, ...(look.skinHex ? { skinHex: look.skinHex } : {}), body: figureBody };
+      saveAvatar(shopId, made, remember);
       // D46: the undertone in one word for the assistant's colour answer (the description stays on this device too).
       saveTone(shopId, toneOf(look.description), remember);
-      setAvatar(built);
+      setAvatar(made);
       shown();
       // Meet the avatar first (status page, founder 3 Dec 2026: build first, then meet); the garment is one press away.
-      setPhase({ s: 'shown', image: built.image, worn: false });
+      setPhase({ s: 'shown', image: made.image, worn: false });
     } catch (e) {
       fail(e);
     }
@@ -300,8 +412,56 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
     else setPhase({ s: 'consent' });
   };
 
+  // D51: the figure's "Make my avatar" lands here: in view, at its first step (never while a picture is being made).
+  const sectionRef = useRef<HTMLElement>(null);
+  const handled = useRef(startSignal);
+  useEffect(() => {
+    if (startSignal === handled.current) return;
+    handled.current = startSignal;
+    sectionRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a tap outside this card (the figure's chip) starts it, once per tap
+    if (phase.s === 'idle' || phase.s === 'error') start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new signal starts it
+  }, [startSignal]);
+  useEffect(() => {
+    onAvatar?.(avatar);
+  }, [avatar, onAvatar]);
+  // D56: a size picked in the popup's advice: the avatar follows, from this device when that picture was made before,
+  // else the button names the size (a new picture is never made without a press).
+  const popupSize = sizes?.size ?? null;
+  useEffect(() => {
+    if (!popupSize || popupSize === sizeNow) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the popup's size, once per change
+    setSizeNow(popupSize);
+    if (phase.s !== 'shown' || !phase.worn || !avatar) return;
+    setView('front');
+    setTurnNote(null);
+    const kept = loadWear(shopId, avatar.id, wearKey(bottom, popupSize), remember);
+    setPhase(kept ? { s: 'shown', image: kept, worn: true } : { s: 'shown', image: avatar.image, worn: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new size from the popup
+  }, [popupSize]);
+
+  // D58: turning is offered where the api has the route (the shop's embed always; a host without it shows no row).
+  const canTurn = useMemo(() => typeof getApi().requestTurn === 'function', [getApi]);
+  const turned: TurnView | null = phase.s === 'shown' && phase.worn && view !== 'front' ? view : null;
+  /** The sides already on this device for this garment, size and bottom: a swipe moves between these only (never a new picture). */
+  const keptViews = useMemo<View[]>(
+    () => (avatar && phase.s === 'shown' && phase.worn ? VIEWS.filter((v) => v === 'front' || !!loadWear(shopId, avatar.id, wearKey(bottom, sizeNow, v), remember)) : ['front']),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the store is read again whenever the picture, the size or the bottom changes
+    [avatar, phase, sizeNow, bottom, shopId, remember],
+  );
+  const swipeFrom = useRef<number | null>(null);
+  const onSwipeEnd = (x: number): void => {
+    const from = swipeFrom.current;
+    swipeFrom.current = null;
+    if (from === null || !avatar || keptViews.length < 2 || Math.abs(x - from) < 40) return;
+    const i = keptViews.indexOf(view);
+    const next = keptViews[(i + (x < from ? 1 : keptViews.length - 1)) % keptViews.length]!;
+    void turn(avatar, next);
+  };
+
   return (
-    <section className="mt-3 rounded-xl border border-line bg-white/70 p-3" data-testid="see-it-on-me" aria-labelledby="see-it-on-me-title">
+    <section ref={sectionRef} className="scroll-mt-4 rounded-xl border border-line bg-white/70 p-3" data-testid="see-it-on-me" aria-labelledby="see-it-on-me-title">
       <div className="flex items-center justify-between gap-2">
         <h4 id="see-it-on-me-title" className="flex items-center gap-1.5 text-sm font-semibold">
           <Sparkles className="h-4 w-4 text-coral" aria-hidden /> {t.title}
@@ -325,7 +485,17 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
 
       {phase.s === 'shown' ? (
         <figure className="relative mt-2 overflow-hidden rounded-lg bg-cream">
-          <img src={phase.image} alt={phase.worn ? t.alt(garmentName) : t.avatarCaption} className="w-full" data-testid="see-it-on-me-image" />
+          <img
+            src={phase.image}
+            alt={turned ? t.turnAlt(turned, garmentName) : phase.worn ? t.alt(garmentName) : t.avatarCaption}
+            className="w-full touch-pan-y select-none"
+            draggable={false}
+            onPointerDown={(e) => (swipeFrom.current = e.clientX)}
+            onPointerUp={(e) => onSwipeEnd(e.clientX)}
+            onPointerCancel={() => (swipeFrom.current = null)}
+            data-testid="see-it-on-me-image"
+            data-view={phase.worn ? view : undefined}
+          />
           <span className="chip pointer-events-none absolute top-2 left-2 bg-ink/85 text-[10px] text-cream shadow" data-testid="see-it-on-me-label">
             <Sparkles className="h-3 w-3" aria-hidden /> {t.label}
           </span>
@@ -334,11 +504,78 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
               {t.meetTitle}
             </p>
           ) : null}
-          <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute">{phase.worn ? t.caption(garmentName) : t.avatarCaption}</figcaption>
+          <figcaption className="mt-1.5 text-[11px] leading-snug text-ink-mute" data-testid="see-it-on-me-caption">
+            {turned ? t.turnCaption(turned, garmentName) : phase.worn ? (sizes && sizeNow ? t.sizeCaption(garmentName, sizeNow) : t.caption(garmentName)) : t.avatarCaption}
+          </figcaption>
           {!phase.worn && avatar ? (
-            <button type="button" className="btn-coral mt-2 w-full text-sm" onClick={() => void wear(avatar)} data-testid="see-it-on-me-put-on">
-              <Shirt className="h-4 w-4" aria-hidden /> {t.putOn(garmentName)}
+            <button type="button" className="btn-primary mt-2 w-full text-sm" onClick={() => void wear(avatar)} data-testid="see-it-on-me-put-on">
+              <Shirt className="h-4 w-4" aria-hidden /> {sizes && sizeNow ? t.putOnSize(garmentName, sizeNow) : t.putOn(garmentName)}
             </button>
+          ) : null}
+          {phase.worn && avatar && canTurn ? (
+            <div className="mt-2" data-testid="see-it-on-me-turn">
+              <p id="see-it-on-me-turn-title" className="text-[11px] font-semibold text-ink">
+                {t.turnTitle}
+              </p>
+              <div role="radiogroup" aria-labelledby="see-it-on-me-turn-title" className="mt-1 flex flex-wrap gap-1.5">
+                {VIEWS.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={view === v}
+                    className={`chip text-xs ${view === v ? 'bg-ink text-cream' : 'border border-line bg-white text-ink'}`}
+                    onClick={() => {
+                      if (view !== v) void turn(avatar, v);
+                    }}
+                    data-testid={`see-it-on-me-turn-${v}`}
+                  >
+                    {t.turnNames[v]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] text-ink-mute">
+                {t.turnHint}
+                {keptViews.length > 1 ? ` ${t.turnSwipe}` : ''}
+              </p>
+              {turnNote ? (
+                <p role="status" className="mt-1 text-xs text-coral-ink" data-testid="see-it-on-me-turn-note">
+                  {turnNote}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {phase.worn && avatar && sizes && sizes.sizes.length > 1 ? (
+            <div className="mt-2" data-testid="see-it-on-me-size">
+              <p id="see-it-on-me-size-title" className="text-[11px] font-semibold text-ink">
+                {t.sizeTitle}
+              </p>
+              <div role="radiogroup" aria-labelledby="see-it-on-me-size-title" className="mt-1 flex flex-wrap gap-1.5">
+                {sizes.sizes.map(({ size, level }) => (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={sizeNow === size}
+                    className={`chip text-xs ${sizeNow === size ? 'bg-ink text-cream' : 'border border-line bg-white text-ink'}`}
+                    onClick={() => {
+                      if (sizeNow === size) return;
+                      setSizeNow(size);
+                      onSize?.(size);
+                      void wear(avatar, bottom, size);
+                    }}
+                    data-testid={`see-it-on-me-size-${size}`}
+                  >
+                    {size}
+                    <span className={`ml-1 text-[10px] ${sizeNow === size ? 'opacity-80' : LEVEL_CLASS[level]}`} data-testid={`see-it-on-me-size-level-${size}`}>
+                      · {embedStrings().fit.bands[level]}
+                    </span>
+                    {size === sizes.recommended ? <span className="ml-1 text-[10px] opacity-70">· {t.sizeAdvised}</span> : null}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] text-ink-mute">{t.sizeHint}</p>
+            </div>
           ) : null}
           {phase.worn && avatar && choices.length > 1 ? (
             <div className="mt-2" data-testid="see-it-on-me-with">
@@ -403,9 +640,14 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
               {note}
             </p>
           ) : null}
-          <button type="button" className="btn-coral mt-2 w-full text-sm" onClick={start} data-testid="see-it-on-me-start">
+          <button type="button" className="btn-primary mt-2 w-full text-sm" onClick={start} data-testid="see-it-on-me-start">
             {avatar ? t.title : t.start}
           </button>
+          {onColourDrawing && !avatar ? (
+            <button type="button" className="mt-1 flex min-h-9 w-full items-center justify-center text-xs text-ink-mute underline-offset-2 hover:text-ink hover:underline" onClick={onColourDrawing} data-testid="see-it-on-me-colour-drawing">
+              {t.colourDrawing}
+            </button>
+          ) : null}
         </>
       ) : null}
 
@@ -424,8 +666,21 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
               {embedStrings().header.privacy}
             </a>
           </p>
+          {/* D50: the figure is the shopper's answer, never guessed from the garment or the face. */}
+          <fieldset className="mt-2" data-testid="see-it-on-me-figure">
+            <legend className="font-semibold text-ink">{t.figureQuestion}</legend>
+            <div className="mt-1 grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-cream p-1">
+              {(['female', 'male'] as const).map((f) => (
+                <label key={f} className={`flex min-h-9 cursor-pointer items-center justify-center rounded-full text-xs font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-coral ${picked === f ? 'bg-ink text-cream' : 'text-ink-soft hover:bg-white'}`}>
+                  <input type="radio" name="see-it-on-me-figure" value={f} checked={making === f} onChange={() => setPicked(f)} className="sr-only" />
+                  {t.figure[f]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {making ? <FigurePreview family={making} body={figureBody} skinHex={null} onAdjust={setShape} units={units} {...(deps?.drawFigure !== undefined ? { draw: deps.drawFigure } : {})} /> : null}
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-coral flex-1 text-sm" onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
+            <button type="button" className="btn-primary flex-1 text-sm" disabled={!making} onClick={() => setPhase({ s: 'selfie' })} data-testid="see-it-on-me-yes">
               {t.consentYes}
             </button>
             <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'idle' })}>
@@ -440,12 +695,12 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
           <p className="text-xs text-ink-soft">{t.selfieHint}</p>
           {/* The live scan first (status page, D31), "Upload a selfie" next to it at all times. Neither exists before the yes. */}
           {camera ? (
-            <button type="button" className="btn-coral mt-2 flex w-full items-center justify-center gap-2 text-sm" onClick={() => void onCamera()} data-testid="see-it-on-me-camera">
+            <button type="button" className="btn-primary mt-2 flex w-full items-center justify-center gap-2 text-sm" onClick={() => void onCamera()} data-testid="see-it-on-me-camera">
               <ScanFace className="h-4 w-4" aria-hidden /> {t.scanFace}
             </button>
           ) : null}
           {/* On a phone `capture="user"` opens the front camera. */}
-          <label className={`${camera ? 'btn-ghost' : 'btn-coral'} mt-2 flex w-full cursor-pointer items-center justify-center gap-2 text-sm`}>
+          <label className={`${camera ? 'btn-ghost' : 'btn-primary'} mt-2 flex w-full cursor-pointer items-center justify-center gap-2 text-sm`}>
             <Camera className="h-4 w-4" aria-hidden /> {camera ? t.uploadSelfie : t.selfie}
             <input ref={fileRef} type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => void onSelfie(e.target.files?.[0])} data-testid="see-it-on-me-file" />
           </label>
@@ -473,7 +728,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, family, bo
             </div>
           </div>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-coral flex-1 text-sm" onClick={() => void build(phase.look)} data-testid="see-it-on-me-build">
+            <button type="button" className="btn-primary flex-1 text-sm" onClick={() => void build(phase.look)} data-testid="see-it-on-me-build">
               <Sparkles className="h-4 w-4" aria-hidden /> {t.build}
             </button>
             <button type="button" className="btn-ghost text-sm" onClick={() => setPhase({ s: 'selfie' })}>

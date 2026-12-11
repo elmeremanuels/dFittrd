@@ -6,10 +6,10 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, WearRenderRequestSchema, type AvatarRenderRequest, type WearRenderRequest } from '@curtain/schema';
+import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, TurnRenderRequestSchema, WearRenderRequestSchema, type AvatarRenderRequest, type TurnRenderRequest, type WearRenderRequest } from '@curtain/schema';
 import { ApiError } from '@/api/client';
 import { SeeItOnMe, type SeeItOnMeDeps } from '../SeeItOnMe';
-import { resetAvatarStoreForTests } from '../avatarStore';
+import { loadAvatar, loadWear, resetAvatarStoreForTests } from '../avatarStore';
 import type { EmbedApi } from '../deps';
 import { embedStrings } from '../strings';
 
@@ -17,6 +17,8 @@ const SHOP = '00000000-0000-4000-8000-000000000001';
 const t = embedStrings().seeOnMe;
 const JPEG = (tag: string) => `data:image/jpeg;base64,${btoa(tag)}`;
 const mask = (w: number, h: number) => `mask:${w}:${h}`;
+/** D58: a profile outline, named by its depths. */
+const side = (w: number, h: number, u: number) => `side:${w}:${h}:${u}`;
 
 function deps(over: Partial<SeeItOnMeDeps> = {}): Partial<SeeItOnMeDeps> {
   return {
@@ -27,6 +29,10 @@ function deps(over: Partial<SeeItOnMeDeps> = {}): Partial<SeeItOnMeDeps> {
         const [, w, h] = m.split(':');
         return { waist: Number(w), hip: Number(h), feet: 0.97 };
       },
+      profileBandsOf: async (m: string) => {
+        const [kind, w, h, u] = m.split(':');
+        return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: 0.04 } : null;
+      },
       loadImage: async () => ({ naturalWidth: 1024, naturalHeight: 1536, src: '' }) as HTMLImageElement,
       faceMetrics: async () => null,
       shrinkHead: () => JPEG('shrunk'),
@@ -35,9 +41,10 @@ function deps(over: Partial<SeeItOnMeDeps> = {}): Partial<SeeItOnMeDeps> {
   };
 }
 
-function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRenderRequest[]; wear: WearRenderRequest[] } {
+function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRenderRequest[]; wear: WearRenderRequest[]; turn: TurnRenderRequest[] } {
   const avatar: AvatarRenderRequest[] = [];
   const wear: WearRenderRequest[] = [];
+  const turn: TurnRenderRequest[] = [];
   const base = { label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
   const a = {
     requestAvatar: vi.fn(async (r: AvatarRenderRequest) => {
@@ -46,17 +53,28 @@ function api(over: Partial<EmbedApi> = {}): { api: EmbedApi; avatar: AvatarRende
     }),
     requestWear: vi.fn(async (r: WearRenderRequest) => {
       wear.push(r);
-      return { image: JPEG(`worn-${r.seed}${r.with ? `-${r.with}` : ''}`), mask: mask(0.21, 0.31), ...base };
+      return { image: JPEG(`worn-${r.seed}${r.with ? `-${r.with}` : ''}${r.fit ? `@${r.fit.size}` : ''}`), mask: mask(0.21, 0.31), ...base };
+    }),
+    requestTurn: vi.fn(async (r: TurnRenderRequest) => {
+      turn.push(r);
+      // the back is the front's mirror (its own bands); the side comes with the turned figure's depths
+      return { image: JPEG(`${r.view}-${r.seed}${r.fit ? `@${r.fit.size}` : ''}`), mask: r.view === 'side' ? side(0.14, 0.17, 0.16) : mask(0.21, 0.31), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), ...base };
     }),
     ...over,
   } as unknown as EmbedApi;
-  return { api: a, avatar, wear };
+  return { api: a, avatar, wear, turn };
 }
 
-const props = { shopId: SHOP, productId: 'p1', garmentName: 'Linen Dress', family: 'female' as const, body: { heightCm: 168, bust: 92, waist: 74, hip: 100 }, remember: true, termsUrl: 'https://app.curtain.test/privacy' };
+const props = { shopId: SHOP, productId: 'p1', garmentName: 'Linen Dress', bodyType: 'female' as const, body: { heightCm: 168, bust: 92, waist: 74, hip: 100 }, remember: true, termsUrl: 'https://app.curtain.test/privacy' };
 
 function selfieThrough(): void {
   fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+  fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+  fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
+}
+
+/** After the start and a figure pick: the yes and a selfie. */
+function selfieThroughAfterStart(): void {
   fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
   fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
 }
@@ -147,6 +165,190 @@ describe('See it on me', () => {
     expect(screen.getByTestId('see-it-on-me-left')).toHaveTextContent('18 pictures left');
   });
 
+  it('D50: without a body type the shopper picks the figure first; the garment never decides it', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} bodyType={null} category="top" getApi={() => a.api} deps={deps()} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    const figure = screen.getByTestId('see-it-on-me-figure');
+    expect(figure).toHaveTextContent(t.figureQuestion);
+    expect(screen.getByTestId('see-it-on-me-yes')).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    expect(screen.getByTestId('see-it-on-me-yes')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('see-it-on-me-yes'));
+    fireEvent.change(screen.getByTestId('see-it-on-me-file'), { target: { files: [new File(['x'], 'selfie.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    expect(a.avatar[0]).toMatchObject({ family: 'male' });
+    // the bottoms offered with a top follow the avatar's figure too
+    expect(screen.queryByRole('radio', { name: /skirt/i })).toBeNull();
+    fireEvent.click(screen.getByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(a.wear).toHaveLength(1));
+    expect(a.wear[0]).toMatchObject({ family: 'male' });
+  });
+
+  it('D52: a kept avatar is always shown, also when "Body type" says otherwise; it carries the scan’s skin colour', async () => {
+    const a = api();
+    const { unmount } = render(<SeeItOnMe {...props} bodyType={null} getApi={() => a.api} deps={deps()} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    unmount();
+    const reported = vi.fn();
+    // the profile still says "Women's figure" (the founder's case, 10 Dec 2026): the man's avatar stays
+    render(<SeeItOnMe {...props} bodyType="female" getApi={() => a.api} deps={deps()} onAvatar={reported} />);
+    expect(reported).toHaveBeenLastCalledWith(expect.objectContaining({ family: 'male', skinHex: expect.stringMatching(/^#[0-9a-f]{6}$/i) }));
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.queryByTestId('see-it-on-me-consent')).toBeNull();
+    await waitFor(() => expect(a.wear.length).toBeGreaterThan(0));
+    expect(a.wear.at(-1)).toMatchObject({ family: 'male' });
+  });
+
+  it('"New avatar" is made in the figure picked then, not the old avatar\'s (founder, 10 Dec 2026: a man came out a woman)', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} bodyType="female" category="top" getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(a.wear.length).toBeGreaterThan(0));
+    expect(a.avatar.at(-1)).toMatchObject({ family: 'female' });
+    fireEvent.click(await screen.findByRole('button', { name: t.newAvatar }));
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    expect(screen.getByRole('radio', { name: t.figure.male })).toBeChecked();
+    const before = { avatar: a.avatar.length, wear: a.wear.length };
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    fireEvent.click(await screen.findByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(a.wear.length).toBeGreaterThan(before.wear));
+    expect(a.avatar.slice(before.avatar).every((r) => r.family === 'male')).toBe(true);
+    expect(a.wear.slice(before.wear).every((r) => r.family === 'male')).toBe(true);
+    await waitFor(() => screen.getByTestId('see-it-on-me-with-shorts'));
+    expect(screen.queryByTestId('see-it-on-me-with-skirt')).toBeNull();
+  });
+
+  it('D56: the garment goes on in the advised size with its fit in words; another size is one new picture, passed up to the popup', async () => {
+    const a = api();
+    const fitOf = (size: string, hip: 'snug' | 'good' | 'roomy') => ({ size, bands: { hip } });
+    const sizes = { recommended: 'M', size: 'M', sizes: [{ size: 'S', fit: fitOf('S', 'snug'), level: 'snug' as const }, { size: 'M', fit: fitOf('M', 'good'), level: 'good' as const }, { size: 'L', fit: fitOf('L', 'roomy'), level: 'roomy' as const }] };
+    const onSize = vi.fn();
+    const { rerender } = render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={sizes} onSize={onSize} />);
+    selfieThrough();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'M'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    expect(a.wear[0]).toMatchObject({ fit: { size: 'M', bands: { hip: 'good' } } });
+    expect(a.wear.every((w) => WearRenderRequestSchema.safeParse(w).success)).toBe(true);
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.sizeCaption('Linen Dress', 'M'));
+    expect(screen.getByTestId('see-it-on-me-size-M')).toHaveAttribute('aria-checked', 'true');
+    // D57: each size says how it fits, in the advice's words
+    expect(screen.getByTestId('see-it-on-me-size-level-S')).toHaveTextContent('Tight');
+    expect(screen.getByTestId('see-it-on-me-size-level-M')).toHaveTextContent('Good fit');
+    // the advised size's picture is the plain product key the shop's gallery reads (D55)
+    expect(loadWear(SHOP, loadAvatar(SHOP, true)!.id, 'p1', true)).toBe(JPEG('worn-42@M'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@L')));
+    expect(onSize).toHaveBeenLastCalledWith('L');
+    expect(a.wear.at(-1)).toMatchObject({ fit: { size: 'L', bands: { hip: 'roomy' } } });
+    // the popup's size follows; back to M comes from this device, S waits for a press
+    rerender(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={{ ...sizes, size: 'L' }} onSize={onSize} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-M'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    const calls = a.wear.length;
+    rerender(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={{ ...sizes, size: 'S' }} onSize={onSize} />);
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'S'));
+    expect(a.wear).toHaveLength(calls);
+  });
+
+  it('D58: turn around: the side and the back are one new picture each, made from the front picture and our figure turned; kept after', async () => {
+    const a = api();
+    const snapshot = vi.fn(async (i: { yawDeg?: number }) => JPEG(`figure-${i.yawDeg ?? 0}`));
+    const sizes = { recommended: 'M', size: 'M', sizes: [{ size: 'M', fit: { size: 'M', bands: { hip: 'good' as const } }, level: 'good' as const }, { size: 'L', fit: { size: 'L', bands: { hip: 'roomy' as const } }, level: 'roomy' as const }] };
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} sizes={sizes} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    expect(screen.getByTestId('see-it-on-me-turn-front')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('data-view', 'front');
+
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(await screen.findByTestId('see-it-on-me-working')).toHaveTextContent(t.turning('side'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42@M')));
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('data-view', 'side');
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.turnCaption('side', 'Linen Dress'));
+    expect(screen.getByTestId('see-it-on-me-label')).toHaveTextContent(t.label);
+    // what went: the front picture and the 3D figure turned a quarter, drawn from the avatar's own figure
+    expect(a.turn[0]).toMatchObject({ view: 'side', worn: JPEG('worn-42@M'), figure: JPEG('figure-90'), family: 'female', fit: { size: 'M' }, withFigureMask: true });
+    expect(snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ yawDeg: 90, body: expect.objectContaining({ heightCm: 168, hip: 100 }) }));
+    expect(a.turn.every((r) => TurnRenderRequestSchema.safeParse(r).success)).toBe(true);
+
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-back'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('back-42@M')));
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent('it is a guess');
+    expect(a.turn[1]).toMatchObject({ view: 'back', worn: JPEG('worn-42@M'), figure: JPEG('figure-180'), withFigureMask: false });
+
+    // back to the front and to the side again: from this device, no new picture
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-front'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42@M')));
+    expect(a.turn).toHaveLength(2);
+    // a swipe moves between the sides that are on this device
+    const img = screen.getByTestId('see-it-on-me-image');
+    fireEvent.pointerDown(img, { clientX: 200 });
+    fireEvent.pointerUp(img, { clientX: 100 });
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('data-view', 'back'));
+    expect(a.turn).toHaveLength(2);
+    // another size starts at the front again, in that size
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@L')));
+    expect(screen.getByTestId('see-it-on-me-turn-front')).toHaveAttribute('aria-checked', 'true');
+    // the three pictures of size M are kept on this device
+    const id = loadAvatar(SHOP, true)!.id;
+    expect(loadWear(SHOP, id, 'p1^side', true)).toBe(JPEG('side-42@M'));
+    expect(loadWear(SHOP, id, 'p1^back', true)).toBe(JPEG('back-42@M'));
+  });
+
+  it('D58: a turned picture that fails its check is not shown: the front stays, with one line', async () => {
+    // every side picture is as wide above the waist as a front view: the model did not turn the person
+    const a = api();
+    (a.api.requestTurn as ReturnType<typeof vi.fn>).mockImplementation(async (r: TurnRenderRequest) => {
+      a.turn.push(r);
+      return { image: JPEG('not-turned'), mask: side(0.2, 0.3, 0.34), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER };
+    });
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(await screen.findByTestId('see-it-on-me-turn-note')).toHaveTextContent(t.turnNotKept('side'));
+    expect(a.turn).toHaveLength(3);
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42'));
+    expect(screen.getByTestId('see-it-on-me-turn-front')).toHaveAttribute('aria-checked', 'true');
+    // the api's limit reads as the same plain words as elsewhere
+    (a.api.requestTurn as ReturnType<typeof vi.fn>).mockRejectedValue(new ApiError(429, 'avatar_limit', 'x'));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-back'));
+    expect(await screen.findByTestId('see-it-on-me-turn-note')).toHaveTextContent(t.reason('limit')!);
+  });
+
+  it('D58: no turn row where the api cannot turn', async () => {
+    const a = api({ requestTurn: undefined });
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    expect(screen.queryByTestId('see-it-on-me-turn')).toBeNull();
+  });
+
+  it('D50: a body type given on About you is preselected, and the shopper can still change it', async () => {
+    const a = api();
+    render(<SeeItOnMe {...props} bodyType="female" getApi={() => a.api} deps={deps()} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.getByRole('radio', { name: t.figure.female })).toBeChecked();
+    expect(screen.getByTestId('see-it-on-me-yes')).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: t.figure.male }));
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    expect(a.avatar[0]).toMatchObject({ family: 'male' });
+  });
+
   it('offers a top with jeans, a skirt or trousers; a pick makes one new picture and an earlier one comes back free (D44)', async () => {
     const a = api();
     render(<SeeItOnMe {...props} category="top" getApi={() => a.api} deps={deps()} />);
@@ -165,7 +367,7 @@ describe('See it on me', () => {
 
   it('offers a man long or short trousers with a top, and no choice with a dress', async () => {
     const a = api();
-    render(<SeeItOnMe {...props} family="male" category="outerwear" getApi={() => a.api} deps={deps()} />);
+    render(<SeeItOnMe {...props} bodyType="male" category="outerwear" getApi={() => a.api} deps={deps()} />);
     await buildThrough();
     await waitFor(() => screen.getByTestId('see-it-on-me-with-shorts'));
     expect(screen.queryByTestId('see-it-on-me-with-skirt')).toBeNull();
@@ -191,6 +393,56 @@ describe('See it on me', () => {
     await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
     expect(again.api.requestAvatar).not.toHaveBeenCalled();
     expect(again.api.requestWear).not.toHaveBeenCalled();
+  });
+
+  it('D51: "Make my avatar" on the figure opens the first step here; a kept avatar is reported and worn at once', async () => {
+    const first = api();
+    const has = vi.fn();
+    const colour = vi.fn();
+    const { rerender } = render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={0} onAvatar={has} onColourDrawing={colour} />);
+    expect(screen.queryByTestId('see-it-on-me-consent')).toBeNull();
+    expect(has).toHaveBeenLastCalledWith(null);
+    // the no-selfie way: colour the drawing instead
+    fireEvent.click(screen.getByTestId('see-it-on-me-colour-drawing'));
+    expect(colour).toHaveBeenCalledOnce();
+    // a tap on the figure's chip: the privacy step with the figure question, no camera yet
+    rerender(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} startSignal={1} onAvatar={has} onColourDrawing={colour} />);
+    expect(screen.getByTestId('see-it-on-me-consent')).toBeInTheDocument();
+    expect(screen.getByTestId('see-it-on-me-figure')).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    cleanup();
+    // with a kept avatar: reported, no colour way, and the chip puts the garment on it straight away
+    render(<SeeItOnMe {...props} getApi={() => first.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => screen.getByTestId('see-it-on-me-image'));
+    cleanup();
+    const again = api();
+    const has2 = vi.fn();
+    const r2 = render(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={0} onAvatar={has2} onColourDrawing={colour} />);
+    expect(has2).toHaveBeenLastCalledWith(expect.objectContaining({ family: "female" }));
+    expect(screen.queryByTestId('see-it-on-me-colour-drawing')).toBeNull();
+    r2.rerender(<SeeItOnMe {...props} getApi={() => again.api} deps={deps()} startSignal={1} onAvatar={has2} onColourDrawing={colour} />);
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    expect(again.api.requestAvatar).not.toHaveBeenCalled();
+  });
+
+  it('D54: the figure that is sent is shown before the yes; "Adjust my figure" shapes it (the avatar only)', async () => {
+    const a = api();
+    const snapshot = vi.fn(async () => JPEG('figure'));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot, drawFigure: false })} />);
+    fireEvent.click(screen.getByTestId('see-it-on-me-start'));
+    expect(screen.getByTestId('figure-preview')).toHaveTextContent('No numbers, no photo of your body');
+    expect(screen.queryByTestId('figure-preview-canvas')).toBeNull(); // no WebGL: the sentence and the sliders only
+    fireEvent.click(screen.getByTestId('figure-adjust'));
+    const waist = screen.getByTestId('figure-slider-waist');
+    expect(waist).toHaveValue('74');
+    fireEvent.change(waist, { target: { value: '82' } });
+    expect(screen.getByTestId('figure-slider-waist')).toHaveAttribute('aria-valuetext', '82 cm');
+    await waitFor(() => expect(screen.getByTestId('figure-slider-shoulderCm')).toBeInTheDocument());
+    selfieThroughAfterStart();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await screen.findByTestId('see-it-on-me-put-on');
+    expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({ family: 'female', body: expect.objectContaining({ waist: 82, bust: 92, hip: 100, heightCm: 168 }) }));
   });
 
   it('with Remember me off, keeps nothing in storage', async () => {

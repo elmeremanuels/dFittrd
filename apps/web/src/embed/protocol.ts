@@ -30,7 +30,9 @@ export type OutboundMessage =
   // size, a measurement or anything else about the shopper: only the frame height, and a request
   // to open the full overlay after the shopper pressed the peek's own button (D3).
   | { type: 'curtain:peek-size'; height: number }
-  | { type: 'curtain:peek-open' };
+  | { type: 'curtain:peek-open' }
+  // D55: the shopper's avatar among the product photos (`/embed/look`): "show my frame" and nothing else.
+  | { type: 'curtain:look-show' };
 
 export interface ParentContext {
   locale: string | null;

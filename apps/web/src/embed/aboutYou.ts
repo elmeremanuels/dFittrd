@@ -277,6 +277,26 @@ export function switchUnits(form: AboutForm, units: Units): AboutForm {
 }
 
 /**
+ * D50: the drawn figure is the shopper's own: "Men's figure" draws the male figure, anything else today's figure. A men's
+ * product with the required 3D view draws the male figure whatever was picked (its 3D body is male; EmbedApp).
+ */
+/**
+ * D52: the shopper's figure from their avatar becomes "Body type" too, so the advice, the drawing and the next avatar
+ * agree. A profile from the camera scan keeps its measurements (only the answer changes); one from the form is
+ * estimated again with the figure.
+ */
+export function withFigure(form: AboutForm, profile: BodyProfile, figure: 'female' | 'male', category: GarmentCategory, garment?: AboutGarment): { about: AboutForm; profile: BodyProfile } {
+  if (form.sex === figure) return { about: form, profile };
+  const about: AboutForm = { ...form, sex: figure };
+  const scanned = Object.values(profile.measurements).some((m) => m?.source === 'scan');
+  return { about, profile: scanned ? profile : profileFromAbout(about, category, Date.now(), garment) };
+}
+
+export function figureOf(sex: AboutForm['sex'] | undefined): 'female' | 'male' {
+  return sex === 'male' ? 'male' : 'female';
+}
+
+/**
  * A stored or partial About-you form (saved before units existed) as a complete one. A form saved
  * while the age-range question existed (removed by D25 point 6: nothing used it) still opens; its
  * `ageRange` is dropped here, so it is not kept in memory and is gone from the device at the next save.
@@ -371,6 +391,23 @@ export function mergeAboutIntoScan(scan: BodyProfile, form: AboutForm, category:
   const measurements = { ...scan.measurements };
   for (const k of missing) if (fromAbout[k]) measurements[k] = fromAbout[k];
   return { ...scan, measurements };
+}
+
+/**
+ * D61: the body the About-you mannequin draws while the shopper types. The same estimate the size advice starts from
+ * (typed girths as typed, the rest from height and weight), as soon as the height is a number in range; with the height
+ * alone the figure only grows. Null before that: the mannequin then stands as the family's standard figure.
+ */
+export function liveFigureBody(form: AboutForm, category: GarmentCategory, garment?: AboutGarment): { heightCm: number; bust?: number; waist?: number; hip?: number } | null {
+  const errors = validateAbout(form, category, garment);
+  if (errors.height) return null;
+  const m = profileFromAbout(errors.weight ? { ...form, weight: '' } : form, category, 0, garment).measurements;
+  const heightCm = m.height?.mean;
+  if (!heightCm) return null;
+  if (errors.weight) return { heightCm };
+  const girth = (k: 'bust' | 'waist' | 'hip'): number | undefined => (errors[k] ? undefined : m[k]?.mean);
+  const bust = girth('bust'), waist = girth('waist'), hip = girth('hip');
+  return { heightCm, ...(bust ? { bust } : {}), ...(waist ? { waist } : {}), ...(hip ? { hip } : {}) };
 }
 
 /** Which measurements came from the prior (shown as "estimated from height and weight"). */

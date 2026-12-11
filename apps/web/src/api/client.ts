@@ -26,6 +26,7 @@ import type {
   RealismRequest,
   AvatarRenderRequest,
   AvatarRenderResponse,
+  TurnRenderRequest,
   WearRenderRequest,
   RealismResponse,
   LedgerListResponse,
@@ -452,6 +453,11 @@ export class ApiClient {
   /** D42: this shop's garment on the avatar (the api fetches the product photo from the shop). */
   requestWear(req: WearRenderRequest): Promise<AvatarRenderResponse> {
     return this.request('POST', '/v1/renders/wear', req, { timeoutMs: 120_000 });
+  }
+
+  /** D58: the garment on the avatar from the side or from behind. */
+  requestTurn(req: TurnRenderRequest): Promise<AvatarRenderResponse> {
+    return this.request('POST', '/v1/renders/turn', req, { timeoutMs: 120_000 });
   }
 
   // ---------------------------------------------------------------------------

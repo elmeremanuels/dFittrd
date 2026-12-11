@@ -3,9 +3,9 @@
  * the assistant on (`TryResolveResponse.assistant`). The size tip comes from the fit engine's own result on this device;
  * the "goes well with" tips are the shop's own product links. Nothing here leaves the device or invents a product.
  */
-import type { AssistantPair, GarmentPayload } from '@curtain/schema';
+import type { AssistantPair, BodyProfile, GarmentPayload } from '@curtain/schema';
 import type { FitResult } from '@curtain/fit-engine';
-import { neighbourSizes, pointLabelFor, usablePoints, type SizeAdvice } from './aboutYou';
+import { adviseSize, fitForProfile, isMensGarment, neighbourSizes, pointLabelFor, usablePoints, type FitPreference, type SizeAdvice } from './aboutYou';
 import { embedStrings } from './strings';
 
 export type AssistantTip = { kind: 'size'; text: string } | { kind: 'pair'; name: string; url: string };
@@ -90,3 +90,18 @@ export function coloursFor(tone: Tone, colours: readonly { name: string; hex: st
 
 /** "A, B and C" */
 export const andList = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/**
+ * D48: the size we advise for a suggested product, with the same engine and the shopper's own preference, on this
+ * device. Null when it cannot be told: no garment data, a men's item (no size without the 3D view, D20), no fit point
+ * the profile can score, or nothing that fits well. Never sent anywhere.
+ */
+export function pairSize(garment: GarmentPayload | undefined, profile: BodyProfile, preference: FitPreference): string | null {
+  if (!garment || isMensGarment(garment)) return null;
+  try {
+    const advice = adviseSize(fitForProfile(garment, profile).fit, preference);
+    return advice.noPoints ? null : advice.size;
+  } catch {
+    return null;
+  }
+}

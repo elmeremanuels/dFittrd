@@ -178,7 +178,7 @@ describe('ringOverlay', () => {
     expect(hems.map((h) => h.chip[1])).toEqual(['230 cm measured', '254 cm estimated', '266 cm rough estimate']);
     expect(hems.every((h) => h.clamped && h.chipNote === 'wider than drawn' && /drawn narrower than the real hem/.test(h.text))).toBe(true);
     expect(o8.notes.join(' ')).toMatch(/Elastic waistband: measured on the garment on sizes 8, 10 and 14;.* Hem: measured; wider than this picture can show/);
-    expect(o8.selected.rings.find((r) => r.key === 'waist')!.chip[0]).toBe('Tight');
+    expect(o8.selected.rings.find((r) => r.key === 'waist')!.chip[0]).toBe('Too tight');
     expect(o16.selected.rings.find((r) => r.key === 'waist')!.chip[0]).toBe('Loose');
     // first and last size have one ghost
     expect(o8.ghosts.map((g) => g.size)).toEqual(['10']);

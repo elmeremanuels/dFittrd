@@ -3,17 +3,19 @@
  * per-point fit for the size on screen, the avatar with the garment overlay, the confidence and
  * the estimate disclaimer, and the "Choose size X" action.
  */
-import { CheckCircle2, Pencil, ShoppingBag, Sparkles } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { CheckCircle2, Pencil, Plus, ShoppingBag, Sparkles } from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { BodyProfile, GarmentPayload } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { EstimateDisclaimer } from '@/components/EstimateBadge';
 import { FitPanel } from '@/components/FitPanel';
-import { shownSizeScore } from '@/lib/fitScore';
+import { shownFitScore, shownSizeScore } from '@/lib/fitScore';
 import { pct } from '@/lib/format';
 import type { FigureFamily } from '@/render/body';
 import { ringInputsFor } from '@/render/ringInputs';
 import { ringOverlayFor } from '@/render/rings';
+import { hasWebGL2 } from './Garment3D';
+import { Mannequin3D } from './Mannequin3D';
 import { notDrawnNote } from './notDrawn';
 import { NOT_DRAWN_GAP_PX, NotDrawnLine, useElementHeight } from './NotDrawnLine';
 import { bandText, fitWithAdvice, gapText, neighbourSizes, pointLabelFor, priorKeys, usablePoints, waistOnlyOf, type EmbedFit, type FitPreference, type SizeAdvice } from './aboutYou';
@@ -22,12 +24,9 @@ import { SizeChartTable } from './SizeChartTable';
 import { embedStrings, parts } from './strings';
 import type { Units } from './units';
 import { avatarSkinFlag, maleShapeFlag } from './look';
-import { assistantTips } from './assistant';
+import { assistantTips, pairSize } from './assistant';
 import { AssistantTips } from './AssistantTips';
 import type { AssistantPair } from '@curtain/schema';
-
-const TABS = ['fit', 'chart'] as const;
-type TabKey = (typeof TABS)[number];
 
 const BAND_CLASS: Record<string, string> = {
   tight: 'bg-bad/10 text-bad',
@@ -57,8 +56,10 @@ export interface ResultScreenProps {
   /** Set after "Choose" when the size was sent to the shop page. */
   chosen: string | null;
   currentVariantSize: string | null;
-  /** Rendered below the result (the optional "See it on me" panel). */
+  /** Rendered below the result (the hero render, the 3D view). */
   extra?: ReactNode;
+  /** D51: the avatar card ("See it on me"), right after "How size M fits you". */
+  avatarCard?: ReactNode;
   /** The shop gave no fabric stretch (`TryResolveResponse.stretchAssumed`): one line says stretch was not taken into account. */
   stretchAssumed?: boolean;
   avatarRef?: React.RefObject<HTMLDivElement | null>;
@@ -75,6 +76,8 @@ export interface ResultScreenProps {
    * the male body is mounted: the result is hidden until that view has settled (EmbedApp).
    */
   figure?: FigureFamily;
+  /** D61: draw the figure as the 3D mannequin (default: wherever this browser has WebGL2). Tests and the look review set it. */
+  mannequin3d?: boolean;
   /**
    * The shopper's own face tile (slice 5, `VITE_AVATAR_FACE_PHOTO=live` only): drawn on the 2D
    * head, shown large in a round chip on the figure, with the label C27 under the figure. A
@@ -101,6 +104,7 @@ export function ResultScreen({
   chosen,
   currentVariantSize,
   extra,
+  avatarCard,
   stretchAssumed = false,
   avatarRef,
   units,
@@ -109,6 +113,7 @@ export function ResultScreen({
   onAvatar,
   avatarLabel,
   figure = 'female',
+  mannequin3d,
   face = null,
   assistant,
 }: ResultScreenProps): ReactNode {
@@ -117,8 +122,11 @@ export function ResultScreen({
   const shown = useMemo(() => fitWithAdvice(fit, advice, garment.category, profile, garment), [fit, advice, garment, profile]);
   // Men's garments (slice M2) name their points as menswear does: "Chest", "Seat", "Sleeve".
   const pointLabel = (point: string): string => pointLabelFor(point, garment.audience);
-  const [tab, setTab] = useState<TabKey>('fit');
   const [showRings, setShowRings] = useState(true);
+  // D61: the figure is the 3D mannequin wherever this browser can draw it; the drawn figure stays for the rest.
+  const [canDraw3d] = useState(() => mannequin3d ?? hasWebGL2());
+  const [mannequinFailed, setMannequinFailed] = useState(false);
+  const mannequin = canDraw3d && !mannequinFailed;
   const heightCm = profile.measurements.height?.mean;
   const ringInputs = useMemo(() => ringInputsFor(garment), [garment]);
   const priorGirths = useMemo(() => priorKeys(profile), [profile]);
@@ -138,18 +146,6 @@ export function ResultScreen({
   // The not-drawn sentence rides just above the bar while its own place under the figure is out of sight (OI-105). The
   // figure's estimate label then stays above the sentence: its clearance is the bar plus the sentence.
   const [setFigureNote, figureNoteHeight] = useElementHeight<HTMLParagraphElement>();
-  const tabsId = useId();
-  const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
-  // WAI-ARIA tabs: arrow keys, Home and End move between the tabs (automatic activation).
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
-    const i = TABS.indexOf(tab);
-    const next = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i - 1 + TABS.length) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
-    const target = TABS[next];
-    if (!target) return;
-    e.preventDefault();
-    setTab(target);
-    tabRefs.current[target]?.focus();
-  };
 
   // F1: no size could be scored (e.g. a shoe without a shoe size): ask for what is missing instead
   // of presenting the engine's placeholder as a recommendation.
@@ -166,10 +162,7 @@ export function ResultScreen({
             {shoes ? t.noPointsShoes : t.noPointsOther}
           </p>
         </div>
-        <div className="flex justify-end">
-          <UnitToggle units={units} onChange={onUnits} />
-        </div>
-        <SizeChartTable garment={garment} recommended={null} units={units} />
+        <SizeChartTable garment={garment} recommended={null} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
         <div className="sticky bottom-0 z-20 -mx-4 bg-gradient-to-t from-cream via-cream to-cream/0 px-4 pt-4 pb-2">
           <button type="button" className="btn-coral w-full" onClick={onEdit} data-testid="edit-measurements">
             <Pencil className="h-4 w-4" aria-hidden /> {shoes ? t.addShoeSize : t.edit}
@@ -193,6 +186,10 @@ export function ResultScreen({
   // your hips" contradicts itself, so a marginal pull-on size shows the check instead of the number.
   const advisedPullOn = fit.perSize.find((s) => s.size === (advice.size ?? advice.closest))?.pullOn;
   const scoreNote = advice.size && advisedPullOn?.status === 'marginal' ? t.scorePullOnTight : undefined;
+  const score = shownFitScore(shown);
+  // D49: the fit card (confidence, the engine's notes) is a detail once a size is advised; when none fits it explains
+  // the closest size, so it stays in view.
+  const fitPanel = <FitPanel fit={shown} hasMeasurements scoreNote={scoreNote} waistOnly={waistOnly} />;
 
   return (
     <div className="space-y-4 pb-2" data-testid="embed-result" style={{ '--estimate-clear': `${barHeight}px`, '--bar-clear': `${barHeight}px` } as CSSProperties}>
@@ -216,13 +213,23 @@ export function ResultScreen({
           </p>
         ) : null}
         {advice.size || waistOnly !== null ? (
-          <button type="button" onClick={onEdit} className="chip mt-2 hover:bg-white" data-testid="edit-measurements">
-            <Pencil className="h-3.5 w-3.5" aria-hidden /> {t.edit}
-          </button>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft" data-testid="result-summary">
+            {advice.size ? (
+              <>
+                <span>{scoreNote ?? (score !== null ? t.scoreLine(pct(score)) : null)}</span>
+                <span aria-hidden>·</span>
+                <span>{t.estimateWord}</span>
+                <span aria-hidden>·</span>
+              </>
+            ) : null}
+            <button type="button" onClick={onEdit} className="inline-flex min-h-9 items-center gap-1 font-medium text-coral-ink underline-offset-2 hover:underline" data-testid="edit-measurements">
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> {t.edit}
+            </button>
+          </p>
         ) : null}
       </div>
 
-      <FitPanel fit={shown} hasMeasurements scoreNote={scoreNote} waistOnly={waistOnly} />
+      {advice.size ? null : fitPanel}
 
       {sizes.length > 1 ? (
         <div className="space-y-1.5">
@@ -264,41 +271,29 @@ export function ResultScreen({
         </div>
       ) : null}
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-ink/10 bg-white/60 p-1" role="tablist" aria-label={t.details}>
-            {TABS.map((key) => (
-              <button
-                key={key}
-                ref={(el) => {
-                  tabRefs.current[key] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`${tabsId}-tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`${tabsId}-panel-${key}`}
-                tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
-                onKeyDown={onTabKey}
-                className={`min-h-9 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${tab === key ? 'bg-ink text-white' : 'text-ink-soft hover:bg-white'}`}
-                data-testid={`tab-${key}`}
-              >
-                {t.tabs[key]}
-              </button>
-            ))}
-          </div>
-          <UnitToggle units={units} onChange={onUnits} />
-        </div>
-        <div role="tabpanel" id={`${tabsId}-panel-fit`} aria-labelledby={`${tabsId}-tab-fit`} hidden={tab !== 'fit'}>
-        <div className="grid items-start gap-4 min-[500px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-[15rem] space-y-1.5">
+      <div className="space-y-4">
+        {/* D53: on a wide popup the figure grows, and the fit and the avatar sit side by side next to it. */}
+        <div className="grid items-start gap-4 min-[500px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] min-[760px]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] min-[760px]:gap-5">
+          <div className="mx-auto w-full max-w-[15rem] space-y-1.5 min-[760px]:max-w-[17rem]">
             {/* The chip that says what tapping the figure does sits above it, so it is on screen
                 with the head at phone height (under the figure it was below the fold). */}
             <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
               {/* overflow-clip, not hidden: the frame must not be a scroll box, or the estimate label could not ride above the bar. */}
               <div ref={avatarRef} className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]">
-                <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
+                {mannequin ? (
+                  <Mannequin3D
+                    family={figure}
+                    body={{ heightCm, bust: userBody.measurements.bust, waist: userBody.measurements.waist, hip: userBody.measurements.hip }}
+                    rings={showRings ? rings : null}
+                    skinHex={skinHex}
+                    label={t.mannequinAlt(figure, garment.name, advice.noPoints ? null : selected)}
+                    bodyLabel={t.bodyLabel}
+                    estimateLines={t.estimateLines}
+                    onFail={() => setMannequinFailed(true)}
+                  />
+                ) : (
+                  <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
+                )}
               </div>
               {face ? (
                 // The head is about 30 px wide at phone size: the face is shown large here as well.
@@ -313,7 +308,8 @@ export function ResultScreen({
                   type="button"
                   onClick={onAvatar}
                   aria-haspopup="dialog"
-                  className="group absolute inset-0 flex items-start justify-center rounded-[2.5rem] focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream focus-visible:outline-none"
+                  // Over the 3D mannequin only the chip is the button: the figure itself is dragged to turn it.
+                  className={`group absolute inset-x-0 top-0 flex items-start justify-center rounded-[2.5rem] focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream focus-visible:outline-none ${mannequin ? 'h-10' : 'bottom-0'}`}
                   data-testid="avatar-open"
                 >
                   <span className="chip min-h-8 max-w-full bg-white/90 px-3 py-1 text-xs leading-tight shadow group-hover:bg-white">
@@ -335,61 +331,75 @@ export function ResultScreen({
                   {showRings ? t.hideRings : t.showRings}
                 </button>
                 {showRings ? (
-                  <>
-                    <p>
-                      <span className="font-semibold text-ink">{t.ringsSolid(rings.size)}</span>
-                      {rings.ghosts.length > 0 ? ` ${t.ringsGhost(rings.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
-                    </p>
-                    {rings.notes.map((n) => (
-                      <p key={n}>{n}</p>
-                    ))}
-                  </>
+                  <p>
+                    <span className="font-semibold text-ink">{t.ringsSolid(rings.size)}</span>
+                    {rings.ghosts.length > 0 ? ` ${t.ringsGhost(rings.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
+                  </p>
                 ) : null}
               </div>
             ) : null}
           </div>
-          {points.length > 0 ? (
-            <section className="card space-y-2 p-3" aria-labelledby="points-title">
-              <h3 id="points-title" className="eyebrow">
-                {t.pointsTitle(selected)}
-              </h3>
-              <ul className="divide-y divide-ink/5" data-testid="fit-points">
-                {points.map((p) => {
-                  // The waist of a pull-on size whose band only just passes (or does not pass) the hips: the check, not
-                  // "Good fit" (the engine's waist word scores the chart; next to "Only just pulls on" it contradicts it).
-                  const pull = p.point === 'waist' && (selectedPullOn === 'marginal' || selectedPullOn === 'blocked') ? selectedPullOn : null;
-                  return (
-                    <li key={p.point} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-testid={`fit-point-${p.point}`} data-point={p.point}>
-                      <span className="min-w-0">
-                        <span className="font-medium">{pointLabel(p.point)}</span>
-                        <span className="block text-xs text-ink-mute">{pull ? t.pointByChart(gapText(p, units), bandText(p.band)) : gapText(p, units)}</span>
-                      </span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${pull ? (BAND_CLASS[pull === 'blocked' ? 'tight' : 'snug'] ?? '') : (BAND_CLASS[p.band] ?? '')}`}>{pull ? t.pointPullOn[pull] : bandText(p.band)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {estimated.length > 0 ? (
-                <p className="text-xs text-ink-mute">{t.estimated(estimated.map(pointLabel))}</p>
-              ) : null}
-            </section>
-          ) : null}
+          <div className={`min-w-0 space-y-4 ${avatarCard ? 'min-[860px]:grid min-[860px]:grid-cols-2 min-[860px]:items-start min-[860px]:gap-4 min-[860px]:space-y-0' : ''}`}>
+            {points.length > 0 ? (
+              <section className="card space-y-2 p-3" aria-labelledby="points-title">
+                <h3 id="points-title" className="eyebrow">
+                  {t.pointsTitle(selected)}
+                </h3>
+                <ul className="divide-y divide-ink/5" data-testid="fit-points">
+                  {points.map((p) => {
+                    // The waist of a pull-on size whose band only just passes (or does not pass) the hips: the check, not
+                    // "Good fit" (the engine's waist word scores the chart; next to "Only just pulls on" it contradicts it).
+                    const pull = p.point === 'waist' && (selectedPullOn === 'marginal' || selectedPullOn === 'blocked') ? selectedPullOn : null;
+                    return (
+                      <li key={p.point} className="flex items-center justify-between gap-3 py-1.5 text-sm" data-testid={`fit-point-${p.point}`} data-point={p.point}>
+                        <span className="min-w-0">
+                          <span className="font-medium">{pointLabel(p.point)}</span>
+                          <span className="block text-xs text-ink-mute">{pull ? t.pointByChart(gapText(p, units), bandText(p.band)) : gapText(p, units)}</span>
+                        </span>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${pull ? (BAND_CLASS[pull === 'blocked' ? 'tight' : 'snug'] ?? '') : (BAND_CLASS[p.band] ?? '')}`}>{pull ? t.pointPullOn[pull] : bandText(p.band)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {estimated.length > 0 ? (
+                  <p className="text-xs text-ink-mute">{t.estimated(estimated.map(pointLabel))}</p>
+                ) : null}
+              </section>
+            ) : null}
+            {avatarCard}
+          </div>
+        </div>
           {assistant ? (
             <AssistantTips
               tips={tips}
               pairs={assistant.pairsWith}
+              sizeOf={(p) => pairSize(p.garment, profile, preference)}
               colours={garment.colorways?.length ? garment.colorways.map((c) => ({ name: c.name, hex: c.hex })) : [{ name: '', hex: garment.primaryColorHex }]}
               shopId={assistant.shopId}
               remember={assistant.remember ?? false}
               scan={assistant.scan === true}
             />
           ) : null}
-        </div>
-        </div>
-        <div role="tabpanel" id={`${tabsId}-panel-chart`} aria-labelledby={`${tabsId}-tab-chart`} hidden={tab !== 'chart'}>
-          <SizeChartTable garment={garment} recommended={advice.size} units={units} />
-        </div>
       </div>
+
+      {/* D49: everything a shopper may want to check, one tap away, closed by default. */}
+      <details className="group border-y border-ink/10" data-testid="result-details">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          {t.detailsTitle}
+          <Plus className="h-4 w-4 text-ink-mute transition-transform group-open:rotate-45" aria-hidden />
+        </summary>
+        <div className="space-y-4 pb-4">
+          {advice.size ? fitPanel : null}
+          <SizeChartTable garment={garment} recommended={advice.size} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
+          {rings && showRings && rings.notes.length > 0 ? (
+            <div className="space-y-1 text-xs text-ink-mute" data-testid="size-rings-notes">
+              {rings.notes.map((n) => (
+                <p key={n}>{n}</p>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </details>
 
       <EstimateDisclaimer />
 
@@ -414,7 +424,7 @@ export function ResultScreen({
             <button type="button" className="btn-coral w-full" onClick={onAddToBag} data-testid="add-to-bag">
               <ShoppingBag className="h-4 w-4" aria-hidden /> {t.addToBag(selected)}
             </button>
-            <button type="button" className="btn-ghost w-full" onClick={onChoose} data-testid="choose-size">
+            <button type="button" className="mx-auto flex min-h-10 items-center justify-center px-3 text-sm font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline" onClick={onChoose} data-testid="choose-size">
               {t.selectOnly(selected)}
             </button>
           </>

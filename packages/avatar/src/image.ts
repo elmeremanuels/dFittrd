@@ -3,7 +3,7 @@
  * (`bandsOfMask`), and set a too-large head to size (`shrinkHead`). Nothing here sends anything anywhere.
  */
 import type { FaceInPhoto } from './faceScan';
-import { bandsOfMask, headWarpWeight, type Bands } from './shape';
+import { bandsOfMask, headWarpWeight, profileBandsOfMask, type Bands, type ProfileBands } from './shape';
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
@@ -14,8 +14,8 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** The widths of an outline mask (white = the person), at 512 rows at most: plenty for widths of a few per cent. */
-export async function bandsOf(maskSrc: string): Promise<Bands | null> {
+/** An outline mask (white = the person) read at 512 rows at most: plenty for widths of a few per cent. */
+async function readMask<T>(maskSrc: string, measure: (on: (x: number, y: number) => boolean, W: number, H: number) => T): Promise<T> {
   const im = await loadImage(maskSrc);
   const c = document.createElement('canvas');
   const scale = Math.min(1, 512 / im.naturalHeight);
@@ -25,9 +25,19 @@ export async function bandsOf(maskSrc: string): Promise<Bands | null> {
   ctx.drawImage(im, 0, 0, c.width, c.height);
   const d = ctx.getImageData(0, 0, c.width, c.height).data;
   const W = c.width;
-  const out = bandsOfMask((x, y) => d[4 * (y * W + x)]! > 128, W, c.height);
+  const out = measure((x, y) => d[4 * (y * W + x)]! > 128, W, c.height);
   c.width = 0;
   return out;
+}
+
+/** The front widths of an outline mask. */
+export function bandsOf(maskSrc: string): Promise<Bands | null> {
+  return readMask(maskSrc, bandsOfMask);
+}
+
+/** D58: the depths of the outline of a person in profile. */
+export function profileBandsOf(maskSrc: string): Promise<ProfileBands | null> {
+  return readMask(maskSrc, profileBandsOfMask);
 }
 
 /**

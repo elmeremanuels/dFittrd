@@ -11,6 +11,7 @@ const Blank = (): null => null;
 
 export const embedRoutes: RouteObject[] = [
   { path: '/embed/peek', HydrateFallback: Blank, lazy: async () => ({ Component: (await import('./PeekRoute')).PeekRoute }) },
+  { path: '/embed/look', HydrateFallback: Blank, lazy: async () => ({ Component: (await import('./LookRoute')).LookRoute }) },
   { path: '/embed/:token', HydrateFallback: Blank, lazy: async () => ({ Component: (await import('./EmbedRoute')).EmbedRoute }) },
   { path: '*', HydrateFallback: Blank, lazy: async () => ({ Component: (await import('./EmbedRoute')).EmbedNotFound }) },
 ];

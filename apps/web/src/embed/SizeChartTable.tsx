@@ -40,16 +40,19 @@ export function chartCaption(type: GarmentPayload['sizeChartType'], units: Units
   return embedStrings().chart.caption(type, units);
 }
 
-export function SizeChartTable({ garment, recommended, units }: { garment: GarmentPayload; recommended: string | null; units: Units }): ReactNode {
+export function SizeChartTable({ garment, recommended, units, aside }: { garment: GarmentPayload; recommended: string | null; units: Units; /** D49: shown at the end of the title row (the units switch). */ aside?: ReactNode }): ReactNode {
   const id = useId();
   const columns = chartColumns(garment.sizeChart, garment.audience);
   const unit = lengthUnit(units);
   const t = embedStrings().chart;
   return (
     <section className="space-y-2" aria-labelledby={`${id}-title`} data-testid="size-chart">
-      <h3 id={`${id}-title`} className="eyebrow">
-        {t.title}
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 id={`${id}-title`} className="eyebrow">
+          {t.title}
+        </h3>
+        {aside}
+      </div>
       {/* Focusable so keyboard users can scroll a wide chart sideways. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="card overflow-x-auto p-0" role="region" aria-labelledby={`${id}-caption`} tabIndex={0}>

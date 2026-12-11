@@ -679,3 +679,366 @@ Founder, 9 Dec 2026 (roadmap, "go on"): the strongest argument for a shop is tha
 3. **D3 holds**: the size reaches the shop through the shopper's own press, as with "Choose size M".
 4. **Not yet**: reading orders and returns back into Curtain. On Shopify that needs `read_orders` and approval for
    protected customer data; on hold until a real shop wants the returns report.
+
+## D48 — The assistant says "Your size" for what goes with it
+
+Founder, 9 Dec 2026 (roadmap step "assistant step 2", "ja, begin").
+
+1. **Per suggestion, on the device.** Each "What goes with it?" suggestion carries that product's sizable garment data
+   (`assistant.pairsWith[].garment`: the shop's own, public chart, as for the product itself). The popup works out the
+   size with the same engine and the shopper's own preference and shows "Your size: M (estimate)" under the name.
+   Measurements never leave the device; nothing about the suggestions is sent back.
+2. **No size where it cannot be told**: an incomplete product, nothing that fits well, no fit point the profile can
+   score, and never for a men's item (no size without the 3D view, D20).
+3. **The link stays bare.** The size is not put in the suggestion's URL: the shop would see it before the shopper chose
+   anything (D3).
+4. **SDK budget stays 10 KB** (gzip). Shopify suggests at most 10 KB compressed JS for a theme app extension. The SDK
+   was at 10,062 B; dropping tsup's extra rollup tree-shake pass (esbuild already tree-shakes) brought the script-tag
+   build to 9,713 B (ESM 9,998 B) with the same behaviour (checked in `pnpm demo`). The next feature on the shop page
+   still makes room first, instead of raising the budget.
+
+
+## D49 — A calm popup: one main action per screen, details one tap away
+
+Founder, 9 Dec 2026: "make the Try it on popup much cleaner; you don't want to see too many inputs and buttons at once
+… the assistant too, cleanly, because it is installed on all kinds of themes and sites."
+
+Grounded in: progressive disclosure (Nielsen Norman Group: show the few most important options first, the rest behind
+one clearly labelled control, no more than two levels), reducing cognitive load in forms (NN/g: only what the current
+step needs, optional fields marked), "one thing per page" (GOV.UK Design System), modals kept short and narrowly focused
+(Apple HIG, NN/g on modal dialogs), "one filled button per screen" (common mobile guidance), and Baymard's apparel
+research (a size finder complements the size chart, it does not replace it). Before: about 22 controls on the result,
+two coral buttons, the size stated twice.
+
+1. **One coral button per screen**, and it is the shop action: "See my size" on step 1, "Add size M to bag" (or "Choose
+   size M") on the result. Optional tools ("See it on me") use the dark or outline style; "Only select size M" is a
+   text button.
+2. **Step 1 asks only what is needed**: height, weight (and a garment's required field), how you like it to fit.
+   Body type and known measurements sit together behind one "Add more detail (optional)". Units are a quiet text switch.
+3. **The answer once, first**: "We recommend M", one line under it (fit score, "estimate", Edit). The fit card with
+   confidence and the engine's notes, the size chart and the units, and the size-ring explanation move into one
+   "Size chart and details" section, closed by default. When no size fits, the fit card stays in view.
+4. **No tabs**: the figure and "How size M fits you" are always shown; the size chart is in the details section.
+5. **The assistant is one neutral card, full width**: "Ask about this item", the three questions as one row of short
+   choices (My size · Colours · Goes with it), one answer under them, "Hide" kept (D46). Cream, ink and white only, no
+   shop or theme colours, so it reads the same on every theme.
+6. **A quieter footer**: "Remember me" with "Forget me" on one line, the saved note and "Fit by Curtain" on the
+   next. The "Get the Curtain app" link leaves the popup: a shop's fitting room is not the place to send its shoppers
+   away (NN/g: no non-essential asks in a modal).
+7. **Unchanged**: every estimate label (AGENTS.md), the privacy line, the men's gate (D20), the size marks on the page
+   (D45), and the popup in its own frame, so no theme CSS reaches it.
+
+## D50 — The avatar's figure is the shopper's own, never the garment's
+
+Founder, 9 Dec 2026: "I made an avatar of myself and it turned into a woman; the clothes stayed sharp." Cause: "See it on
+me" took the figure (and the AI prompt's wording) from the garment's audience, so on a women's item every avatar was
+made with a women's figure, the shopper's face included.
+
+1. **From the shopper**: the consent step always asks "Your avatar's figure: Women's figure · Men's figure", with
+   "Body type" from About you preselected; "Yes, use my face" waits for an answer. Never guessed from the garment or
+   from the face. Always shown because a stored "Body type" can be a sizing habit: the live check found a man's own
+   profile on "Women's sizing" (the label read as "I buy women's sizes"). The Body type options are renamed to
+   "Women's figure" / "Men's figure" for the same reason.
+2. **Kept with the avatar**: once made, the avatar's own figure is used for every garment put on it, and the bottoms
+   offered with a top (D44) follow that figure.
+3. **Old avatars**: one kept on the device whose figure contradicts "Body type" is not shown; the next one made
+   replaces it ("New avatar" does so at any time). Nothing else on the device is deleted.
+4. **The drawn figure follows too** (founder, 10 Dec: "ja, doe maar"): the 2D figure on the result, the size peek on the
+   product page and the hero render's person image draw the male figure for "Men's figure" and today's figure
+   otherwise (`figureOf`). D20 still holds: a men's product with its required 3D view always draws the male figure, and
+   a men's product never shows a 2D figure only. The 3D view of a women's product stays on its women's body (the
+   drape is made on it).
+5. **Found on the way**: the "Size L is not drawn" sentence riding above the bar lay under the figure's label track,
+   so "Body from your answers" showed through it (on both figures). It now lies above the labels, under the bar.
+
+## D51 — The popup's order: your size, then your avatar, then the bag
+
+Founder, 10 Dec 2026: "research the right flow so it is as logical as possible; making your avatar is tucked away far
+too far."
+
+What the research says. Give value before asking for effort ("gradual engagement"): the size comes from two numbers,
+the avatar asks a selfie, so the size goes first and the avatar right after it, never at the end. Google's try-on
+(selfie, then a full-body you, then every item on it) and other try-on studies: one clear route from making the avatar
+to seeing the item on it; a privacy screen before the camera. NN/g on wizards: label the steps and show where you are;
+Baymard: a progress indicator only for the real steps (the avatar is optional, so no 1-2-3 bar over the result).
+
+Before: "Make the avatar look like you" on the drawing only changed its skin colour, and the real avatar ("See it on
+me") sat at the very bottom, under the details and the estimate line: two things called avatar, the real one hidden.
+
+1. **One avatar, where the eye is.** When the shop offers "See it on me", the chip on the figure says "Make my avatar"
+   (with a kept avatar: "See it on my avatar"). It scrolls to the avatar card and opens its first step (the privacy
+   screen with "Your avatar's figure").
+2. **The avatar card right after the fit.** "See it on me" sits next to "How size M fits you" on a wide popup and
+   straight under it on a phone: before the assistant, the details and the estimate line.
+3. **The drawing's skin colour stays one tap away** for shoppers who do not want a selfie: "No selfie? Colour the
+   drawing" under the card opens the colour sheet. A shop without "See it on me" keeps today's chip and sheet.
+4. **The order on the result**: the answer (size, one line) → compare sizes → figure with "Make my avatar" and the fit
+   → the avatar card → ask about this item → size chart and details → the estimate line → Add to bag.
+
+## D52 — The avatar on the device leads; it is never hidden
+
+Founder, 10 Dec 2026: "again it does not remember my avatar: it goes from a dark man to a white woman". Cause: D50
+hid a kept avatar whose figure disagreed with "Body type"; the founder's profile still said "Women's figure", so his
+man's avatar was hidden and the popup drew the default figure (a woman, default skin).
+
+1. **A kept avatar is always shown** (`SeeItOnMe`), whatever the profile says.
+2. **The avatar's figure becomes "Body type"** for avatars made since the figure question was always asked
+   (`figureChosen`: made at or after 2026-12-09T16:13:25Z, the D50 follow-up 07660d4): at the start of the popup and
+   when a new avatar is made (`withFigure`). A profile from the form is estimated again with that figure; one from the
+   camera scan keeps its measurements. Older avatars change nothing.
+3. **The skin goes with the avatar**: the face scan's colour is stored on it (`Avatar.skinHex`), and without a colour
+   of the shopper's own the drawing takes the nearest Monk swatch (`lookForAvatarSkin`, marked "photo").
+4. Still per shop (D42) and apart from /status. One avatar for every Curtain shop is the founder's call (privacy, counsel).
+
+## D53 — The result uses the popup's width
+
+Founder, 10 Dec 2026: "make the content of the popup wider". The SDK's sheet is up to 1040px; the content was 560px.
+The frame is now up to 960px. The result uses it: from 760px the figure is 17rem, and from 860px the fit and the avatar
+card sit side by side next to it. Questions and messages (About you, errors) keep a 560px column. Phones unchanged.
+
+Comparison with /status and the plan: `docs/research/avatar-route-2026-12-10.md`.
+
+## D54 — The figure that is sent is shown, and can be adjusted, before the yes
+
+Founder, 10 Dec 2026, comparing /status (sliders and a 3D figure first) with the plugin (the figure made unseen from
+the size advice). Both send the same two things (D31.4): a still of the 3D figure and the head cut-out; neither sends
+a body. /status is more faithful (nine measurements, a figure the shopper sees); the plugin asks less (two numbers).
+Best of both (`docs/research/avatar-route-2026-12-10.md`):
+
+1. In the avatar step, under "Your avatar's figure", a small 3D view of the very figure that is sent (same view and
+   options as the still, `FigurePreview`), with "This figure and a cut-out of your head are all we send. No numbers,
+   no photo of your body." Without WebGL2: the sentence only.
+2. "Adjust my figure" opens four sliders (shoulders, chest, waist, hips), started from the size advice (shoulders from
+   the mannequin's table at that chest). They shape the avatar only; the size advice is unchanged (said under them).
+   In the shopper's units.
+3. The adjusted figure is the one sent (`snapshot`), and its chest and waist give the bust word.
+
+## D55 — The shopper's avatar among the product photos (northstar phase E, prototype)
+
+Founder, 10 Dec 2026 ("begin fase E"): the avatar in the garment shows up as a product photo, the shop picks its place.
+
+1. **Where.** The SDK asks `GET /v1/sdk/shop`; for a shop that offers the avatar (server switch and operator switch,
+   D42) it answers `avatarSlot` (1–4). Only then the SDK loads `/sdk/look.v1.js` (its own budget, 3 KB gzipped; the
+   SDK itself stays under 10 KB). That script finds the theme's gallery — `[data-curtain-gallery]` first (the
+   merchant's own mark), then Horizon/Dawn (`.media-gallery__grid`, `slideshow-slides`, `.product__media-list`) and
+   WooCommerce (`.woocommerce-product-gallery__wrapper`), the first one on screen — and adds one item at that place, a
+   copy of the theme's first item (its tag and classes, without active/selected state) holding Curtain's frame
+   `/embed/look`, filling the theme's photo box (2:3 without one). A JS slider owns its track (WooCommerce's
+   flexslider breaks on an added slide; Horizon's slideshow draws no arrows for one photo): there the picture goes
+   right under the slider, the place does not apply. No gallery: nothing is added.
+2. **Privacy (D3, D42).** The picture never enters the shop's page: the frame draws it from the shopper's own device
+   storage (the avatar and the garment pictures kept under "Remember me"). The frame's one request is the peek's
+   read-only lookup. The page hears one message, `curtain:look-show`, to the shop's own allowed origin, and stays
+   hidden otherwise; it learns that this visitor has an avatar here, nothing else. Without an avatar kept in the
+   browser the frame loads no React and no request.
+3. **What it shows.** The avatar in this garment when "See it on me" made it before, else the avatar alone with
+   "See this on me" (opens the fitting room, the peek's `curtain:peek-open`). Always labelled "You · AI estimate, not
+   a photo" and "Only you see this" (AGENTS.md rule 3).
+4. **Setting.** `avatarPhotoSlot` 0–4 (0 = not shown, absent = 2) in the console and the Shopify admin, under "After
+   the size advice", shown only where the avatar is offered.
+5. **Not yet.** Rendering the picture for a garment the shopper has not opened (phase E proper needs a server pass per
+   product, paid); a phone slideshow that already scrolled; one avatar across shops (founder/counsel decision).
+
+## D56 — The avatar in your size: switch sizes on the picture, the advice and the picture say the same
+
+Claude, 10 Dec 2026, on the founder's standing go-ahead for the northstar ("in their own size … switches S, M and L,
+and the advice and the picture always agree"). Before this the garment went on the avatar with no size at all.
+
+1. **The size on the picture.** Under the garment on the avatar the fitting room offers the advised size and the one
+   below and above it (chart order; a size picked further away in the advice is added). The first picture is the
+   size the advice shows. A pick is one new picture (the 20 per visit of D32 point 3 count it); a picture made before
+   comes back from the device. The caption names the size; the label stays (AGENTS.md rule 3).
+2. **The fit in words, from the advice.** With the garment the page sends the size label and the fit engine's own
+   band for that size per girth (shoulders, bust, waist, hips, thighs: tight, snug, good, roomy or loose) and whether
+   the length is short or long. Never a number or a measurement, as the bust word (D32 point 1); computed on the
+   device (rule 4), processed in memory, never stored or passed to the merchant. The wording tells the model "this
+   is size M on him, and it fits him like this: …; show exactly this fit". The shape check still refuses a picture
+   that slims the figure.
+3. **One size in the popup.** A size picked on the picture becomes the popup's size (its advice, "How size M fits
+   you", the bag button); a size picked in the advice moves the picture: from the device when made before, else the
+   button names the size and waits for a press (no picture is made unasked).
+4. **The gallery (D55) shows the advised size.** Its picture keeps the plain product key on the device; other sizes
+   are kept under `<product>@<size>`.
+5. **Limits.** The bands are coarse: two sizes with the same bands get the same words, and the model draws them
+   alike; the picture is an estimate of the advice, not a measured drape (that is phase C, B2). Without a scored
+   point (no fit data) no size is named.
+
+## D57 — Three fit levels the shopper can tell apart: Too tight, Tight, Good fit
+
+Founder, 10 Dec 2026 ("Maak Te strak, Strak en goed"), after D56.
+
+1. **The words.** The fit engine's bands keep their names; what the shopper reads changes: `tight` is "Too tight"
+   (the size does not fit there), `snug` is "Tight" (close to the body, it fits), `good` stays "Good fit"; "Roomy" and
+   "Loose" are unchanged. One catalogue (`fit.bands`) feeds the badges, the size rings, the fit notes and the peek, so
+   every place says the same.
+2. **On the avatar.** Each size under the picture carries its level ("S · Too tight", "M · Tight", "L · Good fit"), in
+   the advice's colours. A size's level is its strictest girth: too tight before tight before loose before roomy.
+3. **In the picture.** The three levels get wording the model draws differently: too tight strains, stretches and
+   creases and rides up ("make that unmistakable"); tight lies flat against the body without strain; a good fit has a
+   little ease and falls smoothly. One closing sentence names the level of the whole size. Words only (D56 point 2).
+
+## D58 — Turn around: the avatar in the garment from the side and from behind, with a check per side
+
+Claude, 10 Dec 2026, on the founder's standing go-ahead for the northstar ("turns it around"; plan phase D point 1,
+B1: "checks per angle"). Before this the picture had one side: the front.
+
+1. **Front, Side, Back.** Under the garment on the avatar the fitting room offers "Turn around". A side is one new
+   picture (the 20 per visit count it), made once and kept on the device under `<product>[@size][~bottom]^side|^back`;
+   after that it comes back at once, and a swipe on the picture moves between the sides that are on the device (a
+   swipe never makes a picture). A new size, bottom or avatar starts at the front again. Twelve garment pictures are
+   kept per shop (was eight).
+2. **What is sent** (`POST /v1/renders/turn`): the front picture the shopper already saw (our own output) and our 3D
+   figure turned 90° or 180°, drawn on the device from the figure the avatar was made from (kept with the avatar on
+   the device since this decision; older avatars use the advice's measurements). The fit words of D56 go with it. No
+   new kind of data: no photo, no face crop, no number. The api adds up to three of the shop's own photos, fetched by
+   the api. Guards, limits, the ledger line and the label are those of `/v1/renders/wear`.
+3. **The wording.** The same person in the same outfit, standing like the turned figure, the fit unchanged. The
+   shop's photos are used only for how the garment looks from that side; where none shows it the model must continue
+   fabric, colour and pattern plainly and invent no print, text, logo, pocket or zip.
+4. **A check per side, on the device; a picture that fails is never shown** (three tries, then the front stays with
+   one line saying why):
+   - *Back*: the outline is the front's mirror, so it is held to the avatar's own waist and hips (not narrower than
+     0.92), and no face may be found in it: a face means the person was not turned.
+   - *Side*: the front measure cannot read a profile (it finds the shoulders by width). A profile measure
+     (`profileBandsOfMask`) reads the depth at the waist and hips and the deepest row above the waist, against our
+     figure from the same side: not thinner than 0.9, and not more than 1.6 of the figure above the waist. Measured
+     on our figures: a front view is 2.5 times a profile there, a view 30° off profile about 2, so a picture that
+     did not turn is refused.
+5. **Said plainly.** The caption of the back says it is drawn from the shop's photos where they show it and is a
+   guess where they do not. Every picture keeps the AI-estimate label (AGENTS.md rule 3).
+6. **Not yet.** A turn you can drag smoothly (that needs the 3D drape of phase C or many more pictures); a measured
+   check that the side picture shows the size's fit; the turned pictures in the shop's own gallery (D55).
+
+**D58 follow-up, 10 Dec 2026 (found on the live demo).** The first live turn answered "this browser cannot draw the 3D
+figure". Cause, older than D58: the men's figure v2 stopped at about one stature in fifteen (167.5, 174.5, 180.5 cm
+and more). The top torso station and the last arm section were computed one float step past the part's range, where
+the body has no section. For those men the figure preview (D54) stayed empty, "New avatar" could not be made and no
+side could be turned. Fixed at the source (`stations` ends on the range's end exactly; the arm and torso lookups of
+`maleV2.ts` no longer assume a section) with a test over every stature from 150 to 210 cm; 4,808 bodies of both
+families built without a failure.
+
+## D59 — A second picture model when the first one stands still (10 Dec 2026)
+
+**What happened.** During the first live turn (D58), every avatar picture on the live demo ended after 100 s with
+"That did not work this time". Measured from the API container: fal's queue for Nano Banana 2 stood at place 223 to
+262 and did not move for half an hour, while fal's status page said "operational", BiRefNet answered in 3 s, and the
+two sister models answered in 16 s (Nano Banana) and 27 s (Nano Banana Pro).
+
+**Decision (Claude, on the founder's standing go-ahead; founder may reverse).** `FalAvatarProvider.edit` asks Nano
+Banana Pro (`fal-ai/nano-banana-pro/edit`) when the first model fails, or as well when it has not answered after 40 s;
+the first picture wins and the other request is dropped. After that the second model is asked first for 10 minutes,
+so a shopper waits about half a minute instead of 100 s for nothing. A declined picture and an empty balance are not
+asked again. Same inputs, same wording, same `X-Fal-Store-IO: 0`, same checks on the device.
+
+**Why Pro and not the older Nano Banana.** Pro keeps the face and the garment better; the older one is cheaper
+(0.039 USD) but weaker on likeness, and the checks on the device would refuse more pictures. Quality first.
+
+**Cost.** Pro is 0.15 USD per picture against 0.08 (read 10 Dec 2026), only while the first model is down. The route
+records the model that made each picture in the privacy ledger (`model`) and its price in `usage_events`, and adds
+the difference to the day budget (`AVATAR_USD_PER_DAY`). Not known: whether fal still bills a dropped request that was
+waiting in its queue; if it does, a picture made during the first 40 s of an outage costs 0.23 USD once per 10 minutes.
+
+**Off switch.** `new FalAvatarProvider({ fallback: false })` (no env switch yet; add one if the founder wants it).
+
+**Checked.** Five provider tests (first model answers; fails; slow; both fail or hang; declined, balance and off) and
+one route test (ledger and usage carry the second model and its price).
+
+**D58 and D59, live check (10 Dec 2026, late).** On the Woo demo, cropped hoodie, size S, a man's avatar: Side and
+Back were each made at the first seed (one picture each; the counter went 20, 19, 18) and passed the checks on the
+device. Side: the same man in profile, the cropped hem and the jeans kept. Back: the hood and the hem as on the
+front, no print invented. Kept pictures switch at once between Front, Side and Back. By then fal's queue for the
+first model moved again (16 s), so both pictures were made by Nano Banana 2 (0.08 USD each in `usage_events`): the
+second model's path is proven by the tests and by a direct call from the API container (27 s), not yet by a live
+shopper picture. One garment and one body is not a calibration: the limits of `profileKept` stay as measured on our
+figures until more pictures are seen.
+
+**D58 calibration (11 Dec 2026).** 27 pictures of three bodies, made from the API container with the live wording and
+models on our own turned figures and three made-up faces (no shopper, no shop data): a slim woman with long hair in
+the cropped hoodie, a full woman in a slip dress, a heavy man in the denim jacket; for each the avatar, the garment,
+and three sides and three backs. Looked at one by one: every side is a true profile of the same person in the same
+garment, every back is right, nothing invented.
+
+- **The width limit of 10 Dec does not separate.** The heavy man's profiles in the open jacket are 1.46 to 1.53 times
+  as deep above the waist as our figure (limit 1.6); the full woman seen from the front or behind, arms at her sides,
+  is only 1.67 to 1.70. A thicker coat would have been refused, a full figure not turned nearly kept.
+- **The feet do.** In all 9 profiles the feet reach 0.039 to 0.047 of the body's height forward of the shins; in all
+  18 fronts and backs 0.002 at most. `profileBandsOfMask` now reads this (`lean`) and `profileCheck` asks 0.02 the
+  figure's way; the width stays as a wide guard (1.8) and as the test where a hem hides the feet (1.3).
+- **One side in nine faced the other way.** The wording now names the edge to face. On the device such a picture is
+  `mirrored`: one more try, and it is shown when that try is no better (never mirrored by us: a print would read
+  backwards).
+- **The back check held.** The full woman's slip dress came out 13 % narrower at the hips than her avatar in the
+  front picture and in two of three backs; those are refused (0.92), as slimming should be. A full figure in a
+  narrow garment will therefore see "could not keep your shape" more often than others; that is the rule working,
+  and phase C (the measured garment) is the real answer.
+- **Not measured by the side check:** slimming hidden behind an arm or a loose garment (they add depth), and fit.
+- Cost: 3 faces, 3 avatars, 3 garments, 18 turns at 0.08 USD = 2.16 USD; outlines free. The 24 measured pictures
+  are a test in `packages/avatar/src/shape.test.ts`; the script is `scripts/turn-calibration.mjs`.
+
+## D60 — The turned pictures among the product photos, and the tile follows the fitting room (11 Dec 2026)
+
+D55 put the avatar in this garment among the shop's product photos; D58 made the side and the back.
+
+1. **What.** Where the shopper turned the picture in the fitting room, the tile (`/embed/look`) shows those sides too:
+   two arrows, three dots and a swipe move between the pictures kept on this device for the advised size with the
+   first bottom (`<product>`, `<product>^side`, `<product>^back`). The tile never makes a picture and never asks the
+   server for one; turning is a paid picture and stays a choice in the fitting room.
+2. **Labels (AGENTS.md rule 3).** Front "You · AI estimate, not a photo", side "Your side · AI estimate, not a photo",
+   back "Your back · AI estimate, partly a guess" (the alt text says where the guess is: D58).
+3. **It follows the fitting room.** The fitting room and the tile are two pages of the embed with the same storage in
+   this browser. The tile listens to `storage`: a first picture of this garment, a new side, a new avatar or "Delete
+   my avatar" shows at once, without a reload and without a request. After "Delete my avatar" the tile is empty.
+4. **Privacy.** Unchanged from D55: the page hears `curtain:look-show` once and nothing when the shopper turns the
+   picture; the pictures never leave the frame.
+5. **Not done.** A phone slideshow that already scrolled (D55 point 5) still stands; so does the picture for a
+   garment the shopper has not opened.
+
+**D58 calibration and D60, live check (11 Dec 2026).** Live = 26accc5. Woo demo, a man's avatar: the cropped hoodie's
+tile under the product photos shows three dots and two arrows and turns front, side, back with its own label per
+side. On the denim jacket (no picture yet) the fitting room made the front and the side (the new check, first seed,
+28 s); after closing the popup the tile showed the jacket on the avatar with arrows, without a reload.
+
+## D61 — The figure is a shop mannequin in 3D, one for women and one for men (11 Dec 2026)
+
+Founder, 11 Dec 2026, passing on feedback from a first reader of the app: the drawn figure of the size advice should be
+a 3D mannequin, "an image everybody knows", fully anonymous, one for men and one for women, that takes the shopper's
+proportions; the women's model of the status page may be the base.
+
+1. **What.** Wherever the browser has WebGL2, the figure of the size advice is a 3D shop mannequin
+   (`apps/web/src/embed/Mannequin3D.tsx`, `finish: 'mannequin'` of `mountFigureView`): the whole figure in one matte,
+   light stone colour, with no skin, no eye colour, no hair and no face of anyone. It is built on the device from the
+   same numbers the size advice uses and changes with them. The drawn 2D figure stays where 3D cannot be drawn (no
+   WebGL2, the viewer fails to load), in the size peek next to the shop's button, and as the hidden input of the hero
+   render.
+2. **Two mannequins.** Women: the realistic body of the status page (the CC0 MakeHuman base mesh, fitted to the ring
+   table on the device), in the mannequin finish, with its base layer (D30) in a shade of the same colour. Men: see
+   the note under this decision. The shopper's choice of figure (D50) picks the mannequin; nothing is guessed.
+3. **From the first step.** "About you" shows the mannequin next to the fields. It stands as the family's standard
+   figure, grows with the height as it is typed and takes its girths once height and weight are both numbers in range:
+   the same estimate the advice will start from (`liveFigureBody`), typed girths as typed. A switch under it, "Woman |
+   Man", is the form's own body-type field (until now only under "Add more detail"); it sets the mannequin and the
+   prior, as that field always did.
+4. **Size rings in 3D.** The rings of the 2D figure (the garment's girth per point, from the fit engine's own output)
+   hang round the mannequin as real rings (`figureRings.ts`): a ring wider than the body stands off it, a narrower one
+   cuts in and stays faintly visible through the body. Neighbouring sizes are thin dashed ghosts; an estimated girth is
+   dashed. The chips with the words ("Good fit · about 4 cm room") follow their rings as the figure turns, and the
+   sentences for screen readers are unchanged. Nothing new is measured or scored (AGENTS.md rule 4).
+5. **Turning.** Drag sideways, or the arrow keys. The viewer's own orbit controls are off here: no zoom, and a finger
+   or a wheel moving up or down still scrolls the popup. Over the mannequin only the chip "Make my avatar" opens the
+   avatar; over the drawn figure the whole figure still does (D19).
+6. **Label (AGENTS.md rule 3).** The mannequin always carries "Estimate · not measured"; on the result also "Body from
+   your answers".
+7. **Colour.** A shopper who picked a skin colour for the drawing (D19) gets the mannequin in that colour. It stays a
+   mannequin: one colour, no face.
+8. **Privacy.** Nothing leaves the device: the body asset is a static file of the app, the numbers stay in the page.
+9. **Fixed with it.** The shop's figure for the avatar (D54, the still that is sent) named an address for the women's
+   body that only the marketing site serves, so in the shop it silently fell back to the lofted body. It now uses the
+   app's own copy of the asset, as the status page does.
+10. **Not done.** The garment itself on the mannequin (that is the 3D view of a product with a 3D asset, and phase C);
+    the small figure of the size peek; a language other than English.
+
+**D61, the men's mannequin (11 Dec 2026, first release).** The men's mannequin is the lofted men's figure (shape v2)
+with a head without features, in the same finish. It takes the same numbers, but it is plainer than the women's. A
+men's body from the same CC0 source as the women's is being baked with the same pipeline; until it is in, this one
+stands.
+

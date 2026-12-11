@@ -39,13 +39,13 @@ function resolved(over: { paused?: boolean; allowedOrigins?: string[]; garment?:
 const tinyOnly: GarmentPayload = { ...garment, sizeChart: [{ ...garment.sizeChart[0]!, size: 'XXS-PETITE-LONG-LABEL', bust: 60, waist: 45, hip: 65 }] };
 
 let dbN = 0;
-async function store(opts: { profile?: boolean; device?: boolean; remember?: boolean; height?: string; weight?: string } = {}): Promise<EmbedStore> {
+async function store(opts: { profile?: boolean; device?: boolean; remember?: boolean; height?: string; weight?: string; sex?: 'male' | 'female' } = {}): Promise<EmbedStore> {
   const name = `curtain-embed-peek-${++dbN}`;
   const s = createEmbedStore({ openDb: () => new EmbedDb(name) });
   await s.init();
   if (opts.device ?? true) await s.setDevice(device);
   if (opts.profile ?? true) {
-    const about = { ...EMPTY_ABOUT, height: opts.height ?? '168', weight: opts.weight ?? '62' };
+    const about = { ...EMPTY_ABOUT, height: opts.height ?? '168', weight: opts.weight ?? '62', ...(opts.sex ? { sex: opts.sex } : {}) };
     await s.saveProfile({ shopId: SHOP_ID, profile: profileFromAbout(about, garment.category, 1), about, savedAt: 1 });
   }
   if (opts.remember === false) await s.setRemember(false);
@@ -200,6 +200,13 @@ describe('PeekApp', () => {
     expect(PEEK_HEIGHT).toBe(112); // packages/sdk PEEK_HEIGHT
     expect(screen.getByTestId('peek')).toHaveStyle({ height: `${PEEK_HEIGHT}px` });
     expect(api.fitShown).not.toHaveBeenCalled();
+  });
+
+  it('D50: the peek draws the shopper’s own figure ("Men’s figure": the male figure)', async () => {
+    const { deps } = makeDeps(await store({ sex: 'male', height: '182', weight: '80' }));
+    render(<PeekApp params={PARAMS} deps={deps} />);
+    await screen.findByTestId('peek-size');
+    expect(screen.getByTestId('peek-avatar').querySelector('[data-figure="male"]')).not.toBeNull();
   });
 
   it('P1/P2: "no size fits" posts the very same single height as a size, never a measured one, and re-posts nothing', async () => {

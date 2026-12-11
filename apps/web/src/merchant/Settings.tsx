@@ -5,7 +5,7 @@
  * and the shop's name, colour and logo. Every string is in `strings.ts` (D21).
  */
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { BUTTON_SHAPES, BUTTON_SIZES, INCOMPLETE_PRODUCT_DATA_POLICIES, type MerchantSettingsResponse, type MerchantSettingsUpdateRequest } from '@curtain/schema';
+import { AVATAR_PHOTO_SLOT_DEFAULT, AVATAR_PHOTO_SLOT_MAX, BUTTON_SHAPES, BUTTON_SIZES, INCOMPLETE_PRODUCT_DATA_POLICIES, fillText, type MerchantSettingsResponse, type MerchantSettingsUpdateRequest } from '@curtain/schema';
 import { useMerchantData } from './MerchantConsole';
 import { merchantStrings } from './strings';
 
@@ -94,7 +94,8 @@ function ButtonLook({ s, busy, save }: { s: MerchantSettingsResponse; busy: bool
       </span>
     </div>
   );
-  const low = contrastRatio(bg, fg) < 4.5;
+  // Only about the merchant's own choice: Curtain's own pair is large bold text (3:1 holds), not theirs to fix.
+  const low = (!!(draft.buttonColor ?? s.buttonColor) || !!(draft.buttonTextColor ?? s.buttonTextColor)) && contrastRatio(bg, fg) < 4.5;
   return (
     <>
       <section className="card space-y-3 bg-white/80" aria-labelledby={`${id}-look`} data-testid="button-look">
@@ -145,6 +146,23 @@ function ButtonLook({ s, busy, save }: { s: MerchantSettingsResponse; busy: bool
             </div>
           </div>
         ))}
+        {s.avatarOffered ? (
+          <div className="space-y-1">
+            <label htmlFor={`${id}-avatarPhotoSlot`} className="block font-medium">
+              {t.cart.avatarPhoto}
+            </label>
+            <select id={`${id}-avatarPhotoSlot`} value={s.avatarPhotoSlot ?? AVATAR_PHOTO_SLOT_DEFAULT} disabled={busy} onChange={(e) => void save({ avatarPhotoSlot: Number(e.target.value) })} aria-describedby={`${id}-avatarPhotoSlot-text`} className="field-input w-auto min-w-40 py-1.5 font-sans text-sm" data-testid="avatar-photo-slot">
+              {Array.from({ length: AVATAR_PHOTO_SLOT_MAX + 1 }, (_, n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? t.cart.avatarPhotoOff : fillText(t.cart.avatarPhotoPlace, { n: String(n) })}
+                </option>
+              ))}
+            </select>
+            <p id={`${id}-avatarPhotoSlot-text`} className="text-sm text-ink-soft">
+              {t.cart.avatarPhotoText}
+            </p>
+          </div>
+        ) : null}
       </section>
     </>
   );

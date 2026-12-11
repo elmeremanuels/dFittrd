@@ -273,6 +273,11 @@ export const TryResolveResponseSchema = z.object({
             kind: z.string().min(1).max(64).optional(),
             /** D46: the shop's own product photo, for a thumbnail. */
             image: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'https only').optional(),
+            /**
+             * D48: the product's sizable garment data (the shop's own, public), so the popup can say "Your size" for it on
+             * the device. Absent when it cannot be sized (incomplete, men's items without the 3D view): no size shown.
+             */
+            garment: GarmentPayloadSchema.optional(),
           }),
         )
         .max(6),
@@ -583,6 +588,11 @@ export const ButtonLookSchema = z.object({
 });
 export type ButtonLook = z.infer<typeof ButtonLookSchema>;
 
+/** D55: the last product-photo place the shop can give the avatar. */
+export const AVATAR_PHOTO_SLOT_MAX = 4;
+/** D55: the place when the shop chose none. */
+export const AVATAR_PHOTO_SLOT_DEFAULT = 2;
+
 export const SdkShopStatusResponseSchema = z.object({
   paused: z.boolean(),
   /** D45: the merchant's button look; absent when nothing is set (an older api sends none). */
@@ -591,6 +601,12 @@ export const SdkShopStatusResponseSchema = z.object({
   addToCart: z.literal(false).optional(),
   /** D45: after the shopper chose a size in the popup, the page marks it in the size picker. Absent: on. */
   sizeMarker: z.literal(false).optional(),
+  /**
+   * D55: the shop offers the avatar and shows it among the product photos, at this place (1 = first). Absent: not shown;
+   * the SDK then loads nothing for it. Says nothing about any shopper: the page learns whether one has an avatar only
+   * from the photo appearing, inside Curtain's own frame.
+   */
+  avatarSlot: z.number().int().min(1).max(AVATAR_PHOTO_SLOT_MAX).optional(),
 });
 export type SdkShopStatusResponse = z.infer<typeof SdkShopStatusResponseSchema>;
 
@@ -1171,6 +1187,25 @@ export const WEAR_WITH_BY_FAMILY: Record<'female' | 'male', readonly WearWith[]>
 /** The garment categories the choice applies to. */
 export const WEAR_WITH_CATEGORIES: readonly string[] = ['top', 'outerwear'];
 
+/**
+ * D56: the size the garment is shown in on the avatar, and how that size fits the shopper in words: the band the fit
+ * engine gave each girth (on the device) and whether the length is short or long. Never a number, never a measurement:
+ * the same as the bust word (D32 point 1). Nothing of it is stored or passed to the merchant.
+ */
+export const WEAR_FIT_GIRTHS = ['bust', 'waist', 'hip', 'shoulder', 'thigh'] as const;
+export const WEAR_FIT_BANDS = ['tight', 'snug', 'good', 'roomy', 'loose'] as const;
+export const WEAR_FIT_LENGTHS = ['short', 'good', 'long'] as const;
+export const WearFitSchema = z.strictObject({
+  size: z
+    .string()
+    .min(1)
+    .max(16)
+    .regex(/^[\p{L}\p{N} ./()+-]+$/u),
+  bands: z.partialRecord(z.enum(WEAR_FIT_GIRTHS), z.enum(WEAR_FIT_BANDS)),
+  length: z.enum(WEAR_FIT_LENGTHS).optional(),
+});
+export type WearFit = z.infer<typeof WearFitSchema>;
+
 /** POST /v1/renders/wear: the shop's garment on the avatar. The garment's photo is fetched by the api from the shop. */
 export const WearRenderRequestSchema = z
   .strictObject({
@@ -1182,12 +1217,42 @@ export const WearRenderRequestSchema = z
     bust: z.enum(['small', 'medium', 'full']),
     /** D44: what a top or a jacket is worn with; left out means the family's default (jeans). */
     with: z.enum(WEAR_WITH).optional(),
+    /** D56: the size it is shown in and how it fits, in words; left out means no size is named. */
+    fit: WearFitSchema.optional(),
     consent: avatarConsent,
   })
   .refine((r) => !r.with || WEAR_WITH_BY_FAMILY[r.family].includes(r.with), { message: 'this choice is not offered for this figure', path: ['with'] });
 export type WearRenderRequest = z.infer<typeof WearRenderRequestSchema>;
 
-/** 200 from either route: the picture and its outline inline; nothing is stored. Always labelled. */
+/**
+ * D58: the avatar in the garment from another side. The views a shopper can turn to; `front` is the picture of
+ * `/v1/renders/wear` itself and is never asked for here.
+ */
+export const TURN_VIEWS = ['side', 'back'] as const;
+export type TurnView = (typeof TURN_VIEWS)[number];
+
+/**
+ * POST /v1/renders/turn: the avatar in the garment, seen from the side or from behind. Two pictures, both made by us:
+ * the garment on the avatar (the answer of `/v1/renders/wear`) and our own 3D figure turned to that side. No field for
+ * a photo of a body or a face (AGENTS.md rule 1); unknown keys are refused. The fit words are D56's.
+ */
+export const TurnRenderRequestSchema = z.strictObject({
+  shopId: uuid,
+  productId: z.string().min(1).max(128),
+  worn: jpegDataUrl(2_600_000),
+  figure: jpegDataUrl(2_600_000),
+  view: z.enum(TURN_VIEWS),
+  seed: z.number().int().min(0).max(9999),
+  family: z.enum(['female', 'male']),
+  bust: z.enum(['small', 'medium', 'full']),
+  fit: WearFitSchema.optional(),
+  /** Ask for the turned figure's outline too (the first try of a side view: the device checks the depth against it). */
+  withFigureMask: z.boolean().default(false),
+  consent: avatarConsent,
+});
+export type TurnRenderRequest = z.infer<typeof TurnRenderRequestSchema>;
+
+/** 200 from these routes: the picture and its outline inline; nothing is stored. Always labelled. */
 export const AvatarRenderResponseSchema = z.object({
   image: z.string().min(16),
   mask: z.string().min(16),
@@ -1270,6 +1335,10 @@ export const MerchantSettingsResponseSchema = z.object({
   sizeMarker: z.boolean().optional(),
   /** D46: the shopping assistant in the popup (default on). */
   assistant: z.boolean().optional(),
+  /** D55: the shop offers the avatar (operator switch); the photo place below is shown only then. */
+  avatarOffered: z.boolean().optional(),
+  /** D55: the avatar in the garment as the 1st–4th product photo; 0 = not shown. */
+  avatarPhotoSlot: z.number().int().min(0).max(AVATAR_PHOTO_SLOT_MAX).optional(),
 });
 export type MerchantSettingsResponse = z.infer<typeof MerchantSettingsResponseSchema>;
 
@@ -1289,5 +1358,7 @@ export const MerchantSettingsUpdateRequestSchema = z.strictObject({
   addToCart: z.boolean().optional(),
   sizeMarker: z.boolean().optional(),
   assistant: z.boolean().optional(),
+  /** D55: 0 (not shown) or the 1st–4th product photo. */
+  avatarPhotoSlot: z.number().int().min(0).max(AVATAR_PHOTO_SLOT_MAX).optional(),
 });
 export type MerchantSettingsUpdateRequest = z.infer<typeof MerchantSettingsUpdateRequestSchema>;

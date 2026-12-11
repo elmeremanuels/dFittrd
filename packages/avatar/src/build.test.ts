@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildAvatar, RenderError, wearOnAvatar, type ImageTools, type PortraitRequest, type RenderClient, type WearRequest } from './build';
+import { buildAvatar, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type ImageTools, type PortraitRequest, type RenderClient, type TurnRequest, type WearRequest } from './build';
 import type { Bands } from './shape';
 
 /** Masks are named by their bands: "mask:<waist>:<hip>". */
@@ -104,5 +104,77 @@ describe('wearOnAvatar', () => {
   it('gives null after three narrowed pictures', async () => {
     const client: RenderClient = { portrait: vi.fn(), wear: async () => ({ image: 'w', mask: mask(0.15, 0.2) }) };
     expect(await wearOnAvatar(client, tools(), avatar, 'p')).toBeNull();
+  });
+});
+
+describe('D58: turnOnAvatar', () => {
+  /** Profile masks are named by their depths and where the feet point: "side:<waist>:<hip>:<upper>:<lean>". */
+  const side = (waist: number, hip: number, upper: number, lean = 0.04): string => `side:${waist}:${hip}:${upper}:${lean}`;
+  const AVATAR: Avatar = { id: 'a1', image: 'data:image/jpeg;base64,AV', ref: { waist: 0.2, hip: 0.3, feet: 0.97 }, family: 'female', bust: 'medium' };
+  const withProfile = (face: { ipd: number } | null = null): ImageTools => ({
+    ...tools(face),
+    profileBandsOf: async (m: string) => {
+      const [kind, w, h, u, l] = m.split(':');
+      return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: Number(l) } : null;
+    },
+  });
+  const INPUT = { worn: 'data:image/jpeg;base64,WORN', figure: 'data:image/jpeg;base64,FIGSIDE', garment: 'p1' };
+  const turning = (answer: (r: TurnRequest, n: number) => { image: string; mask: string; figureMask?: string }): { client: RenderClient; calls: TurnRequest[] } => {
+    const calls: TurnRequest[] = [];
+    return {
+      calls,
+      client: {
+        portrait: vi.fn(),
+        wear: vi.fn(),
+        turn: async (r) => {
+          calls.push(r);
+          return answer(r, calls.length);
+        },
+      },
+    };
+  };
+
+  it('side: holds the depth to the turned figure, asked once with the first picture', async () => {
+    const t = turning((r, n) => ({ image: `side-${n}`, mask: n === 1 ? side(0.1, 0.13, 0.16) : side(0.14, 0.17, 0.17), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}) }));
+    expect(await turnOnAvatar(t.client, withProfile(), AVATAR, { ...INPUT, view: 'side', fit: { size: 'M', bands: { hip: 'good' } } })).toBe('side-2');
+    expect(t.calls.map((c) => c.withFigureMask)).toEqual([true, false]);
+    expect(t.calls[0]).toMatchObject({ view: 'side', worn: INPUT.worn, figure: INPUT.figure, family: 'female', bust: 'medium', fit: { size: 'M' } });
+    expect(t.calls.map((c) => c.seed)).toEqual([42, 7]);
+  });
+
+  it('side: a picture that did not turn (as wide above the waist as a front view) is never shown', async () => {
+    const t = turning((r) => ({ image: 'front-again', mask: side(0.2, 0.3, 0.34, 0), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16, 0.018) } : {}) }));
+    expect(await turnOnAvatar(t.client, withProfile(), AVATAR, { ...INPUT, view: 'side' })).toBeNull();
+    expect(t.calls).toHaveLength(3);
+  });
+
+  it('side: a picture that faces the other way gets one more try, and is shown when no better one comes', async () => {
+    const FIG = side(0.14, 0.17, 0.16, 0.018);
+    const better = turning((r, n) => ({ image: `side-${n}`, mask: side(0.15, 0.18, 0.17, n === 1 ? -0.04 : 0.04), ...(r.withFigureMask ? { figureMask: FIG } : {}) }));
+    expect(await turnOnAvatar(better.client, withProfile(), AVATAR, { ...INPUT, view: 'side' })).toBe('side-2');
+    expect(better.calls).toHaveLength(2);
+    const never = turning((r) => ({ image: 'other-way', mask: side(0.15, 0.18, 0.17, -0.04), ...(r.withFigureMask ? { figureMask: FIG } : {}) }));
+    expect(await turnOnAvatar(never.client, withProfile(), AVATAR, { ...INPUT, view: 'side' })).toBe('other-way');
+    expect(never.calls).toHaveLength(2);
+    // a slimmed picture after the mirrored one: the mirrored one is still the best there is
+    const slim = turning((r, n) => ({ image: `side-${n}`, mask: n === 1 ? side(0.15, 0.18, 0.17, -0.04) : side(0.1, 0.12, 0.17), ...(r.withFigureMask ? { figureMask: FIG } : {}) }));
+    expect(await turnOnAvatar(slim.client, withProfile(), AVATAR, { ...INPUT, view: 'side' })).toBe('side-1');
+  });
+
+  it('back: held to the avatar\'s own waist and hips, and a face in the picture means it did not turn', async () => {
+    const kept = turning(() => ({ image: 'back-1', mask: mask(0.2, 0.3) }));
+    expect(await turnOnAvatar(kept.client, withProfile(), AVATAR, { ...INPUT, view: 'back' })).toBe('back-1');
+    expect(kept.calls[0]!.withFigureMask).toBe(false);
+    const slim = turning(() => ({ image: 'back-slim', mask: mask(0.15, 0.3) }));
+    expect(await turnOnAvatar(slim.client, withProfile(), AVATAR, { ...INPUT, view: 'back' })).toBeNull();
+    const faced = turning(() => ({ image: 'still-front', mask: mask(0.2, 0.3) }));
+    expect(await turnOnAvatar(faced.client, withProfile({ ipd: 40 }), AVATAR, { ...INPUT, view: 'back' })).toBeNull();
+    expect(faced.calls).toHaveLength(3);
+  });
+
+  it('stops with the service\'s word, and says "off" where the service cannot turn', async () => {
+    const limit: RenderClient = { portrait: vi.fn(), wear: vi.fn(), turn: vi.fn().mockRejectedValue(new RenderError('limit')) };
+    await expect(turnOnAvatar(limit, withProfile(), AVATAR, { ...INPUT, view: 'back' })).rejects.toThrow('limit');
+    await expect(turnOnAvatar({ portrait: vi.fn(), wear: vi.fn() }, withProfile(), AVATAR, { ...INPUT, view: 'side' })).rejects.toThrow('off');
   });
 });

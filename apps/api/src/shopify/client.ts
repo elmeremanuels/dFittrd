@@ -32,6 +32,7 @@ import {
   ensureMetafieldDefinitions,
   fetchBillingCurrency,
   fetchPrimaryDomainHost,
+  fetchShopProfile,
   fetchProduct,
   fetchProductsPage,
   getActiveSubscriptions,
@@ -177,6 +178,11 @@ export class ShopifyClient {
   /** The storefront's primary domain host (e.g. `shop.example`), for the embed's allowed origins. */
   async fetchPrimaryDomainHost(shopDomain: string, accessToken: string): Promise<string | null> {
     return fetchPrimaryDomainHost(this.admin(shopDomain, accessToken));
+  }
+
+  /** The primary domain host and the shop's own name (install: the name replaces the store handle). */
+  async fetchShopProfile(shopDomain: string, accessToken: string): Promise<{ host: string | null; name: string | null }> {
+    return fetchShopProfile(this.admin(shopDomain, accessToken));
   }
 
   /** Runs `fn` while no other token exchange or refresh for this shop runs in this process. */

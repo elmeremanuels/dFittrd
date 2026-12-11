@@ -228,6 +228,9 @@ describe('EmbedApp', () => {
     const size = add.textContent!.trim().replace(/^Add size (.+) to bag$/, '$1');
     expect(screen.getByTestId('choose-size')).toHaveTextContent(`Only select size ${size}`);
     await user.click(add);
+    // D47: counted first, then the page is told to add (a reloading cart form would end the count otherwise).
+    await waitFor(() => expect(parent.postMessage.mock.calls.some((c) => (c[0] as { type: string }).type === 'curtain:size-selected')).toBe(true));
+    expect(api.bagAdded!.mock.invocationCallOrder[0]!).toBeLessThan(parent.postMessage.mock.invocationCallOrder.at(-1)!);
     const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
     expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, addToCart: true }, SHOP_ORIGIN]);
     // D47: counted for the shop (the size label only).
@@ -464,35 +467,50 @@ describe('EmbedApp', () => {
       expect(await store.persistedKeys()).toEqual([]);
     });
 
-    it('the result has a Size chart tab with the product chart and the recommended size highlighted', async () => {
+    it('D50: the drawn figure is the shopper’s own: "Men’s figure" on a women’s dress draws the male figure', async () => {
+      const user = userEvent.setup();
+      setup();
+      await user.type(await screen.findByLabelText(/^Height/), '182');
+      await user.type(screen.getByLabelText(/^Weight/), '80');
+      await user.click(screen.getByTestId('more-detail'));
+      await user.selectOptions(screen.getByLabelText(/^Body type/), 'male');
+      await user.click(screen.getByTestId('see-my-size'));
+      await heading();
+      expect(garment.audience ?? 'women').not.toBe('men');
+      expect(document.querySelector('[data-testid="embed-result"] [data-figure="male"]')).not.toBeNull();
+    });
+
+    it('D50: without a body type the figure stays today’s figure', async () => {
+      const user = userEvent.setup();
+      setup();
+      await fillAbout(user);
+      await heading();
+      expect(document.querySelector('[data-testid="embed-result"] [data-figure="male"]')).toBeNull();
+    });
+
+    it('D49: the figure and fit points are in view; the size chart sits in the closed "Size chart and details"', async () => {
       const user = userEvent.setup();
       setup();
       await fillAbout(user);
       await heading();
       const size = screen.getByTestId('choose-size').textContent!.replace('Choose size ', '');
-      const fitTab = screen.getByRole('tab', { name: 'How it fits' });
-      const chartTab = screen.getByRole('tab', { name: 'Size chart' });
-      expect(fitTab).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument();
       expect(screen.getByTestId('fit-points')).toBeVisible();
-      expect(screen.queryByRole('table')).not.toBeInTheDocument(); // hidden panel
-
-      // keyboard: arrow keys move between the tabs (WAI-ARIA tabs)
-      fitTab.focus();
-      await user.keyboard('{ArrowRight}');
-      expect(chartTab).toHaveFocus();
-      expect(chartTab).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('tabpanel', { name: 'Size chart' })).toBeVisible();
-      const table = screen.getByRole('table', { name: 'Body measurements, in centimetres' });
+      // the answer once: heading plus one line with the score, "estimate" and Edit
+      expect(screen.getByTestId('result-summary')).toHaveTextContent(/\d+% fit\s*·\s*estimate\s*·\s*Edit my measurements/);
+      const details = screen.getByTestId('result-details');
+      expect(details).not.toHaveAttribute('open');
+      await user.click(within(details).getByText('Size chart and details'));
+      expect(details).toHaveAttribute('open');
+      // the fit card (confidence, notes) is one of the details once a size is advised
+      expect(within(details).getByTestId('fit-panel')).toBeInTheDocument();
+      const table = within(details).getByRole('table', { name: 'Body measurements, in centimetres' });
       expect(within(table).getAllByRole('rowheader').map((h) => h.textContent?.replace('Recommended', ''))).toEqual(garment.sizeChart.map((r) => r.size));
       expect(within(table).getByRole('rowheader', { name: /Recommended/ })).toHaveTextContent(size);
 
-      // the result's unit toggle switches the chart (and is the same preference as on About you)
-      await user.click(screen.getByRole('radio', { name: /Imperial/ }));
+      // the units switch in the details switches the chart and the fit points (the same preference as on About you)
+      await user.click(within(details).getByRole('radio', { name: /Imperial/ }));
       expect(screen.getByRole('table', { name: 'Body measurements, in inches' })).toBeInTheDocument();
-      chartTab.focus();
-      await user.keyboard('{Home}');
-      expect(fitTab).toHaveFocus();
-      expect(fitTab).toHaveAttribute('aria-selected', 'true');
       for (const li of within(screen.getByTestId('fit-points')).getAllByRole('listitem')) expect(li.textContent).not.toMatch(/\bcm\b/);
       // choosing still posts the same size
       expect(screen.getByTestId('choose-size')).toHaveTextContent(`Choose size ${size}`);

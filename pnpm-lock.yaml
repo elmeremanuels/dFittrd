@@ -177,6 +177,9 @@ importers:
       '@curtain/garment-viewer':
         specifier: workspace:*
         version: link:../../packages/garment-viewer
+      '@curtain/mannequin':
+        specifier: workspace:*
+        version: link:../../packages/mannequin
       '@curtain/schema':
         specifier: workspace:*
         version: link:../../packages/schema

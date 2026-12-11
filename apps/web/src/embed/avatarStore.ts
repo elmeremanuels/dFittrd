@@ -7,15 +7,35 @@
  */
 import { AVATAR_PICTURES_PER_SESSION } from '@curtain/schema';
 import type { Avatar } from '@curtain/avatar';
+import type { FigureBody } from '@curtain/garment-viewer/figureView';
+
+/**
+ * The avatar as kept on this device. D58: with the figure it was made from (the shopper's measurements and their own
+ * adjustments, D54), so the same figure can be drawn from the side and the back. On this device only, as the profile.
+ */
+export interface KeptAvatar extends Avatar {
+  body?: FigureBody;
+}
 
 const KEY = (shopId: string) => `curtain.avatar.v1.${shopId}`;
 const WEAR = (shopId: string) => `curtain.avatarwear.v1.${shopId}`;
 const SHOWN = (shopId: string) => `curtain.avatarshown.v1.${shopId}`;
-/** Garment pictures kept per shop: the newest first, so the storage stays small (a picture is ~150 kB). */
-const KEEP_WEAR = 8;
+/**
+ * Garment pictures kept per shop: the newest first, so the storage stays small (a picture is ~150 kB). Twelve since D58:
+ * one garment in one size is up to three pictures (front, side, back).
+ */
+const KEEP_WEAR = 12;
 
 const memory = new Map<string, string>();
 let shownInMemory = new Map<string, number>();
+
+/**
+ * D60: another page of the embed in this browser (the fitting room) changed what is kept: read storage again, not
+ * this page's copy. Called by the gallery tile on a `storage` event.
+ */
+export function forgetMemoryCopy(): void {
+  memory.clear();
+}
 
 function read(key: string, persist: boolean): string | null {
   if (memory.has(key)) return memory.get(key)!;
@@ -38,16 +58,26 @@ function write(key: string, value: string | null, persist: boolean): void {
   }
 }
 
-export function loadAvatar(shopId: string, persist: boolean): Avatar | null {
+/**
+ * D52: avatars made since the figure question was always asked (D50 follow-up 07660d4, 10 Dec 2026 00:13 +08:00) carry
+ * the shopper's own answer in `family`; older ones may carry a figure chosen for them (by the garment or a sizing habit).
+ */
+const FIGURE_ASKED_SINCE = Date.parse('2026-12-09T16:13:25Z');
+export function figureChosen(avatar: Pick<Avatar, 'id'>): boolean {
+  const made = parseInt(avatar.id, 36);
+  return Number.isFinite(made) && made >= FIGURE_ASKED_SINCE;
+}
+
+export function loadAvatar(shopId: string, persist: boolean): KeptAvatar | null {
   try {
     const v = read(KEY(shopId), persist);
-    return v ? (JSON.parse(v) as Avatar) : null;
+    return v ? (JSON.parse(v) as KeptAvatar) : null;
   } catch {
     return null;
   }
 }
 
-export function saveAvatar(shopId: string, avatar: Avatar, persist: boolean): void {
+export function saveAvatar(shopId: string, avatar: KeptAvatar, persist: boolean): void {
   write(KEY(shopId), JSON.stringify(avatar), persist);
   // A new avatar: the pictures of the old one go.
   write(WEAR(shopId), null, persist);

@@ -91,6 +91,8 @@ export function mockUsage(from: string, to: string): UsageResponse {
     to,
     days,
     totals: { fitSessions: fit, heroRenders: hero, costUsd: Math.round(hero * 0.075 * 100) / 100, bagAdds: Math.round(fit * 0.18), bagAddsAdvised: Math.round(fit * 0.15) },
+    // D63: a made-up shop's pictures (demo data): 3 in 4 pass the shape check.
+    pictures: { made: hero, shown: Math.round(hero * 0.75), refused: hero - Math.round(hero * 0.75), costUsd: Math.round(hero * 0.075 * 100) / 100, costPerShownUsd: Math.round(hero * 0.75) ? Math.round(((hero * 0.075) / Math.round(hero * 0.75)) * 1000) / 1000 : null, firstTryPassRate: 0.7, images: { used: hero, cap: 500, warn: hero >= 400 } },
     plan: { name: 'curtain', includedSessions: 5000, overageEurPerSession: 0, priceUsdPerMonth: 8.99, periodStart: from, periodEnd: to, sessionsUsedThisPeriod: fit, paused: false },
   };
 }

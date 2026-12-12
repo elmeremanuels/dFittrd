@@ -207,6 +207,8 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     [d, deps],
   );
 
+  /** D63: the try's id and how many tries this picture gets, when the api said. */
+  const tried = (res: { tryId?: string; maxTries?: number }): { tryId?: string; maxTries?: number } => ({ ...(res.tryId ? { tryId: res.tryId } : {}), ...(res.maxTries ? { maxTries: res.maxTries } : {}) });
   const consent = () => ({ tier: 'avatarOptIn' as const, ack: true as const, acknowledgedAt: new Date().toISOString() });
   const client: RenderClient = useMemo(
     () => ({
@@ -214,8 +216,8 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         const api = getApi();
         if (!api.requestAvatar) throw new RenderError('off');
         try {
-          const res = await api.requestAvatar({ shopId, productId, figure: r.figure, face: r.face, description: r.description, family: r.family, bust: r.bust, withFigureMask: r.withFigureMask, consent: consent() });
-          return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}) };
+          const res = await api.requestAvatar({ shopId, productId, figure: r.figure, face: r.face, description: r.description, family: r.family, bust: r.bust, withFigureMask: r.withFigureMask, ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() });
+          return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}), ...tried(res) };
         } catch (e) {
           throw new RenderError(wordOf(e));
         }
@@ -224,8 +226,8 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         const api = getApi();
         if (!api.requestWear) throw new RenderError('off');
         try {
-          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), ...(r.fit ? { fit: r.fit } : {}), consent: consent() });
-          return { image: res.image, mask: res.mask };
+          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), ...(r.fit ? { fit: r.fit } : {}), ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() });
+          return { image: res.image, mask: res.mask, ...tried(res) };
         } catch (e) {
           throw new RenderError(wordOf(e));
         }
@@ -234,11 +236,15 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         const api = getApi();
         if (!api.requestTurn) throw new RenderError('off');
         try {
-          const res = await api.requestTurn({ shopId, productId, worn: r.worn, figure: r.figure, view: r.view, seed: r.seed, family: r.family, bust: r.bust, ...(r.fit ? { fit: r.fit } : {}), withFigureMask: r.withFigureMask, consent: consent() });
-          return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}) };
+          const res = await api.requestTurn({ shopId, productId, worn: r.worn, figure: r.figure, view: r.view, seed: r.seed, family: r.family, bust: r.bust, ...(r.fit ? { fit: r.fit } : {}), withFigureMask: r.withFigureMask, ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() });
+          return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}), ...tried(res) };
         } catch (e) {
           throw new RenderError(wordOf(e));
         }
+      },
+      // D63: the yes or no of one try, sent on the side; a failure changes nothing for the shopper.
+      outcome: (tryId, shown) => {
+        void getApi().renderOutcome?.({ tryId, shown }).catch(() => undefined);
       },
     }),
     [getApi, shopId, productId],

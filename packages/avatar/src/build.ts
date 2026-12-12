@@ -29,6 +29,10 @@ export interface Rendered {
   mask?: string;
   /** The figure's outline, when it was asked for with the avatar. */
   figureMask?: string;
+  /** D63: this try's id at the api, to report whether its picture was shown (the status page's proxy has none). */
+  tryId?: string;
+  /** D63: how many tries this picture gets at most (the api says 2 where the garment is known to pass first time). */
+  maxTries?: number;
 }
 
 export interface PortraitRequest {
@@ -42,6 +46,8 @@ export interface PortraitRequest {
   bust: BustWord;
   /** Ask for the figure's outline too (the first try). */
   withFigureMask: boolean;
+  /** D63: which try this is (1 to 3). */
+  attempt?: number;
 }
 
 export interface WearRequest {
@@ -56,6 +62,8 @@ export interface WearRequest {
   with?: WearWith;
   /** D56: the size it is shown in and how that size fits, in the advice's words (never a number). */
   fit?: WearFit;
+  /** D63: which try this is (1 to 3). */
+  attempt?: number;
 }
 
 /** D58: the sides the garment on the avatar can be turned to (the front is `wear` itself). */
@@ -74,6 +82,8 @@ export interface TurnRequest {
   fit?: WearFit;
   /** Ask for the turned figure's outline too (the first try of a side view). */
   withFigureMask: boolean;
+  /** D63: which try this is (1 to 3). */
+  attempt?: number;
 }
 
 /** The render service: the status page's PHP proxy or the api. `segment` and `turn` only where the service offers them. */
@@ -82,7 +92,25 @@ export interface RenderClient {
   wear(req: WearRequest): Promise<Rendered>;
   turn?(req: TurnRequest): Promise<Rendered>;
   segment?(image: string): Promise<string>;
+  /**
+   * D63: tell the service whether one try's picture passed its check and was shown. Only that yes or no; never awaited
+   * and never in the way of the picture.
+   */
+  outcome?(tryId: string, shown: boolean): void;
 }
+
+/** D63: report one try, when the service gave it an id; a failing report changes nothing for the shopper. */
+function report(client: RenderClient, r: Rendered | null, shown: boolean): void {
+  if (!r?.tryId || !client.outcome) return;
+  try {
+    client.outcome(r.tryId, shown);
+  } catch {
+    /* counting only */
+  }
+}
+
+/** D63: at most three tries, fewer when the service says this picture needs fewer. */
+const triesAfter = (r: Rendered | null, current: number): number => (r?.maxTries && r.maxTries >= 1 && r.maxTries <= 3 ? r.maxTries : current);
 
 /** The browser side of the checks; tests pass fakes. */
 export interface ImageTools {
@@ -139,9 +167,9 @@ export async function buildAvatar(
   // A service with its own outline call does the figure's outline at the same time as the first picture; the api makes
   // it in the avatar call itself (`withFigureMask`).
   const figureMaskP = client.segment ? client.segment(input.figure).catch(() => null) : null;
-  const attempt = (): Promise<Rendered | Error> =>
+  const attempt = (n: number): Promise<Rendered | Error> =>
     client
-      .portrait({ figure: input.figure, face: input.face, description: input.description, family: input.family, bust: input.bust, withFigureMask: !ref && !figureMaskP })
+      .portrait({ figure: input.figure, face: input.face, description: input.description, family: input.family, bust: input.bust, withFigureMask: !ref && !figureMaskP, attempt: n })
       .catch((e: Error) => e);
   interface Scored {
     image: string;
@@ -165,12 +193,24 @@ export async function buildAvatar(
   onPhase('building');
   let best: Scored | null = null;
   let failed: Error | null = null;
-  for (let n = 1; n <= 3; n++) {
+  let tries = 3;
+  for (let n = 1; n <= tries; n++) {
     if (n > 1) onPhase('retry');
-    const made = await attempt();
+    const made = await attempt(n);
     failed = made instanceof Error ? made : null;
     if (failed && FINAL_ERRORS.has(failed.message) && failed.message !== 'refused') throw failed;
-    best = made instanceof Error ? null : await judge(made);
+    if (made instanceof Error) {
+      best = null;
+      continue;
+    }
+    tries = triesAfter(made, tries);
+    try {
+      best = await judge(made);
+    } catch (e) {
+      report(client, made, false);
+      throw e;
+    }
+    report(client, made, !!best);
     if (best) break;
   }
   if (!best && failed) throw failed;
@@ -188,9 +228,17 @@ export const WEAR_SEEDS = [42, 7, 1234] as const;
  * (not shown then).
  */
 export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string, withBottom?: WearWith, fit?: WearFit): Promise<string | null> {
-  for (const seed of WEAR_SEEDS) {
-    const out = await client.wear({ avatar: avatar.image, garment, seed, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}), ...(fit ? { fit } : {}) });
-    if (garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)))) return out.image;
+  let tries: number = WEAR_SEEDS.length;
+  for (let i = 0; i < tries; i++) {
+    const out = await client.wear({ avatar: avatar.image, garment, seed: WEAR_SEEDS[i]!, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}), ...(fit ? { fit } : {}), attempt: i + 1 });
+    tries = triesAfter(out, tries);
+    let kept = false;
+    try {
+      kept = garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)));
+    } finally {
+      report(client, out, kept);
+    }
+    if (kept) return out.image;
   }
   return null;
 }
@@ -214,40 +262,58 @@ export async function turnOnAvatar(
   if (!client.turn) throw new RenderError('off');
   if (input.view === 'side' && !tools.profileBandsOf) throw new RenderError('render');
   let figureRef: ProfileBands | null = null;
-  let spare: string | null = null;
-  for (const seed of WEAR_SEEDS) {
+  // A side view facing the other way, kept back in case no better one comes; its try is reported once that is known.
+  let spare: Rendered | null = null;
+  let tries: number = WEAR_SEEDS.length;
+  const done = (shown: Rendered | null, last: Rendered | null): string | null => {
+    if (spare && spare !== shown) report(client, spare, false);
+    if (last && last !== shown && last !== spare) report(client, last, false);
+    if (shown) report(client, shown, true);
+    return shown?.image ?? null;
+  };
+  for (let i = 0; i < tries; i++) {
     const out = await client.turn({
       worn: input.worn,
       figure: input.figure,
       view: input.view,
       garment: input.garment,
-      seed,
+      seed: WEAR_SEEDS[i]!,
       family: avatar.family,
       bust: avatar.bust,
       ...(input.fit ? { fit: input.fit } : {}),
       withFigureMask: input.view === 'side' && !figureRef && !client.segment,
+      attempt: i + 1,
     });
-    const mask = await maskOf(client, out);
-    if (input.view === 'side') {
-      if (!figureRef) {
-        const figureMask = out.figureMask ?? (client.segment ? await client.segment(input.figure) : null);
-        figureRef = figureMask ? await tools.profileBandsOf!(figureMask) : null;
-        if (!figureRef) throw new RenderError('figure');
+    tries = triesAfter(out, tries);
+    let verdict: 'shown' | 'spare' | 'refused';
+    try {
+      const mask = await maskOf(client, out);
+      if (input.view === 'side') {
+        if (!figureRef) {
+          const figureMask = out.figureMask ?? (client.segment ? await client.segment(input.figure) : null);
+          figureRef = figureMask ? await tools.profileBandsOf!(figureMask) : null;
+          if (!figureRef) throw new RenderError('figure');
+        }
+        const check = profileCheck(figureRef, await tools.profileBandsOf!(mask));
+        verdict = check === 'kept' ? 'shown' : check === 'mirrored' && !spare ? 'spare' : 'refused';
+      } else if (!garmentKept(avatar.ref, await tools.bandsOf(mask))) verdict = 'refused';
+      else {
+        // A face in a picture from behind: the person was not turned. A reader that fails says nothing either way.
+        const face = await tools
+          .loadImage(out.image)
+          .then((im) => tools.faceMetrics(im))
+          .catch(() => null);
+        verdict = face ? 'refused' : 'shown';
       }
-      const check = profileCheck(figureRef, await tools.profileBandsOf!(mask));
-      if (check === 'kept') return out.image;
-      // A true side view that faces the other way: one more try for one that faces the figure's way, else this one.
-      if (spare) return spare;
-      if (check === 'mirrored') spare = out.image;
-      continue;
+    } catch (e) {
+      done(null, out);
+      throw e;
     }
-    if (!garmentKept(avatar.ref, await tools.bandsOf(mask))) continue;
-    // A face in a picture from behind: the person was not turned. A reader that fails says nothing either way.
-    const face = await tools
-      .loadImage(out.image)
-      .then((im) => tools.faceMetrics(im))
-      .catch(() => null);
-    if (!face) return out.image;
+    if (verdict === 'shown') return done(out, null);
+    // A true side view that faces the other way: one more try for one that faces the figure's way, else this one.
+    if (input.view === 'side' && spare) return done(spare, out);
+    if (verdict === 'spare') spare = out;
+    else report(client, out, false);
   }
-  return spare;
+  return done(spare, null);
 }

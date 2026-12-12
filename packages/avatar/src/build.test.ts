@@ -178,3 +178,80 @@ describe('D58: turnOnAvatar', () => {
     await expect(turnOnAvatar({ portrait: vi.fn(), wear: vi.fn() }, withProfile(), AVATAR, { ...INPUT, view: 'side' })).rejects.toThrow('off');
   });
 });
+
+describe('D63: each try is reported once, and the service can ask for fewer tries', () => {
+  const avatar = { id: 'a', image: 'avatar', ref: { waist: 0.2, hip: 0.3, feet: 0.97 }, family: 'female' as const, bust: 'small' as const };
+  const reports = (): { seen: [string, boolean][]; outcome: (id: string, shown: boolean) => void } => {
+    const seen: [string, boolean][] = [];
+    return { seen, outcome: (id, shown) => void seen.push([id, shown]) };
+  };
+
+  it('wear: a refused try and the shown one, with the try number', async () => {
+    const r = reports();
+    const asked: WearRequest[] = [];
+    const masks = [mask(0.17, 0.26), mask(0.2, 0.31)];
+    const client: RenderClient = { portrait: vi.fn(), wear: async (q) => (asked.push(q), { image: `w${q.attempt}`, mask: masks.shift()!, tryId: `t${q.attempt}` }), outcome: r.outcome };
+    expect(await wearOnAvatar(client, tools(), avatar, 'p')).toBe('w2');
+    expect(asked.map((q) => q.attempt)).toEqual([1, 2]);
+    expect(r.seen).toEqual([['t1', false], ['t2', true]]);
+  });
+
+  it('wear: two tries when the service says two, and a failing report never stops the picture', async () => {
+    const calls = vi.fn();
+    const client: RenderClient = {
+      portrait: vi.fn(),
+      wear: async (q) => (calls(), { image: 'w', mask: mask(0.15, 0.2), tryId: `t${q.attempt}`, maxTries: 2 }),
+      outcome: () => {
+        throw new Error('offline');
+      },
+    };
+    expect(await wearOnAvatar(client, tools(), avatar, 'p')).toBeNull();
+    expect(calls).toHaveBeenCalledTimes(2);
+    // a service without ids (the status page proxy) is never asked anything
+    const outcome = vi.fn();
+    await wearOnAvatar({ portrait: vi.fn(), wear: async () => ({ image: 'w', mask: mask(0.2, 0.3) }), outcome }, tools(), avatar, 'p');
+    expect(outcome).not.toHaveBeenCalled();
+  });
+
+  it('avatar: each try reported, an error answer is not a try', async () => {
+    const r = reports();
+    let n = 0;
+    const client: RenderClient = {
+      portrait: async (q) => {
+        n++;
+        if (n === 1) throw new RenderError('refused');
+        return { image: 'x', mask: n === 2 ? mask(0.15, 0.22) : mask(0.2, 0.3), tryId: `t${q.attempt}`, ...(q.withFigureMask ? { figureMask: FIGURE } : {}) };
+      },
+      wear: vi.fn(),
+      outcome: r.outcome,
+    };
+    expect(await buildAvatar(client, tools(), INPUT)).not.toBeNull();
+    expect(r.seen).toEqual([['t2', false], ['t3', true]]);
+  });
+
+  it('turn: a mirrored side view is reported once its fate is known', async () => {
+    const r = reports();
+    const FIG = 'side:0.14:0.17:0.16:0.018';
+    const profile: ImageTools = {
+      ...tools(),
+      profileBandsOf: async (m: string) => {
+        const [kind, w, h, u, l] = m.split(':');
+        return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: Number(l) } : null;
+      },
+    };
+    const AV: Avatar = { id: 'a1', image: 'AV', ref: { waist: 0.2, hip: 0.3, feet: 0.97 }, family: 'female', bust: 'medium' };
+    const client = (lean: (n: number) => number): RenderClient => ({
+      portrait: vi.fn(),
+      wear: vi.fn(),
+      turn: async (q) => ({ image: `s${q.attempt}`, mask: `side:0.15:0.18:0.17:${lean(q.attempt!)}`, tryId: `t${q.attempt}`, ...(q.withFigureMask ? { figureMask: FIG } : {}) }),
+      outcome: r.outcome,
+    });
+    // mirrored, then the right way: the first refused, the second shown
+    expect(await turnOnAvatar(client((n) => (n === 1 ? -0.04 : 0.04)), profile, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).toBe('s2');
+    expect(r.seen).toEqual([['t1', false], ['t2', true]]);
+    // mirrored twice: the first is shown after all, the second refused
+    r.seen.length = 0;
+    expect(await turnOnAvatar(client(() => -0.04), profile, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).toBe('s1');
+    expect(r.seen).toEqual([['t2', false], ['t1', true]]);
+  });
+});

@@ -27,6 +27,7 @@ import type {
   AvatarRenderRequest,
   AvatarRenderResponse,
   TurnRenderRequest,
+  RenderOutcomeRequest,
   WearRenderRequest,
   RealismResponse,
   LedgerListResponse,
@@ -138,6 +139,8 @@ const WRITE_KIND: Record<string, ClientLedgerEntry['kind']> = {
   '/v1/renders/hero': 'hero_render',
   '/v1/renders/avatar': 'hero_render',
   '/v1/renders/wear': 'hero_render',
+  '/v1/renders/turn': 'hero_render',
+  '/v1/renders/outcome': 'hero_render',
   '/v1/renders/realism': 'hero_render',
 };
 
@@ -458,6 +461,11 @@ export class ApiClient {
   /** D58: the garment on the avatar from the side or from behind. */
   requestTurn(req: TurnRenderRequest): Promise<AvatarRenderResponse> {
     return this.request('POST', '/v1/renders/turn', req, { timeoutMs: 120_000 });
+  }
+
+  /** D63: whether one try's picture passed this device's shape check and was shown. Only that yes or no. */
+  renderOutcome(req: RenderOutcomeRequest): Promise<void> {
+    return this.request('POST', '/v1/renders/outcome', req, { timeoutMs: 15_000 });
   }
 
   // ---------------------------------------------------------------------------

@@ -852,6 +852,23 @@ export const UsageResponseSchema = z.object({
     sessionsUsedThisPeriod: z.number().int().nonnegative(),
     paused: z.boolean(),
   }),
+  /**
+   * D63: the AI pictures of "See it on me" in this range. `made` are the pictures paid for, `shown` those that passed the
+   * device's shape check and were shown, `refused` those it threw away; tries the device never reported are in neither.
+   * `costPerShownUsd` is what one shown picture cost (null while none was shown). `images` is the period's allowance
+   * (D35), with `warn` from 80 % of it.
+   */
+  pictures: z
+    .object({
+      made: z.number().int().nonnegative(),
+      shown: z.number().int().nonnegative(),
+      refused: z.number().int().nonnegative(),
+      costUsd: z.number().nonnegative(),
+      costPerShownUsd: z.number().nonnegative().nullable(),
+      firstTryPassRate: z.number().min(0).max(1).nullable(),
+      images: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), warn: z.boolean() }),
+    })
+    .optional(),
 });
 export type UsageResponse = z.infer<typeof UsageResponseSchema>;
 
@@ -1169,6 +1186,8 @@ export const AvatarRenderRequestSchema = z.strictObject({
   family: z.enum(['female', 'male']),
   bust: z.enum(['small', 'medium', 'full']),
   withFigureMask: z.boolean().default(false),
+  /** D63: which try this is for one picture (1 to 3), so the cost per shown picture can be counted. */
+  attempt: z.number().int().min(1).max(3).optional(),
   consent: avatarConsent,
 });
 export type AvatarRenderRequest = z.infer<typeof AvatarRenderRequestSchema>;
@@ -1219,6 +1238,8 @@ export const WearRenderRequestSchema = z
     with: z.enum(WEAR_WITH).optional(),
     /** D56: the size it is shown in and how it fits, in words; left out means no size is named. */
     fit: WearFitSchema.optional(),
+    /** D63: which try this is for one picture (1 to 3), so the cost per shown picture can be counted. */
+    attempt: z.number().int().min(1).max(3).optional(),
     consent: avatarConsent,
   })
   .refine((r) => !r.with || WEAR_WITH_BY_FAMILY[r.family].includes(r.with), { message: 'this choice is not offered for this figure', path: ['with'] });
@@ -1248,6 +1269,8 @@ export const TurnRenderRequestSchema = z.strictObject({
   fit: WearFitSchema.optional(),
   /** Ask for the turned figure's outline too (the first try of a side view: the device checks the depth against it). */
   withFigureMask: z.boolean().default(false),
+  /** D63: which try this is for one picture (1 to 3), so the cost per shown picture can be counted. */
+  attempt: z.number().int().min(1).max(3).optional(),
   consent: avatarConsent,
 });
 export type TurnRenderRequest = z.infer<typeof TurnRenderRequestSchema>;
@@ -1259,8 +1282,22 @@ export const AvatarRenderResponseSchema = z.object({
   figureMask: z.string().min(16).optional(),
   label: z.literal(AVATAR_ESTIMATE_LABEL),
   disclaimer: z.string().min(1),
+  /**
+   * D63: this try's id. The device reports once whether the picture passed its shape check and was shown
+   * (`POST /v1/renders/outcome`): only that yes or no, never the picture.
+   */
+  tryId: uuid.optional(),
+  /** D63: how many tries the device makes for this picture at most (3, or 2 where this garment is known to pass). */
+  maxTries: z.number().int().min(1).max(3).optional(),
 });
 export type AvatarRenderResponse = z.infer<typeof AvatarRenderResponseSchema>;
+
+/** D63: whether the picture of one try passed the device's shape check and was shown. Nothing else is sent. */
+export const RenderOutcomeRequestSchema = z.strictObject({
+  tryId: uuid,
+  shown: z.boolean(),
+});
+export type RenderOutcomeRequest = z.infer<typeof RenderOutcomeRequestSchema>;
 
 // ---------------------------------------------------------------------------
 // MERCHANT — first-run checklist (merchantSetup.ts)

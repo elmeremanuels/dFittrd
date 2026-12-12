@@ -216,6 +216,18 @@ export interface ConsoleCatalogue {
     fairUse: string;
     switchTo: (price: string) => string;
     switchFailed: string;
+    pictures: {
+      title: string;
+      note: string;
+      made: string;
+      shown: string;
+      refused: string;
+      perShown: string;
+      perShownNone: string;
+      firstTry: (pct: string) => string;
+      allowance: (used: string, cap: string) => string;
+      warn: string;
+    };
   };
   alerts: {
     title: string;
@@ -455,6 +467,18 @@ export const CONSOLE_EN: ConsoleCatalogue = {
     fairUse: 'A daily fair-use limit stops automated traffic; your price stays the same.',
     switchTo: (price) => `Switch to Curtain (${price})`,
     switchFailed: 'Could not start the switch.',
+    pictures: {
+      title: 'See it on me: pictures',
+      note: 'Every AI picture is paid for. A picture that fails the shape check on the shopper’s phone is thrown away and never shown; the cost that counts is the cost per shown picture.',
+      made: 'Made',
+      shown: 'Shown',
+      refused: 'Refused by the check',
+      perShown: 'Cost per shown picture',
+      perShownNone: 'no picture shown yet',
+      firstTry: (pct) => `${pct} passed on the first try`,
+      allowance: (used, cap) => `${used} of ${cap} pictures this period`,
+      warn: '80 % of this period’s pictures are used. When they are gone, shoppers keep their size advice and the 3D figure; the AI picture waits until the next period.',
+    },
   },
   alerts: {
     title: 'Unusual traffic',

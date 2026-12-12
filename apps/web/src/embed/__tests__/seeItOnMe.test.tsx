@@ -127,6 +127,28 @@ describe('See it on me', () => {
     expect(screen.getByTestId('see-it-on-me-steps').querySelector('[aria-current="step"]')).toHaveTextContent(t.steps[2]);
   });
 
+  it('D63: sends which try it is and reports each try\'s yes or no, with the try id only', async () => {
+    let n = 0;
+    const outcome = vi.fn(async () => undefined);
+    const a = api({
+      requestWear: vi.fn(async (r: WearRenderRequest) => {
+        n++;
+        // the first garment picture narrows the body (refused by the check), the second holds it
+        return { image: JPEG(`worn-${r.seed}`), mask: n === 1 ? mask(0.15, 0.22) : mask(0.21, 0.31), label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER, tryId: `00000000-0000-4000-8000-00000000000${n}`, maxTries: 2 };
+      }),
+      renderOutcome: outcome,
+    } as Partial<EmbedApi>);
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-7')));
+    const wears = (a.api.requestWear as ReturnType<typeof vi.fn>).mock.calls.map(([r]) => (r as WearRenderRequest).attempt);
+    expect(wears).toEqual([1, 2]);
+    expect(a.avatar[0]!.attempt).toBe(1);
+    expect(outcome.mock.calls).toEqual([[{ tryId: '00000000-0000-4000-8000-000000000001', shown: false }], [{ tryId: '00000000-0000-4000-8000-000000000002', shown: true }]]);
+    // every request still passes the api's own schema
+    for (const r of (a.api.requestWear as ReturnType<typeof vi.fn>).mock.calls) expect(WearRenderRequestSchema.safeParse(r[0]).success).toBe(true);
+  });
+
   it('offers the live face scan where there is a camera, with "Upload a selfie" next to it', async () => {
     const shot = document.createElement('canvas');
     const readFace = vi.fn(async () => ({ headJpeg: JPEG('head'), description: 'd', skinHex: '#d7bd96' }));

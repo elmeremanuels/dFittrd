@@ -1118,3 +1118,24 @@ What follows (Claude, from the render-cost plan of 3–5 Dec 2026, `docs/reports
    costs nothing; the generated photo is the finish on request. Work on the 3D garment is therefore also cost work, and
    the garment pipeline is judged on its cost per garment as well as on its pass rate.
 
+
+## D63 — Measuring the cost per shown picture, and two tries where a garment passes (12 Dec 2026)
+
+Founder, 12 Dec 2026: "Ja, begin" (to measure per try and take the free savings of D62). Built:
+1. **One row per paid picture** (`render_tries`, migration 0013, additive): shop, product, kind (`avatar`, `wear`,
+   `turn_side`, `turn_back`), the try number the device sends (1 to 3), model, price, and the outcome. No device, no
+   picture, nothing about the shopper. Each picture's answer carries its `tryId`.
+2. **The device reports once per try** whether its picture passed its shape check and was shown
+   (`POST /v1/renders/outcome {tryId, shown}`, device token, 1 KB, 60 a minute). Only an unknown, decided or
+   more-than-an-hour-old try is ignored; the answer is the same either way. The report is sent on the side and never in
+   the way of the picture; a side view that faces the other way is reported once it is known whether it was shown
+   after all. The status page's proxy gives no `tryId` and is not counted.
+3. **Two tries where measured, not a blanket cut**: a garment and kind whose first tries passed in at least 80 % of at
+   least 10 decided first tries gets `maxTries: 2` in the answer; else 3. The avatar always gets 3 (each face is new).
+   A garment that starts failing again goes back to 3 by itself.
+4. **The merchant sees it** (`GET /v1/merchant/usage` → `pictures`; console "See it on me: pictures"): pictures made,
+   shown and refused, the cost per shown picture, the first-try pass rate, and the period's allowance (D35) with a
+   warning from 80 %. Over the allowance the shopper keeps the size advice and the 3D figure; the picture waits.
+5. **Reuse was already there**: a picture is kept on the device per avatar, garment, size, bottom and side (D56/D58,
+   `avatarStore`), and never made twice there. The popup has no colour choice: the picture is made from the shop's
+   product photos, so a colour variant under the same product id shares one picture (to revisit with colour switching).

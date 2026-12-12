@@ -19,6 +19,7 @@ import {
   pgTable,
   primaryKey,
   real,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -477,6 +478,37 @@ export const usageDaily = pgTable(
     pushedSessions: integer('pushed_sessions').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.shopId, t.day] })],
+);
+
+/** D63: the AI picture steps of "See it on me", and what became of one try's picture on the device. */
+export const RENDER_TRY_KINDS = ['avatar', 'wear', 'turn_side', 'turn_back'] as const;
+export type RenderTryKind = (typeof RENDER_TRY_KINDS)[number];
+export const RENDER_TRY_OUTCOMES = ['pending', 'shown', 'refused'] as const;
+export type RenderTryOutcome = (typeof RENDER_TRY_OUTCOMES)[number];
+
+/**
+ * D63 (migration 0013): one row per paid picture of "See it on me", so the cost per SHOWN picture is known (a picture
+ * the device's shape check refuses is paid for and never shown). Shop and product only: no device, no picture, nothing
+ * about the shopper. `outcome` starts `pending`; the device reports `shown` or `refused` once (`POST /v1/renders/outcome`).
+ */
+export const renderTries = pgTable(
+  'render_tries',
+  {
+    id: id(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+    kind: text('kind').$type<RenderTryKind>().notNull(),
+    /** 1 to 3 as the device counts them; null from a device older than D63. */
+    attempt: smallint('attempt'),
+    model: text('model').notNull(),
+    costUsd: doublePrecision('cost_usd').notNull().default(0),
+    outcome: text('outcome').$type<RenderTryOutcome>().notNull().default('pending'),
+    at: ts('at').notNull().defaultNow(),
+    decidedAt: ts('decided_at'),
+  },
+  (t) => [index('render_tries_shop_at_idx').on(t.shopId, t.at), index('render_tries_product_kind_idx').on(t.productId, t.kind)],
 );
 
 /** Kinds of billing anomaly (carry-over #7); mirrored by `BILLING_ANOMALY_KIND_NAMES` in @curtain/schema. */

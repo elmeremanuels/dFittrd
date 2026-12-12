@@ -57,7 +57,8 @@ import { merchantSettings, updateMerchantSettings } from '../services/settings.j
 import { merchantMenGate } from '../services/readiness.js';
 import { merchantSetup } from '../services/setup.js';
 import { connectTokenHash, createShop, findShopByConnectToken, findShopByDomain, isPaused, issueMerchantKeys, planInfo, updateSettings } from '../services/shops.js';
-import { bagAddsBetween, billingAnomalyReport, fitSessionsBetween, usageDays } from '../services/usage.js';
+import { pictureCounts } from '../services/renderTries.js';
+import { bagAddsBetween, billingAnomalyReport, checkImageCap, fitSessionsBetween, usageDays } from '../services/usage.js';
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 
@@ -205,6 +206,8 @@ export const merchantRoutes: FastifyPluginAsyncZod = async (app) => {
     // B2: a shop migrated from starter / pro still pays its old subscription until it switches.
     const legacyPlan = shop.plan === 'curtain' ? shop.settings.legacyPlan?.slice(0, 32) || undefined : undefined;
     const bag = await bagAddsBetween(db, shop.id, req.query.from, req.query.to);
+    // D63: what the AI pictures cost per shown picture, and the period's allowance with a warning from 80 %.
+    const [pics, images] = await Promise.all([pictureCounts(db, shop.id, req.query.from, req.query.to), checkImageCap(db, env, shop, now())]);
     return {
       from: req.query.from,
       to: req.query.to,
@@ -225,6 +228,7 @@ export const merchantRoutes: FastifyPluginAsyncZod = async (app) => {
         sessionsUsedThisPeriod: used,
         paused: isPaused(shop),
       },
+      pictures: { ...pics, images: { used: images.used, cap: images.cap, warn: images.cap > 0 && images.used >= 0.8 * images.cap } },
     };
   });
 

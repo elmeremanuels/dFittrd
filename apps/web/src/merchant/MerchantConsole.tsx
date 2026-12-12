@@ -564,6 +564,7 @@ export function MerchantUsage(): ReactNode {
         <StatCard label={t.sessions} value={used.toLocaleString()} icon={<TrendingUp className="h-5 w-5" aria-hidden />} hint={t.sessionsHint} />
         <StatCard label={t.heroRenders} value={u.totals.heroRenders.toLocaleString()} icon={<BarChart3 className="h-5 w-5" aria-hidden />} hint={t.providerCost(u.totals.costUsd.toFixed(2))} />
       </div>
+      {u.pictures ? <PictureCosts pictures={u.pictures} /> : null}
       <PlanCard plan={u.plan} live={d.mode === 'live'} />
       <LeavingCurtain platform={d.setup?.platform ?? 'woocommerce'} />
       {d.anomalies ? <BillingAlerts report={d.anomalies} /> : null}
@@ -582,6 +583,46 @@ export function MerchantUsage(): ReactNode {
         {u.plan.paused ? <p className="text-sm text-bad">{t.pausedNote}</p> : null}
       </section>
     </div>
+  );
+}
+
+/** D63: what the AI pictures of "See it on me" cost per shown picture, and the period's allowance. */
+function PictureCosts({ pictures: p }: { pictures: NonNullable<UsageResponse['pictures']> }): ReactNode {
+  const t = merchantStrings().console.usage.pictures;
+  return (
+    <section className="card space-y-3 bg-white/80" aria-labelledby="picture-costs">
+      <h2 id="picture-costs" className="font-display text-xl">
+        {t.title}
+      </h2>
+      <p className="text-xs text-ink-mute">{t.note}</p>
+      <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+        <div>
+          <dt className="text-ink-mute">{t.made}</dt>
+          <dd className="font-display text-lg">{p.made.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-mute">{t.shown}</dt>
+          <dd className="font-display text-lg">{p.shown.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-mute">{t.refused}</dt>
+          <dd className="font-display text-lg">{p.refused.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-mute">{t.perShown}</dt>
+          <dd className="font-display text-lg">{p.costPerShownUsd === null ? <span className="text-sm text-ink-mute">{t.perShownNone}</span> : `$${p.costPerShownUsd.toFixed(3)}`}</dd>
+        </div>
+      </dl>
+      <p className="text-xs text-ink-mute">
+        {p.firstTryPassRate === null ? null : `${t.firstTry(`${Math.round(p.firstTryPassRate * 100)} %`)} · `}
+        {t.allowance(p.images.used.toLocaleString(), p.images.cap.toLocaleString())}
+      </p>
+      {p.images.warn ? (
+        <p className="text-sm text-bad" role="status">
+          {t.warn}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

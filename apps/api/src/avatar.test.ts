@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderResponseSchema } from '@curtain/schema';
 import { FakeAvatarProvider } from '@curtain/tryon-providers';
-import { ledgerEntries, pairings, products, shops, usageEvents } from './db/schema.js';
+import { ledgerEntries, pairings, products, renderTries, shops, usageEvents } from './db/schema.js';
 import { createDevice, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
 async function jpeg(width: number, height: number, colour = '#c9b8a6'): Promise<string> {
@@ -238,4 +238,106 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
       fake.fail = null;
     }
   });
+});
+
+describe('D63: what one shown picture costs', () => {
+  const fake = new FakeAvatarProvider();
+  let t: TestApp;
+  let s: Awaited<ReturnType<typeof seedShop>>;
+  let figure: string;
+  let avatar: string;
+  const wearBody = (over: Record<string, unknown> = {}) => ({ shopId: s.shop.id, productId: 'aalter-studio-1', avatar, seed: 42, family: 'female', bust: 'medium', consent: consent(), ...over });
+
+  beforeAll(async () => {
+    t = await makeApp({ AVATAR_RENDERS: '1', AVATAR_CALLS_PER_DEVICE_DAY: '12' }, { avatar: fake });
+    s = await seedShop(t);
+    figure = await jpeg(512, 768);
+    avatar = await jpeg(683, 1024, '#efe6da');
+    const photo = await sharp({ create: { width: 800, height: 1000, channels: 3, background: '#2f4f3a' } }).jpeg().toBuffer();
+    t.fetchMock.on(PHOTO, () => new Response(photo, { status: 200, headers: { 'content-type': 'image/jpeg' } }));
+    const row = (await t.handle.db.query.products.findFirst({ where: eq(products.id, s.productIds['aalter-studio-1']!) }))!;
+    await t.handle.db.update(products).set({ payload: { ...row.payload, productPhotos: [PHOTO] } }).where(eq(products.id, row.id));
+    await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ avatar: true, monthlyImageCap: 1000 })}::jsonb` }).where(eq(shops.id, s.shop.id));
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it('D63: counts every paid try for the shop and product only, and takes the device\'s yes or no once', async () => {
+    const d = await createDevice(t);
+    const productId = s.productIds['aalter-studio-1']!;
+    await t.handle.db.delete(renderTries).where(eq(renderTries.shopId, s.shop.id));
+    const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 2 }) });
+    expect(res.statusCode).toBe(200);
+    const r = AvatarRenderResponseSchema.parse(res.json());
+    expect(r.maxTries).toBe(3);
+    const [row] = await t.handle.db.select().from(renderTries).where(eq(renderTries.id, r.tryId!));
+    expect(row).toMatchObject({ shopId: s.shop.id, productId, kind: 'wear', attempt: 2, model: 'nano-banana-2', outcome: 'pending' });
+    expect(Number(row!.costUsd)).toBeCloseTo(0.08);
+    // no device, no picture in the row
+    expect(Object.keys(row!)).not.toContain('deviceId');
+    expect(JSON.stringify(row)).not.toContain('base64');
+
+    const outcome = (payload: object, headers: Record<string, string> = d.auth) => t.app.inject({ method: 'POST', url: '/v1/renders/outcome', headers, payload });
+    expect((await outcome({ tryId: r.tryId, shown: true })).statusCode).toBe(204);
+    expect((await t.handle.db.select().from(renderTries).where(eq(renderTries.id, r.tryId!)))[0]!.outcome).toBe('shown');
+    // once only: a later "refused" changes nothing, and an unknown try is answered the same way
+    expect((await outcome({ tryId: r.tryId, shown: false })).statusCode).toBe(204);
+    expect((await t.handle.db.select().from(renderTries).where(eq(renderTries.id, r.tryId!)))[0]!.outcome).toBe('shown');
+    expect((await outcome({ tryId: '00000000-0000-4000-8000-000000000000', shown: true })).statusCode).toBe(204);
+    // nothing else may be sent, and only from a device
+    expect((await outcome({ tryId: r.tryId, shown: true, note: 'x' })).statusCode).toBe(400);
+    expect((await outcome({ tryId: r.tryId, shown: true }, {})).statusCode).toBe(401);
+    // the avatar and each side are their own kind
+    const turn = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', headers: d.auth, payload: { shopId: s.shop.id, productId: 'aalter-studio-1', worn: avatar, figure, view: 'back', seed: 42, family: 'female', bust: 'medium', consent: consent(), attempt: 1 } });
+    const tb = (await t.handle.db.select().from(renderTries).where(eq(renderTries.id, AvatarRenderResponseSchema.parse(turn.json()).tryId!)))[0]!;
+    expect(tb).toMatchObject({ kind: 'turn_back', attempt: 1 });
+    // a fourth try is not a try
+    expect((await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 4 }) })).statusCode).toBe(400);
+  });
+
+  it('D63: two tries where a garment is known to pass first time, three before that and for the avatar', async () => {
+    const productId = s.productIds['aalter-studio-1']!;
+    await t.handle.db.delete(renderTries).where(eq(renderTries.shopId, s.shop.id));
+    const seed = (n: number, outcome: 'shown' | 'refused', attempt = 1) =>
+      t.handle.db.insert(renderTries).values(Array.from({ length: n }, () => ({ shopId: s.shop.id, productId, kind: 'wear' as const, attempt, model: 'nano-banana-2', costUsd: 0.08, outcome })));
+    const tries = async () => AvatarRenderResponseSchema.parse((await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: (await createDevice(t)).auth, payload: wearBody({ attempt: 1 }) })).json()).maxTries;
+    // 8 of 9 first tries shown: too few to trust
+    await seed(8, 'shown');
+    await seed(1, 'refused');
+    expect(await tries()).toBe(3);
+    // a second try's outcome does not count towards the first-try rate
+    await seed(5, 'refused', 2);
+    // 9 of 10 first tries shown (the call above is still pending and does not count)
+    await seed(1, 'shown');
+    expect(await tries()).toBe(2);
+    // 9 of 12: under 0.8, three again
+    await seed(2, 'refused');
+    expect(await tries()).toBe(3);
+    // the side view is counted apart from the front
+    const turn = await t.app.inject({ method: 'POST', url: '/v1/renders/turn', headers: (await createDevice(t)).auth, payload: { shopId: s.shop.id, productId: 'aalter-studio-1', worn: avatar, figure, view: 'back', seed: 42, family: 'female', bust: 'medium', consent: consent() } });
+    expect(AvatarRenderResponseSchema.parse(turn.json()).maxTries).toBe(3);
+  });
+
+  it('D63: the merchant sees pictures made, shown and refused, the cost per shown picture, and a warning from 80 % of the allowance', async () => {
+    const productId = s.productIds['aalter-studio-1']!;
+    await t.handle.db.delete(renderTries).where(eq(renderTries.shopId, s.shop.id));
+    await t.handle.db.insert(renderTries).values([
+      { shopId: s.shop.id, productId, kind: 'wear', attempt: 1, model: 'nano-banana-2', costUsd: 0.08, outcome: 'refused' },
+      { shopId: s.shop.id, productId, kind: 'wear', attempt: 2, model: 'nano-banana-2', costUsd: 0.08, outcome: 'shown' },
+      { shopId: s.shop.id, productId, kind: 'avatar', attempt: 1, model: 'nano-banana-pro', costUsd: 0.15, outcome: 'shown' },
+      { shopId: s.shop.id, productId, kind: 'turn_side', attempt: 1, model: 'nano-banana-2', costUsd: 0.08, outcome: 'pending' },
+    ]);
+    const today = new Date().toISOString().slice(0, 10);
+    const usage = async () => (await t.app.inject({ method: 'GET', url: `/v1/merchant/usage?from=${today}&to=${today}`, headers: { authorization: `Bearer ${s.apiKey}` } })).json();
+    const u = await usage();
+    expect(u.pictures).toMatchObject({ made: 4, shown: 2, refused: 1, costUsd: 0.39, costPerShownUsd: 0.195, firstTryPassRate: 0.5 });
+    const used = u.pictures.images.used as number;
+    expect(used).toBeGreaterThan(0);
+    await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ monthlyImageCap: used + 100 })}::jsonb` }).where(eq(shops.id, s.shop.id));
+    expect((await usage()).pictures.images).toEqual({ used, cap: used + 100, warn: false });
+    const cap = Math.floor(used / 0.8);
+    await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ monthlyImageCap: cap })}::jsonb` }).where(eq(shops.id, s.shop.id));
+    expect((await usage()).pictures.images).toEqual({ used, cap, warn: true });
+      });
 });

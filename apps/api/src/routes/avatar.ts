@@ -8,6 +8,8 @@
  *    shopper), onto the avatar, with the outline.
  *  - POST /v1/renders/turn (D58): that picture seen from the side or from behind, from the picture itself, our 3D
  *    figure turned to that side and up to three of the shop's photos, with the outline (and the turned figure's).
+ *  - POST /v1/renders/outcome (D63): the device's yes or no for one try (shown, or refused by its shape check), so the
+ *    cost per shown picture is known. Each picture's answer carries its `tryId` and how many tries it gets (`maxTries`).
  *
  * Guards: the server switch `AVATAR_RENDERS` (default off: 404) and the shop's `settings.avatar` (operator, default
  * off); a device token (`requireDevice`) and the avatar consent; the pictures are decoded, size-checked and re-encoded
@@ -23,6 +25,7 @@ import {
   AvatarRenderRequestSchema,
   AvatarRenderResponseSchema,
   ESTIMATE_DISCLAIMER,
+  RenderOutcomeRequestSchema,
   TurnRenderRequestSchema,
   WearRenderRequestSchema,
 } from '@curtain/schema';
@@ -33,7 +36,9 @@ import { fetchPublicBytes } from '../lib/safeFetch.js';
 import { writeLedger } from '../services/ledger.js';
 import { findProduct, type ProductRow } from '../services/products.js';
 import { findShopById, isPaused, type ShopRow } from '../services/shops.js';
+import { decideTry, maxTriesFor, recordTry } from '../services/renderTries.js';
 import { checkImageCap, recordUsage } from '../services/usage.js';
+import type { RenderTryKind } from '../db/schema.js';
 
 const LIMITS = { figure: { side: 2048, minSide: 256 }, face: { side: 700, minSide: 48 }, avatar: { side: 2048, minSide: 256 } } as const;
 
@@ -129,9 +134,15 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
    * One picture counted against the shop's images, as the realism layer and the hero render are, at the price of the
    * model that made it. `spend` set the first model's price aside; what the second model costs on top is added to the day.
    */
-  const count = (shop: ShopRow, product: ProductRow, deviceId: string, use: EditUse): Promise<boolean> => {
+  const count = async (shop: ShopRow, product: ProductRow, deviceId: string, use: EditUse, kind: RenderTryKind, attempt: number | undefined): Promise<{ tryId: string; maxTries: number }> => {
     if (use.usd > FAL_EDIT_USD) day.allow(deviceId, 0, use.usd - FAL_EDIT_USD, { calls: Number.MAX_SAFE_INTEGER, usd: Number.MAX_SAFE_INTEGER }, now());
-    return recordUsage(db, { shopId: shop.id, deviceId, productId: product.id, kind: 'hero_render', costUsd: use.usd, idempotencyKey: `avatar:${randomUUID()}` });
+    await recordUsage(db, { shopId: shop.id, deviceId, productId: product.id, kind: 'hero_render', costUsd: use.usd, idempotencyKey: `avatar:${randomUUID()}` });
+    // D63: the try, without the device, for the cost per shown picture; and how many tries this garment gets.
+    const [tryId, maxTries] = await Promise.all([
+      recordTry(db, { shopId: shop.id, productId: product.id, kind, attempt: attempt ?? null, model: use.model, costUsd: use.usd, at: now() }),
+      maxTriesFor(db, product.id, kind),
+    ]);
+    return { tryId, maxTries };
   };
   /** The model that made a picture: the first one unless the provider says otherwise. */
   const usage = (): { use: EditUse; report: (u: EditUse) => void } => {
@@ -180,7 +191,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'avatar render failed');
         throw providerFailure(err);
       }
-      await count(shop, product, req.device!.id, used.use);
+      const tried = await count(shop, product, req.device!.id, used.use, 'avatar', b.attempt);
       await writeLedger(db, {
         deviceId: req.device!.id,
         shopId: shop.id,
@@ -189,7 +200,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         inputs: ['avatarFigure', 'headCrop'],
         payloadSummary: { bytes: figure.bytes + face.bytes, fields: ['figure', 'face', 'description', 'family', 'bust'], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
       });
-      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base };
+      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base, ...tried };
     },
   );
 
@@ -220,7 +231,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'wear render failed');
         throw providerFailure(err);
       }
-      await count(shop, product, req.device!.id, used.use);
+      const tried = await count(shop, product, req.device!.id, used.use, 'wear', b.attempt);
       await writeLedger(db, {
         deviceId: req.device!.id,
         shopId: shop.id,
@@ -229,7 +240,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         inputs: ['avatarPicture'],
         payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
       });
-      return { image, mask, ...base };
+      return { image, mask, ...base, ...tried };
     },
   );
 
@@ -261,7 +272,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'turn render failed');
         throw providerFailure(err);
       }
-      await count(shop, product, req.device!.id, used.use);
+      const tried = await count(shop, product, req.device!.id, used.use, b.view === 'side' ? 'turn_side' : 'turn_back', b.attempt);
       await writeLedger(db, {
         deviceId: req.device!.id,
         shopId: shop.id,
@@ -270,7 +281,18 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
         inputs: ['avatarPicture', 'avatarFigure'],
         payloadSummary: { bytes: worn.bytes + figure.bytes, fields: ['worn', 'figure', 'view', 'seed', 'family', 'bust', ...(b.fit ? ['fit'] : [])], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
       });
-      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base };
+      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base, ...tried };
+    },
+  );
+
+  // D63: the device's yes or no for one try. Only that: no picture, nothing about the shopper. Unknown, already decided
+  // or stale tries are accepted and ignored, so the answer says nothing about other devices' tries.
+  app.post(
+    '/v1/renders/outcome',
+    { schema: { body: RenderOutcomeRequestSchema }, preHandler: requireDevice, bodyLimit: 1024, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      await decideTry(db, req.body.tryId, req.body.shown, now());
+      return reply.code(204).send();
     },
   );
 };

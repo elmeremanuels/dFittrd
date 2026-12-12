@@ -1,7 +1,9 @@
 # Northstar blockers
 
 The northstar (HANDOFF §1, status page "the dot on the horizon"): *a shopper sees themselves wearing the garment in
-their own size, rotates it, switches S, M and L, and the advice and the picture always agree.*
+their own size, rotates it, switches S, M and L, and the advice and the picture always agree — at the lowest cost to
+the merchant.* (Cost added by the founder, 12 Dec 2026, D62: every step is also judged on the cost per shown picture
+and the cost of preparing one garment; plan in `docs/reports/claude/render-cost-plan.md`.)
 
 The realism-picture slice toward it is built and live-proven: the per-shop picture cap (D35), the first live fal
 render via the TS adapter (A1, docs/reports/claude/photo-real-finish-test.md), size separation enforced only where the

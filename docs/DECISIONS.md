@@ -1097,3 +1097,24 @@ byte-identical after a re-bake with the final script.
   joints' height the lofted figure is narrower than `deltoidBreadthCm` (45.2 against 48.6 cm for M) and 2 cm lower a
   little wider than this body; the table's number is the one held.
 
+## D62 — The northstar includes the merchant's cost (12 Dec 2026)
+
+Founder, 12 Dec 2026: "Ook is onderdeel van de northstar dat de garment engine kostenefficiënt is." The northstar now
+reads: a shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice
+and the picture always agree — **at the lowest cost to the merchant**.
+
+What follows (Claude, from the render-cost plan of 3–5 Dec 2026, `docs/reports/claude/render-cost-plan.md`):
+1. **Two numbers are steered on**, next to fit and look: the cost per shown picture (target 0.04–0.06 USD, estimated
+   about 0.15 today) and the cost of preparing one garment (its pictures on standard figures, later its 3D estimate).
+   A step that makes the picture better but either number worse needs the founder's yes.
+2. **Measure before steering.** `usage_events` records the price of each call, not whether its picture passed the
+   device's shape check or which try it was, so the cost per shown picture is not known. The device reports per try
+   only passed or refused (no picture, nothing about the shopper); the merchant overview shows cost per shown picture.
+3. **What costs nothing stays the default**: the size advice, the 3D mannequin and the drawn figure. A paid picture is
+   made only on the shopper's tap (D32) and is reused on avatar + garment + size + colour.
+4. **The paths that cost more are counted, not hidden**: the turned views (D58, two pictures per garment) and the
+   second model during an outage (D59, 0.15 USD) are on a tap only and show in the cost per session.
+5. **The end state is 3D on the phone** (phase C/D): a view of the garment on the shopper's figure, in every size,
+   costs nothing; the generated photo is the finish on request. Work on the 3D garment is therefore also cost work, and
+   the garment pipeline is judged on its cost per garment as well as on its pass rate.
+

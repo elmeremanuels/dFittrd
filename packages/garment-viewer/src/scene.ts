@@ -934,14 +934,15 @@ export class Figure {
    * PBR look from material.json or a preset: sheen and roughness from `sheen`, translucency from
    * `opacity` (kept ≥ 0.85 so the avatar does not show through as a spike artefact).
    */
-  setMaterial(vm: ViewerMaterial): void {
+  setMaterial(vm: ViewerMaterial, opts: { solidFromOpacity?: number } = {}): void {
     const m = this.garment.material;
     this.fabricColour = new THREE.Color(vm.baseColorHex);
     m.roughness = Math.min(1, Math.max(0.25, 0.95 - 0.8 * vm.sheen));
     m.sheen = Math.min(1, vm.sheen * 1.4);
     m.sheenRoughness = 0.25 + 0.5 * (1 - vm.sheen);
     m.sheenColor = new THREE.Color(0xffffff);
-    this.baseOpacity = Math.max(0.85, Math.min(1, vm.opacity));
+    // D64: on the shop mannequin, a fabric at least `solidFromOpacity` opaque is drawn solid (a sheer one stays sheer).
+    this.baseOpacity = opts.solidFromOpacity !== undefined && vm.opacity >= opts.solidFromOpacity ? 1 : Math.max(0.85, Math.min(1, vm.opacity));
     this.applyColour();
   }
 

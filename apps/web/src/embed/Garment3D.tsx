@@ -231,6 +231,8 @@ export function Garment3D({ asset, paused, garment, fit, size, recommended, wais
           ...(lighting !== 'classic' ? { lighting } : {}),
           ...(family === 'male' && maleShape === 'v2' ? { maleShape: 'v2' as const } : {}),
           ...(family !== 'male' && realisticBody ? { bodyShape: 'realistic-spike' as const, ...(hair ? { hair } : {}), ...(eyeHex ? { eyeHex } : {}) } : {}),
+          // D64: the garment on the shop mannequin of the size advice (D61), unless the realistic-skin preview is on.
+          ...(realisticBody ? {} : { finish: 'mannequin' as const }),
           onState: (s) => {
             if (!cancelled) setPhase((prev) => (required && prev === 'failed' ? prev : s === 'error' ? 'failed' : s));
           },

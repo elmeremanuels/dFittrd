@@ -17,11 +17,11 @@ import { createEyes, splitEyes, type EyesView } from './eyes';
 import * as THREE from 'three';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
 import { createFigureRings, type FigureRing, type FigureRingAnchor } from './figureRings';
+import { MANNEQUIN_HEX, shadeOf } from './mannequinFinish';
 
 export type { FigureRing, FigureRingAnchor, FigureRingLevel } from './figureRings';
 
-/** The shop mannequin's colour (D61): a warm, light stone. */
-export const MANNEQUIN_HEX = '#d8d0c4';
+export { MANNEQUIN_HEX };
 
 export type FigureFrame = 'face' | 'head' | 'body';
 
@@ -413,11 +413,4 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       stage.renderer.dispose();
     },
   };
-}
-
-/** `hex` darkened in sRGB by `k` (0..1): the mannequin's base layer is a shade of the mannequin. */
-function shadeOf(hex: string, k: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const c = (v: number): string => Math.round(Math.max(0, Math.min(255, v * k))).toString(16).padStart(2, '0');
-  return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }

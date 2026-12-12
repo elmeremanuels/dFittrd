@@ -361,7 +361,8 @@ describe('the option off: nothing changes', () => {
       .filter((f) => /from '\.\/(realisticSkin|studioLight)'/.test(readFileSync(new URL(f, dir), 'utf8')));
     expect(importers.sort()).toEqual(['realisticBodyLoad.ts']);
     const mount = readFileSync(new URL('mount.ts', dir), 'utf8');
-    expect(mount).toContain("opts.realisticSkin === true ? mod.realisticSkinOf(");
+    // D64: never on the shop mannequin either
+    expect(mount).toContain("opts.realisticSkin === true && !mannequin ? mod.realisticSkinOf(");
     expect(mount).not.toMatch(/import [^;]*realisticSkin[^;]*from/);
   });
 });

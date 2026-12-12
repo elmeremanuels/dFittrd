@@ -28,6 +28,7 @@ import { skinShadingOf, type SkinShading } from './skin';
 import { Figure, Stage, lightingOf, meshGeometry, parseSkinHex, renderPasses, type Lighting, type LookExtras } from './scene';
 import { neighbourSize, PASS_HEIGHT, PASS_WIDTH, type ExportPassesOptions, type ViewerPasses } from './passes';
 import { hairOf, hairTag, type HairChoice, type HairOptions } from './hairOptions';
+import { MANNEQUIN_HEX, mannequinFinish, shadeOf, SOLID_FROM_OPACITY, type MannequinFinish } from './mannequinFinish';
 
 export type GarmentViewState = 'loading' | 'draping' | 'settled' | 'error';
 
@@ -154,6 +155,30 @@ export interface MountOptions {
   eyeHex?: string | null;
   /** Starting camera angle (D30); default `initialViewFor(garment.category)`. A merchant setting can override this later. */
   initialView?: { azimuthDeg: number; elevationDeg: number };
+  /**
+   * `skin` (default): as before. `mannequin` (D64): the garment on the shop mannequin of the size advice (D61). The
+   * women's body is the baked realistic body (as `bodyShape: 'realistic-spike'`, also when that is not asked) with a
+   * plain head (no face, no eyes, no hair), the whole figure in one matte stone colour (a hand-picked `look.skinHex`
+   * replaces it; a face texture is never drawn), the base layer a shade of it, and a fabric at least
+   * `SOLID_FROM_OPACITY` opaque drawn solid. The men's body stays the procedural one, in the same colour. The cloth, the
+   * fit and the sizes are exactly as without it.
+   */
+  finish?: 'skin' | 'mannequin';
+}
+
+/** True when the host asked for the shop mannequin's finish. */
+const isMannequin = (opts: Pick<MountOptions, 'finish'>): boolean => opts.finish === 'mannequin';
+
+/** The look on the figure: the mannequin's one colour, or the skin, its shading and the face as before. */
+function applyLook(figure: Figure, stage: Stage, look: AvatarLook | null | undefined, shading: ReturnType<typeof skinShadingOf>, lighting: Lighting, faceUv: ReturnType<typeof faceUvOf> | null, finish: MannequinFinish | null): void {
+  if (finish) {
+    finish.apply(figure, stage, look?.skinHex);
+    return;
+  }
+  figure.setSkinShading(shading, lighting);
+  figure.setSkin(parseSkinHex(look?.skinHex));
+  figure.setFace(look?.face, faceUv);
+  stage.setSkinTone(parseSkinHex(look?.skinHex));
 }
 
 export type BodyShapeKind = 'procedural' | 'realistic-spike';
@@ -368,13 +393,11 @@ export async function mountGarmentView(canvas: HTMLCanvasElement, opts: MountOpt
   const n = bundle.baseMesh.positions.length / 3;
   const tex = bundle.render && bundle.textureImage ? { ...bundle.render, image: bundle.textureImage } : null;
   const figure = new Figure(meshGeometry(avatar.mesh), bundle.baseMesh.indices, n, tex);
-  figure.setMaterial(material);
+  const finish = isMannequin(opts) ? mannequinFinish() : null;
+  figure.setMaterial(material, finish ? { solidFromOpacity: SOLID_FROM_OPACITY } : {});
   let shading = skinShadingOf(opts.look?.shading);
-  figure.setSkinShading(shading, lightingOf(opts.lighting));
-  figure.setSkin(parseSkinHex(opts.look?.skinHex));
-  const faceUv = plan.head === 'neutral-v2' ? faceUvOf(avatar.mesh) : null;
-  figure.setFace(opts.look?.face, faceUv);
-  stage.setSkinTone(parseSkinHex(opts.look?.skinHex));
+  const faceUv = plan.head === 'neutral-v2' && !finish ? faceUvOf(avatar.mesh) : null;
+  applyLook(figure, stage, opts.look, shading, lightingOf(opts.lighting), faceUv, finish);
   figure.garment.position.y = lift;
   stage.scene.add(figure.group);
   const view = opts.initialView ?? initialViewFor(opts.garment.category);
@@ -526,10 +549,7 @@ export async function mountGarmentView(canvas: HTMLCanvasElement, opts: MountOpt
       if (disposed) return;
       // The shading stays what it was unless the new look names one.
       if (look?.shading !== undefined) shading = skinShadingOf(look.shading);
-      figure.setSkinShading(shading, lightingOf(opts.lighting));
-      figure.setSkin(parseSkinHex(look?.skinHex));
-      stage.setSkinTone(parseSkinHex(look?.skinHex));
-      figure.setFace(look?.face, faceUv);
+      applyLook(figure, stage, look, shading, lightingOf(opts.lighting), faceUv, finish);
       wake(100);
     },
     dispose() {
@@ -544,6 +564,7 @@ export async function mountGarmentView(canvas: HTMLCanvasElement, opts: MountOpt
       pool?.terminate();
       pool = null;
       figure.dispose();
+      finish?.dispose();
       stage.controls.dispose();
       stage.renderer.dispose();
     },
@@ -559,13 +580,11 @@ function mountBaked(canvas: HTMLCanvasElement, opts: MountOptions, bake: DrapeBa
   const material = { ...viewerMaterial('product', bundleMaterial), baseColorHex: bake.meta.plainColourHex };
   const stage = new Stage(canvas, { controls: true, lighting: lightingOf(opts.lighting), ...(opts.lookExtras ? { extras: opts.lookExtras } : {}) });
   const figure = new Figure(meshGeometry(avatar.mesh), bake.indices, bake.vertexCount, null);
-  figure.setMaterial(material);
+  const finish = isMannequin(opts) ? mannequinFinish() : null;
+  figure.setMaterial(material, finish ? { solidFromOpacity: SOLID_FROM_OPACITY } : {});
   let shading = skinShadingOf(opts.look?.shading);
-  figure.setSkinShading(shading, lightingOf(opts.lighting));
-  figure.setSkin(parseSkinHex(opts.look?.skinHex));
-  const faceUv = plan.head === 'neutral-v2' ? faceUvOf(avatar.mesh) : null;
-  figure.setFace(opts.look?.face, faceUv);
-  stage.setSkinTone(parseSkinHex(opts.look?.skinHex));
+  const faceUv = plan.head === 'neutral-v2' && !finish ? faceUvOf(avatar.mesh) : null;
+  applyLook(figure, stage, opts.look, shading, lightingOf(opts.lighting), faceUv, finish);
   figure.garment.position.y = lift;
   stage.scene.add(figure.group);
   const view = opts.initialView ?? initialViewFor(opts.garment.category);
@@ -648,10 +667,7 @@ function mountBaked(canvas: HTMLCanvasElement, opts: MountOptions, bake: DrapeBa
       if (disposed) return;
       // The shading stays what it was unless the new look names one.
       if (look?.shading !== undefined) shading = skinShadingOf(look.shading);
-      figure.setSkinShading(shading, lightingOf(opts.lighting));
-      figure.setSkin(parseSkinHex(look?.skinHex));
-      stage.setSkinTone(parseSkinHex(look?.skinHex));
-      figure.setFace(look?.face, faceUv);
+      applyLook(figure, stage, look, shading, lightingOf(opts.lighting), faceUv, finish);
       wake(100);
     },
     dispose() {
@@ -664,6 +680,7 @@ function mountBaked(canvas: HTMLCanvasElement, opts: MountOptions, bake: DrapeBa
       stage.controls.removeEventListener('change', onControls);
       stage.controls.removeEventListener('start', onControls);
       figure.dispose();
+      finish?.dispose();
       stage.controls.dispose();
       stage.renderer.dispose();
     },
@@ -683,9 +700,11 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
   const category = opts.garment.category;
   canvas.dataset.body = 'procedural';
   const none = { stop() {}, garmentShown() {} };
-  if (bodyShapeOf(opts.bodyShape) !== 'realistic-spike' || plan.drawn.shape.family !== 'female') return none;
+  const mannequin = isMannequin(opts);
+  if ((bodyShapeOf(opts.bodyShape) !== 'realistic-spike' && !mannequin) || plan.drawn.shape.family !== 'female') return none;
   canvas.dataset.body = 'realistic-loading';
-  const hair = realisticHairOf(opts);
+  // The mannequin (D64) has no hair, no eyes and no face.
+  const hair = mannequin ? null : realisticHairOf(opts);
   let live = true;
   let hairView: { dispose(): void } | null = null;
   let hairStarted = false;
@@ -729,6 +748,11 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
   void import('./realisticBodyLoad')
     .then(async (mod) => {
       const r = await mod.realisticBodyFor(fetchFn, plan.drawn, plan.avatar.rings, plan.drawnScaleAt, opts.realisticBodyUrl);
+      if (mannequin) {
+        // The plain head first, so the body under the garment (conformed from this mesh) has it too.
+        const a = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
+        mod.plainHead(r.mesh.positions, splitEyes(r.mesh.positions, r.mesh.indices, a.meta.bodyVertexCount).bodyIndices, a.headWeight, a.meta.bodyVertexCount);
+      }
       let conformed = null;
       if (garment) {
         const zone = mod.coverZone(garment.rest, plan.field);
@@ -739,8 +763,9 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
       canvas.dataset.bodyGirths = mod.drawnGirthsTag(r.mesh, plan.drawn, plan.avatar.rings, plan.drawnScaleAt);
       canvas.dataset.bodyGirthsConformed = conformed ? mod.drawnGirthsTag(conformed, plan.drawn, plan.avatar.rings, plan.drawnScaleAt) : '';
       const asset = await mod.loadRealisticBody(fetchFn, opts.realisticBodyUrl);
-      const skin = opts.realisticSkin === true ? mod.realisticSkinOf(asset) : null;
-      const attach = () => mod.attachBaseLayer(figure, r.mesh, asset, plan.drawn, { conformedMesh: conformed, coverage: { category, garmentShown: shown } });
+      const skin = opts.realisticSkin === true && !mannequin ? mod.realisticSkinOf(asset) : null;
+      const colour = mannequin ? { colour: shadeOf(parseSkinHex(opts.look?.skinHex) ?? MANNEQUIN_HEX, 0.86) } : {};
+      const attach = () => mod.attachBaseLayer(figure, r.mesh, asset, plan.drawn, { ...colour, conformedMesh: conformed, coverage: { category, garmentShown: shown } });
       return { plain: r.mesh, conformed, skin, attach, bodyVertexCount: asset.meta.bodyVertexCount };
     })
     .then((r) => {
@@ -757,6 +782,8 @@ function startRealisticBody(canvas: HTMLCanvasElement, opts: MountOptions, plan:
       const split = splitEyes(r.plain.positions, r.plain.indices, r.bodyVertexCount);
       if (live && split.eyeIndices.length) {
         for (const g of [bodies.plain, bodies.conformed]) if (g) g.setIndex(Array.from(split.bodyIndices));
+      }
+      if (live && split.eyeIndices.length && !mannequin) {
         eyesView = createEyes(bodies.plain.getAttribute('position') as THREE.BufferAttribute, split, opts.eyeHex);
         figure.group.add(eyesView.mesh);
       }

@@ -708,7 +708,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
               units={units}
               heightCm={profile.measurements.height?.mean}
               estimated={priorKeys(profile)}
-              skinHex={look?.hex ?? null}
+              skinHex={realistic ? (look?.hex ?? null) : look?.source === 'picked' ? look.hex : null}
+              realisticBody={realistic}
               hair={realistic && hairPick ? hairPickToOptions(hairPick) : null}
               eyeHex={photoFeatures?.eyeHex ?? null}
               required={requires3d}

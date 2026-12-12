@@ -154,7 +154,7 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     expect(opts.baseUrl).toBe(asset.baseUrl);
     // The three girths and nothing else, as before the avatar slices (this is a women's garment).
     expect(opts.body).toEqual(measurements);
-    expect(Object.keys(opts).sort()).toEqual(['baseUrl', 'body', 'fit', 'garment', 'look', 'onState', 'size']);
+    expect(Object.keys(opts).sort()).toEqual(['baseUrl', 'body', 'finish', 'fit', 'garment', 'look', 'onState', 'size']);
   });
 
   it('a men’s garment (the SYNTHETIC test tee, slice M1) mounts on the male body with the typed height; women’s and unisex do not', async () => {
@@ -186,6 +186,24 @@ describe('Garment3D (opt-in 3D estimate, D16)', () => {
     fireEvent.click(screen.getByTestId('garment3d-open'));
     await waitFor(() => expect(men.mountGarmentView).toHaveBeenCalledTimes(1));
     expect((men.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>).bodyShape).toBeUndefined();
+    // the realistic-skin preview is not the shop mannequin
+    expect((men.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>).finish).toBeUndefined();
+  });
+
+  it('D64: the garment is shown on the shop mannequin of the size advice by default, for both families', async () => {
+    const women = setup({ realisticBody: false });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    await waitFor(() => expect(women.mountGarmentView).toHaveBeenCalledTimes(1));
+    const opts = women.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>;
+    expect(opts.finish).toBe('mannequin');
+    expect(opts.bodyShape).toBeUndefined();
+    expect(opts.hair).toBeUndefined();
+    cleanup();
+    const menFit = computeFit(SYNTHETIC_MENS_TEE, { measurements: { bust: 98, waist: 86, hip: 96 } });
+    const men = setup({ realisticBody: false, garment: SYNTHETIC_MENS_TEE, fit: menFit, measurements: { bust: 98, waist: 86, hip: 96 }, heightCm: 174, asset: { ...asset, sizes: ['S', 'M', 'L', 'XL', 'XXL'] } });
+    fireEvent.click(screen.getByTestId('garment3d-open'));
+    await waitFor(() => expect(men.mountGarmentView).toHaveBeenCalledTimes(1));
+    expect((men.mountGarmentView.mock.calls[0]![1] as unknown as Record<string, unknown>).finish).toBe('mannequin');
   });
 
   it('the hair choice (D28) goes to the viewer only with the realistic body', async () => {

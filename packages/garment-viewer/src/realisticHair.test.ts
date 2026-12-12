@@ -112,7 +112,8 @@ describe('hair choice (MountOptions.hair)', () => {
     const src = readFileSync(new URL('./mount.ts', import.meta.url), 'utf8');
     expect(src).not.toMatch(/^import[^;]*['"]\.\/realisticHair(Draw)?['"]/m);
     expect(src).toMatch(/import\('\.\/realisticHairDraw'\)/);
-    expect(src).toMatch(/const hair = realisticHairOf\(opts\);/);
+    // D64: the shop mannequin has no hair
+    expect(src).toMatch(/const hair = mannequin \? null : realisticHairOf\(opts\);/);
     expect(src).toMatch(/if \(hair\) hair\.visible = false;/);
     // The group name the mount hides is the one the drawing module gives the hair.
     expect(src).toContain(`const HAIR_GROUP = '${HAIR_OBJECT_NAME}';`);

@@ -1139,3 +1139,17 @@ Founder, 12 Dec 2026: "Ja, begin" (to measure per try and take the free savings 
 5. **Reuse was already there**: a picture is kept on the device per avatar, garment, size, bottom and side (D56/D58,
    `avatarStore`), and never made twice there. The popup has no colour choice: the picture is made from the shop's
    product photos, so a colour variant under the same product id shares one picture (to revisit with colour switching).
+
+## D64 — A 3D garment is shown on the shop mannequin (12 Dec 2026)
+
+When a product has an approved 3D bundle (`settings.garment3d`, none in production today), the 3D view now draws it on
+the same shop mannequin as the size advice (D61) instead of the skin figure: the baked women's body with a plain head
+(no face, eyes or hair), one matte stone colour (a hand-picked skin colour replaces it; a face-photo colour does not),
+the base layer a shade of it, and a fabric at least 0.8 opaque drawn solid (`MountOptions.finish: 'mannequin'`,
+`mannequinFinish.ts`). Men's garments keep the procedural men's body, in the same colour. Cloth, fit and sizes are
+unchanged. The realistic-skin preview switch (`VITE_VIEWER_BODY=realistic-spike`) still shows the skin figure.
+
+Seen locally on the size-chart loft shirt dress: the sizes differ visibly (L closer than XL), but the loft's open body
+tube and separate sleeve tubes give pointed shoulder corners and a square neckline. That shape is not good enough to
+show brands; it is a builder problem (a sewn yoke and neckline), not a viewer one. No demo shop gets 3D garments from
+this decision.

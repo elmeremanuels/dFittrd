@@ -77,7 +77,10 @@ export function LookApp({ params, deps }: { params: PeekParams | null; deps: Pee
   const arrow = 'absolute top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-cream/90 text-lg leading-none text-ink shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink';
   return (
     <figure className="relative m-0 h-full w-full touch-pan-y overflow-hidden bg-cream" data-testid="look" data-worn={look.worn ? 'yes' : 'no'} data-view={shown} onPointerDown={down} onPointerUp={up} onPointerCancel={() => (swipeFrom.current = null)}>
-      <img src={image} alt={look.worn ? t.alts[shown] : t.altAvatar} draggable={false} className={`h-full w-full select-none object-cover ${look.worn ? '' : 'opacity-80'}`} data-testid="look-image" />
+      {/* The picture is 2:3. In a wider photo box (a square gallery) it is shown whole, so head and feet stay in view
+          (cover would crop them); in a narrower box only the sides are cropped. The tile is its own frame, so the
+          frame's aspect ratio is the box's. */}
+      <img src={image} alt={look.worn ? t.alts[shown] : t.altAvatar} draggable={false} className={`h-full w-full select-none object-cover [@media(min-aspect-ratio:2/3)]:object-contain ${look.worn ? '' : 'opacity-80'}`} data-testid="look-image" />
       {look.worn ? null : (
         <button type="button" onClick={open} className="btn-primary absolute inset-x-6 bottom-16 text-sm" data-testid="look-open">
           {t.seeOnMe}

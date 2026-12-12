@@ -96,6 +96,8 @@ describe('D55: the look tile', () => {
     const img = await screen.findByTestId('look-image');
     expect(img).toHaveAttribute('src', 'data:image/png;base64,WORN');
     expect(img.getAttribute('alt')).toMatch(/AI estimate/);
+    // shown whole in a photo box wider than the 2:3 picture, so head and feet are never cropped
+    expect(img.className).toContain('[@media(min-aspect-ratio:2/3)]:object-contain');
     expect(screen.getByTestId('look')).toHaveTextContent(/not a photo/);
     expect(screen.queryByTestId('look-open')).toBeNull();
     expect(api.resolvePeek).toHaveBeenCalledOnce();

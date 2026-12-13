@@ -35,7 +35,7 @@ import { classifyError, flowReducer, INITIAL_FLOW } from './flow';
 import { bodyFamilyFor, Garment3D, hasWebGL2 } from './Garment3D';
 import { HeroRenderPanel, heroRendersEnabled } from './HeroRender';
 import { facePhotoEnabled, facePhotoMode, lookForAvatarSkin, realisticBodyFlag, type SkinLook } from './look';
-import { figureChosen, loadAvatar } from './avatarStore';
+import { dropStoredAvatars, figureChosen, forgetAllAvatars, keepAvatarsInMemoryOnly, keepAvatarsInStorage, loadAvatar } from './avatarStore';
 import type { Avatar } from '@curtain/avatar';
 import { HAIR_PALETTE, hairPickToOptions, type HairPick } from './hair';
 import { nearestPaletteId } from '@/features/capture/faceFeatures';
@@ -43,6 +43,7 @@ import type { FaceFeaturesView } from './FacePhotoRows';
 import type { FaceLookResultLike } from './deps';
 import type { FacePhotoNotice, FacePhotoState } from './FacePhotoRows';
 import type { StoredFace } from './storage';
+import { tellForgotten } from './forgotten';
 import { bodyGeometry } from '@/render/body';
 import { drawnHeadColour } from '@/render/face';
 import { createParentChannel, parseParentMessage, resolveTargetOrigin, type ParentContext } from './protocol';
@@ -170,6 +171,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         const storedFace = faceLive ? await store.loadFace(resolved.shop.id) : null;
         // D52: the avatar kept on this device leads: its figure is the shopper's "Body type" (when they chose it), and
         // without a colour of their own the drawing takes the avatar's skin.
+        // D66: with "Remember me" off nothing of the avatar may be in storage (an earlier version left it there).
+        if (!store.remember) dropStoredAvatars();
         const kept = resolved.shop.avatar ? loadAvatar(resolved.shop.id, store.remember) : null;
         if (cancelled) return;
         setKeptAvatar(kept);
@@ -371,11 +374,16 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     setRememberState(on);
     // Off wipes the device: the face is no longer remembered there (it stays in this window).
     if (!on) setRememberPhoto(false);
+    // D66: the avatar and its pictures too: out of storage when off (kept for this window), stored again when on.
+    if (on) keepAvatarsInStorage();
+    else keepAvatarsInMemoryOnly();
     await store.setRemember(on);
     if (on && data && profile) await store.saveProfile({ shopId: data.shop.id, profile, about, savedAt: Date.now() });
     setForgetStatus(null);
   };
 
+  /** Counts the face photos read (and every "face off" and "Forget me"): a read that ends after a later one is dropped. */
+  const facePhotoRun = useRef(0);
   /** "Forget me" is underway (the server is being asked): a second press changes nothing. */
   const forgetBusy = useRef(false);
   const forget = async (): Promise<void> => {
@@ -385,6 +393,15 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       // D65: first of all, the pictures underway stop (SeeItOnMe): nothing more is sent, reported or kept for them.
       // The signal stays ended until the forget is done (below), so a card opened meanwhile makes no picture either.
       forgetting.abort();
+      // A face photo still being read is dropped when it is done, as at "face off".
+      facePhotoRun.current++;
+      // D66: the avatar and every picture of it leave this device at once, whatever the server answers below.
+      forgetAllAvatars();
+      // D66: so does everything else kept here (measurements, units, colour, face, hair), also when the popup is closed
+      // before the server has answered. Only the device's key stays, in this page's memory, to ask the server with.
+      const wiped = store.forget(true);
+      // D66: the size peek on the product page shows that profile: it goes too.
+      tellForgotten();
       let serverOk = true;
       if (!mock && store.getDevice().token) {
         try {
@@ -393,6 +410,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
           serverOk = false;
         }
       }
+      await wiped;
       await store.forget();
       apiRef.current = null;
       setProfile(null);
@@ -403,6 +421,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       setChooseFallback(null);
       setView3dReady(false);
       setLook(null);
+      setHairPick(null);
+      // D66: with the card gone in the same render (it reports its avatar while it is open), no avatar is offered.
+      setKeptAvatar(null);
       dropFace();
       closePrompt(false);
       // D65: from here a new card gets a signal of its own.
@@ -471,7 +492,6 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     setHairFromPhoto(false);
     setRememberPhoto(false);
   }
-  const facePhotoRun = useRef(0);
   const onFacePhoto = async (purpose: 'face' | 'skin', file: File): Promise<void> => {
     const run = ++facePhotoRun.current;
     setFaceBusy(purpose);

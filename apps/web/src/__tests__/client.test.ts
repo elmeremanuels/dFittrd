@@ -162,6 +162,31 @@ describe('D65: a picture request the shopper gave up on (Forget me)', () => {
   });
 });
 
+describe('D66: "Forget me" asks the server to erase the device', () => {
+  it('with a request that outlives the page (keepalive), also on the retry after a 401; other requests are sent without', async () => {
+    const sent: Array<{ what: string; keepalive: unknown }> = [];
+    let first = true;
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(url)).pathname;
+      sent.push({ what: `${init?.method} ${path}`, keepalive: (init as { keepalive?: boolean } | undefined)?.keepalive });
+      if (path === '/v1/devices') return json(TOKEN, 201);
+      if (path === '/v1/me' && first) {
+        first = false;
+        return json({ error: { code: 'invalid_token', message: 'x' } }, 401);
+      }
+      return json({ deleted: true, tables: [], at: '2026-12-13T10:00:00.000Z' });
+    }) as unknown as typeof fetch;
+    const { client } = harness(fetchImpl);
+    await client.deleteMe();
+    expect(sent).toEqual([
+      { what: 'POST /v1/devices', keepalive: undefined },
+      { what: 'DELETE /v1/me', keepalive: true },
+      { what: 'POST /v1/devices', keepalive: undefined },
+      { what: 'DELETE /v1/me', keepalive: true },
+    ]);
+  });
+});
+
 describe('device token lifetime', () => {
   const OLD = { deviceId: '11111111-1111-4111-8111-111111111111', token: 'old.jwt', expiresAt: '2026-11-07T10:00:00.000Z' }; // 3 days left
   function withDevice(fetchImpl: typeof fetch, device: DeviceCredentials) {

@@ -3,6 +3,9 @@
  * D65: "Forget me" first stops the pictures underway. The card that makes them (SeeItOnMe, stubbed here) gets a signal
  * that Forget me ends before anything else happens and keeps ended until it is done; a card opened afterwards gets a
  * fresh one.
+ *
+ * D66: "Forget me" also removes the avatar and its pictures from this device, and "Remember me" off takes them out of
+ * the browser's storage (they stay in this window only).
  */
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
@@ -13,6 +16,8 @@ import { MemoryRouter } from 'react-router';
 import { MOCK_GARMENTS_BY_ID, type TryResolveResponse } from '@curtain/schema';
 import type { EmbedApi, EmbedDeps } from '../deps';
 import { EmbedApp } from '../EmbedApp';
+import { loadAvatar, loadTone, loadWear, resetAvatarStoreForTests, saveAvatar, saveTone, saveWear, TONE_EVENT, type KeptAvatar } from '../avatarStore';
+import { hasKeptAvatar } from '../lookTile';
 import { createEmbedStore, EmbedDb } from '../storage';
 
 const cards = vi.hoisted(() => ({ signals: [] as Array<AbortSignal | undefined> }));
@@ -41,12 +46,19 @@ function resolved(): TryResolveResponse {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  resetAvatarStoreForTests();
 });
+
+const SHOP = '00000000-0000-4000-8000-0000000000e1';
+const OTHER_SHOP = '00000000-0000-4000-8000-0000000000e2';
+const AVATAR = { id: 'avatar-1', image: 'data:image/png;base64,AVATAR', ref: { waist: 1, hip: 1 }, family: 'female', bust: 'average' } as unknown as KeptAvatar;
+/** What the avatar store keeps in this browser's storage. */
+const keptKeys = (): string[] => Object.keys(localStorage).filter((k) => k.startsWith('curtain.avatar')).sort();
 
 let dbN = 0;
 async function open(api: EmbedApi, opts: { remember?: boolean } = {}): Promise<ReturnType<typeof userEvent.setup>> {
   const user = userEvent.setup();
-  const store = createEmbedStore({ openDb: () => new EmbedDb(`curtain-embed-forget-${++dbN}`) });
+  const store = createEmbedStore({ openDb: () => new EmbedDb(`curtain-embed-forget-d66-${++dbN}`) });
   await store.init();
   if (opts.remember === false) await store.setRemember(false);
   await store.setDevice({ deviceId: '11111111-1111-4111-8111-111111111111', token: 'device-token', expiresAt: '2099-01-01T00:00:00.000Z' });
@@ -75,6 +87,113 @@ function fakeApi(over: Partial<Record<keyof EmbedApi, unknown>> = {}): EmbedApi 
     ...over,
   } as unknown as EmbedApi;
 }
+
+describe('D66: the avatar kept on this device follows "Forget me" and "Remember me"', () => {
+  function keep(): void {
+    saveAvatar(SHOP, AVATAR, true);
+    saveWear(SHOP, AVATAR.id, garment.id, 'data:image/jpeg;base64,WORN', true);
+    saveTone(SHOP, 'warm', true);
+    // an avatar made at another shop on the same site
+    saveAvatar(OTHER_SHOP, { ...AVATAR, id: 'avatar-2' }, true);
+    localStorage.setItem('unrelated.key', 'stays');
+  }
+
+  it('"Forget me" removes the avatar, its garment pictures and its undertone, before the server is asked', async () => {
+    keep();
+    expect(keptKeys()).toHaveLength(4);
+    let keptAtDelete: string[] | null = null;
+    const api = fakeApi({
+      deleteMe: vi.fn(async () => {
+        keptAtDelete = keptKeys();
+        return { deleted: true, deviceId: 'd' };
+      }),
+    });
+    const user = await open(api);
+    // the kept avatar leads the result: "See it on my avatar"
+    expect(screen.getByRole('button', { name: 'See it on my avatar' })).toBeInTheDocument();
+    const tones: unknown[] = [];
+    const onTone = (e: Event): void => void tones.push((e as CustomEvent).detail);
+    window.addEventListener(TONE_EVENT, onTone);
+    await user.click(screen.getByRole('button', { name: 'Forget me' }));
+    await waitFor(() => expect(api.deleteMe).toHaveBeenCalledTimes(1));
+    await screen.findByRole('heading', { name: 'About you' });
+    window.removeEventListener(TONE_EVENT, onTone);
+    // the shopping assistant hears that the undertone is gone
+    expect(tones).toEqual([null]);
+    expect(keptAtDelete).toEqual([]);
+    expect(keptKeys()).toEqual([]);
+    expect(hasKeptAvatar()).toBe(false);
+    // not in this window's memory either
+    for (const persist of [true, false]) {
+      expect(loadAvatar(SHOP, persist)).toBeNull();
+      expect(loadAvatar(OTHER_SHOP, persist)).toBeNull();
+      expect(loadWear(SHOP, AVATAR.id, garment.id, persist)).toBeNull();
+      expect(loadTone(SHOP, persist)).toBeNull();
+    }
+    expect(localStorage.getItem('unrelated.key')).toBe('stays');
+    expect(screen.getByText(/Nothing about you is stored here any more/)).toBeInTheDocument();
+    // starting again: no avatar is offered any more
+    await user.type(screen.getByLabelText(/^Height/), '170');
+    await user.type(screen.getByLabelText(/^Weight/), '64');
+    await user.click(screen.getByTestId('see-my-size'));
+    await screen.findByTestId('stub-see-it-on-me');
+    expect(screen.getByRole('button', { name: 'Make my avatar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See it on my avatar' })).toBeNull();
+  });
+
+  it('"Remember me" off takes them out of storage and keeps them for this window; on again stores them', async () => {
+    keep();
+    // kept on an earlier visit: this page's memory holds none of it
+    resetAvatarStoreForTests();
+    const user = await open(fakeApi());
+    const remember = screen.getByLabelText('Remember me on this shop');
+    await user.click(remember);
+    await waitFor(() => expect(keptKeys()).toEqual([]));
+    expect(hasKeptAvatar()).toBe(false);
+    // still there for this window: no picture has to be made (and paid) again
+    expect(loadAvatar(SHOP, false)?.id).toBe('avatar-1');
+    expect(loadWear(SHOP, AVATAR.id, garment.id, false)).toBe('data:image/jpeg;base64,WORN');
+    expect(loadTone(SHOP, false)).toBe('warm');
+    expect(localStorage.getItem('unrelated.key')).toBe('stays');
+
+    await user.click(remember);
+    await waitFor(() => expect(keptKeys()).toHaveLength(4));
+    // a later visit (a new page) finds them again
+    resetAvatarStoreForTests();
+    expect(loadAvatar(SHOP, true)?.id).toBe('avatar-1');
+    expect(loadWear(SHOP, AVATAR.id, garment.id, true)).toBe('data:image/jpeg;base64,WORN');
+    expect(loadTone(SHOP, true)).toBe('warm');
+  });
+
+  it('"Remember me" off takes along what another page of the embed stored last, not this page\'s older copy', async () => {
+    keep();
+    const user = await open(fakeApi());
+    // another tab made a new avatar meanwhile: storage has it, this page's memory still has the old one
+    localStorage.setItem(`curtain.avatar.v1.${SHOP}`, JSON.stringify({ ...AVATAR, id: 'avatar-newer' }));
+    await user.click(screen.getByLabelText('Remember me on this shop'));
+    await waitFor(() => expect(keptKeys()).toEqual([]));
+    expect(loadAvatar(SHOP, false)?.id).toBe('avatar-newer');
+  });
+
+  it('a visit with "Remember me" off finds nothing of the avatar in storage, and takes nothing from it', async () => {
+    // left behind by an earlier version, which did not clear storage when "Remember me" went off
+    keep();
+    resetAvatarStoreForTests();
+    await open(fakeApi(), { remember: false });
+    expect(keptKeys()).toEqual([]);
+    expect(loadAvatar(SHOP, false)).toBeNull();
+    expect(loadWear(SHOP, AVATAR.id, garment.id, false)).toBeNull();
+    expect(localStorage.getItem('unrelated.key')).toBe('stays');
+  });
+
+  it('a visit with "Remember me" on leaves the kept avatar where it is', async () => {
+    keep();
+    resetAvatarStoreForTests();
+    await open(fakeApi());
+    expect(keptKeys()).toHaveLength(4);
+    expect(loadAvatar(SHOP, true)?.id).toBe('avatar-1');
+  });
+});
 
 describe('D65: Forget me stops the pictures underway', () => {
   it('ends the signal of the card that is open, before the server delete; a card opened after gets a new one', async () => {

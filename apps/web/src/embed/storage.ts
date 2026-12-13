@@ -171,8 +171,11 @@ export interface EmbedStore {
   clearHair(shopId: string): Promise<void>;
   /** Off → wipe IndexedDB (memory keeps working); on → write what is in memory. */
   setRemember(on: boolean): Promise<void>;
-  /** Forget me: wipe memory and IndexedDB. */
-  forget(): Promise<void>;
+  /**
+   * Forget me: wipe memory and IndexedDB. With `keepDevice` (D66) the device's key alone stays, in this page's memory
+   * and not on the device: the server is still to be asked to erase it. A plain call after that drops it too.
+   */
+  forget(keepDevice?: boolean): Promise<void>;
   /** For tests and diagnostics: which personal rows (device, profiles) are persisted right now? The opt-out flag is not listed. */
   persistedKeys(): Promise<string[]>;
 }
@@ -530,8 +533,8 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
         }
       });
     },
-    forget() {
-      device = NO_DEVICE;
+    forget(keepDevice = false) {
+      if (!keepDevice) device = NO_DEVICE;
       profiles.clear();
       units = null;
       looks.clear();

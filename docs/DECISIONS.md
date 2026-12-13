@@ -1213,3 +1213,41 @@ free and at once; the AI makes only the one look the shopper asks for. This deci
    (the schema is strict): that verdict is lost, the shopper sees nothing of it. "Forget me" stops the pictures of its
    own tab only: a picture underway in another tab of the same shop goes on, and that tab continues as a new device
    (as it did for everything before D65). Rare; it needs one signal between the tabs that also empties the other tab.
+
+## D66 — "Forget me" and "Remember me" cover the avatar kept on the device (13 Dec 2026)
+
+Found while checking "Forget me" for D65. The avatar of "See it on me" (D42), the pictures of garments on it and its
+undertone are kept in the browser's storage of the embed, apart from the profile. "Forget me" emptied the profile store
+and never this one: the footer said "Nothing about you is stored here any more" while the avatar was still there and came
+back at the next visit. Switching "Remember me" off left them in storage too, under "Nothing is saved".
+
+1. **"Forget me" removes every avatar, every picture of it and its undertone**, from the page's memory and from storage,
+   for every shop kept there, before the server is asked (so they are gone whatever the server answers, and also when
+   the popup is closed meanwhile). The result no longer offers "See it on my avatar", and the shopping assistant hears
+   that the undertone is gone. The gallery tile (D55) empties by the browser's own storage event.
+2. **"Remember me" off takes them out of storage.** They stay in this window's memory until it closes (as a picture
+   made with it off), so no picture has to be made and paid again in the same visit; storage's copy is the one taken
+   along (another tab may have made a newer one). **On again** stores what the window holds. A picture or an avatar
+   that arrives after the switch is kept as the switch says then, not as it stood at the tap (a picture takes up to
+   half a minute): the store itself follows the last switch in the page, also for a card that was closed meanwhile.
+3. **A visit with "Remember me" off removes what an earlier version left in storage**, and takes nothing from it.
+4. **"Forget me" empties the device before the server is asked**, not after: the measurements, the units, the colour,
+   the face and the hair go with the avatar at the press. Before, they went only once the server had answered, so
+   closing the popup in between (up to 15 s on a bad connection) left the measurements and the device in the browser
+   and the next visit opened on them. Only the device's key stays, in the page's memory, to ask the server with; it
+   goes when the server has answered. That request is sent with `keepalive`, so it still reaches the server when the
+   popup is closed right after the press.
+5. **The size peek on the product page goes with it.** It showed the size and the figure of the forgotten profile until
+   the page was loaded again. "Forget me" now tells the other pages of the embed in this browser (one
+   `BroadcastChannel` message that carries nothing about the shopper; nothing is stored for it): a peek that is shown
+   closes, and one that was still reading the profile shows nothing.
+6. In builds with the face photo or the realistic body (review flags, off in production): a face photo still being read
+   at the press is dropped when its reading ends, and the hair choice leaves the figure too.
+7. Not done: an avatar left behind by "Forget me" before this fix cannot be told from one kept on purpose, so it stays
+   until the shopper presses "Forget me" or "Delete my avatar" again (the avatar is live on the demo shops only). The
+   count of pictures shown in a visit (D32) stays through "Forget me": it is the visit's limit, not the shopper. Other
+   tabs: as D65 point 8. Measurements filled in again while the server is still asked are kept again until it answers
+   (then they go too); closing the popup in exactly that moment leaves them. Nothing on screen says that the forget is
+   underway until the server has answered. With "Remember me" switched off, a peek already on the page stays until the
+   page is loaded again (a new load shows none). A browser without `BroadcastChannel` empties the peek at the next
+   load, as before.

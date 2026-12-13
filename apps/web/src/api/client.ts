@@ -184,7 +184,7 @@ export class ApiClient {
     method: HttpMethod,
     path: string,
     body?: unknown,
-    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number; signal?: AbortSignal } = {},
+    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number; signal?: AbortSignal; keepalive?: boolean } = {},
   ): Promise<T> {
     // D65: a request its caller has given up on (Forget me) is not sent, and no device is made for it.
     if (init.signal?.aborted) throw new NetworkError(appStrings().app.api.networkError(method, path), init.signal.reason);
@@ -207,7 +207,7 @@ export class ApiClient {
     const isWrite = method !== 'GET';
     let res: Response;
     try {
-      res = await fetchImpl(`${this.opts.baseUrl}${path}`, { method, headers, body: json, signal: controller?.signal });
+      res = await fetchImpl(`${this.opts.baseUrl}${path}`, { method, headers, body: json, signal: controller?.signal, ...(init.keepalive ? { keepalive: true } : {}) });
     } catch (e) {
       if (isWrite && init.ledger !== false) await this.appendLedger(method, path, json, body, 'failed');
       throw new NetworkError(appStrings().app.api.networkError(method, path), e);
@@ -392,8 +392,9 @@ export class ApiClient {
   deleteSignature(): Promise<SignatureDeleteResponse> {
     return this.request('DELETE', '/v1/me/signature');
   }
+  /** D66: sent with `keepalive`, so the erase still reaches the server when the page that asked is closed right after. */
   deleteMe(): Promise<MeDeleteResponse> {
-    return this.request('DELETE', '/v1/me');
+    return this.request('DELETE', '/v1/me', undefined, { keepalive: true });
   }
   exportMe(): Promise<MeExportResponse> {
     return this.request('GET', '/v1/me/export');

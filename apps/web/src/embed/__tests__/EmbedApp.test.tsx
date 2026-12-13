@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { MOCK_GARMENTS_BY_ID, type TryResolveResponse } from '@curtain/schema';
 import { ApiError } from '@/api/client';
+import { resetAvatarStoreForTests, saveAvatar, type KeptAvatar } from '../avatarStore';
 import { mockTokensEnabled, type EmbedApi, type EmbedDeps } from '../deps';
 import { EmbedApp } from '../EmbedApp';
 import { createEmbedStore, EmbedDb, type EmbedStore } from '../storage';
@@ -286,6 +287,53 @@ describe('EmbedApp', () => {
     expect(await store.persistedKeys()).toEqual([]);
     expect(store.getDevice().token).toBeNull();
     expect(screen.getByText(/Forgotten/)).toBeInTheDocument();
+  });
+
+  it('D66: Forget me removes the kept avatar at once; the card still open while the server answers cannot bring it back', async () => {
+    const user = userEvent.setup();
+    const keptKeys = (): string[] => Object.keys(localStorage).filter((k) => k.startsWith('curtain.avatar'));
+    resetAvatarStoreForTests();
+    saveAvatar('00000000-0000-4000-8000-0000000000e1', { id: 'avatar-1', image: 'data:image/png;base64,AVATAR', ref: { waist: 1, hip: 1 }, family: 'female', bust: 'average' } as unknown as KeptAvatar, true);
+    let answer: () => void = () => undefined;
+    const requestWear = vi.fn();
+    const api = fakeApi({
+      resolveTry: vi.fn(async () => resolved({ avatar: true })) as never,
+      deleteMe: vi.fn(() => new Promise((r) => (answer = () => r({ deleted: true, deviceId: 'd' })))) as never,
+      requestWear: requestWear as never,
+    });
+    try {
+      const { store } = setup({ api });
+      await store.init();
+      await store.setDevice({ deviceId: '11111111-1111-4111-8111-111111111111', token: 'device-token', expiresAt: '2099-01-01T00:00:00.000Z' });
+      await fillAbout(user);
+      await screen.findByTestId('embed-result');
+      const t = embedStrings().seeOnMe;
+      // the kept avatar is offered, by the card and by the figure's chip
+      expect(await screen.findByTestId('see-it-on-me-start')).toHaveTextContent(t.title);
+      expect(screen.getByTestId('avatar-open')).toHaveTextContent(t.seeOnMy);
+
+      await user.click(screen.getByRole('button', { name: 'Forget me' }));
+      await waitFor(() => expect(api.deleteMe).toHaveBeenCalledTimes(1));
+      // gone already, while the server has not answered
+      expect(keptKeys()).toEqual([]);
+      // the card is still open: a press on it makes no picture and keeps nothing
+      await user.click(screen.getByTestId('see-it-on-me-start'));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(requestWear).not.toHaveBeenCalled();
+      expect(keptKeys()).toEqual([]);
+
+      answer();
+      expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument();
+      expect(keptKeys()).toEqual([]);
+      await fillAbout(user, '170', '64');
+      await screen.findByTestId('embed-result');
+      expect(await screen.findByTestId('see-it-on-me-start')).toHaveTextContent(t.start);
+      expect(screen.getByTestId('avatar-open')).toHaveTextContent(t.makeMy);
+      expect(requestWear).not.toHaveBeenCalled();
+    } finally {
+      localStorage.clear();
+      resetAvatarStoreForTests();
+    }
   });
 
   it('a paused shop shows the paused screen and is never billed', async () => {

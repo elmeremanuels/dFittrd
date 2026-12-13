@@ -128,6 +128,47 @@ describe('embed storage (remember / forget)', () => {
     expect(await s.persistedKeys()).toEqual([]);
   });
 
+  it('D66: forget with the device kept empties the device; the key stays in this page only, until the plain forget', async () => {
+    const name = freshDbName();
+    const s = createEmbedStore({ openDb: () => new EmbedDb(name) });
+    await s.init();
+    await s.setDevice(device);
+    await s.saveProfile(remembered(SHOP_A));
+    await s.saveProfile(remembered(SHOP_B));
+    await s.saveUnits('imperial');
+    await s.forget(true);
+    // the server can still be asked as this device
+    expect(s.getDevice().token).toBe('device-token-abc');
+    expect(await s.loadProfile(SHOP_A)).toBeNull();
+    expect(await s.loadProfile(SHOP_B)).toBeNull();
+    expect(await s.loadUnits()).toBeNull();
+    expect(await s.persistedKeys()).toEqual([]);
+    // a page opened now (the popup was closed before the server answered) finds no device and no profile
+    const other = createEmbedStore({ openDb: () => new EmbedDb(name) });
+    await other.init();
+    expect(other.getDevice().token).toBeNull();
+    expect(await other.hasProfiles()).toBe(false);
+    // re-reading the stored device (the api client does on a 401) does not lose the key either
+    expect((await s.reloadDevice()).token).toBe('device-token-abc');
+
+    await s.forget();
+    expect(s.getDevice()).toEqual({ deviceId: null, token: null, expiresAt: null });
+    expect(await s.persistedKeys()).toEqual([]);
+  });
+
+  it('D66: forget with the device kept leaves the choice not to be remembered as it is', async () => {
+    const name = freshDbName();
+    const s = createEmbedStore({ openDb: () => new EmbedDb(name) });
+    await s.init();
+    await s.setRemember(false);
+    await s.setDevice(device);
+    await s.forget(true);
+    expect(s.getDevice().token).toBe('device-token-abc');
+    const next = createEmbedStore({ openDb: () => new EmbedDb(name) });
+    await next.init();
+    expect(next.remember).toBe(false);
+  });
+
   it('works memory-only when IndexedDB is unavailable or throws', async () => {
     const none = createEmbedStore({ openDb: null });
     await none.init();

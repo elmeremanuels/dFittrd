@@ -37,9 +37,16 @@ export function forgetMemoryCopy(): void {
   memory.clear();
 }
 
+/**
+ * D66: what "Remember me" was last switched to in this page (null: not switched here, the caller's value holds). A
+ * picture can take half a minute; when the shopper switches meanwhile, it is kept as the switch says when it arrives,
+ * not as it stood when they tapped. That also holds for a card that is no longer on screen.
+ */
+let switched: boolean | null = null;
+
 function read(key: string, persist: boolean): string | null {
   if (memory.has(key)) return memory.get(key)!;
-  if (!persist) return null;
+  if (!(switched ?? persist)) return null;
   try {
     return localStorage.getItem(key);
   } catch {
@@ -51,7 +58,7 @@ function write(key: string, value: string | null, persist: boolean): void {
   if (value === null) memory.delete(key);
   else memory.set(key, value);
   try {
-    if (value === null || !persist) localStorage.removeItem(key);
+    if (value === null || !(switched ?? persist)) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
     /* full or private mode: kept in memory for this visit */
@@ -133,6 +140,79 @@ export function forgetAvatar(shopId: string): void {
   saveTone(shopId, null, false);
 }
 
+/** Every key this store keeps in the browser's storage, for any shop (the embed's storage is the shop site's own). */
+const OURS = [KEY(''), WEAR(''), TONE('')];
+function storedKeys(): string[] {
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && OURS.some((p) => k.startsWith(p))) keys.push(k);
+    }
+  } catch {
+    /* storage blocked: nothing was kept there */
+  }
+  return keys;
+}
+
+/**
+ * D66: nothing of this store stays in the browser's storage. At "Forget me", and on a visit with "Remember me" off
+ * (where an earlier version left it behind).
+ */
+export function dropStoredAvatars(): void {
+  for (const k of storedKeys()) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* storage blocked */
+    }
+  }
+}
+
+/**
+ * D66: "Forget me". Every avatar, every picture of it and its undertone go, from this page's memory and from storage,
+ * for every shop kept here. (The count of pictures shown in this visit stays: it is the visit's limit, not the shopper.)
+ */
+export function forgetAllAvatars(): void {
+  memory.clear();
+  dropStoredAvatars();
+  try {
+    globalThis.dispatchEvent?.(new CustomEvent(TONE_EVENT, { detail: null }));
+  } catch {
+    /* no window */
+  }
+}
+
+/**
+ * D66: "Remember me" switched off. Nothing stays in storage; what was kept there stays in this page's memory, gone
+ * when the tab closes (as a picture made with it off), so no picture has to be made again in this visit. Storage is
+ * what every page of the embed shares, so its copy is the one taken along.
+ */
+export function keepAvatarsInMemoryOnly(): void {
+  switched = false;
+  for (const k of storedKeys()) {
+    try {
+      const v = localStorage.getItem(k);
+      if (v !== null) memory.set(k, v);
+      localStorage.removeItem(k);
+    } catch {
+      /* storage blocked */
+    }
+  }
+}
+
+/** D66: "Remember me" switched on again. What this page holds in memory is kept in storage from now on. */
+export function keepAvatarsInStorage(): void {
+  switched = true;
+  for (const [k, v] of memory) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* full or private mode: kept in memory for this visit */
+    }
+  }
+}
+
 /** Pictures still to be shown in this visit. */
 export function picturesLeft(shopId: string): number {
   let n = shownInMemory.get(shopId) ?? 0;
@@ -158,4 +238,5 @@ export function notePictureShown(shopId: string): void {
 export function resetAvatarStoreForTests(): void {
   memory.clear();
   shownInMemory = new Map();
+  switched = null;
 }

@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { AvatarView } from '@/components/AvatarView';
 import { loadPeek, PEEK_HEIGHT, type PeekDeps, type PeekParams, type PeekResult } from './peek';
 import { postCollapse } from './peekGate';
+import { onForgotten } from './forgotten';
 import { envelope } from './protocol';
 import { embedStrings, parts } from './strings';
 import { avatarSkinFlag } from './look';
@@ -31,16 +32,30 @@ export function PeekApp({ params, deps, mannequin3d }: { params: PeekParams | nu
   // One load per mount, also when StrictMode runs the effect twice: a second run would repeat the lookup.
   const loading = useRef<Promise<PeekResult | null> | null>(null);
 
+  // D66: "Forget me" was pressed in the fitting room (another page of the embed in this browser).
+  const forgotten = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
     loading.current ??= (params ? loadPeek(params, deps) : Promise.resolve(null)).catch(() => null);
     void loading.current.then((data) => {
-      if (!cancelled) setState(data ? { kind: 'shown', data } : { kind: 'none' });
+      if (!cancelled && !forgotten.current) setState(data ? { kind: 'shown', data } : { kind: 'none' });
     });
     return () => {
       cancelled = true;
     };
   }, [params, deps]);
+
+  // D66: the size and the figure shown here come from the profile that was just forgotten: they go at once (the
+  // page gets the peek's zero height below), also when the profile was still being read. The next load asks again.
+  useEffect(
+    () =>
+      onForgotten(() => {
+        forgotten.current = true;
+        setState({ kind: 'none' });
+      }),
+    [],
+  );
 
   // Nothing to show: collapse. The message holds the height only, so it may go to the parent
   // origin the browser reports without checking the shop's allowed origins.

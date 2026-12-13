@@ -507,6 +507,18 @@ export const renderTries = pgTable(
     outcome: text('outcome').$type<RenderTryOutcome>().notNull().default('pending'),
     at: ts('at').notNull().defaultNow(),
     decidedAt: ts('decided_at'),
+    /**
+     * D65 (migration 0014): how long the shopper waits, in ms; null on rows from before. The api's own: `editMs` the
+     * picture at fal (both models when the second one was asked), `outlineMs` its outline (null when it never came: a
+     * paid picture nobody got), `serverMs` the request from its handler's start (after the upload) until it was booked.
+     * The device's, with its verdict: `tryMs` from its request to the verdict (upload and download included), `tapMs`
+     * from the tap.
+     */
+    editMs: integer('edit_ms'),
+    outlineMs: integer('outline_ms'),
+    serverMs: integer('server_ms'),
+    tryMs: integer('try_ms'),
+    tapMs: integer('tap_ms'),
   },
   (t) => [index('render_tries_shop_at_idx').on(t.shopId, t.at), index('render_tries_product_kind_idx').on(t.productId, t.kind)],
 );

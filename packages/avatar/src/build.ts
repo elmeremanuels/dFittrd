@@ -94,16 +94,38 @@ export interface RenderClient {
   segment?(image: string): Promise<string>;
   /**
    * D63: tell the service whether one try's picture passed its check and was shown. Only that yes or no; never awaited
-   * and never in the way of the picture.
+   * and never in the way of the picture. D65: with `tryMs`, how long the try took from its request to its own verdict,
+   * and `at`, when that verdict reached the shopper on `renderClock` (a picture kept back and shown later: when shown).
    */
-  outcome?(tryId: string, shown: boolean): void;
+  outcome?(tryId: string, shown: boolean, waits?: TryWaits): void;
 }
 
-/** D63: report one try, when the service gave it an id; a failing report changes nothing for the shopper. */
-function report(client: RenderClient, r: Rendered | null, shown: boolean): void {
+/** D65: the times of one try, for its report. */
+export interface TryWaits {
+  /** From the try's request to its own verdict, in ms. */
+  tryMs: number;
+  /** When the verdict reached the shopper, on `renderClock` (for a picture shown, the moment it is shown). */
+  at: number;
+}
+
+/** D65: the clock of these times, in ms: the browser's monotonic one (the wall clock where there is none). */
+export const renderClock = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** D65: when a try's request went out and when its own verdict was reached. */
+interface TryTimes {
+  sent: number;
+  decided: number;
+}
+
+/**
+ * D63: report one try, when the service gave it an id; a failing report changes nothing for the shopper. D65: with its
+ * times, `at` being when the verdict reached the shopper (now, unless the try was kept back and is shown later).
+ */
+function report(client: RenderClient, r: Rendered | null, shown: boolean, t?: TryTimes, at: number = t?.decided ?? renderClock()): void {
   if (!r?.tryId || !client.outcome) return;
   try {
-    client.outcome(r.tryId, shown);
+    if (!t) client.outcome(r.tryId, shown);
+    else client.outcome(r.tryId, shown, { tryMs: Math.max(0, Math.round(t.decided - t.sent)), at });
   } catch {
     /* counting only */
   }
@@ -196,6 +218,7 @@ export async function buildAvatar(
   let tries = 3;
   for (let n = 1; n <= tries; n++) {
     if (n > 1) onPhase('retry');
+    const sent = renderClock();
     const made = await attempt(n);
     failed = made instanceof Error ? made : null;
     if (failed && FINAL_ERRORS.has(failed.message) && failed.message !== 'refused') throw failed;
@@ -207,10 +230,10 @@ export async function buildAvatar(
     try {
       best = await judge(made);
     } catch (e) {
-      report(client, made, false);
+      report(client, made, false, { sent, decided: renderClock() });
       throw e;
     }
-    report(client, made, !!best);
+    report(client, made, !!best, { sent, decided: renderClock() });
     if (best) break;
   }
   if (!best && failed) throw failed;
@@ -230,13 +253,14 @@ export const WEAR_SEEDS = [42, 7, 1234] as const;
 export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string, withBottom?: WearWith, fit?: WearFit): Promise<string | null> {
   let tries: number = WEAR_SEEDS.length;
   for (let i = 0; i < tries; i++) {
+    const sent = renderClock();
     const out = await client.wear({ avatar: avatar.image, garment, seed: WEAR_SEEDS[i]!, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}), ...(fit ? { fit } : {}), attempt: i + 1 });
     tries = triesAfter(out, tries);
     let kept = false;
     try {
       kept = garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)));
     } finally {
-      report(client, out, kept);
+      report(client, out, kept, { sent, decided: renderClock() });
     }
     if (kept) return out.image;
   }
@@ -265,25 +289,42 @@ export async function turnOnAvatar(
   // A side view facing the other way, kept back in case no better one comes; its try is reported once that is known.
   let spare: Rendered | null = null;
   let tries: number = WEAR_SEEDS.length;
+  // D65: when each try's request went out and when its own verdict was reached (a spare is reported later than that).
+  const times = new Map<Rendered, { sent: number; decided?: number }>();
+  const tell = (r: Rendered, shown: boolean, at?: number): void => {
+    const t = times.get(r);
+    report(client, r, shown, t && { sent: t.sent, decided: t.decided ?? renderClock() }, at);
+  };
   const done = (shown: Rendered | null, last: Rendered | null): string | null => {
-    if (spare && spare !== shown) report(client, spare, false);
-    if (last && last !== shown && last !== spare) report(client, last, false);
-    if (shown) report(client, shown, true);
+    if (spare && spare !== shown) tell(spare, false);
+    if (last && last !== shown && last !== spare) tell(last, false);
+    // A spare shown at the end reaches the shopper now: their wait runs to this moment, its own try's did not.
+    if (shown) tell(shown, true, renderClock());
     return shown?.image ?? null;
   };
   for (let i = 0; i < tries; i++) {
-    const out = await client.turn({
-      worn: input.worn,
-      figure: input.figure,
-      view: input.view,
-      garment: input.garment,
-      seed: WEAR_SEEDS[i]!,
-      family: avatar.family,
-      bust: avatar.bust,
-      ...(input.fit ? { fit: input.fit } : {}),
-      withFigureMask: input.view === 'side' && !figureRef && !client.segment,
-      attempt: i + 1,
-    });
+    const sent = renderClock();
+    let out: Rendered;
+    try {
+      out = await client.turn({
+        worn: input.worn,
+        figure: input.figure,
+        view: input.view,
+        garment: input.garment,
+        seed: WEAR_SEEDS[i]!,
+        family: avatar.family,
+        bust: avatar.bust,
+        ...(input.fit ? { fit: input.fit } : {}),
+        withFigureMask: input.view === 'side' && !figureRef && !client.segment,
+        attempt: i + 1,
+      });
+    } catch (e) {
+      // D65: the try after a side view kept back failed at the service: that try is no better, so the one kept back is
+      // shown (it was made and paid for) rather than an error.
+      if (spare) return done(spare, null);
+      throw e;
+    }
+    times.set(out, { sent });
     tries = triesAfter(out, tries);
     let verdict: 'shown' | 'spare' | 'refused';
     try {
@@ -306,14 +347,18 @@ export async function turnOnAvatar(
         verdict = face ? 'refused' : 'shown';
       }
     } catch (e) {
+      // D65: the try after a side view kept back could not be checked: it is no better, so the kept-back view is shown
+      // (made and paid for) rather than an error.
+      if (spare) return done(spare, out);
       done(null, out);
       throw e;
     }
+    times.set(out, { sent, decided: renderClock() });
     if (verdict === 'shown') return done(out, null);
     // A true side view that faces the other way: one more try for one that faces the figure's way, else this one.
     if (input.view === 'side' && spare) return done(spare, out);
     if (verdict === 'spare') spare = out;
-    else report(client, out, false);
+    else tell(out, false);
   }
   return done(spare, null);
 }

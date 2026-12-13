@@ -225,6 +225,7 @@ export interface ConsoleCatalogue {
       perShown: string;
       perShownNone: string;
       firstTry: (pct: string) => string;
+      wait: (seconds: string) => string;
       allowance: (used: string, cap: string) => string;
       warn: string;
     };
@@ -476,6 +477,7 @@ export const CONSOLE_EN: ConsoleCatalogue = {
       perShown: 'Cost per shown picture',
       perShownNone: 'no picture shown yet',
       firstTry: (pct) => `${pct} passed on the first try`,
+      wait: (seconds) => `shoppers waited ${seconds} for a shown picture (median, from their tap)`,
       allowance: (used, cap) => `${used} of ${cap} pictures this period`,
       warn: '80 % of this period’s pictures are used. When they are gone, shoppers keep their size advice and the 3D figure; the AI picture waits until the next period.',
     },

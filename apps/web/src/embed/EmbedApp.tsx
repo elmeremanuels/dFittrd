@@ -92,6 +92,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const [chosen, setChosen] = useState<string | null>(null);
   const [chooseFallback, setChooseFallback] = useState<string | null>(null);
   const [forgetStatus, setForgetStatus] = useState<string | null>(null);
+  /** D65: ended by Forget me; each card that makes pictures (SeeItOnMe) keeps the one of its own time. */
+  const [forgetting, setForgetting] = useState(() => new AbortController());
   const [context, setContext] = useState<ParentContext>(NO_CONTEXT);
   /** `requires3d` products only: the 3D view has settled (until then the result stays hidden and unbilled). */
   const [view3dReady, setView3dReady] = useState(false);
@@ -374,29 +376,42 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     setForgetStatus(null);
   };
 
+  /** "Forget me" is underway (the server is being asked): a second press changes nothing. */
+  const forgetBusy = useRef(false);
   const forget = async (): Promise<void> => {
-    let serverOk = true;
-    if (!mock && store.getDevice().token) {
-      try {
-        await api().deleteMe();
-      } catch {
-        serverOk = false;
+    if (forgetBusy.current) return;
+    forgetBusy.current = true;
+    try {
+      // D65: first of all, the pictures underway stop (SeeItOnMe): nothing more is sent, reported or kept for them.
+      // The signal stays ended until the forget is done (below), so a card opened meanwhile makes no picture either.
+      forgetting.abort();
+      let serverOk = true;
+      if (!mock && store.getDevice().token) {
+        try {
+          await api().deleteMe();
+        } catch {
+          serverOk = false;
+        }
       }
+      await store.forget();
+      apiRef.current = null;
+      setProfile(null);
+      setAbout(EMPTY_ABOUT);
+      setErrors({});
+      setSelected(null);
+      setChosen(null);
+      setChooseFallback(null);
+      setView3dReady(false);
+      setLook(null);
+      dropFace();
+      closePrompt(false);
+      // D65: from here a new card gets a signal of its own.
+      setForgetting(new AbortController());
+      dispatch({ type: 'forgotten' });
+      setForgetStatus(serverOk ? embedStrings().footer.forgotten : embedStrings().footer.forgottenLocalOnly);
+    } finally {
+      forgetBusy.current = false;
     }
-    await store.forget();
-    apiRef.current = null;
-    setProfile(null);
-    setAbout(EMPTY_ABOUT);
-    setErrors({});
-    setSelected(null);
-    setChosen(null);
-    setChooseFallback(null);
-    setView3dReady(false);
-    setLook(null);
-    dropFace();
-    closePrompt(false);
-    dispatch({ type: 'forgotten' });
-    setForgetStatus(serverOk ? embedStrings().footer.forgotten : embedStrings().footer.forgottenLocalOnly);
   };
 
   // --- the avatar prompt (D19) ------------------------------------------------------------------
@@ -667,6 +682,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                   hip: embedFit.userBody.measurements.hip,
                 }}
                 getApi={api}
+                forgetSignal={forgetting.signal}
                 remember={remember}
                 termsUrl={`${deps.appUrl.replace(/\/+$/, '')}/privacy`}
                 startSignal={avatarStart}

@@ -10,6 +10,12 @@
  *    figure turned to that side and up to three of the shop's photos, with the outline (and the turned figure's).
  *  - POST /v1/renders/outcome (D63): the device's yes or no for one try (shown, or refused by its shape check), so the
  *    cost per shown picture is known. Each picture's answer carries its `tryId` and how many tries it gets (`maxTries`).
+ *    D65: with how long the shopper waited; each try also keeps the server's own times (picture, outline, request).
+ *
+ * Time (D65): a picture request stops its calls to the render service `ROUTE_MS` after it arrived (the device gives up
+ * after 120 s), at once when the device has gone, and when the request fails. A picture fal has made is paid: it is
+ * counted (the shop's images, the try, the day's budget) and written to the ledger even when nobody gets it, and a
+ * failure to count it never costs the shopper the picture (`book`).
  *
  * Guards: the server switch `AVATAR_RENDERS` (default off: 404) and the shop's `settings.avatar` (operator, default
  * off); a device token (`requireDevice`) and the avatar consent; the pictures are decoded, size-checked and re-encoded
@@ -17,6 +23,7 @@
  * (D35, `checkImageCap`), calls per device per day and a server-wide daily budget. Nothing is stored: pictures live in
  * this request only, the provider keeps nothing (`X-Fal-Store-IO: 0`), and one privacy-ledger line says what went where.
  */
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
@@ -33,12 +40,74 @@ import { AvatarProviderError, FAL_EDIT_USD, portraitPrompt, turnPrompt, wearKind
 import { requireDevice } from '../auth/device.js';
 import { HttpError, notFound, unprocessable } from '../lib/errors.js';
 import { fetchPublicBytes } from '../lib/safeFetch.js';
-import { writeLedger } from '../services/ledger.js';
+import { writeLedger, type LedgerWrite } from '../services/ledger.js';
 import { findProduct, type ProductRow } from '../services/products.js';
 import { findShopById, isPaused, type ShopRow } from '../services/shops.js';
 import { decideTry, maxTriesFor, recordTry } from '../services/renderTries.js';
 import { checkImageCap, recordUsage } from '../services/usage.js';
 import type { RenderTryKind } from '../db/schema.js';
+
+/** D65: how long after its arrival a picture request may still call the render service (the device waits 120 s at most). */
+export const ROUTE_MS = 105_000;
+
+/** D65: the end of a picture request's calls to the render service. */
+interface Stop {
+  signal: AbortSignal;
+  /** Whether the device has gone: its connection closed before the answer was sent. */
+  gone(): boolean;
+  /** Ends the calls now (the request failed: nothing runs on for nobody). */
+  end(): void;
+}
+
+/**
+ * D65: the calls of one request end when the device has gone (the shopper closed the popup, or the device's own time ran
+ * out), when `ms` have passed since the request arrived (Fastify's clock starts before the body is read), or by `end`.
+ */
+function stopFor(reply: FastifyReply, ms: number): Stop {
+  const ctl = new AbortController();
+  let left = false;
+  const leave = (): void => {
+    if (!reply.raw.writableEnded) left = true;
+    ctl.abort();
+  };
+  const timer = setTimeout(() => ctl.abort(), Math.max(1, ms - reply.elapsedTime));
+  timer.unref();
+  reply.raw.once('close', () => {
+    clearTimeout(timer);
+    leave();
+  });
+  // The device may have gone already, while the body was read or the device checked: its 'close' came before this.
+  if (reply.raw.destroyed && !reply.raw.writableEnded) leave();
+  return {
+    signal: ctl.signal,
+    gone: () => left,
+    end: () => {
+      clearTimeout(timer);
+      ctl.abort();
+    },
+  };
+}
+
+/** D65: a call's result and how long it took, in ms. */
+async function timed<T>(p: Promise<T>): Promise<[T, number]> {
+  const t0 = performance.now();
+  const v = await p;
+  return [v, performance.now() - t0];
+}
+
+/** D65: the picture fal made (and charged for), and how long it took. */
+interface Made {
+  image: string;
+  editMs: number;
+}
+/** The edit, keeping its picture in `box` the moment fal answers it. */
+const madeBy = (edit: Promise<string>, box: { made?: Made }): Promise<Made> => timed(edit).then(([image, editMs]) => (box.made = { image, editMs }));
+
+/** D65: an insert that points at a device erased meanwhile ("Forget me"): Postgres' foreign key error on a device_id. */
+export function erasedDevice(e: unknown): boolean {
+  const c = ((e as { cause?: unknown } | null)?.cause ?? e) as { code?: unknown; constraint?: unknown; constraint_name?: unknown } | null;
+  return c?.code === '23503' && String(c.constraint ?? c.constraint_name ?? '').includes('device_id');
+}
 
 const LIMITS = { figure: { side: 2048, minSide: 256 }, face: { side: 700, minSide: 48 }, avatar: { side: 2048, minSide: 256 } } as const;
 
@@ -98,6 +167,9 @@ class PhotoCache {
   }
 }
 
+/** What a failed picture is logged as: the device leaving is not the service failing. */
+const failureCode = (err: unknown, gone: boolean): string => (gone ? 'gone' : err instanceof AvatarProviderError ? err.code : 'internal');
+
 function providerFailure(err: unknown): HttpError {
   if (err instanceof AvatarProviderError) {
     if (err.code === 'refused') return new HttpError(422, 'avatar_refused', 'the picture service declined this picture');
@@ -130,20 +202,84 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
     if (r === 'server') throw new HttpError(503, 'avatar_busy', 'many people are trying this right now');
   };
 
+  /** D65: what one picture request books once fal has made its picture. */
+  interface Booking {
+    req: FastifyRequest;
+    what: string;
+    shop: ShopRow;
+    product: ProductRow;
+    kind: RenderTryKind;
+    attempt: number | undefined;
+    /** The model that made the picture, read when it is booked. */
+    used: { use: EditUse };
+    started: number;
+    /** The request's privacy-ledger line, for the model that made the picture. */
+    ledger(use: EditUse): Pick<LedgerWrite, 'inputs' | 'payloadSummary'>;
+  }
+
   /**
-   * One picture counted against the shop's images, as the realism layer and the hero render are, at the price of the
-   * model that made it. `spend` set the first model's price aside; what the second model costs on top is added to the day.
+   * One picture fal made, booked on every path: shown, refused by the device, or never received. It counts against the
+   * shop's images, as the realism layer and the hero render do, at the price of the model that made it (`spend` set the
+   * first model's price aside; what the second model costs on top is added to the day), with its try (D63) and its
+   * line in the privacy ledger; each of the three is written whatever happened to the others, and a failure is logged.
+   * The shopper gets the picture in any case (without a try when it could not be written). A device erased meanwhile
+   * ("Forget me"), seen at the count or at the ledger line, is not brought back: its picture counts without it, gets
+   * no ledger line (its ledger went with it), and its try, written like any other for the cost, is not given to the
+   * device (nobody is left to say whether it was shown; saying so would register a new device).
    */
-  const count = async (shop: ShopRow, product: ProductRow, deviceId: string, use: EditUse, kind: RenderTryKind, attempt: number | undefined): Promise<{ tryId: string; maxTries: number }> => {
-    if (use.usd > FAL_EDIT_USD) day.allow(deviceId, 0, use.usd - FAL_EDIT_USD, { calls: Number.MAX_SAFE_INTEGER, usd: Number.MAX_SAFE_INTEGER }, now());
-    await recordUsage(db, { shopId: shop.id, deviceId, productId: product.id, kind: 'hero_render', costUsd: use.usd, idempotencyKey: `avatar:${randomUUID()}` });
-    // D63: the try, without the device, for the cost per shown picture; and how many tries this garment gets.
+  const book = async (k: Booking, made: Made, outlineMs: number | null): Promise<{ tryId?: string; maxTries?: number }> => {
+    const deviceId = k.req.device!.id;
+    const use = k.used.use;
+    let erased = false;
+    try {
+      if (use.usd > FAL_EDIT_USD) day.allow(deviceId, 0, use.usd - FAL_EDIT_USD, { calls: Number.MAX_SAFE_INTEGER, usd: Number.MAX_SAFE_INTEGER }, now());
+      const key = `avatar:${randomUUID()}`;
+      const usageBy = (device: string | null): Promise<boolean> => recordUsage(db, { shopId: k.shop.id, deviceId: device, productId: k.product.id, kind: 'hero_render', costUsd: use.usd, idempotencyKey: key });
+      await usageBy(deviceId).catch(async (e: unknown) => {
+        if (!erasedDevice(e)) throw e;
+        erased = true;
+        await usageBy(null);
+      });
+    } catch (e) {
+      k.req.log.error({ err: e }, `${k.what}: a paid picture could not be counted for the shop`);
+    }
+    // D63: the try, without the device, for the cost per shown picture; and how many tries this garment gets, read
+    // apart (a read that fails never costs the device the try it has to report).
     const [tryId, maxTries] = await Promise.all([
-      recordTry(db, { shopId: shop.id, productId: product.id, kind, attempt: attempt ?? null, model: use.model, costUsd: use.usd, at: now() }),
-      maxTriesFor(db, product.id, kind),
+      recordTry(db, { shopId: k.shop.id, productId: k.product.id, kind: k.kind, attempt: k.attempt ?? null, model: use.model, costUsd: use.usd, at: now(), waits: { editMs: made.editMs, outlineMs, serverMs: performance.now() - k.started } }).catch((e: unknown) => {
+        k.req.log.error({ err: e }, `${k.what}: the try of a paid picture could not be written`);
+        return undefined;
+      }),
+      maxTriesFor(db, k.product.id, k.kind).catch((e: unknown) => {
+        k.req.log.warn({ err: e }, `${k.what}: the number of tries for this garment could not be read`);
+        return undefined;
+      }),
     ]);
-    return { tryId, maxTries };
+    if (!erased) {
+      try {
+        await writeLedger(db, { deviceId, shopId: k.shop.id, productExternalId: k.product.externalId, kind: 'hero_render', ...k.ledger(use) });
+      } catch (e) {
+        // Erased after the count: as above, no ledger line and no try to report.
+        if (erasedDevice(e)) erased = true;
+        else k.req.log.error({ err: e }, `${k.what}: the ledger line of a paid picture could not be written`);
+      }
+    }
+    if (erased) return {};
+    return { ...(tryId ? { tryId } : {}), ...(maxTries !== undefined ? { maxTries } : {}) };
   };
+
+  /**
+   * D65: a picture request that failed. Its calls end first, so nothing runs on for nobody (a figure outline that failed
+   * while the picture was still being made). A picture fal had made by then is paid: it is booked although nobody gets
+   * it (its try stays without a verdict).
+   */
+  const failed = async (k: Booking, provider: string, stop: Stop, editing: Promise<unknown>, box: { made?: Made }, err: unknown): Promise<void> => {
+    stop.end();
+    await editing.catch(() => undefined);
+    if (box.made) await book(k, box.made, null);
+    k.req.log.warn({ code: failureCode(err, stop.gone()), provider, paid: !!box.made, ms: Math.round(performance.now() - k.started) }, `${k.what} render failed`);
+  };
+
   /** The model that made a picture: the first one unless the provider says otherwise. */
   const usage = (): { use: EditUse; report: (u: EditUse) => void } => {
     const box = { use: { model: 'nano-banana-2', usd: FAL_EDIT_USD } as EditUse, report: (u: EditUse): void => void (box.use = u) };
@@ -170,7 +306,9 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/v1/renders/avatar',
     { schema: { body: AvatarRenderRequestSchema, response: { 200: AvatarRenderResponseSchema } }, preHandler: requireDevice, bodyLimit: 5 * 1024 * 1024, config: routeConfig },
-    async (req) => {
+    async (req, reply) => {
+      const started = performance.now();
+      const stop = stopFor(reply, ROUTE_MS);
       const b = req.body;
       const { shop, product } = await gate(b.shopId, b.productId);
       const figure = await cleanPicture(b.figure, 'figure');
@@ -180,34 +318,44 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       spend(req.device!.id, b.withFigureMask ? 3 : 2, 1);
       const p = provider();
       const used = usage();
-      let image: string;
+      const box: { made?: Made } = {};
+      const k: Booking = {
+        req,
+        what: 'avatar',
+        shop,
+        product,
+        kind: 'avatar',
+        attempt: b.attempt,
+        used,
+        started,
+        ledger: (use) => ({
+          inputs: ['avatarFigure', 'headCrop'],
+          payloadSummary: { bytes: figure.bytes + face.bytes, fields: ['figure', 'face', 'description', 'family', 'bust'], provider: p.name, model: use.model, retentionHours: 0, shopId: shop.id },
+        }),
+      };
+      const prompt = portraitPrompt({ family: b.family, bust: b.bust, description: b.description });
+      const editing = madeBy(p.edit({ prompt, images: [face.url, figure.url], report: used.report, stop: stop.signal }), box);
+      let made: Made;
       let mask: string;
+      let outlineMs: number;
       let figureMask: string | undefined;
       try {
-        const prompt = portraitPrompt({ family: b.family, bust: b.bust, description: b.description });
-        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [face.url, figure.url], report: used.report }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
-        mask = await p.outline(image);
+        [made, figureMask] = await Promise.all([editing, b.withFigureMask ? p.outline(figure.url, { stop: stop.signal }) : Promise.resolve(undefined)]);
+        [mask, outlineMs] = await timed(p.outline(made.image, { stop: stop.signal }));
       } catch (err) {
-        req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'avatar render failed');
+        await failed(k, p.name, stop, editing, box, err);
         throw providerFailure(err);
       }
-      const tried = await count(shop, product, req.device!.id, used.use, 'avatar', b.attempt);
-      await writeLedger(db, {
-        deviceId: req.device!.id,
-        shopId: shop.id,
-        productExternalId: product.externalId,
-        kind: 'hero_render',
-        inputs: ['avatarFigure', 'headCrop'],
-        payloadSummary: { bytes: figure.bytes + face.bytes, fields: ['figure', 'face', 'description', 'family', 'bust'], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
-      });
-      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base, ...tried };
+      return { image: made.image, mask, ...(figureMask ? { figureMask } : {}), ...base, ...(await book(k, made, outlineMs)) };
     },
   );
 
   app.post(
     '/v1/renders/wear',
     { schema: { body: WearRenderRequestSchema, response: { 200: AvatarRenderResponseSchema } }, preHandler: requireDevice, bodyLimit: 5 * 1024 * 1024, config: routeConfig },
-    async (req) => {
+    async (req, reply) => {
+      const started = performance.now();
+      const stop = stopFor(reply, ROUTE_MS);
       const b = req.body;
       const { shop, product } = await gate(b.shopId, b.productId);
       const kind = wearKindOf(String(product.payload.category ?? ''));
@@ -222,32 +370,43 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       spend(req.device!.id, 2, 1);
       const p = provider();
       const used = usage();
-      let image: string;
+      const box: { made?: Made } = {};
+      const k: Booking = {
+        req,
+        what: 'wear',
+        shop,
+        product,
+        kind: 'wear',
+        attempt: b.attempt,
+        used,
+        started,
+        ledger: (use) => ({
+          inputs: ['avatarPicture'],
+          payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: use.model, retentionHours: 0, shopId: shop.id },
+        }),
+      };
+      const prompt = wearPrompt({ family: b.family, bust: b.bust, kind, with: b.with ?? null, fit: b.fit ?? null });
+      const editing = madeBy(p.edit({ prompt, images: [avatar.url, garment], seed: b.seed, report: used.report, stop: stop.signal }), box);
+      let made: Made;
       let mask: string;
+      let outlineMs: number;
       try {
-        image = await p.edit({ prompt: wearPrompt({ family: b.family, bust: b.bust, kind, with: b.with ?? null, fit: b.fit ?? null }), images: [avatar.url, garment], seed: b.seed, report: used.report });
-        mask = await p.outline(image);
+        made = await editing;
+        [mask, outlineMs] = await timed(p.outline(made.image, { stop: stop.signal }));
       } catch (err) {
-        req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'wear render failed');
+        await failed(k, p.name, stop, editing, box, err);
         throw providerFailure(err);
       }
-      const tried = await count(shop, product, req.device!.id, used.use, 'wear', b.attempt);
-      await writeLedger(db, {
-        deviceId: req.device!.id,
-        shopId: shop.id,
-        productExternalId: product.externalId,
-        kind: 'hero_render',
-        inputs: ['avatarPicture'],
-        payloadSummary: { bytes: avatar.bytes, fields: ['avatar', 'seed', 'family', 'bust', ...(b.with ? ['with'] : []), ...(b.fit ? ['fit'] : [])], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
-      });
-      return { image, mask, ...base, ...tried };
+      return { image: made.image, mask, ...base, ...(await book(k, made, outlineMs)) };
     },
   );
 
   app.post(
     '/v1/renders/turn',
     { schema: { body: TurnRenderRequestSchema, response: { 200: AvatarRenderResponseSchema } }, preHandler: requireDevice, bodyLimit: 8 * 1024 * 1024, config: routeConfig },
-    async (req) => {
+    async (req, reply) => {
+      const started = performance.now();
+      const stop = stopFor(reply, ROUTE_MS);
       const b = req.body;
       const { shop, product } = await gate(b.shopId, b.productId);
       if (!wearKindOf(String(product.payload.category ?? ''))) throw unprocessable('avatar_not_wearable', 'this product cannot be shown on the avatar');
@@ -261,27 +420,35 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       spend(req.device!.id, b.withFigureMask ? 3 : 2, 1);
       const p = provider();
       const used = usage();
-      let image: string;
+      const box: { made?: Made } = {};
+      const k: Booking = {
+        req,
+        what: 'turn',
+        shop,
+        product,
+        kind: b.view === 'side' ? 'turn_side' : 'turn_back',
+        attempt: b.attempt,
+        used,
+        started,
+        ledger: (use) => ({
+          inputs: ['avatarPicture', 'avatarFigure'],
+          payloadSummary: { bytes: worn.bytes + figure.bytes, fields: ['worn', 'figure', 'view', 'seed', 'family', 'bust', ...(b.fit ? ['fit'] : [])], provider: p.name, model: use.model, retentionHours: 0, shopId: shop.id },
+        }),
+      };
+      const prompt = turnPrompt({ family: b.family, bust: b.bust, view: b.view, fit: b.fit ?? null, photos: shopPhotos.length });
+      const editing = madeBy(p.edit({ prompt, images: [worn.url, figure.url, ...shopPhotos], seed: b.seed, report: used.report, stop: stop.signal }), box);
+      let made: Made;
       let mask: string;
+      let outlineMs: number;
       let figureMask: string | undefined;
       try {
-        const prompt = turnPrompt({ family: b.family, bust: b.bust, view: b.view, fit: b.fit ?? null, photos: shopPhotos.length });
-        [image, figureMask] = await Promise.all([p.edit({ prompt, images: [worn.url, figure.url, ...shopPhotos], seed: b.seed, report: used.report }), b.withFigureMask ? p.outline(figure.url) : Promise.resolve(undefined)]);
-        mask = await p.outline(image);
+        [made, figureMask] = await Promise.all([editing, b.withFigureMask ? p.outline(figure.url, { stop: stop.signal }) : Promise.resolve(undefined)]);
+        [mask, outlineMs] = await timed(p.outline(made.image, { stop: stop.signal }));
       } catch (err) {
-        req.log.warn({ code: err instanceof AvatarProviderError ? err.code : 'internal', provider: p.name }, 'turn render failed');
+        await failed(k, p.name, stop, editing, box, err);
         throw providerFailure(err);
       }
-      const tried = await count(shop, product, req.device!.id, used.use, b.view === 'side' ? 'turn_side' : 'turn_back', b.attempt);
-      await writeLedger(db, {
-        deviceId: req.device!.id,
-        shopId: shop.id,
-        productExternalId: product.externalId,
-        kind: 'hero_render',
-        inputs: ['avatarPicture', 'avatarFigure'],
-        payloadSummary: { bytes: worn.bytes + figure.bytes, fields: ['worn', 'figure', 'view', 'seed', 'family', 'bust', ...(b.fit ? ['fit'] : [])], provider: p.name, model: used.use.model, retentionHours: 0, shopId: shop.id },
-      });
-      return { image, mask, ...(figureMask ? { figureMask } : {}), ...base, ...tried };
+      return { image: made.image, mask, ...(figureMask ? { figureMask } : {}), ...base, ...(await book(k, made, outlineMs)) };
     },
   );
 
@@ -291,7 +458,7 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
     '/v1/renders/outcome',
     { schema: { body: RenderOutcomeRequestSchema }, preHandler: requireDevice, bodyLimit: 1024, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
     async (req, reply) => {
-      await decideTry(db, req.body.tryId, req.body.shown, now());
+      await decideTry(db, req.body.tryId, req.body.shown, now(), { tryMs: req.body.tryMs, tapMs: req.body.tapMs });
       return reply.code(204).send();
     },
   );

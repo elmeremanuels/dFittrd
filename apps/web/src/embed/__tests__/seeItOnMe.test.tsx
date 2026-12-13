@@ -6,7 +6,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, TurnRenderRequestSchema, WearRenderRequestSchema, type AvatarRenderRequest, type TurnRenderRequest, type WearRenderRequest } from '@curtain/schema';
+import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, RenderOutcomeRequestSchema, TurnRenderRequestSchema, WearRenderRequestSchema, type AvatarRenderRequest, type RenderOutcomeRequest, type TurnRenderRequest, type WearRenderRequest } from '@curtain/schema';
 import { ApiError } from '@/api/client';
 import { SeeItOnMe, type SeeItOnMeDeps } from '../SeeItOnMe';
 import { loadAvatar, loadWear, resetAvatarStoreForTests } from '../avatarStore';
@@ -144,9 +144,206 @@ describe('See it on me', () => {
     const wears = (a.api.requestWear as ReturnType<typeof vi.fn>).mock.calls.map(([r]) => (r as WearRenderRequest).attempt);
     expect(wears).toEqual([1, 2]);
     expect(a.avatar[0]!.attempt).toBe(1);
-    expect(outcome.mock.calls).toEqual([[{ tryId: '00000000-0000-4000-8000-000000000001', shown: false }], [{ tryId: '00000000-0000-4000-8000-000000000002', shown: true }]]);
+    const sent = (outcome.mock.calls as unknown as Array<[RenderOutcomeRequest]>).map(([o]) => o);
+    expect(sent.map(({ tryId, shown }) => ({ tryId, shown }))).toEqual([{ tryId: '00000000-0000-4000-8000-000000000001', shown: false }, { tryId: '00000000-0000-4000-8000-000000000002', shown: true }]);
+    // D65: with how long each try took and how long the shopper had waited since the tap, and nothing else
+    for (const o of sent) {
+      expect(RenderOutcomeRequestSchema.safeParse(o).success).toBe(true);
+      expect(Object.keys(o).sort()).toEqual(['shown', 'tapMs', 'tryId', 'tryMs']);
+      expect(o.tapMs!).toBeGreaterThanOrEqual(o.tryMs!);
+    }
+    expect(sent[1]!.tapMs!).toBeGreaterThanOrEqual(sent[0]!.tapMs!);
     // every request still passes the api's own schema
     for (const r of (a.api.requestWear as ReturnType<typeof vi.fn>).mock.calls) expect(WearRenderRequestSchema.safeParse(r[0]).success).toBe(true);
+  });
+
+  it('D65: Forget me stops a picture underway: its request is cut, and nothing more is sent, reported or kept', async () => {
+    const forget = new AbortController();
+    const outcome = vi.fn(async () => undefined);
+    let answer: (() => void) | null = null;
+    let cut: AbortSignal | undefined;
+    const a = api({
+      requestWear: vi.fn((r: WearRenderRequest, o?: { signal?: AbortSignal }) => {
+        cut = o?.signal;
+        // a picture the check refuses: without Forget me a second try would follow
+        return new Promise((resolve) => (answer = () => resolve({ image: JPEG(`worn-${r.seed}`), mask: mask(0.15, 0.22), label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER, tryId: '00000000-0000-4000-8000-000000000001', maxTries: 3 })));
+      }),
+      renderOutcome: outcome,
+    } as Partial<EmbedApi>);
+    render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(a.api.requestWear).toHaveBeenCalledTimes(1));
+    forget.abort();
+    expect(cut?.aborted).toBe(true);
+    answer!();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(a.api.requestWear).toHaveBeenCalledTimes(1);
+    expect(outcome).not.toHaveBeenCalled();
+    expect(loadWear(SHOP, loadAvatar(SHOP, true)!.id, 'p1', true)).toBeNull();
+    expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+  });
+
+  /** D65: holds the check of the picture whose outline is `held` until the shopper has pressed Forget me. */
+  function holdCheck(held: string): { tools: SeeItOnMeDeps['tools']; checking: Promise<void>; release: () => void } {
+    const base = deps().tools!;
+    let seen: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const checking = new Promise<void>((r) => (seen = r));
+    const gate = new Promise<void>((r) => (release = r));
+    const tools = {
+      ...base,
+      bandsOf: async (m: string) => {
+        if (m === held) {
+          seen();
+          await gate;
+        }
+        return base.bandsOf(m);
+      },
+    };
+    return { tools, checking, release };
+  }
+
+  it('D65: Forget me while a garment picture is being checked: no verdict, no next try, nothing kept or shown', async () => {
+    // a good picture, and one the check refuses (which would otherwise be tried again)
+    for (const outline of [mask(0.21, 0.31), mask(0.15, 0.22)]) {
+      cleanup();
+      localStorage.clear();
+      resetAvatarStoreForTests();
+      const forget = new AbortController();
+      const outcome = vi.fn(async () => undefined);
+      const a = api({
+        requestWear: vi.fn(async (r: WearRenderRequest) => ({ image: JPEG(`worn-${r.seed}`), mask: outline, label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER, tryId: '00000000-0000-4000-8000-000000000001', maxTries: 3 })),
+        renderOutcome: outcome,
+      } as Partial<EmbedApi>);
+      const { tools, checking, release } = holdCheck(outline);
+      render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps({ tools })} />);
+      await buildThrough();
+      await checking;
+      forget.abort();
+      release();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(a.api.requestWear).toHaveBeenCalledTimes(1);
+      expect((outcome.mock.calls as unknown as Array<[RenderOutcomeRequest]>).map(([o]) => o.tryId)).not.toContain('00000000-0000-4000-8000-000000000001');
+      expect(loadWear(SHOP, loadAvatar(SHOP, true)!.id, 'p1', true)).toBeNull();
+      expect(screen.queryByTestId('see-it-on-me-image')?.getAttribute('src')).not.toBe(JPEG('worn-42'));
+      expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+    }
+  });
+
+  it('D65: Forget me while an avatar is checked: a good one is not kept, one that slimmed the figure is not asked again', async () => {
+    for (const outline of [mask(0.2, 0.3), mask(0.15, 0.2)]) {
+      cleanup();
+      localStorage.clear();
+      resetAvatarStoreForTests();
+      const forget = new AbortController();
+      const a = api({
+        requestAvatar: vi.fn(async (r: AvatarRenderRequest) => ({ image: JPEG('made'), mask: outline, ...(r.withFigureMask ? { figureMask: mask(0.2, 0.3) } : {}), label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER })),
+      });
+      const { tools, checking, release } = holdCheck(outline);
+      render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps({ tools })} />);
+      selfieThrough();
+      fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+      await checking;
+      forget.abort();
+      release();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(a.api.requestAvatar).toHaveBeenCalledTimes(1);
+      expect(loadAvatar(SHOP, true)).toBeNull();
+      expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
+      expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+    }
+  });
+
+  it('D65: Forget me while the avatar is made: no second try, nothing kept', async () => {
+    const forget = new AbortController();
+    let fail: (() => void) | null = null;
+    let cut: AbortSignal | undefined;
+    const a = api({
+      // the service fails this try: without Forget me the avatar would be asked again
+      requestAvatar: vi.fn((_r: AvatarRenderRequest, o?: { signal?: AbortSignal }) => {
+        cut = o?.signal;
+        return new Promise((_, reject) => (fail = () => reject(new ApiError(502, 'avatar_render', 'no picture'))));
+      }),
+    } as Partial<EmbedApi>);
+    render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps()} />);
+    selfieThrough();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await waitFor(() => expect(a.api.requestAvatar).toHaveBeenCalledTimes(1));
+    forget.abort();
+    // the request itself is cut
+    expect(cut?.aborted).toBe(true);
+    fail!();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(a.api.requestAvatar).toHaveBeenCalledTimes(1);
+    expect(loadAvatar(SHOP, true)).toBeNull();
+    // a card opened after Forget me works again
+    cleanup();
+    const again = api();
+    render(<SeeItOnMe {...props} getApi={() => again.api} forgetSignal={new AbortController().signal} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+  });
+
+  it('D65: Forget me while the garment is turned: a side view kept back for one more try (D65 point 7) is not kept or shown', async () => {
+    // the second try is cut by Forget me, or it is answered all the same
+    for (const second of ['cut', 'answered'] as const) {
+      cleanup();
+      localStorage.clear();
+      resetAvatarStoreForTests();
+      const forget = new AbortController();
+      const outcome = vi.fn(async () => undefined);
+      let settle: { resolve: (v: unknown) => void; reject: (e: unknown) => void } | null = null;
+      let cut: AbortSignal | undefined;
+      const base = { label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
+      const a = api({ renderOutcome: outcome } as Partial<EmbedApi>);
+      (a.api.requestTurn as ReturnType<typeof vi.fn>).mockImplementation((r: TurnRenderRequest, o?: { signal?: AbortSignal }) => {
+        a.turn.push(r);
+        cut = o?.signal;
+        // the first side view is a true profile that faces the other way: kept back, and one more try follows
+        if (a.turn.length === 1) return Promise.resolve({ image: JPEG('side-mirrored'), mask: `${side(0.14, 0.17, 0.16)}:-0.04`, ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), tryId: '00000000-0000-4000-8000-000000000001', maxTries: 3, ...base });
+        return new Promise((resolve, reject) => (settle = { resolve, reject }));
+      });
+      const tools = {
+        ...deps().tools!,
+        profileBandsOf: async (m: string) => {
+          const [kind, w, h, u, lean] = m.split(':');
+          return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: lean ? Number(lean) : 0.04 } : null;
+        },
+      };
+      render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps({ tools })} />);
+      await buildThrough();
+      await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+      const id = loadAvatar(SHOP, true)!.id;
+      fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+      await waitFor(() => expect(a.turn).toHaveLength(2));
+      forget.abort();
+      expect(cut?.aborted).toBe(true);
+      if (second === 'cut') settle!.reject(new Error('cut'));
+      else settle!.resolve({ image: JPEG('side-2'), mask: side(0.14, 0.17, 0.16), tryId: '00000000-0000-4000-8000-000000000002', maxTries: 3, ...base });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(a.turn).toHaveLength(2);
+      expect(outcome).not.toHaveBeenCalled();
+      expect(loadWear(SHOP, id, 'p1^side', true)).toBeNull();
+      // no side view on screen (the card waits, until the popup takes it away)
+      expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
+      expect(screen.queryByTestId('see-it-on-me-turn-note')).toBeNull();
+      expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+    }
+  });
+
+  it('D65: a garment that is not turned after Forget me: nothing is asked', async () => {
+    const forget = new AbortController();
+    const a = api();
+    render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps()} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    forget.abort();
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(a.turn).toHaveLength(0);
+    expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
+    expect(screen.queryByTestId('see-it-on-me-turn-note')).toBeNull();
+    expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
   });
 
   it('offers the live face scan where there is a camera, with "Upload a selfie" next to it', async () => {

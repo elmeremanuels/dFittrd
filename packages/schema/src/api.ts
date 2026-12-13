@@ -856,7 +856,8 @@ export const UsageResponseSchema = z.object({
    * D63: the AI pictures of "See it on me" in this range. `made` are the pictures paid for, `shown` those that passed the
    * device's shape check and were shown, `refused` those it threw away; tries the device never reported are in neither.
    * `costPerShownUsd` is what one shown picture cost (null while none was shown). `images` is the period's allowance
-   * (D35), with `warn` from 80 % of it.
+   * (D35), with `warn` from 80 % of it. D65: `waitMedianS` is the median wait from the shopper's tap to a shown picture,
+   * in seconds (null while no shown picture reported its wait).
    */
   pictures: z
     .object({
@@ -866,6 +867,7 @@ export const UsageResponseSchema = z.object({
       costUsd: z.number().nonnegative(),
       costPerShownUsd: z.number().nonnegative().nullable(),
       firstTryPassRate: z.number().min(0).max(1).nullable(),
+      waitMedianS: z.number().nonnegative().nullable().optional(),
       images: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), warn: z.boolean() }),
     })
     .optional(),
@@ -1292,10 +1294,20 @@ export const AvatarRenderResponseSchema = z.object({
 });
 export type AvatarRenderResponse = z.infer<typeof AvatarRenderResponseSchema>;
 
-/** D63: whether the picture of one try passed the device's shape check and was shown. Nothing else is sent. */
+/** The longest wait a device reports, in ms (ten minutes); it sends no more than this. */
+export const RENDER_WAIT_MAX_MS = 600_000;
+
+/**
+ * D63: whether the picture of one try passed the device's shape check and was shown. D65: and how long the shopper
+ * waited, in ms: `tryMs` from this try's request to its verdict (upload, picture, download and the check), `tapMs` from
+ * the shopper's tap to this verdict (every try before it included). Nothing else is sent: no picture, nothing about the
+ * shopper.
+ */
 export const RenderOutcomeRequestSchema = z.strictObject({
   tryId: uuid,
   shown: z.boolean(),
+  tryMs: z.number().int().min(0).max(RENDER_WAIT_MAX_MS).optional(),
+  tapMs: z.number().int().min(0).max(RENDER_WAIT_MAX_MS).optional(),
 });
 export type RenderOutcomeRequest = z.infer<typeof RenderOutcomeRequestSchema>;
 

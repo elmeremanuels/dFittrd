@@ -184,8 +184,10 @@ export class ApiClient {
     method: HttpMethod,
     path: string,
     body?: unknown,
-    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number } = {},
+    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<T> {
+    // D65: a request its caller has given up on (Forget me) is not sent, and no device is made for it.
+    if (init.signal?.aborted) throw new NetworkError(appStrings().app.api.networkError(method, path), init.signal.reason);
     const auth = init.auth ?? 'device';
     const headers: Record<string, string> = { Accept: 'application/json' };
     let json: string | undefined;
@@ -199,6 +201,9 @@ export class ApiClient {
     const fetchImpl = this.opts.fetchImpl ?? globalThis.fetch;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), init.timeoutMs ?? this.opts.timeoutMs) : null;
+    const cut = (): void => controller?.abort();
+    if (init.signal?.aborted) cut();
+    init.signal?.addEventListener('abort', cut);
     const isWrite = method !== 'GET';
     let res: Response;
     try {
@@ -208,6 +213,7 @@ export class ApiClient {
       throw new NetworkError(appStrings().app.api.networkError(method, path), e);
     } finally {
       if (timer) clearTimeout(timer);
+      init.signal?.removeEventListener('abort', cut);
     }
     if (isWrite && init.ledger !== false) await this.appendLedger(method, path, json, body, res.status);
 
@@ -447,20 +453,23 @@ export class ApiClient {
     return this.request('POST', '/v1/renders/realism', req);
   }
 
-  /** D42: the shopper's avatar from the 3D figure and a head-and-neck crop. Only where the shop offers it. */
-  requestAvatar(req: AvatarRenderRequest): Promise<AvatarRenderResponse> {
+  /**
+   * D42: the shopper's avatar from the 3D figure and a head-and-neck crop. Only where the shop offers it. D65: `signal`
+   * stops the request (Forget me): the api then stops the render service too.
+   */
+  requestAvatar(req: AvatarRenderRequest, opts: { signal?: AbortSignal } = {}): Promise<AvatarRenderResponse> {
     // A picture and its outlines take 15 to 40 s at the provider.
-    return this.request('POST', '/v1/renders/avatar', req, { timeoutMs: 120_000 });
+    return this.request('POST', '/v1/renders/avatar', req, { timeoutMs: 120_000, ...(opts.signal ? { signal: opts.signal } : {}) });
   }
 
-  /** D42: this shop's garment on the avatar (the api fetches the product photo from the shop). */
-  requestWear(req: WearRenderRequest): Promise<AvatarRenderResponse> {
-    return this.request('POST', '/v1/renders/wear', req, { timeoutMs: 120_000 });
+  /** D42: this shop's garment on the avatar (the api fetches the product photo from the shop). D65: `signal` as above. */
+  requestWear(req: WearRenderRequest, opts: { signal?: AbortSignal } = {}): Promise<AvatarRenderResponse> {
+    return this.request('POST', '/v1/renders/wear', req, { timeoutMs: 120_000, ...(opts.signal ? { signal: opts.signal } : {}) });
   }
 
-  /** D58: the garment on the avatar from the side or from behind. */
-  requestTurn(req: TurnRenderRequest): Promise<AvatarRenderResponse> {
-    return this.request('POST', '/v1/renders/turn', req, { timeoutMs: 120_000 });
+  /** D58: the garment on the avatar from the side or from behind. D65: `signal` as above. */
+  requestTurn(req: TurnRenderRequest, opts: { signal?: AbortSignal } = {}): Promise<AvatarRenderResponse> {
+    return this.request('POST', '/v1/renders/turn', req, { timeoutMs: 120_000, ...(opts.signal ? { signal: opts.signal } : {}) });
   }
 
   /** D63: whether one try's picture passed this device's shape check and was shown. Only that yes or no. */

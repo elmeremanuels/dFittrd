@@ -615,6 +615,7 @@ function PictureCosts({ pictures: p }: { pictures: NonNullable<UsageResponse['pi
       </dl>
       <p className="text-xs text-ink-mute">
         {p.firstTryPassRate === null ? null : `${t.firstTry(`${Math.round(p.firstTryPassRate * 100)} %`)} · `}
+        {p.waitMedianS == null ? null : `${t.wait(`${Math.round(p.waitMedianS)} s`)} · `}
         {t.allowance(p.images.used.toLocaleString(), p.images.cap.toLocaleString())}
       </p>
       {p.images.warn ? (

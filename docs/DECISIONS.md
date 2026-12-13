@@ -1153,3 +1153,63 @@ Seen locally on the size-chart loft shirt dress: the sizes differ visibly (L clo
 tube and separate sleeve tubes give pointed shoulder corners and a square neckline. That shape is not good enough to
 show brands; it is a builder problem (a sewn yoke and neckline), not a viewer one. No demo shop gets 3D garments from
 this decision.
+
+## D65 — Speed goes with cost: measure the wait, and stop paying for waiting (12 Dec 2026)
+
+The founder, 12 Dec 2026: cost reduction must go hand in hand with speed; a picture with one article takes too long; later
+a shopper tries several items from one shop, so not everything should go to the AI. Research and three designs:
+`docs/reports/claude/speed-cost-outfits.md`. The rule from it: browsing (sizes, items, combinations) stays on the phone,
+free and at once; the AI makes only the one look the shopper asks for. This decision is its first step.
+
+1. **The wait is measured per try** (migration 0014, additive). Each row of `render_tries` keeps the api's own times
+   (`edit_ms` the picture at fal, both models when the second was asked; `outline_ms`; `server_ms` from the handler's
+   start, after the upload, until the picture was booked) and, with the device's verdict, `try_ms` (its request to its
+   verdict: upload, picture, download, check) and `tap_ms` (the shopper's tap to this verdict, every try before it
+   included). Times only: no picture, nothing about the shopper.
+   The merchant console shows the median `tap_ms` of shown pictures next to the cost per shown picture.
+2. **Nano Banana Pro goes first only after a real failure, for 5 minutes** (amends D59). Before, one slow answer of Nano
+   Banana 2 that still won sent every picture for ten minutes to Pro first: 0.15 instead of 0.08 USD and about 27
+   instead of about 16 s. Now the hold starts only when Nano Banana 2 failed, lost the race to Pro, or was slower than
+   the 40 s hedge twice within the 5 minutes. Failed means the model itself: a 5xx from fal (fal's docs put every model
+   and runner failure there) or the call's own time running out. A 4xx (a declined picture, an input fal will not take,
+   an empty balance, fal's busy 429), a dropped connection or a device that left say nothing about the model; Pro is
+   still asked at once for that one picture. During the hold the two swap places: Pro is asked first and Nano Banana 2
+   is the way out; a picture from Nano Banana 2 ends the hold.
+3. **fal's start limit for the model asked first**: it must start within 15 s (`X-Fal-Request-Start-Timeout`). A request
+   stuck in fal's queue (the D59 outage) comes back as a 504 then, which fal does not charge, and the other model is
+   asked at once instead of after the 40 s hedge: a stalled picture takes about 15 + 27 s instead of about 40 + 27 s.
+   The other model is the last resort and gets no start limit, so during a hold a Pro that does not start still leaves
+   Nano Banana 2. With the second model switched off there is no start limit either: waiting beats failing then.
+4. **The outline waits 12 s, with one more try** (not for a declined picture, not once stopped), instead of up to 100 s
+   (it answers in about 3 s). An edit has 80 s in all (both models), a picture request 105 s from its arrival, under
+   the device's 120 s.
+5. **Nothing is waited for nobody**: when the device has gone (the popup closed, or its own time ran out), the request's
+   time is up, or the request failed, its calls to fal are stopped at once and no other model is asked; a stopped call
+   says nothing about the model. A figure outline that fails while the picture is still being made now stops that
+   picture too (before, it ran on for nobody and could even ask Pro).
+6. **A picture fal made is always counted** (closes a D63 gap). Once fal has answered 200 the picture is made and
+   charged, so its answer is read to the end (10 s at most) whatever stops meanwhile. When the device leaves during the
+   outline, or the outline fails after the picture was made, the picture still counts towards the shop's images and
+   the day's budget, as a try without a verdict (`outline_ms` empty), and it is in the ledger. Before, it was paid at
+   fal and counted nowhere. Counting never costs the shopper the picture: the shop's count, the try and the ledger line
+   are each written whatever happens to the others, a failure is logged, and the picture is shown (without a try when
+   that could not be written; how many tries the garment gets is read apart, so a read that fails costs no try). A
+   shopper who erases their data ("Forget me") while the picture is made, seen at the count or at the ledger line, is
+   not brought back: the picture counts without the device, with no ledger line (the device's ledger went with it) and
+   no try to report (nobody is left to give a verdict). On the device, Forget me first stops every picture underway:
+   its request is cut (so the api stops fal too), and nothing more is sent, reported or kept for it. Before, the next
+   try or the verdict registered a new device and could make one more paid picture for it. No picture is made until
+   the forget is done either: a card opened while the server is still asked gets the same ended signal, and a second
+   press on "Forget me" meanwhile changes nothing (one request to the server).
+7. **The device says when each verdict reached the shopper** (`at`, on its monotonic clock): a side view kept back and
+   shown at the end keeps its own try time, and the shopper's wait runs to the moment it is shown. When the try after a
+   kept-back side view fails at the service or cannot be checked, the kept-back view is shown instead of the error
+   (made and paid for).
+8. Not done here, on purpose: `X-Fal-No-Retry` (fal retries queue requests only; a direct request is never retried).
+   Whether fal bills a dropped direct request is not documented (fal names it 499 client_disconnected): to be compared
+   with fal's invoice once the ledger has a month of it. When both models finish within a moment of each other (the
+   time one picture takes to arrive), the losing picture is paid and not counted: rare, and it would need a second
+   booking path. After a rollback of the api to before D65, a device that sends its times gets a 400 for its verdict
+   (the schema is strict): that verdict is lost, the shopper sees nothing of it. "Forget me" stops the pictures of its
+   own tab only: a picture underway in another tab of the same shop goes on, and that tab continues as a new device
+   (as it did for everything before D65). Rare; it needs one signal between the tabs that also empties the other tab.

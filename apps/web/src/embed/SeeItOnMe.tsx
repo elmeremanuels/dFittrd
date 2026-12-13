@@ -11,8 +11,8 @@
 import { Camera, CheckCircle2, Download, RefreshCw, ScanFace, Shirt, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
-import { WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
-import { buildAvatar, bustWord, FINAL_ERRORS, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type TurnView, type WearWith } from '@curtain/avatar';
+import { RENDER_WAIT_MAX_MS, WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
+import { buildAvatar, bustWord, FINAL_ERRORS, renderClock, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type TurnView, type WearWith } from '@curtain/avatar';
 import type * as ImageModule from '@curtain/avatar/image';
 import type { FigureBody } from '@curtain/garment-viewer/figureView';
 import { FigurePreview, type FigureShape } from './FigurePreview';
@@ -61,6 +61,11 @@ export interface SeeItOnMeProps {
   bodyType: 'female' | 'male' | null;
   body: FigureBody;
   getApi: () => EmbedApi;
+  /**
+   * D65: ended when the shopper presses Forget me. The pictures underway stop at once: their requests are cut (the api
+   * then stops the render service), and nothing more is sent, reported or kept for them.
+   */
+  forgetSignal?: AbortSignal;
   /** "Remember me" is on: the avatar is kept on this device between visits. */
   remember: boolean;
   termsUrl: string;
@@ -160,7 +165,12 @@ const defaultDeps: SeeItOnMeDeps = {
   },
 };
 
-export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric', sizes = null, onSize }: SeeItOnMeProps) {
+/** D65: nothing more for a picture once Forget me was pressed; 'off' ends every try loop at once. */
+function stopIfForgotten(forgotten: AbortSignal): void {
+  if (forgotten.aborted) throw new RenderError('off');
+}
+
+export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, forgetSignal, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric', sizes = null, onSize }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
   // D52: the avatar kept on this device is always the one shown, whatever "Body type" says: hiding it when the two
@@ -207,47 +217,66 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     [d, deps],
   );
 
+  /** D65: Forget me, as it was when this card opened (a new card comes with a new one). */
+  const [forgotten] = useState(() => forgetSignal ?? new AbortController().signal);
+  /** D65: when the shopper tapped for the picture being made now (on `renderClock`, ms); 0 while none is made. */
+  const tapAt = useRef(0);
+  const tapped = (): void => void (tapAt.current = renderClock());
   /** D63: the try's id and how many tries this picture gets, when the api said. */
   const tried = (res: { tryId?: string; maxTries?: number }): { tryId?: string; maxTries?: number } => ({ ...(res.tryId ? { tryId: res.tryId } : {}), ...(res.maxTries ? { maxTries: res.maxTries } : {}) });
   const consent = () => ({ tier: 'avatarOptIn' as const, ack: true as const, acknowledgedAt: new Date().toISOString() });
   const client: RenderClient = useMemo(
     () => ({
       portrait: async (r) => {
+        stopIfForgotten(forgotten);
         const api = getApi();
         if (!api.requestAvatar) throw new RenderError('off');
         try {
-          const res = await api.requestAvatar({ shopId, productId, figure: r.figure, face: r.face, description: r.description, family: r.family, bust: r.bust, withFigureMask: r.withFigureMask, ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() });
+          const res = await api.requestAvatar({ shopId, productId, figure: r.figure, face: r.face, description: r.description, family: r.family, bust: r.bust, withFigureMask: r.withFigureMask, ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() }, { signal: forgotten });
+          stopIfForgotten(forgotten);
           return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}), ...tried(res) };
         } catch (e) {
-          throw new RenderError(wordOf(e));
+          throw new RenderError(forgotten.aborted ? 'off' : wordOf(e));
         }
       },
       wear: async (r) => {
+        stopIfForgotten(forgotten);
         const api = getApi();
         if (!api.requestWear) throw new RenderError('off');
         try {
-          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), ...(r.fit ? { fit: r.fit } : {}), ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() });
+          const res = await api.requestWear({ shopId, productId, avatar: r.avatar, seed: r.seed, family: r.family, bust: r.bust, ...(r.with ? { with: r.with } : {}), ...(r.fit ? { fit: r.fit } : {}), ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() }, { signal: forgotten });
+          stopIfForgotten(forgotten);
           return { image: res.image, mask: res.mask, ...tried(res) };
         } catch (e) {
-          throw new RenderError(wordOf(e));
+          throw new RenderError(forgotten.aborted ? 'off' : wordOf(e));
         }
       },
       turn: async (r) => {
+        stopIfForgotten(forgotten);
         const api = getApi();
         if (!api.requestTurn) throw new RenderError('off');
         try {
-          const res = await api.requestTurn({ shopId, productId, worn: r.worn, figure: r.figure, view: r.view, seed: r.seed, family: r.family, bust: r.bust, ...(r.fit ? { fit: r.fit } : {}), withFigureMask: r.withFigureMask, ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() });
+          const res = await api.requestTurn({ shopId, productId, worn: r.worn, figure: r.figure, view: r.view, seed: r.seed, family: r.family, bust: r.bust, ...(r.fit ? { fit: r.fit } : {}), withFigureMask: r.withFigureMask, ...(r.attempt ? { attempt: r.attempt } : {}), consent: consent() }, { signal: forgotten });
+          stopIfForgotten(forgotten);
           return { image: res.image, mask: res.mask, ...(res.figureMask ? { figureMask: res.figureMask } : {}), ...tried(res) };
         } catch (e) {
-          throw new RenderError(wordOf(e));
+          throw new RenderError(forgotten.aborted ? 'off' : wordOf(e));
         }
       },
-      // D63: the yes or no of one try, sent on the side; a failure changes nothing for the shopper.
-      outcome: (tryId, shown) => {
-        void getApi().renderOutcome?.({ tryId, shown }).catch(() => undefined);
+      // D63: the yes or no of one try, sent on the side; a failure changes nothing for the shopper. D65: with how long
+      // this try took and how long the shopper had waited from the tap to its verdict (ten minutes at most, as the api
+      // takes it).
+      outcome: (tryId, shown, waits) => {
+        // After Forget me nothing is reported: the device is gone, and reporting would register a new one.
+        if (forgotten.aborted) return;
+        const capped = (ms: number): number => Math.min(RENDER_WAIT_MAX_MS, Math.max(0, Math.round(ms)));
+        const tapMs = tapAt.current > 0 ? capped((waits?.at ?? renderClock()) - tapAt.current) : undefined;
+        void getApi()
+          .renderOutcome?.({ tryId, shown, ...(waits ? { tryMs: capped(waits.tryMs) } : {}), ...(tapMs !== undefined ? { tapMs } : {}) })
+          .catch(() => undefined);
       },
     }),
-    [getApi, shopId, productId],
+    [getApi, shopId, productId, forgotten],
   );
 
   const fail = (err: unknown): void => {
@@ -268,16 +297,19 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     const kept = loadWear(shopId, a.id, key, remember);
     if (kept) return setPhase({ s: 'shown', image: kept, worn: true });
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
+    tapped();
     setPhase({ s: 'working', line: t.wearing(garmentName), step: 3 });
     try {
       const fit = sizes?.sizes.find((x) => x.size === size)?.fit;
       const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined, fit);
+      // D65: Forget me was pressed meanwhile: nothing is kept or shown.
+      if (forgotten.aborted) return;
       if (!image) return setPhase({ s: 'error', line: t.garmentNotKept(garmentName) });
       saveWear(shopId, a.id, key, image, remember);
       shown();
       setPhase({ s: 'shown', image, worn: true });
     } catch (e) {
-      fail(e);
+      if (!forgotten.aborted) fail(e);
     }
   };
 
@@ -308,19 +340,21 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
       setTurnNote(line);
     };
     if (picturesLeft(shopId) <= 0) return stay(t.reason('session') ?? t.failed);
+    tapped();
     setPhase({ s: 'working', line: t.turning(v), step: 3 });
     try {
       const figure = await d.snapshot({ family: a.family, body: a.body ?? body, skinHex: a.skinHex ?? null, yawDeg: YAW_DEG[v] }).catch(() => null);
       if (!figure) return stay(t.reason('webgl') ?? t.failed);
       const fit = sizes?.sizes.find((x) => x.size === sizeNow)?.fit;
       const image = await turnOnAvatar(client, tools, a, { worn: front, figure, view: v, garment: productId, ...(fit ? { fit } : {}) });
+      if (forgotten.aborted) return;
       if (!image) return stay(t.turnNotKept(v));
       saveWear(shopId, a.id, key, image, remember);
       shown();
       setView(v);
       setPhase({ s: 'shown', image, worn: true });
     } catch (e) {
-      stay(t.reason(wordOf(e)) ?? t.failed);
+      if (!forgotten.aborted) stay(t.reason(wordOf(e)) ?? t.failed);
     }
   };
 
@@ -363,6 +397,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     const family = making;
     if (!look.headJpeg || !family) return;
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
+    tapped();
     setPhase({ s: 'working', line: t.building, step: 2 });
     try {
       const figure = await d.snapshot({ family, body: figureBody, skinHex: look.skinHex }).catch(() => null);
@@ -373,6 +408,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(figureBody.bust, figureBody.waist), statureCm: figureBody.heightCm ?? 168 },
         (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 }),
       );
+      if (forgotten.aborted) return;
       if (!built) return setPhase({ s: 'error', line: t.notKept });
       // D52: the scan's skin colour goes with the avatar, so the drawing in the popup can match it.
       // D58: the figure it was made from stays with it on this device, so the same figure can be turned later.
@@ -385,7 +421,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
       // Meet the avatar first (status page, founder 3 Dec 2026: build first, then meet); the garment is one press away.
       setPhase({ s: 'shown', image: made.image, worn: false });
     } catch (e) {
-      fail(e);
+      if (!forgotten.aborted) fail(e);
     }
   };
 

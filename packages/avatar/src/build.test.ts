@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAvatar, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type ImageTools, type PortraitRequest, type RenderClient, type TurnRequest, type WearRequest } from './build';
 import type { Bands } from './shape';
 
@@ -253,5 +253,107 @@ describe('D63: each try is reported once, and the service can ask for fewer trie
     r.seen.length = 0;
     expect(await turnOnAvatar(client(() => -0.04), profile, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).toBe('s1');
     expect(r.seen).toEqual([['t2', false], ['t1', true]]);
+  });
+
+  describe('D65: each try says how long it took, from its request to its verdict', () => {
+    let now = 0;
+    beforeEach(() => {
+      now = 1_000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
+    const timed = (): { seen: Array<[string, boolean, number | undefined, number | undefined]>; outcome: RenderClient['outcome'] } => {
+      const seen: Array<[string, boolean, number | undefined, number | undefined]> = [];
+      return { seen, outcome: (id, shown, w) => void seen.push([id, shown, w?.tryMs, w?.at]) };
+    };
+
+    it('wear and avatar: per try', async () => {
+      const r = timed();
+      const masks = [mask(0.17, 0.26), mask(0.2, 0.31)];
+      const client: RenderClient = {
+        portrait: vi.fn(),
+        wear: async (q) => ((now += q.attempt === 1 ? 14_000 : 9_500), { image: `w${q.attempt}`, mask: masks.shift()!, tryId: `t${q.attempt}` }),
+        outcome: r.outcome,
+      };
+      expect(await wearOnAvatar(client, tools(), avatar, 'p')).toBe('w2');
+      // [try, shown, from its request to its verdict, when the verdict came]
+      expect(r.seen).toEqual([
+        ['t1', false, 14_000, 15_000],
+        ['t2', true, 9_500, 24_500],
+      ]);
+
+      const a = timed();
+      const built: RenderClient = {
+        portrait: async (q) => ((now += 21_000), { image: 'x', mask: mask(0.2, 0.3), tryId: `a${q.attempt}`, ...(q.withFigureMask ? { figureMask: FIGURE } : {}) }),
+        wear: vi.fn(),
+        outcome: a.outcome,
+      };
+      expect(await buildAvatar(built, tools(), INPUT)).not.toBeNull();
+      expect(a.seen).toEqual([['a1', true, 21_000, 45_500]]);
+    });
+
+    it('turn: a side view kept back and shown at the end waits until it is shown', async () => {
+      const r = timed();
+      const FIG = 'side:0.14:0.17:0.16:0.018';
+      const profile: ImageTools = {
+        ...tools(),
+        profileBandsOf: async (m: string) => {
+          const [kind, w, h, u, l] = m.split(':');
+          return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: Number(l) } : null;
+        },
+      };
+      const AV: Avatar = { id: 'a1', image: 'AV', ref: { waist: 0.2, hip: 0.3, feet: 0.97 }, family: 'female', bust: 'medium' };
+      const client: RenderClient = {
+        portrait: vi.fn(),
+        wear: vi.fn(),
+        turn: async (q) => ((now += 10_000), { image: `s${q.attempt}`, mask: 'side:0.15:0.18:0.17:-0.04', tryId: `t${q.attempt}`, ...(q.withFigureMask ? { figureMask: FIG } : {}) }),
+        outcome: r.outcome,
+      };
+      // mirrored twice: each try took its own 10 s; the first is shown at the end, once the second was refused
+      expect(await turnOnAvatar(client, profile, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).toBe('s1');
+      expect(r.seen).toEqual([
+        ['t2', false, 10_000, 21_000],
+        ['t1', true, 10_000, 21_000],
+      ]);
+
+      // the try after it fails at the service: the side view kept back is shown, not the error
+      const k = timed();
+      now = 1_000;
+      const failing: RenderClient = {
+        ...client,
+        turn: async (q) => {
+          now += q.attempt === 1 ? 10_000 : 5_000;
+          if (q.attempt === 2) throw new RenderError('render');
+          return { image: 's1', mask: 'side:0.15:0.18:0.17:-0.04', tryId: 't1', ...(q.withFigureMask ? { figureMask: FIG } : {}) };
+        },
+        outcome: k.outcome,
+      };
+      expect(await turnOnAvatar(failing, profile, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).toBe('s1');
+      expect(k.seen).toEqual([['t1', true, 10_000, 16_000]]);
+      // with nothing kept back, the service's error is still the answer
+      const none: RenderClient = { ...client, turn: async () => Promise.reject(new RenderError('render')) };
+      await expect(turnOnAvatar(none, profile, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).rejects.toThrow('render');
+
+      // the try after it cannot be checked (its outline will not load): the side view kept back is shown
+      const c = timed();
+      now = 1_000;
+      let reads = 0;
+      const unreadable: ImageTools = {
+        ...profile,
+        profileBandsOf: async (m: string) => {
+          // the figure's outline, then try 1's, then try 2's, which fails
+          if (++reads === 3) throw new RenderError('image');
+          return profile.profileBandsOf!(m);
+        },
+      };
+      expect(await turnOnAvatar({ ...client, outcome: c.outcome }, unreadable, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).toBe('s1');
+      expect(c.seen).toEqual([
+        ['t2', false, 10_000, 21_000],
+        ['t1', true, 10_000, 21_000],
+      ]);
+      // with nothing kept back, the error is still the answer
+      reads = 1;
+      await expect(turnOnAvatar(client, unreadable, AV, { worn: 'W', figure: 'F', garment: 'p', view: 'side' })).rejects.toThrow('image');
+    });
   });
 });

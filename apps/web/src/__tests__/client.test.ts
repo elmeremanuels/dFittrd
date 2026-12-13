@@ -98,6 +98,70 @@ describe('ApiClient', () => {
   });
 });
 
+describe('D65: a picture request the shopper gave up on (Forget me)', () => {
+  const wear = { shopId: '00000000-0000-4000-8000-000000000001', productId: 'p1', avatar: 'data:image/jpeg;base64,QQ==', seed: 42, family: 'female' as const, bust: 'medium' as const, consent: { tier: 'avatarOptIn' as const, ack: true as const, acknowledgedAt: '2026-12-12T10:00:00.000Z' } };
+
+  it('is not sent once stopped, and registers no device for it', async () => {
+    const fetchImpl = vi.fn(async () => json(TOKEN, 201)) as unknown as typeof fetch;
+    const { client, device } = harness(fetchImpl);
+    const stop = new AbortController();
+    stop.abort();
+    await expect(client.requestWear(wear, { signal: stop.signal })).rejects.toBeInstanceOf(NetworkError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(device().token).toBeNull();
+  });
+
+  it('is cut on its way, so the api stops the render service too', async () => {
+    let cut: AbortSignal | undefined;
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/v1/devices')) return json(TOKEN, 201);
+      cut = init?.signal ?? undefined;
+      return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    }) as unknown as typeof fetch;
+    const { client, ledger } = harness(fetchImpl);
+    const stop = new AbortController();
+    const sent = client.requestWear(wear, { signal: stop.signal });
+    await vi.waitFor(() => expect(cut).toBeDefined());
+    stop.abort();
+    await expect(sent).rejects.toBeInstanceOf(NetworkError);
+    expect(cut!.aborted).toBe(true);
+    expect(ledger.at(-1)).toMatchObject({ method: 'POST', path: '/v1/renders/wear', status: 'failed' });
+  });
+
+  it('is not sent when the stop came while it still waited for its device', async () => {
+    let register: ((r: Response) => void) | null = null;
+    const pictures: boolean[] = [];
+    const fetchImpl = vi.fn((url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/v1/devices')) return new Promise<Response>((resolve) => (register = resolve));
+      // as the browser's fetch: a request whose signal has ended is not sent, it rejects at once
+      const ended = init?.signal?.aborted === true;
+      pictures.push(ended);
+      return ended ? Promise.reject(new DOMException('aborted', 'AbortError')) : Promise.resolve(json({ image: 'data:image/jpeg;base64,QQ==', mask: 'm', label: 'l', disclaimer: 'd' }));
+    }) as unknown as typeof fetch;
+    const { client } = harness(fetchImpl);
+    const stop = new AbortController();
+    const sent = client.requestWear(wear, { signal: stop.signal });
+    await vi.waitFor(() => expect(register).not.toBeNull());
+    // Forget me, while the registration is underway
+    stop.abort();
+    register!(json(TOKEN, 201));
+    await expect(sent).rejects.toBeInstanceOf(NetworkError);
+    expect(pictures).toEqual([true]);
+  });
+
+  it('lets go of the stop signal when the request is done', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => (String(url).endsWith('/v1/devices') ? json(TOKEN, 201) : json({ image: 'data:image/jpeg;base64,QQ==', mask: 'm', label: 'l', disclaimer: 'd' }))) as unknown as typeof fetch;
+    const { client } = harness(fetchImpl);
+    const stop = new AbortController();
+    const added = vi.spyOn(stop.signal, 'addEventListener');
+    const removed = vi.spyOn(stop.signal, 'removeEventListener');
+    await client.requestWear(wear, { signal: stop.signal });
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(removed.mock.calls[0]![1]).toBe(added.mock.calls[0]![1]);
+  });
+});
+
 describe('device token lifetime', () => {
   const OLD = { deviceId: '11111111-1111-4111-8111-111111111111', token: 'old.jwt', expiresAt: '2026-11-07T10:00:00.000Z' }; // 3 days left
   function withDevice(fetchImpl: typeof fetch, device: DeviceCredentials) {

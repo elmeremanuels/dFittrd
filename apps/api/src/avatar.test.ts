@@ -3,12 +3,14 @@
  * shop's own are on; only our 3D figure and a small head crop are taken; the garment photo is the shop's own, fetched
  * by the api; every answer is labelled; one ledger line per picture; limits per device and per shop.
  */
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import http from 'node:http';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderResponseSchema } from '@curtain/schema';
 import { FakeAvatarProvider } from '@curtain/tryon-providers';
 import { ledgerEntries, pairings, products, renderTries, shops, usageEvents } from './db/schema.js';
+import { erasedDevice } from './routes/avatar.js';
 import { createDevice, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
 async function jpeg(width: number, height: number, colour = '#c9b8a6'): Promise<string> {
@@ -18,6 +20,17 @@ async function jpeg(width: number, height: number, colour = '#c9b8a6'): Promise<
 
 const consent = () => ({ tier: 'avatarOptIn', ack: true, acknowledgedAt: new Date().toISOString() });
 const PHOTO = 'https://cdn.aalter.example/dress.jpg';
+
+describe('D65: a device erased meanwhile, as either database driver says it', () => {
+  it('is the foreign key error on a device_id, from postgres-js (production) and PGlite (tests), wrapped or not', () => {
+    expect(erasedDevice({ cause: { code: '23503', constraint_name: 'usage_events_device_id_devices_id_fk' } })).toBe(true);
+    expect(erasedDevice({ code: '23503', constraint: 'ledger_entries_device_id_devices_id_fk' })).toBe(true);
+    expect(erasedDevice({ cause: { code: '23503', constraint_name: 'usage_events_shop_id_shops_id_fk' } })).toBe(false);
+    expect(erasedDevice({ cause: { code: '23505', constraint_name: 'usage_events_device_id_devices_id_fk' } })).toBe(false);
+    expect(erasedDevice(new Error('connection reset'))).toBe(false);
+    expect(erasedDevice(null)).toBe(false);
+  });
+});
 
 describe('avatar routes with the switch off (default)', () => {
   it('do not exist', async () => {
@@ -242,6 +255,8 @@ describe('avatar routes with AVATAR_RENDERS=1', () => {
 
 describe('D63: what one shown picture costs', () => {
   const fake = new FakeAvatarProvider();
+  /** D65: the api's warnings and errors, to see what it logs when counting fails. */
+  const logs: string[] = [];
   let t: TestApp;
   let s: Awaited<ReturnType<typeof seedShop>>;
   let figure: string;
@@ -249,7 +264,7 @@ describe('D63: what one shown picture costs', () => {
   const wearBody = (over: Record<string, unknown> = {}) => ({ shopId: s.shop.id, productId: 'aalter-studio-1', avatar, seed: 42, family: 'female', bust: 'medium', consent: consent(), ...over });
 
   beforeAll(async () => {
-    t = await makeApp({ AVATAR_RENDERS: '1', AVATAR_CALLS_PER_DEVICE_DAY: '12' }, { avatar: fake });
+    t = await makeApp({ AVATAR_RENDERS: '1', AVATAR_CALLS_PER_DEVICE_DAY: '12', LOG_LEVEL: 'warn' }, { avatar: fake, logStream: { write: (line) => void logs.push(line) } });
     s = await seedShop(t);
     figure = await jpeg(512, 768);
     avatar = await jpeg(683, 1024, '#efe6da');
@@ -339,5 +354,234 @@ describe('D63: what one shown picture costs', () => {
     const cap = Math.floor(used / 0.8);
     await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ monthlyImageCap: cap })}::jsonb` }).where(eq(shops.id, s.shop.id));
     expect((await usage()).pictures.images).toEqual({ used, cap, warn: true });
+  });
+
+  it("D65: each try keeps the server's own times, and the device's wait comes with its verdict", async () => {
+    const d = await createDevice(t);
+    // the test above left the shop at its allowance
+    await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ monthlyImageCap: 1000 })}::jsonb` }).where(eq(shops.id, s.shop.id));
+    const wear = async () => AvatarRenderResponseSchema.parse((await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 1 }) })).json());
+    const rowOf = async (id: string) => (await t.handle.db.select().from(renderTries).where(eq(renderTries.id, id)))[0]!;
+    const r = await wear();
+    const row = await rowOf(r.tryId!);
+    for (const k of ['editMs', 'outlineMs', 'serverMs'] as const) {
+      expect(Number.isInteger(row[k])).toBe(true);
+      expect(row[k]!).toBeGreaterThanOrEqual(0);
+    }
+    expect(row.serverMs!).toBeGreaterThanOrEqual(row.editMs!);
+    expect(row).toMatchObject({ tryMs: null, tapMs: null });
+
+    const outcome = (payload: object) => t.app.inject({ method: 'POST', url: '/v1/renders/outcome', headers: d.auth, payload });
+    // over ten minutes, below zero or not whole: refused, and the try is still open
+    for (const bad of [{ tapMs: 600_001 }, { tryMs: -1 }, { tryMs: 1.5 }, { tapMs: '9' }]) expect((await outcome({ tryId: r.tryId, shown: true, ...bad })).statusCode).toBe(400);
+    expect((await rowOf(r.tryId!)).outcome).toBe('pending');
+    expect((await outcome({ tryId: r.tryId, shown: true, tryMs: 14_200, tapMs: 31_000 })).statusCode).toBe(204);
+    expect(await rowOf(r.tryId!)).toMatchObject({ outcome: 'shown', tryMs: 14_200, tapMs: 31_000 });
+    // once only: a later report changes neither the verdict nor the wait
+    expect((await outcome({ tryId: r.tryId, shown: false, tryMs: 1, tapMs: 1 })).statusCode).toBe(204);
+    expect(await rowOf(r.tryId!)).toMatchObject({ outcome: 'shown', tryMs: 14_200, tapMs: 31_000 });
+    // a device from before D65 sends no wait: its verdict still counts
+    const old = await wear();
+    expect((await outcome({ tryId: old.tryId, shown: false })).statusCode).toBe(204);
+    expect(await rowOf(old.tryId!)).toMatchObject({ outcome: 'refused', tryMs: null, tapMs: null });
+  });
+
+  it('D65: the merchant sees the median wait from the tap to a shown picture', async () => {
+    const productId = s.productIds['aalter-studio-1']!;
+    await t.handle.db.delete(renderTries).where(eq(renderTries.shopId, s.shop.id));
+    const today = new Date().toISOString().slice(0, 10);
+    const usage = async () => (await t.app.inject({ method: 'GET', url: `/v1/merchant/usage?from=${today}&to=${today}`, headers: { authorization: `Bearer ${s.apiKey}` } })).json();
+    expect((await usage()).pictures.waitMedianS).toBeNull();
+    const row = (outcome: 'shown' | 'refused' | 'pending', tapMs: number | null) => ({ shopId: s.shop.id, productId, kind: 'wear' as const, attempt: 1, model: 'nano-banana-2', costUsd: 0.08, outcome, tapMs });
+    // only shown pictures that reported their wait count: a refused one and one from an older device do not
+    await t.handle.db.insert(renderTries).values([row('shown', 12_000), row('shown', 21_340), row('shown', 48_000), row('refused', 99_000), row('shown', null), row('pending', null)]);
+    expect((await usage()).pictures.waitMedianS).toBe(21.3);
+  });
+
+  describe('D65: the calls end when nobody waits any more, and a picture fal made is always counted', () => {
+    const until = async (ok: () => boolean | Promise<boolean>): Promise<void> => {
+      for (let i = 0; i < 300 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 10));
+      expect(await ok()).toBe(true);
+    };
+    const counted = async (deviceId: string) => ({
+      tries: await t.handle.db.select().from(renderTries).where(eq(renderTries.shopId, s.shop.id)),
+      usage: (await t.handle.db.select().from(usageEvents).where(eq(usageEvents.deviceId, deviceId))).length,
+      ledger: (await t.handle.db.select().from(ledgerEntries).where(eq(ledgerEntries.deviceId, deviceId))).length,
+    });
+    let address = '';
+    beforeAll(async () => {
+      address = await t.app.listen({ port: 0, host: '127.0.0.1' });
+    });
+    beforeEach(async () => {
+      await t.handle.db.delete(renderTries).where(eq(renderTries.shopId, s.shop.id));
+      // the shop has pictures left
+      await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ monthlyImageCap: 1000 })}::jsonb` }).where(eq(shops.id, s.shop.id));
+    });
+    afterEach(async () => {
+      fake.hang = false;
+      fake.hangOutline = false;
+      fake.failOutline = null;
+      fake.wait = null;
+      for (const table of ['usage_events', 'render_tries', 'ledger_entries']) await t.handle.db.execute(sql.raw(`drop trigger if exists d65_fail on ${table}`));
+      await t.handle.db.execute(sql.raw('drop trigger if exists d65_erase on render_tries'));
+      vi.restoreAllMocks();
+    });
+    /** Makes every insert into `table` fail, as a database that has a moment would. */
+    const breakInserts = async (table: 'usage_events' | 'render_tries' | 'ledger_entries'): Promise<void> => {
+      await t.handle.db.execute(sql.raw(`create or replace function d65_fail() returns trigger language plpgsql as $$ begin raise exception 'd65: the database has a moment'; end $$`));
+      await t.handle.db.execute(sql.raw(`create trigger d65_fail before insert on ${table} for each row execute function d65_fail()`));
+    };
+    /** A wear request over a real connection that the device drops once `when` holds. */
+    const leave = async (auth: Record<string, string>, when: () => boolean): Promise<void> => {
+      const body = JSON.stringify(wearBody({ attempt: 1 }));
+      const req = http.request(`${address}/v1/renders/wear`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } });
+      req.on('error', () => undefined);
+      req.end(body);
+      await until(when);
+      req.destroy();
+    };
+
+    it('the device leaves while the picture is made: the call ends, nothing is paid or counted', async () => {
+      const d = await createDevice(t);
+      const before = { calls: fake.calls.length, stopped: fake.stopped };
+      fake.hang = true;
+      await leave(d.auth, () => fake.calls.slice(before.calls).some((c) => c.op === 'edit'));
+      await until(() => fake.stopped > before.stopped);
+      // no outline after it, and nothing counted
+      expect(fake.calls.slice(before.calls).map((c) => c.op)).toEqual(['edit']);
+      expect(await counted(d.deviceId)).toEqual({ tries: [], usage: 0, ledger: 0 });
+    });
+
+    it('the device leaves during the outline: the picture fal made is counted and in the ledger, without a verdict', async () => {
+      const d = await createDevice(t);
+      const before = { calls: fake.calls.length, stopped: fake.stopped };
+      fake.hangOutline = true;
+      await leave(d.auth, () => fake.calls.slice(before.calls).some((c) => c.op === 'outline'));
+      await until(() => fake.stopped > before.stopped);
+      await until(async () => (await counted(d.deviceId)).tries.length === 1);
+      const c = await counted(d.deviceId);
+      expect(c).toMatchObject({ usage: 1, ledger: 1 });
+      expect(c.tries[0]).toMatchObject({ kind: 'wear', attempt: 1, model: 'nano-banana-2', outcome: 'pending', outlineMs: null });
+      expect(Number.isInteger(c.tries[0]!.editMs)).toBe(true);
+    });
+
+    it('the outline fails after the picture was made: the device hears so, and the paid picture is counted', async () => {
+      const d = await createDevice(t);
+      fake.failOutline = 'render';
+      const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 1 }) });
+      expect(res.statusCode).toBe(502);
+      expect(res.json()).toMatchObject({ error: { code: 'avatar_render' } });
+      const c = await counted(d.deviceId);
+      expect(c).toMatchObject({ usage: 1, ledger: 1 });
+      expect(c.tries).toHaveLength(1);
+      expect(c.tries[0]).toMatchObject({ outcome: 'pending', outlineMs: null });
+    });
+
+    it('the database has a moment while a good picture is booked: the shopper still gets it, the rest is written, the failure logged', async () => {
+      const logged = (what: string): boolean => logs.some((l) => l.includes(what));
+      const wear = async (): Promise<{ deviceId: string; tryId: string | undefined }> => {
+        const d = await createDevice(t);
+        const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 1 }) });
+        expect(res.statusCode).toBe(200);
+        const body = AvatarRenderResponseSchema.parse(res.json());
+        expect(body.image).toMatch(/^data:image\//);
+        return { deviceId: d.deviceId, tryId: body.tryId };
+      };
+      // the shop's count fails: the try and the ledger line are still written
+      await breakInserts('usage_events');
+      let r = await wear();
+      expect(r.tryId).toEqual(expect.any(String));
+      expect(await counted(r.deviceId)).toMatchObject({ usage: 0, ledger: 1 });
+      expect(logged('wear: a paid picture could not be counted for the shop')).toBe(true);
+      await t.handle.db.execute(sql.raw('drop trigger if exists d65_fail on usage_events'));
+      // the try fails: the shopper gets the picture without one; it still counts and is in the ledger
+      await breakInserts('render_tries');
+      r = await wear();
+      expect(r.tryId).toBeUndefined();
+      expect(await counted(r.deviceId)).toMatchObject({ usage: 1, ledger: 1 });
+      expect(logged('wear: the try of a paid picture could not be written')).toBe(true);
+      await t.handle.db.execute(sql.raw('drop trigger if exists d65_fail on render_tries'));
+      // the ledger line fails: the picture still counts, with its try
+      await breakInserts('ledger_entries');
+      r = await wear();
+      expect(r.tryId).toEqual(expect.any(String));
+      expect(await counted(r.deviceId)).toMatchObject({ usage: 1, ledger: 0 });
+      expect(logged('wear: the ledger line of a paid picture could not be written')).toBe(true);
+    });
+
+    it('the shopper erases their data ("Forget me") while the picture is made: it still counts, without the device, its ledger or a try to report', async () => {
+      const d = await createDevice(t);
+      const loose = async (): Promise<number> => (await t.handle.db.select().from(usageEvents).where(and(eq(usageEvents.shopId, s.shop.id), isNull(usageEvents.deviceId)))).length;
+      const before = { calls: fake.calls.length, loose: await loose() };
+      let open!: () => void;
+      fake.wait = new Promise<void>((r) => (open = r));
+      const pending = t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 1 }) });
+      await until(() => fake.calls.slice(before.calls).some((c) => c.op === 'edit'));
+      expect((await t.app.inject({ method: 'DELETE', url: '/v1/me', headers: d.auth })).statusCode).toBe(200);
+      open();
+      const res = await pending;
+      expect(res.statusCode).toBe(200);
+      // nobody is left to report a verdict: reporting one would register a new device
+      expect(AvatarRenderResponseSchema.parse(res.json()).tryId).toBeUndefined();
+      expect(await loose()).toBe(before.loose + 1);
+      expect(await counted(d.deviceId)).toMatchObject({ usage: 0, ledger: 0 });
+      expect((await counted(d.deviceId)).tries).toHaveLength(1);
+    });
+
+    it('erased between the count and the ledger line (another tab): counted without the device, and still no try to report', async () => {
+      const d = await createDevice(t);
+      const loose = async (): Promise<number> => (await t.handle.db.select().from(usageEvents).where(and(eq(usageEvents.shopId, s.shop.id), isNull(usageEvents.deviceId)))).length;
+      const before = { loose: await loose(), logs: logs.length };
+      // the erase lands right after the try is written
+      await t.handle.db.execute(sql.raw(`create or replace function d65_erase() returns trigger language plpgsql as $$ begin delete from devices where id = '${d.deviceId}'; return new; end $$`));
+      await t.handle.db.execute(sql.raw('create trigger d65_erase after insert on render_tries for each row execute function d65_erase()'));
+      const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 1 }) });
+      expect(res.statusCode).toBe(200);
+      const body = AvatarRenderResponseSchema.parse(res.json());
+      expect(body.image).toMatch(/^data:image\//);
+      expect(body.tryId).toBeUndefined();
+      expect(body.maxTries).toBeUndefined();
+      expect(await loose()).toBe(before.loose + 1);
+      expect(await counted(d.deviceId)).toMatchObject({ usage: 0, ledger: 0 });
+      expect((await counted(d.deviceId)).tries).toHaveLength(1);
+      // the ledger line an erased device cannot get is not an error
+      expect(logs.slice(before.logs).some((l) => l.includes('could not be'))).toBe(false);
+    });
+
+    it('the number of tries cannot be read: the device still gets its try to report', async () => {
+      const d = await createDevice(t);
+      const before = logs.length;
+      const select = t.handle.db.select.bind(t.handle.db);
+      // only the read of this garment's earlier tries fails (its two counts)
+      vi.spyOn(t.handle.db, 'select').mockImplementation(((fields?: Record<string, unknown>) => {
+        if (fields && 'decided' in fields && 'shown' in fields) throw new Error('d65: the database has a moment');
+        return fields ? select(fields as never) : select();
+      }) as never);
+      const res = await t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: d.auth, payload: wearBody({ attempt: 1 }) });
+      vi.restoreAllMocks();
+      expect(res.statusCode).toBe(200);
+      const body = AvatarRenderResponseSchema.parse(res.json());
+      expect(body.tryId).toEqual(expect.any(String));
+      expect(body.maxTries).toBeUndefined();
+      expect(await counted(d.deviceId)).toMatchObject({ usage: 1, ledger: 1 });
+      expect(logs.slice(before).some((l) => l.includes('wear: the number of tries for this garment could not be read'))).toBe(true);
+    });
+
+    it("the figure's outline fails while the avatar is still being made: that call ends too, and nothing is counted", async () => {
+      const d = await createDevice(t);
+      const face = await jpeg(240, 300, '#b58a6a');
+      const before = fake.stopped;
+      fake.hang = true;
+      fake.failOutline = 'render';
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/v1/renders/avatar',
+        headers: d.auth,
+        payload: { shopId: s.shop.id, productId: 'aalter-studio-1', figure, face, description: 'light skin, brown eyes', family: 'female', bust: 'medium', withFigureMask: true, consent: consent(), attempt: 1 },
       });
+      expect(res.statusCode).toBe(502);
+      expect(fake.stopped).toBe(before + 1);
+      expect(await counted(d.deviceId)).toEqual({ tries: [], usage: 0, ledger: 0 });
+    });
+  });
 });

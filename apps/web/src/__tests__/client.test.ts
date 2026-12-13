@@ -184,6 +184,10 @@ describe('D66: "Forget me" asks the server to erase the device', () => {
       { what: 'POST /v1/devices', keepalive: undefined },
       { what: 'DELETE /v1/me', keepalive: true },
     ]);
+    // the app's other delete (the body signature) is an ordinary request
+    sent.length = 0;
+    await client.deleteSignature();
+    expect(sent).toEqual([{ what: 'DELETE /v1/me/signature', keepalive: undefined }]);
   });
 });
 
@@ -216,10 +220,32 @@ describe('device token lifetime', () => {
       return json({ erased: true, at: '2026-11-04T10:00:00Z' });
     }) as unknown as typeof fetch;
     const { client, device, ledger } = withDevice(fetchImpl, OLD);
-    await client.deleteMe();
-    expect(calls).toEqual(['POST /v1/devices/rotate Bearer old.jwt', 'DELETE /v1/me Bearer new.jwt']);
+    await client.deleteSignature();
+    expect(calls).toEqual(['POST /v1/devices/rotate Bearer old.jwt', 'DELETE /v1/me/signature Bearer new.jwt']);
     expect(device()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
     expect(ledger.map((l) => l.kind)).toEqual(['device', 'erase']);
+  });
+
+  it('D67: "Forget me" sends the erase with a key in its last week as it is (one request, in the turn of the press); an expired one is rotated first', async () => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method} ${new URL(String(url)).pathname} ${(init?.headers as Record<string, string>).Authorization ?? ''}`);
+      if (String(url).endsWith('/v1/devices/rotate')) return json({ ...OLD, token: 'new.jwt', expiresAt: '2026-12-04T10:00:00.000Z', tokenVersion: 2 });
+      return json({ deleted: true, tables: [], at: '2026-11-04T10:00:00Z' });
+    }) as unknown as typeof fetch;
+    const { client, device } = withDevice(fetchImpl, OLD);
+    const erase = client.deleteMe();
+    // the erase has left before anything is awaited
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['DELETE /v1/me Bearer old.jwt']);
+    await erase;
+    expect(device()).toMatchObject({ deviceId: OLD.deviceId, token: 'old.jwt' });
+
+    calls.length = 0;
+    const expired = withDevice(fetchImpl, { ...OLD, expiresAt: '2026-11-03T10:00:00.000Z' });
+    await expired.client.deleteMe();
+    expect(calls).toEqual(['POST /v1/devices/rotate Bearer old.jwt', 'DELETE /v1/me Bearer new.jwt']);
   });
 
   it('keeps using a still-valid token when the rotation fails offline', async () => {
@@ -404,6 +430,111 @@ describe('device rotation across tabs (AUTH-1)', () => {
     expect(calls).toEqual(['GET /v1/wardrobe Bearer old.jwt', 'GET /v1/wardrobe Bearer new.jwt']);
     expect(setDevice).not.toHaveBeenCalled();
     expect(mem).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+  });
+
+  describe('D67: two requests underway with a key the server refuses, answered one after the other', () => {
+    const VALID_OLD: DeviceCredentials = { ...OLD, expiresAt: '2026-11-30T10:00:00.000Z' }; // weeks left, as this tab sees it
+    /** One tab: `mem` is its memory, `stored` the row every tab shares. The second refusal arrives after the first request is done. */
+    function tab(refusal: 'token_rotated' | 'invalid_token' | 'token_expired', stored: DeviceCredentials, opts: { newRefusedToo?: boolean } = {}) {
+      const calls: string[] = [];
+      let mem: DeviceCredentials = { ...VALID_OLD };
+      let shared = { ...stored };
+      let refused = 0;
+      let firstIsDone = false;
+      let firstDone: () => void = () => undefined;
+      const afterFirst = new Promise<void>((r) => (firstDone = r));
+      const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const auth = (init?.headers as Record<string, string>).Authorization ?? '';
+        const path = new URL(String(url)).pathname;
+        if (path === '/v1/devices/rotate') {
+          calls.push(`POST ${path} ${auth}`);
+          return json({ ...NEW, tokenVersion: 2 });
+        }
+        if (path === '/v1/devices') {
+          calls.push(`POST ${path}`);
+          return json({ ...TOKEN, deviceId: '99999999-9999-4999-8999-999999999999', token: 'another.device.jwt' }, 201);
+        }
+        if (auth === 'Bearer old.jwt') {
+          // the second request's answer is held back until the first request has been asked again and answered
+          if (refused++ === 1) await afterFirst;
+          calls.push(`GET ${path} ${auth} -> 401`);
+          return json({ error: { code: refusal, message: 'x' } }, 401);
+        }
+        if (opts.newRefusedToo && firstIsDone && auth === 'Bearer new.jwt') {
+          calls.push(`GET ${path} ${auth} -> 401`);
+          return json({ error: { code: 'token_rotated', message: 'x' } }, 401);
+        }
+        calls.push(`GET ${path} ${auth}`);
+        return json({ items: [] });
+      }) as unknown as typeof fetch;
+      const client = new ApiClient({
+        baseUrl: 'https://api.example.test',
+        fetchImpl,
+        getDevice: () => mem,
+        setDevice: (n) => {
+          mem = { deviceId: n.deviceId || mem.deviceId, token: n.token || null, expiresAt: n.expiresAt };
+          shared = { ...mem };
+        },
+        reloadDevice: async () => {
+          mem = { ...shared };
+          return mem;
+        },
+        onLedger: () => {},
+        now: () => NOW,
+        rotatedWaitMs: 0,
+      });
+      const both = async (): Promise<void> => {
+        const first = client.getWardrobe();
+        const second = client.getWardrobe();
+        await first;
+        firstIsDone = true;
+        firstDone();
+        await second;
+      };
+      return { both, calls, mem: () => mem, stored: () => shared };
+    }
+
+    it('rotated by another tab: the second request is asked again with the key the first one found; the key is not dropped and no device is made', async () => {
+      const t = tab('token_rotated', NEW);
+      await t.both();
+      expect(t.calls).toEqual(['GET /v1/wardrobe Bearer old.jwt -> 401', 'GET /v1/wardrobe Bearer new.jwt', 'GET /v1/wardrobe Bearer old.jwt -> 401', 'GET /v1/wardrobe Bearer new.jwt']);
+      expect(t.mem()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+      expect(t.stored()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+    });
+
+    it('asked again with the key held now, a request is not asked a third time: if that key is refused too the caller hears it and the key is kept', async () => {
+      const t = tab('token_rotated', NEW, { newRefusedToo: true });
+      await expect(t.both()).rejects.toMatchObject({ status: 401, code: 'token_rotated' });
+      expect(t.calls).toEqual(['GET /v1/wardrobe Bearer old.jwt -> 401', 'GET /v1/wardrobe Bearer new.jwt', 'GET /v1/wardrobe Bearer old.jwt -> 401', 'GET /v1/wardrobe Bearer new.jwt -> 401']);
+      expect(t.mem()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+      expect(t.stored()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+    });
+
+    it('unknown to the server: one new device is registered, not one per request', async () => {
+      const t = tab('invalid_token', VALID_OLD);
+      await t.both();
+      expect(t.calls).toEqual([
+        'GET /v1/wardrobe Bearer old.jwt -> 401',
+        'POST /v1/devices',
+        'GET /v1/wardrobe Bearer another.device.jwt',
+        'GET /v1/wardrobe Bearer old.jwt -> 401',
+        'GET /v1/wardrobe Bearer another.device.jwt',
+      ]);
+      expect(t.stored().token).toBe('another.device.jwt');
+    });
+
+    it('expired as the server sees it: rotated once, and the second request is asked again with the new key', async () => {
+      const t = tab('token_expired', VALID_OLD);
+      await t.both();
+      expect(t.calls).toEqual([
+        'GET /v1/wardrobe Bearer old.jwt -> 401',
+        'POST /v1/devices/rotate Bearer old.jwt',
+        'GET /v1/wardrobe Bearer new.jwt',
+        'GET /v1/wardrobe Bearer old.jwt -> 401',
+        'GET /v1/wardrobe Bearer new.jwt',
+      ]);
+      expect(t.stored()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+    });
   });
 
   it('registers only when no context kept the rotated token (lost for good) or on invalid_token', async () => {

@@ -130,6 +130,9 @@ export const ROTATE_WITHIN_MS = 7 * 86_400_000;
  */
 export const ROTATE_GRACE_MS = 180 * 86_400_000;
 
+/** The reason a retired client gives for a request it does not send (D67, `ApiClient.retire`). */
+const RETIRED = 'retired';
+
 const WRITE_KIND: Record<string, ClientLedgerEntry['kind']> = {
   '/v1/devices': 'device',
   '/v1/devices/rotate': 'device',
@@ -158,9 +161,71 @@ function byteLength(s: string): number {
   return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : s.length;
 }
 
+const noop = (): void => undefined;
+
+/**
+ * D67: reads an answer's body as JSON. The request's time limit holds for the body too, as a limit on silence: a body
+ * that stops coming is cut once nothing more has arrived for that long, while one that keeps coming (a large answer on
+ * a slow line) is read in full. The request's own abort (its caller's signal) ends the reading as well. A body that is
+ * not JSON throws a SyntaxError, as `Response.json()` does.
+ */
+async function readJson(res: Response, controller: AbortController | null, limit: number): Promise<unknown> {
+  if (!controller) return res.json();
+  const signal = controller.signal;
+  let stop: (() => void) | null = null;
+  const cut = new Promise<never>((_, reject) => {
+    stop = () => reject(new DOMException('timeout', 'AbortError'));
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop);
+  });
+  cut.catch(() => undefined);
+  let idle: ReturnType<typeof setTimeout> | null = null;
+  const quiet = (): void => {
+    if (idle) clearTimeout(idle);
+    idle = setTimeout(() => controller.abort(), limit);
+  };
+  const reader = res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
+  try {
+    quiet();
+    if (!reader) return await Promise.race([res.json(), cut]);
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), cut]);
+      if (done) break;
+      if (value) {
+        parts.push(value);
+        size += value.byteLength;
+      }
+      quiet();
+    }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) {
+      all.set(part, at);
+      at += part.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(all)) as unknown;
+  } catch (e) {
+    reader?.cancel().catch(() => undefined);
+    throw e;
+  } finally {
+    if (idle) clearTimeout(idle);
+    if (stop) signal.removeEventListener('abort', stop);
+  }
+}
+
 export class ApiClient {
   private readonly opts: Required<Pick<ApiClientOptions, 'baseUrl' | 'appVersion' | 'now' | 'timeoutMs'>> & ApiClientOptions;
   private devicePromise: Promise<string> | null = null;
+  /** D67: counts the changes a 401 made to the key (dropped, or marked expired); see `ensureDevice`. */
+  private keyChanges = 0;
+  /** The value of `keyChanges` when `devicePromise` began. */
+  private devicePromiseFrom = 0;
+  /** D67: the device key the last erase of this client was carried out with (see `erasedWith`). */
+  private erasedKey: string | null = null;
+  /** D67: see `retire`. */
+  private retired = false;
 
   constructor(options: ApiClientOptions) {
     this.opts = {
@@ -184,10 +249,12 @@ export class ApiClient {
     method: HttpMethod,
     path: string,
     body?: unknown,
-    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number; signal?: AbortSignal; keepalive?: boolean } = {},
+    init: { auth?: 'device' | 'none' | { bearer: string }; ledger?: boolean; retryOn401?: boolean; timeoutMs?: number; signal?: AbortSignal; keepalive?: boolean; rotate?: false; sentWith?: (key: string | null) => void } = {},
   ): Promise<T> {
     // D65: a request its caller has given up on (Forget me) is not sent, and no device is made for it.
     if (init.signal?.aborted) throw new NetworkError(appStrings().app.api.networkError(method, path), init.signal.reason);
+    // D67: nor is anything sent by a client that was retired (see `retire`).
+    if (this.retired) throw new NetworkError(appStrings().app.api.networkError(method, path), RETIRED);
     const auth = init.auth ?? 'device';
     const headers: Record<string, string> = { Accept: 'application/json' };
     let json: string | undefined;
@@ -195,69 +262,146 @@ export class ApiClient {
       json = JSON.stringify(body);
       headers['Content-Type'] = 'application/json';
     }
-    if (auth === 'device') headers.Authorization = `Bearer ${await this.ensureDevice()}`;
-    else if (typeof auth === 'object') headers.Authorization = `Bearer ${auth.bearer}`;
+    /** The device key this request is sent with. */
+    let sent: string | null = null;
+    if (auth === 'device') {
+      sent = await this.ensureDevice(init.rotate === false ? 0 : ROTATE_WITHIN_MS);
+      // D67: retired while it waited for its key (a first visit still registering): not sent either.
+      if (this.retired) throw new NetworkError(appStrings().app.api.networkError(method, path), RETIRED);
+      headers.Authorization = `Bearer ${sent}`;
+      init.sentWith?.(sent);
+    } else if (typeof auth === 'object') headers.Authorization = `Bearer ${auth.bearer}`;
 
     const fetchImpl = this.opts.fetchImpl ?? globalThis.fetch;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), init.timeoutMs ?? this.opts.timeoutMs) : null;
+    const limit = init.timeoutMs ?? this.opts.timeoutMs;
+    const timer = controller ? setTimeout(() => controller.abort(), limit) : null;
     const cut = (): void => controller?.abort();
     if (init.signal?.aborted) cut();
     init.signal?.addEventListener('abort', cut);
     const isWrite = method !== 'GET';
-    let res: Response;
     try {
-      res = await fetchImpl(`${this.opts.baseUrl}${path}`, { method, headers, body: json, signal: controller?.signal, ...(init.keepalive ? { keepalive: true } : {}) });
-    } catch (e) {
-      if (isWrite && init.ledger !== false) await this.appendLedger(method, path, json, body, 'failed');
-      throw new NetworkError(appStrings().app.api.networkError(method, path), e);
+      let res: Response;
+      try {
+        res = await fetchImpl(`${this.opts.baseUrl}${path}`, { method, headers, body: json, signal: controller?.signal, ...(init.keepalive ? { keepalive: true } : {}) });
+      } catch (e) {
+        if (timer) clearTimeout(timer);
+        if (isWrite && init.ledger !== false) await this.appendLedger(method, path, json, body, 'failed');
+        throw new NetworkError(appStrings().app.api.networkError(method, path), e);
+      } finally {
+        // The answer's head is in (or the request failed): the time limit for it ends here, before the client's own
+        // ledger write. The body has a limit of its own (`readJson`).
+        if (timer) clearTimeout(timer);
+      }
+      const whole = (r: Response): Promise<unknown> => readJson(r, controller, limit);
+      if (isWrite && init.ledger !== false) await this.appendLedger(method, path, json, body, res.status);
+
+      // D67: a retired client takes a 401 as it is: it drops no key, makes no device and does not ask again.
+      if (res.status === 401 && auth === 'device' && init.retryOn401 !== false && !this.retired) {
+        // D67: device work already underway (another request's 401 started a registration) is not forgotten here: the
+        // asking again below waits for it, and `retire` still knows of it. Forgetting it would start a second
+        // registration, or let "Forget me" miss the device it makes. Work that began before a 401 changed the key is
+        // not joined, though (`ensureDevice`, `keyChanges`).
+        const current = this.opts.getDevice();
+        // D67: the key changed while this request was underway (another request of this page was answered first, or the
+        // store took a newer key along): the server refused the key of before, not this one. Ask again with this one.
+        // Handling it as the refused key would wait for a "newer" one that does not come and then drop it, which makes
+        // a new device and leaves the shopper's own on the server for good.
+        if (!(sent && current.token && current.token !== sent)) {
+          let code: string | undefined;
+          try {
+            code = ((await whole(typeof res.clone === 'function' ? res.clone() : res)) as { error?: { code?: string } } | null)?.error?.code;
+          } catch (e) {
+            // D67: the 401's body did not arrive whole (the time limit, the caller's signal, the connection). Which of
+            // the rules below applies is then unknown, so the key is left as it is: dropping it on a guess would
+            // leave its device on the server for good. A body that is not JSON at all is read as "no code", as before.
+            if (controller?.signal.aborted || !(e instanceof SyntaxError)) throw new NetworkError(appStrings().app.api.networkError(method, path), e);
+          }
+          if (code === 'token_expired' && current.token) {
+            // Expired but genuine: keep the token and mark it expired now, so ensureDevice rotates it
+            // (same device id) instead of registering a new device (carry-over #10).
+            if (this.holdsStill(current)) {
+              this.keyChanges++;
+              await this.opts.setDevice({ deviceId: current.deviceId ?? '', token: current.token, expiresAt: this.opts.now().toISOString(), tokenVersion: 0 });
+            }
+          } else if (code === 'token_rotated' && current.token) {
+            // Another tab rotated this device (AUTH-1): pick up its new token (same device id). Only
+            // when no context kept the new token is the old one dropped, which registers a new device.
+            const stale = current.token;
+            const next = await this.withDeviceLock(() => this.awaitNewerToken(stale));
+            if (!next) await this.dropRefused(current);
+          } else {
+            await this.dropRefused(current);
+          }
+        }
+      } else {
+        if (!res.ok) {
+          let code = `http_${res.status}`;
+          let message = res.statusText || appStrings().app.api.httpStatus(res.status);
+          let details: unknown;
+          try {
+            const err = (await whole(res)) as { error?: { code?: string; message?: string; details?: unknown } };
+            if (err?.error) {
+              code = err.error.code ?? code;
+              message = err.error.message ?? message;
+              details = err.error.details;
+            }
+          } catch {
+            /* non-JSON error body */
+          }
+          throw new ApiError(res.status, code, message, details);
+        }
+        if (res.status === 204) return undefined as T;
+        try {
+          return (await whole(res)) as T;
+        } catch (e) {
+          // The answer was cut before its end (the time limit, the caller's signal, the connection): not reached.
+          if (controller?.signal.aborted || !(e instanceof SyntaxError)) throw new NetworkError(appStrings().app.api.networkError(method, path), e);
+          throw e;
+        }
+      }
     } finally {
       if (timer) clearTimeout(timer);
       init.signal?.removeEventListener('abort', cut);
     }
-    if (isWrite && init.ledger !== false) await this.appendLedger(method, path, json, body, res.status);
+    // The 401 above: asked again, once, with the key as it stands now.
+    return this.request<T>(method, path, body, { ...init, retryOn401: false });
+  }
 
-    if (res.status === 401 && auth === 'device' && init.retryOn401 !== false) {
-      this.devicePromise = null;
-      const current = this.opts.getDevice();
-      const code = await res
-        .clone()
-        .json()
-        .then((b: { error?: { code?: string } }) => b?.error?.code)
-        .catch(() => undefined);
-      if (code === 'token_expired' && current.token) {
-        // Expired but genuine: keep the token and mark it expired now, so ensureDevice rotates it
-        // (same device id) instead of registering a new device (carry-over #10).
-        await this.opts.setDevice({ deviceId: current.deviceId ?? '', token: current.token, expiresAt: this.opts.now().toISOString(), tokenVersion: 0 });
-      } else if (code === 'token_rotated' && current.token) {
-        // Another tab rotated this device (AUTH-1): pick up its new token (same device id). Only
-        // when no context kept the new token is the old one dropped, which registers a new device.
-        const stale = current.token;
-        const next = await this.withDeviceLock(() => this.awaitNewerToken(stale));
-        if (!next) await this.opts.setDevice({ deviceId: current.deviceId ?? '', token: '', expiresAt: new Date(0).toISOString(), tokenVersion: 0 });
-      } else {
-        await this.opts.setDevice({ deviceId: current.deviceId ?? '', token: '', expiresAt: new Date(0).toISOString(), tokenVersion: 0 });
-      }
-      return this.request<T>(method, path, body, { ...init, retryOn401: false });
-    }
-    if (!res.ok) {
-      let code = `http_${res.status}`;
-      let message = res.statusText || appStrings().app.api.httpStatus(res.status);
-      let details: unknown;
-      try {
-        const err = (await res.json()) as { error?: { code?: string; message?: string; details?: unknown } };
-        if (err?.error) {
-          code = err.error.code ?? code;
-          message = err.error.message ?? message;
-          details = err.error.details;
-        }
-      } catch {
-        /* non-JSON error body */
-      }
-      throw new ApiError(res.status, code, message, details);
-    }
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+  /** Is the key the server refused still the one this page holds, and may this client still change it? */
+  private holdsStill(refused: DeviceCredentials): boolean {
+    return !this.retired && this.opts.getDevice().token === refused.token;
+  }
+
+  /**
+   * Drops the key the server refused, so the next request registers a new device. Not when the page was given another
+   * key meanwhile (that one was not refused), and never by a retired client.
+   */
+  private async dropRefused(refused: DeviceCredentials): Promise<void> {
+    // Nothing to drop when the page holds no key (another 401 dropped it already): device work it started is joined.
+    if (!refused.token || !this.holdsStill(refused)) return;
+    this.keyChanges++;
+    await this.opts.setDevice({ deviceId: refused.deviceId ?? '', token: '', expiresAt: new Date(0).toISOString(), tokenVersion: 0 });
+  }
+
+  /**
+   * D67: "Forget me" was pressed. From here this client sends nothing more and makes no device: a request that has
+   * not left yet fails, and a 401 for one that has is final (asking again would register a new device, unasked, right
+   * after the shopper's own was erased). The page goes on with a new client once the forget is done.
+   *
+   * A registration or rotation whose request has already left is still answered and its key kept: the device exists
+   * on the server by then, and only its key can erase it. The promise resolves when that is done; null when no such
+   * work is underway.
+   */
+  retire(): Promise<void> | null {
+    this.retired = true;
+    const run = this.devicePromise;
+    return run
+      ? run.then(
+          () => undefined,
+          () => undefined,
+        )
+      : null;
   }
 
   private async appendLedger(method: HttpMethod, path: string, json: string | undefined, body: unknown, status: number | 'failed'): Promise<void> {
@@ -288,12 +432,18 @@ export class ApiClient {
    * `POST /v1/devices` only on first run, on `invalid_token` (erased, unknown, past the grace), or
    * when a rotation's new token was kept by no context at all (it is then lost for good).
    */
-  async ensureDevice(): Promise<string> {
+  async ensureDevice(rotateWithin = ROTATE_WITHIN_MS): Promise<string> {
     const d = this.opts.getDevice();
-    if (d.token && this.msLeft(d) > ROTATE_WITHIN_MS) return d.token;
-    if (!this.devicePromise) {
-      const run = this.withDeviceLock(() => this.refreshDevice());
+    if (d.token && this.msLeft(d) > rotateWithin) return d.token;
+    if (!this.devicePromise || this.devicePromiseFrom !== this.keyChanges) {
+      // D67: device work that began before a 401 changed the key read the store before that change, and can hand back
+      // the refused key (a rotation falls back to the still-valid key when it fails). It is not joined: new work
+      // starts, once that one is done, so the two never register a device each (without Web Locks they would).
+      const before = this.devicePromise;
+      const work = (): Promise<string> => this.withDeviceLock(() => this.refreshDevice());
+      const run = before ? before.then(noop, noop).then(work) : work();
       this.devicePromise = run;
+      this.devicePromiseFrom = this.keyChanges;
       void run.then(
         () => this.clearDevicePromise(run),
         () => this.clearDevicePromise(run),
@@ -392,9 +542,20 @@ export class ApiClient {
   deleteSignature(): Promise<SignatureDeleteResponse> {
     return this.request('DELETE', '/v1/me/signature');
   }
-  /** D66: sent with `keepalive`, so the erase still reaches the server when the page that asked is closed right after. */
-  deleteMe(): Promise<MeDeleteResponse> {
-    return this.request('DELETE', '/v1/me', undefined, { keepalive: true });
+  /**
+   * D66: sent with `keepalive`, so the erase still reaches the server when the page that asked is closed right after.
+   * D67: a key that is still valid is not rotated first (in its last week it would be): the erase leaves in the turn of
+   * the press and waits for one request, not two. An expired key is rotated after the server's `token_expired`.
+   */
+  async deleteMe(): Promise<MeDeleteResponse> {
+    let used: string | null = null;
+    const out = await this.request<MeDeleteResponse>('DELETE', '/v1/me', undefined, { keepalive: true, rotate: false, sentWith: (key) => (used = key) });
+    this.erasedKey = used;
+    return out;
+  }
+  /** D67: the device key the last erase of this client was carried out with; null when none was. */
+  erasedWith(): string | null {
+    return this.erasedKey;
   }
   exportMe(): Promise<MeExportResponse> {
     return this.request('GET', '/v1/me/export');

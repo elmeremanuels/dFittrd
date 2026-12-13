@@ -6,7 +6,7 @@ import { MOCK_GARMENTS } from '@curtain/schema';
 import { adviseSize, EMPTY_ABOUT, fitForProfile, profileFromAbout, type AboutForm } from '../aboutYou';
 import { assistantTips, colourFamily, coloursFor, pairSize, toneOf } from '../assistant';
 import { resetAvatarStoreForTests, saveTone } from '../avatarStore';
-import { ASSISTANT_HIDDEN_KEY, AssistantTips } from '../AssistantTips';
+import { ASSISTANT_HIDDEN_KEY, AssistantTips, forgetAssistantChoice, keepAssistantChoice } from '../AssistantTips';
 
 const form = (over: Partial<AboutForm> = {}): AboutForm => ({ ...EMPTY_ABOUT, height: '168', weight: '62', ...over });
 const dress = MOCK_GARMENTS.find((g) => g.category === 'dress')!;
@@ -23,6 +23,7 @@ function setup(selectedOffset = 0) {
 
 describe('shopping assistant tips', () => {
   beforeEach(() => {
+    forgetAssistantChoice();
     localStorage.clear();
     resetAvatarStoreForTests();
   });
@@ -52,13 +53,87 @@ describe('shopping assistant tips', () => {
   it('the card can be hidden, and remembers that', () => {
     const { fit, advice } = setup();
     const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [pair(1)] });
-    const { unmount } = render(<AssistantTips tips={tips} pairs={[pair(1)]} />);
+    const { unmount } = render(<AssistantTips tips={tips} pairs={[pair(1)]} remember />);
     fireEvent.click(screen.getByTestId('assistant-toggle'));
     expect(screen.getByText(/is the one for you here/)).not.toBeVisible();
     expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
     unmount();
-    render(<AssistantTips tips={tips} />);
+    // a later visit: the page's own memory is empty, the choice comes from what the earlier visit stored
+    forgetAssistantChoice();
+    localStorage.setItem(ASSISTANT_HIDDEN_KEY, '1');
+    render(<AssistantTips tips={tips} remember />);
     expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Show tips');
+    // shown again: out of storage
+    fireEvent.click(screen.getByTestId('assistant-toggle'));
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+  });
+
+  it('D67: with "Remember me" off the choice lasts for this window and nothing is stored; a stored one is not read', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [pair(1)] });
+    // left by an earlier visit: not read with "Remember me" off
+    localStorage.setItem(ASSISTANT_HIDDEN_KEY, '1');
+    const first = render(<AssistantTips tips={tips} pairs={[pair(1)]} />);
+    expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Hide');
+    localStorage.clear();
+    fireEvent.click(screen.getByTestId('assistant-toggle'));
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    // the card comes back on screen later in the same visit ("Edit my measurements" and back): still hidden
+    first.unmount();
+    render(<AssistantTips tips={tips} pairs={[pair(1)]} />);
+    expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Show tips');
+  });
+
+  it('D67: "Remember me" off takes the stored choice out of storage and keeps it for this window; on stores it again', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [pair(1)] });
+    // hidden on an earlier visit; this page has not touched the card
+    localStorage.setItem(ASSISTANT_HIDDEN_KEY, '1');
+    keepAssistantChoice(false);
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    const view = render(<AssistantTips tips={tips} pairs={[pair(1)]} />);
+    expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Show tips');
+    keepAssistantChoice(true);
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
+    // shown again in this window, then off and on: nothing to store
+    view.rerender(<AssistantTips tips={tips} pairs={[pair(1)]} remember />);
+    fireEvent.click(screen.getByTestId('assistant-toggle'));
+    keepAssistantChoice(false);
+    keepAssistantChoice(true);
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+  });
+
+  it('D67: "Forget me" drops the choice from this window and from storage', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [pair(1)] });
+    const first = render(<AssistantTips tips={tips} pairs={[pair(1)]} remember />);
+    fireEvent.click(screen.getByTestId('assistant-toggle'));
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
+    first.unmount();
+    forgetAssistantChoice();
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    render(<AssistantTips tips={tips} pairs={[pair(1)]} remember />);
+    expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Hide');
+  });
+
+  it('D67: while "Forget me" is underway a choice lasts for the page and is not stored, whatever "Remember me" says; once it is done the choice is gone and storing works again', () => {
+    const { fit, advice } = setup();
+    const tips = assistantTips({ fit, advice, selected: advice.size!, pairsWith: [pair(1)] });
+    forgetAssistantChoice(true);
+    const first = render(<AssistantTips tips={tips} pairs={[pair(1)]} remember />);
+    fireEvent.click(screen.getByTestId('assistant-toggle'));
+    expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Show tips');
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    keepAssistantChoice(false);
+    keepAssistantChoice(true);
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    first.unmount();
+    // the server has answered
+    forgetAssistantChoice();
+    render(<AssistantTips tips={tips} pairs={[pair(1)]} remember />);
+    expect(screen.getByTestId('assistant-toggle')).toHaveTextContent('Hide');
+    fireEvent.click(screen.getByTestId('assistant-toggle'));
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
   });
 
   it('D46: three questions, one answer at a time; "What goes with it?" links the shop’s own products', () => {

@@ -35,6 +35,13 @@
  *   with its own non-extractable AES-GCM key (`facekey`, deleted with the last face row). Switching
  *   the face off, "Delete my photo", "Remember my photo" off, "Remember me" off and "Forget me" each
  *   delete it. Its writes and deletes share the look queue.
+ * - "Forget me" (D66, D67) is a window, not a moment: from `forget(true)` until the plain `forget()` that
+ *   follows the server's answer, nothing about the shopper is written to the device and nothing is read
+ *   from it, whatever the still usable page does meanwhile (units, a rotated device key). Only the opt-out
+ *   row is written, when "Remember me" is switched off meanwhile. The rows go in the turn of the press
+ *   itself, in a transaction that is told to commit at once, so a popup closed in that same moment leaves
+ *   nothing behind either. When the window ends, what the page put in the store's memory meanwhile goes too.
+ *   The wipe is tried whatever went wrong with the database earlier in the page.
  * - If IndexedDB is unavailable (blocked third-party storage, private mode) everything stays in
  *   memory and the page still works.
  */
@@ -169,13 +176,36 @@ export interface EmbedStore {
   saveHair(shopId: string, pick: HairPick): Promise<void>;
   /** The hair is switched off: gone from memory and from this device. */
   clearHair(shopId: string): Promise<void>;
-  /** Off → wipe IndexedDB (memory keeps working); on → write what is in memory. */
+  /**
+   * Off → wipe IndexedDB (memory keeps working); on → write what is in memory. D67: off keeps, in memory, a device
+   * key found on the device that this page did not hold yet (see `forget`), so "Forget me" can still erase that device.
+   */
   setRemember(on: boolean): Promise<void>;
   /**
    * Forget me: wipe memory and IndexedDB. With `keepDevice` (D66) the device's key alone stays, in this page's memory
    * and not on the device: the server is still to be asked to erase it. A plain call after that drops it too.
+   * D67: the key kept is the one stored on the device when that is a newer key of the same device (a second page of
+   * the embed rotated it), or when this page holds none. A stored key of ANOTHER device is kept apart
+   * (`takeOtherDevices`). Until the plain call is done nothing about the shopper is written to the device or read
+   * from it.
+   *
+   * Resolves false when the rows could not be deleted: they may still be on the device. Not for a database the
+   * browser does not let the embed use at all (nothing can be stored there).
    */
-  forget(keepDevice?: boolean): Promise<void>;
+  forget(keepDevice?: boolean): Promise<boolean>;
+  /**
+   * D67: device keys found on the device (at "Forget me", or when "Remember me" went off) that name another device
+   * than this page's own: two pages of the embed each went on after a forget. Their rows are gone from the device, so
+   * only these copies can still erase them on the server. Returns them and empties the list; a plain `forget` keeps
+   * what was not taken yet (the caller takes it once that is done).
+   */
+  takeOtherDevices(): DeviceCredentials[];
+  /**
+   * D67: calls `fn` each time this store keeps something about the shopper again: a device key it was given, or a
+   * value it writes to the device. Not while "Forget me" is underway, and not for the opt-out row. The footer's
+   * "Forgotten" line goes at that moment. Returns the function that ends it.
+   */
+  onKept(fn: () => void): () => void;
   /** For tests and diagnostics: which personal rows (device, profiles) are persisted right now? The opt-out flag is not listed. */
   persistedKeys(): Promise<string[]>;
 }
@@ -208,12 +238,41 @@ function indexedDbAvailable(): boolean {
   }
 }
 
+/** Does this error mean the browser does not let the embed use IndexedDB at all (as opposed to a passing failure)? */
+function storageBlocked(e: unknown): boolean {
+  const names = new Set<string>();
+  for (let x: unknown = e, n = 0; x && typeof x === 'object' && n < 4; x = (x as { inner?: unknown }).inner, n++) {
+    const name = (x as { name?: unknown }).name;
+    if (typeof name === 'string') names.add(name);
+  }
+  if (['MissingAPIError', 'SecurityError', 'InvalidStateError'].some((n) => names.has(n))) return true;
+  // Chrome, when its settings deny the site storage (cookies blocked): "The user denied permission to access the
+  // database." as an UnknownError.
+  return deniedByUser(e);
+}
+
+function deniedByUser(e: unknown): boolean {
+  for (let x: unknown = e, n = 0; x && typeof x === 'object' && n < 4; x = (x as { inner?: unknown }).inner, n++) {
+    const { name, message } = x as { name?: unknown; message?: unknown };
+    if (name === 'UnknownError' && typeof message === 'string' && /denied permission/i.test(message)) return true;
+  }
+  return false;
+}
+
+/** A key's expiry in ms; a key without a readable one counts as the oldest. */
+function expiry(d: DeviceCredentials): number {
+  const at = Date.parse(d.expiresAt ?? '');
+  return Number.isNaN(at) ? -Infinity : at;
+}
+
 export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
   let remember = options.remember ?? true;
   const persistLooks = options.persistLooks ?? false;
   const factory = options.openDb === undefined ? (indexedDbAvailable() ? () => new EmbedDb() : null) : options.openDb;
   let db: EmbedDb | null = null;
   let dbBroken = false;
+  /** An operation on the database has succeeded in this page: rows of this page, or of an earlier visit, can be there. */
+  let dbWorked = false;
   let device: DeviceCredentials = NO_DEVICE;
   const profiles = new Map<string, RememberedProfile>();
   let units: Units | null = null;
@@ -233,6 +292,35 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     return run;
   };
   let staleLooksPurged = false;
+  /**
+   * D67: "Forget me" is underway, from `forget(true)` until the plain `forget()` after it is done. Nothing is written
+   * to the device meanwhile and nothing is read from it; memory goes on working.
+   */
+  let erasing = false;
+  let forgets = 0;
+  /** Counts the keys this page was given (`setDevice`): a key given after a forget began is newer than any stored row. */
+  let deviceSets = 0;
+  /** The device row being taken along by `forget(true)`: `reloadDevice` waits for it. */
+  let adopting: Promise<void> = Promise.resolve();
+  /** May a value be written to the device now? */
+  const keeps = (): boolean => remember && !erasing;
+  /** D67: see `takeOtherDevices`. */
+  let others: DeviceCredentials[] = [];
+  /** D67: "Remember me" switched off, and its job (which reads the stored key before the rows go) has not run yet. */
+  let switchingOff = 0;
+  /** Counts the plain forgets (the key dropped for good): a stored key read after one is not taken. */
+  let plainForgets = 0;
+  /** D67: see `onKept`. */
+  const keepers = new Set<() => void>();
+  const tellKept = (): void => {
+    for (const fn of Array.from(keepers)) {
+      try {
+        fn();
+      } catch {
+        /* a listener's own problem */
+      }
+    }
+  };
 
   const getDb = (): EmbedDb | null => {
     if (dbBroken || !factory) return null;
@@ -252,11 +340,57 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     const d = getDb();
     if (!d) return null;
     try {
-      return await fn(d);
+      const out = await fn(d);
+      dbWorked = true;
+      return out;
     } catch {
       dbBroken = true;
       return null;
     }
+  };
+
+  /**
+   * D67: deletes every row; with "Remember me" off the opt-out row is put back in the same transaction (forgetting the
+   * data keeps the shopper's choice not to be remembered). With `read`, the stored device row is read first, in that
+   * transaction too. Unlike every other operation this one is tried whatever went wrong earlier in the page (a refused
+   * write stops the writes, never the erase), and once more on a new connection when the first try fails.
+   *
+   * False: the rows may still be on the device. Only a database the browser does not let the embed use at all
+   * (storage blocked: no IndexedDB, or opening it refused for security or in a private window) counts as empty, and
+   * only when it never worked in this page: nothing can have been stored there. Any other failure (a lost connection,
+   * a full disk) may leave the rows of an earlier visit.
+   */
+  const clearRows = async (read: ((stored: unknown) => void) | null = null): Promise<boolean> => {
+    if (!factory) return true;
+    let blocked = false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        if (attempt > 0) {
+          try {
+            db?.close();
+          } catch {
+            /* already closed */
+          }
+          db = null;
+        }
+        db ??= factory();
+        const d = db;
+        let stored: unknown;
+        await d.transaction('rw', d.kv, async () => {
+          if (read) stored = (await d.kv.get(DEVICE_KEY))?.value;
+          await d.kv.clear();
+          if (!remember) await d.kv.put({ key: REMEMBER_PREF_KEY, value: false });
+        });
+        dbWorked = true;
+        if (read) read(stored);
+        return true;
+      } catch (e) {
+        blocked = storageBlocked(e);
+        /* once more, on a new connection */
+      }
+    }
+    dbBroken = true;
+    return blocked && !dbWorked;
   };
 
   /** The look rows' key; created on the first stored look. Null: no WebCrypto, or no database. */
@@ -283,13 +417,13 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
    * inside the queue.
    */
   const persistLook = async (shopId: string): Promise<void> => {
-    if (!persistLooks || !remember || !looks.has(shopId)) return;
+    if (!persistLooks || !keeps() || !looks.has(shopId)) return;
     // A colour read from a photo is stored only with the face ("Remember my photo"), never here.
     if (looks.get(shopId)?.source !== 'picked') return;
     const key = await lookCryptoKey(true);
     if (!key) return;
     const look = looks.get(shopId);
-    if (!look || !remember) return;
+    if (!look || !keeps()) return;
     let enc: EncryptedBytes;
     try {
       enc = await encryptBytes(key, new TextEncoder().encode(JSON.stringify(look)));
@@ -297,7 +431,8 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
       return;
     }
     // Checked again right before the put: the colour may have gone while the key was made.
-    if (!remember || looks.get(shopId) !== look) return;
+    if (!keeps() || looks.get(shopId) !== look) return;
+    tellKept();
     await safe((d) => d.kv.put({ key: lookKey(shopId), value: enc }));
   };
 
@@ -337,7 +472,8 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
   };
 
   const persistHair = async (shopId: string): Promise<void> => {
-    if (!persistLooks || !remember || !hairs.has(shopId)) return;
+    if (!persistLooks || !keeps() || !hairs.has(shopId)) return;
+    tellKept();
     await safe((d) => d.kv.put({ key: hairKey(shopId), value: hairs.get(shopId) }));
   };
   /** Writes what memory holds for this shop now (see `persistLook`); deletes the row when it is not to be kept. */
@@ -347,7 +483,7 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
       await deleteFaceRows(shopId);
       return;
     }
-    if (!remember) return;
+    if (!keeps()) return;
     const key = await faceCryptoKey(true);
     if (!key) return;
     let enc: EncryptedBytes;
@@ -356,18 +492,76 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     } catch {
       return;
     }
-    if (!remember || faces.get(shopId) !== entry) return;
+    if (!keeps() || faces.get(shopId) !== entry) return;
+    tellKept();
     await safe((d) => d.kv.put({ key: faceKey(shopId), value: enc }));
   };
   const writeAll = async (): Promise<void> => {
+    if (!keeps()) return;
     const rows: KvRow[] = [];
     if (device.token) rows.push({ key: DEVICE_KEY, value: device });
     for (const p of profiles.values()) rows.push({ key: profileKey(p.shopId), value: p });
     if (units) rows.push({ key: UNITS_PREF_KEY, value: units });
-    if (rows.length > 0) await safe((d) => d.kv.bulkPut(rows));
+    if (rows.length > 0) {
+      tellKept();
+      await safe((d) => d.kv.bulkPut(rows));
+    }
     for (const shopId of Array.from(looks.keys())) await persistLook(shopId);
     for (const shopId of Array.from(faces.keys())) await persistFace(shopId);
     for (const shopId of Array.from(hairs.keys())) await persistHair(shopId);
+  };
+
+  /**
+   * A device row as stored (by this page or another page of the embed), read right before it is deleted. A key of this
+   * page's own device, or any key when this page holds none, becomes this page's key, unless `own` says the page was
+   * given a newer one meanwhile. A key of another device is kept apart (`takeOtherDevices`): both are to be erased.
+   */
+  const adoptStored = (stored: unknown, own: boolean): void => {
+    const v = stored as DeviceCredentials | undefined;
+    if (!v || typeof v.token !== 'string' || v.token.length === 0) return;
+    const found: DeviceCredentials = { deviceId: v.deviceId ?? null, token: v.token, expiresAt: v.expiresAt ?? null };
+    if (found.token === device.token) return;
+    if (device.token && device.deviceId && found.deviceId && found.deviceId !== device.deviceId) {
+      if (!others.some((o) => o.token === found.token)) others.push(found);
+    } else if (own && (!device.token || expiry(found) > expiry(device))) {
+      // Of the page's own device only a newer key is taken (a rotation always moves the expiry on, as long as the
+      // api's DEVICE_TOKEN_TTL_DAYS is longer than the week in which the client rotates a key): the stored row can
+      // also be an older one, when the write of this page's newer key was refused.
+      device = found;
+    }
+  };
+
+  /**
+   * D67: every row goes in the turn of the call itself, in one transaction that is told to commit at once. A browser
+   * may drop a transaction that still waits for its answer when its page is taken away (Firefox does), and the popup
+   * can be closed in the same moment as "Forget me". With `onDevice` the stored device row is read first, in the same
+   * transaction (see `forget`). Null: no open database here; the queue's own wipe does the work.
+   */
+  const wipeNow = (onDevice: ((stored: unknown) => void) | null): Promise<void> | null => {
+    // Also after an earlier failure in this page (`dbBroken`): the erase is always tried.
+    if (!db) return null;
+    try {
+      const idb = db.backendDB();
+      if (!idb) return null;
+      const tx = idb.transaction('kv', 'readwrite');
+      const kv = tx.objectStore('kv');
+      if (onDevice) {
+        const stored = kv.get(DEVICE_KEY);
+        stored.onsuccess = () => onDevice((stored.result as KvRow | undefined)?.value);
+      }
+      kv.clear();
+      // Forgetting the data keeps the shopper's choice not to be remembered.
+      if (!remember) kv.put({ key: REMEMBER_PREF_KEY, value: false } satisfies KvRow);
+      const done = new Promise<void>((resolve) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => resolve();
+      });
+      // Safari before 15 has no commit(): the transaction then ends by itself, as it always did.
+      if (typeof tx.commit === 'function') tx.commit();
+      return done;
+    } catch {
+      return null;
+    }
   };
 
   return {
@@ -395,22 +589,28 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
       return device;
     },
     async reloadDevice() {
-      if (!remember) return device;
+      // D67: while "Forget me" is underway the key to ask the server with is the one in memory: the stored one was
+      // taken along before the rows went, and a row written since is not this page's.
+      await adopting;
+      if (!remember || erasing) return device;
       const row = await safe((d) => d.kv.get(DEVICE_KEY));
       const v = row?.value as DeviceCredentials | undefined;
       if (v && typeof v.token === 'string' && v.token.length > 0) device = { deviceId: v.deviceId ?? null, token: v.token, expiresAt: v.expiresAt ?? null };
       return device;
     },
     async setDevice(d) {
+      deviceSets++;
       device = d.token ? { deviceId: d.deviceId || null, token: d.token, expiresAt: d.expiresAt } : { deviceId: d.deviceId || device.deviceId, token: null, expiresAt: null };
-      if (!remember) return;
+      // D67: a device exists for this page again (on the server; here in memory, or on the device below).
+      if (device.token && !erasing) tellKept();
+      if (!keeps()) return;
       if (device.token) await safe((db) => db.kv.put({ key: DEVICE_KEY, value: device }));
       else await safe((db) => db.kv.delete(DEVICE_KEY));
     },
     async loadProfile(shopId) {
       const mem = profiles.get(shopId);
       if (mem) return mem;
-      if (!remember) return null;
+      if (!keeps()) return null;
       const row = await safe((d) => d.kv.get(profileKey(shopId)));
       const v = row?.value as RememberedProfile | undefined;
       if (!v || v.shopId !== shopId || !v.profile || !v.about) return null;
@@ -419,16 +619,18 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     },
     async hasProfiles() {
       if (profiles.size > 0) return true;
-      if (!remember) return false;
+      if (!keeps()) return false;
       const n = await safe((d) => d.kv.where('key').startsWith('profile:').count());
       return (n ?? 0) > 0;
     },
     async saveProfile(p) {
       profiles.set(p.shopId, p);
-      if (remember) await safe((d) => d.kv.put({ key: profileKey(p.shopId), value: p }));
+      if (!keeps()) return;
+      tellKept();
+      await safe((d) => d.kv.put({ key: profileKey(p.shopId), value: p }));
     },
     async loadUnits() {
-      if (units || !remember) return units;
+      if (units || !keeps()) return units;
       const row = await safe((d) => d.kv.get(UNITS_PREF_KEY));
       const v = row?.value;
       if (isUnits(v)) units = v;
@@ -436,7 +638,9 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     },
     async saveUnits(u) {
       units = u;
-      if (remember) await safe((d) => d.kv.put({ key: UNITS_PREF_KEY, value: u }));
+      if (!keeps()) return;
+      tellKept();
+      await safe((d) => d.kv.put({ key: UNITS_PREF_KEY, value: u }));
     },
     async loadLook(shopId) {
       const mem = looks.get(shopId);
@@ -449,9 +653,10 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
         }
         return null;
       }
-      if (!remember) return null;
+      if (!keeps()) return null;
       // After the queue: a save that is still on its way is read, not missed.
       await lookQueue;
+      if (!keeps()) return null;
       const row = await safe((d) => d.kv.get(lookKey(shopId)));
       const enc = row?.value as EncryptedBytes | undefined;
       if (!enc || enc.alg !== 'AES-GCM') return null;
@@ -476,8 +681,9 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     async loadFace(shopId) {
       const mem = faces.get(shopId);
       if (mem) return mem.face;
-      if (!remember) return null;
+      if (!keeps()) return null;
       await lookQueue;
+      if (!keeps()) return null;
       const row = await safe((d) => d.kv.get(faceKey(shopId)));
       const enc = row?.value as EncryptedBytes | undefined;
       if (!enc || enc.alg !== 'AES-GCM') return null;
@@ -503,8 +709,9 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
       const mem = hairs.get(shopId);
       if (mem) return mem;
       if (!persistLooks) return null;
-      if (!remember) return null;
+      if (!keeps()) return null;
       await lookQueue;
+      if (!keeps()) return null;
       const row = await safe((d) => d.kv.get(hairKey(shopId)));
       const pick = parseHairPick(row?.value);
       if (pick && !hairs.has(shopId)) hairs.set(shopId, pick);
@@ -521,30 +728,84 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     setRemember(on) {
       if (on === remember) return Promise.resolve();
       remember = on;
+      const sets = deviceSets;
+      const plain = plainForgets;
+      if (!on) switchingOff++;
       return queued(async () => {
-        // A later call may have changed it again before this one's turn: act on what holds now.
-        if (remember !== on) return;
-        if (on) {
-          await safe((d) => d.kv.delete(REMEMBER_PREF_KEY));
-          await writeAll();
-        } else {
-          await safe((d) => d.kv.clear());
-          await safe((d) => d.kv.put({ key: REMEMBER_PREF_KEY, value: false }));
+        try {
+          // A later call may have changed it again before this one's turn: act on what holds now.
+          if (remember !== on) return;
+          if (on) {
+            await safe((d) => d.kv.delete(REMEMBER_PREF_KEY));
+            await writeAll();
+          } else {
+            // D67: the rows go and the opt-out row comes in one transaction, and the stored device key is read in it
+            // first. Another page of the embed may have stored a newer key for this page's device (a rotation,
+            // AUTH-1): deleting the only copy would leave that device on the server for good, whatever "Forget me"
+            // does later. It is kept in memory. Not after a plain forget since: this page then holds no key on purpose.
+            await clearRows((stored) => {
+              if (plain === plainForgets) adoptStored(stored, sets === deviceSets);
+            });
+          }
+        } finally {
+          if (!on) switchingOff--;
         }
       });
     },
     forget(keepDevice = false) {
-      if (!keepDevice) device = NO_DEVICE;
-      profiles.clear();
-      units = null;
-      looks.clear();
-      faces.clear();
-      hairs.clear();
-      return queued(async () => {
-        await safe((d) => d.kv.clear());
-        // Forgetting the data keeps the shopper's choice not to be remembered.
-        if (!remember) await safe((d) => d.kv.put({ key: REMEMBER_PREF_KEY, value: false }));
+      const mine = ++forgets;
+      erasing = true;
+      const emptyMemory = (): void => {
+        profiles.clear();
+        units = null;
+        looks.clear();
+        faces.clear();
+        hairs.clear();
+      };
+      if (!keepDevice) {
+        plainForgets++;
+        device = NO_DEVICE;
+        // Keys of other devices stay for `takeOtherDevices`: one can be found while the server is asked (a switch of
+        // "Remember me" reads the stored key), after the caller took the others.
+      }
+      emptyMemory();
+      // D67: another page of the embed may have stored a newer key for this device (a rotation, AUTH-1). The server
+      // only erases a device for its newest key, so the stored one is taken along before the rows go. Also when
+      // "Remember me" was just switched off and that switch has not read the stored key yet: this wipe goes first.
+      const adopt = keepDevice && (remember || switchingOff > 0);
+      // A later forget overrules this one (a plain forget drops the key for good). A key the server gave this page
+      // meanwhile is newer than the stored one of the same device.
+      const sets = deviceSets;
+      const take = (stored: unknown): void => {
+        if (mine === forgets) adoptStored(stored, sets === deviceSets);
+      };
+      const now = wipeNow(adopt ? take : null);
+      let gone = true;
+      const done = queued(async () => {
+        if (now) await now;
+        // Again after everything asked for earlier (a save that was on its way must not land after the wipe). Without
+        // an open database at the call, this is also where the stored key is read.
+        gone = await clearRows(adopt && !now ? take : null);
+        // The window ends with the plain call, unless another "Forget me" has started since. What the page put in
+        // memory meanwhile (a late save of something from before the press) goes with it.
+        if (!keepDevice && mine === forgets) {
+          emptyMemory();
+          erasing = false;
+        }
       });
+      if (adopt) adopting = now ?? done;
+      return done.then(() => gone);
+    },
+    takeOtherDevices() {
+      const out = others;
+      others = [];
+      return out;
+    },
+    onKept(fn) {
+      keepers.add(fn);
+      return () => {
+        keepers.delete(fn);
+      };
     },
     async persistedKeys() {
       const keys = await safe((d) => d.kv.toCollection().primaryKeys());

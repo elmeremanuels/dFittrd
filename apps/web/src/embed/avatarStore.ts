@@ -35,6 +35,7 @@ let shownInMemory = new Map<string, number>();
  */
 export function forgetMemoryCopy(): void {
   memory.clear();
+  unsaved.clear();
 }
 
 /**
@@ -43,6 +44,12 @@ export function forgetMemoryCopy(): void {
  * not as it stood when they tapped. That also holds for a card that is no longer on screen.
  */
 let switched: boolean | null = null;
+
+/**
+ * D67: keys whose newest value did not fit in storage (it is full). Storage still holds the value before it, so for
+ * these this page's copy is the newer one: "Remember me" off keeps that, not storage's.
+ */
+const unsaved = new Set<string>();
 
 function read(key: string, persist: boolean): string | null {
   if (memory.has(key)) return memory.get(key)!;
@@ -57,11 +64,13 @@ function read(key: string, persist: boolean): string | null {
 function write(key: string, value: string | null, persist: boolean): void {
   if (value === null) memory.delete(key);
   else memory.set(key, value);
+  unsaved.delete(key);
   try {
     if (value === null || !(switched ?? persist)) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    /* full or private mode: kept in memory for this visit */
+    // Full or private mode: kept in memory for this visit; what storage holds for the key is now the older value.
+    if (value !== null) unsaved.add(key);
   }
 }
 
@@ -175,6 +184,7 @@ export function dropStoredAvatars(): void {
  */
 export function forgetAllAvatars(): void {
   memory.clear();
+  unsaved.clear();
   dropStoredAvatars();
   try {
     globalThis.dispatchEvent?.(new CustomEvent(TONE_EVENT, { detail: null }));
@@ -186,19 +196,26 @@ export function forgetAllAvatars(): void {
 /**
  * D66: "Remember me" switched off. Nothing stays in storage; what was kept there stays in this page's memory, gone
  * when the tab closes (as a picture made with it off), so no picture has to be made again in this visit. Storage is
- * what every page of the embed shares, so its copy is the one taken along.
+ * what every page of the embed shares, so its copy is the one taken along; only where this page's newest value did
+ * not fit in storage (D67) is this page's own copy the newer one, and kept. A key that cannot be read still goes.
  */
 export function keepAvatarsInMemoryOnly(): void {
   switched = false;
   for (const k of storedKeys()) {
+    let v: string | null = null;
     try {
-      const v = localStorage.getItem(k);
-      if (v !== null) memory.set(k, v);
+      v = localStorage.getItem(k);
+    } catch {
+      /* cannot be read: it still leaves storage below */
+    }
+    if (v !== null && !unsaved.has(k)) memory.set(k, v);
+    try {
       localStorage.removeItem(k);
     } catch {
       /* storage blocked */
     }
   }
+  unsaved.clear();
 }
 
 /** D66: "Remember me" switched on again. What this page holds in memory is kept in storage from now on. */
@@ -207,8 +224,10 @@ export function keepAvatarsInStorage(): void {
   for (const [k, v] of memory) {
     try {
       localStorage.setItem(k, v);
+      unsaved.delete(k);
     } catch {
-      /* full or private mode: kept in memory for this visit */
+      // Full or private mode: kept in memory for this visit.
+      unsaved.add(k);
     }
   }
 }
@@ -237,6 +256,7 @@ export function notePictureShown(shopId: string): void {
 /** Tests only. */
 export function resetAvatarStoreForTests(): void {
   memory.clear();
+  unsaved.clear();
   shownInMemory = new Map();
   switched = null;
 }

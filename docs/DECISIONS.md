@@ -1251,3 +1251,127 @@ back at the next visit. Switching "Remember me" off left them in storage too, un
    underway until the server has answered. With "Remember me" switched off, a peek already on the page stays until the
    page is loaded again (a new load shows none). A browser without `BroadcastChannel` empties the peek at the next
    load, as before.
+
+## D67 — "Forget me" erases the shopper's own device, and nothing comes back while the server is asked (13 Dec 2026)
+
+Found in the last review round of D65 and D66, and points 10 to 16 in an independent review of this round (14 Dec).
+Each point was first shown by a test that failed on the code before it.
+
+1. **The shopper's own device is erased when another page of the embed rotated its key.** Pages of the embed in one
+   browser share the stored key (AUTH-1), and the server erases a device only for its newest key. D66 emptied the
+   device before the server was asked, so a popup that still held the older key could no longer find the newer one: it
+   made a new device, erased that one and said "Forgotten", while the shopper's device stayed on the server with
+   everything under it. The wipe now takes the stored key along into the window's memory (with "Remember me" on), in
+   the same transaction that empties the rows. A popup that holds no key of its own erases the stored device too.
+2. **A request refused for a key the page no longer holds is asked again with the key it holds now** (`ApiClient`, so
+   for every request of the app and the embed). The client handled such an answer as if the key it held now was
+   refused: it waited for a newer one that never came, dropped the good key and registered a new device. Point 1 ran
+   into this whenever the server's answer came after the stored key was taken along. It also happened without "Forget
+   me": two requests underway with a rotated key, answered one after the other, left the browser with a new device and
+   the shopper's own on the server for good. The request is asked again once; if that key is refused too the caller
+   hears it and the key is kept.
+3. **A press the server could not be reached for is finished by pressing again.** The key had been dropped, so a second
+   press asked nothing and said "Forgotten". The key of a device the server did not erase now stays in the window's
+   memory (never on the device), and the next press asks again, also for a device made since. The footer line says so:
+   "Press “Forget me” again in a moment, before you close this window."
+4. **Nothing is written to the device, or read from it, while the server is asked.** The popup stays usable in that wait
+   (up to 15 s on a bad connection: one request; 30 s when the key had already expired and is rotated first). Units
+   switched, measurements filled in, a colour, a face or hair chosen, or
+   "Remember me" switched in that wait were stored again, and stayed when the popup was closed then. From the press
+   until the forget is done the store works in memory only, and what it held in memory meanwhile goes when the forget
+   is done. Only the opt-out row is written, when "Remember me" is switched off in the wait. This replaces the gap named
+   in D66 point 7 ("Measurements filled in again while the server is still asked").
+5. **The rows go in the turn of the press itself.** A browser drops a database transaction that was not told to commit
+   when its frame is taken away. A shop page can close the popup in the same instant as the press (a hand is not that
+   fast; a script of the page is), and the measurements and the device's key then stayed while the avatar was gone. On
+   the live demo shop this happened in stock Firefox 151 and in Chrome 158. The wipe now runs in one transaction that
+   is committed (`IDBTransaction.commit()`) before the turn of the press ends. Measured with the popup's frame removed 0
+   to 3 ms after the press: no row left in 6 of 6 runs in Firefox, and none in Chrome; with the order of D66, and with
+   the new transaction without `commit()`, Firefox kept every row in 6 of 6 runs each. Through the real popup against
+   a local api, with the page closing it in the same instant: nothing left in either browser.
+6. **The footer line goes when it stops being true.** "Forgotten. Nothing about you is stored here any more." stayed in
+   the footer after the shopper went on, while the measurements were stored again (with "Remember me" on). It goes the
+   moment the page keeps something again: a device made after "Try again", units switched on the first screen, the
+   next result. The "could not reach" line asks the shopper to press again: it stays until the next result.
+7. **The shopping assistant's "hide" choice follows both.** `curtain.assistant.hidden` was the one key in the embed's
+   storage that "Forget me" and "Remember me" did not cover. "Forget me" removes it, and one made while the server is
+   asked is not stored; with "Remember me" off it lasts for the window and is not stored; a visit with it off removes
+   what an earlier version left.
+8. **Avatar storage that is full or cannot be read.** A picture that could not be stored (storage full) was replaced by
+   storage's older copy when "Remember me" went off: the window now keeps the newer one. A key that cannot be read
+   still leaves storage.
+9. In face photo builds (review flag): a face photo chosen while the server is asked is dropped when its reading ends,
+   as one chosen before the press already was.
+10. **The popup's own requests end with the press.** Only the pictures were tied to the press (D65 point 6). A size
+    counted, "Add to bag", the try link, or a 401 for any of them answered after the server erased the device made the
+    client register a new device, unasked: stored under "Forgotten", or, when it came in the wait, left on the server
+    with its key nowhere. The popup's client is retired at the press (`ApiClient.retire`): it sends nothing more, and a
+    401 to it is final. A registration whose request had already left is waited for, and its device is erased with the
+    rest; a 401 of another request read meanwhile no longer makes the client lose track of it (which also kept a second
+    registration from starting without Web Locks). Device work that began before a 401 changed the key is not joined
+    by the request asked again after it (a rotation that fell back to the still-valid key on a 503 handed it the refused
+    key); new work starts once that one is done, so the two never register a device each. A rotation in flight does
+    not hold the erase back when the page holds a key: the erase leaves at once with it (see point 15). When device
+    work of the retired client gave the page a key after the erase had left (without Web Locks: a registration
+    answered last, while the page still held its refused key), that device is erased too: the client tells which key
+    an erase was carried out with (`erasedWith`), and a key no erase used is asked with before the forget ends (a first
+    visit still registering at the press is erased the same way). The page goes on with a new client once the forget is done; a try link that was being asked
+    at the press (a first visit still loading, or "Try again" pressed in the wait) is asked again by that client, like
+    a new visit.
+11. **A device of another page whose key was stored here is erased too.** Two pages of the embed that each went on
+    after a forget hold two devices. The wipe took the stored key of the other one as this page's own, and one of the
+    two stayed on the server with its key gone. The stored key of another device is now kept apart and erased with the
+    page's own. One found while the server is asked (point 12) is kept past the plain forget: the footer then says the
+    server could not be reached for everything, and the next press erases it.
+12. **"Remember me" off keeps the newest key in the window.** The switch deleted the stored key, which may be the only
+    copy of a key another page rotated; a later "Forget me" then erased a new device and left the shopper's own. The
+    switch now reads the stored key in the transaction that deletes the rows, as point 1 does, also when "Forget me" is
+    pressed before the switch's job has run. Of the page's own device only a newer key is taken (a rotation always moves
+    the expiry on, as long as the api's `DEVICE_TOKEN_TTL_DAYS` (30) is longer than the week in which the client
+    rotates; the env allows 1): the stored row can be an older one when the write of the page's newer key was refused, and taking
+    it made the next press erase a new device instead of the shopper's.
+13. **After a failed erase the newest key is kept.** When the erase failed before the wipe had read the
+    stored key (the network error in the same instant), the older key was kept for the next press, which then erased a
+    new device instead of the shopper's. The failure now waits for that read.
+14. **The wipe is tried after an earlier failure of the database.** One refused write put the store in memory-only
+    mode for the rest of the page, and "Forget me" then deleted nothing on the device and still said "Forgotten". The
+    wipe is now always tried, on a new connection if the first fails. When it cannot be done the footer says so: "We
+    could not delete what is saved in this browser. Press “Forget me” again, or clear this site’s data in your
+    browser." Also when the database failed for the whole visit: rows of an earlier visit may be there. Only storage
+    the browser does not let the embed use at all (no IndexedDB, opening it refused for security or in a private
+    window, or Chrome's "The user denied permission to access the database." when its settings block the site's
+    storage) counts as empty.
+15. **The wait is bounded.** The time limit of a request ended when its answer's first bytes came in; an answer whose
+    body stalled kept the forget underway for good (no further press, nothing stored, no line). The body now has a
+    limit of its own, on silence (`ApiClient`, every request): it is cut once nothing more has come for the request's
+    limit, while a large answer that keeps coming on a slow line is read in full, and the client's own ledger write
+    between head and body does not count. A 401 whose body did not arrive whole leaves the key as it is. And the erase
+    leaves at once with a key that is still valid, also in its last week or while a rotation of it is underway, instead
+    of after the rotation: in the turn of the press, with keepalive.
+16. **"Remember me" switched on as the server answers** brought the forgotten measurements back from the switch's own
+    closure into the store, and in one timing onto the device. They are not saved again.
+17. Not done:
+    - Closing the window after the server could not be reached drops the key, and that device can then no longer be
+      erased from this browser. The key is not kept on the device for a later visit: after "Forget me" nothing is
+      stored. The device's pictures leave the server after 24 hours; its rows stay.
+    - A device whose newest key reached no page (the answer to a rotation was lost), or whose key expired longer ago
+      than the rotation grace (210 days without a visit, with the defaults), cannot be erased from a browser either:
+      the client makes a new device and erases that one. The footer then says "Forgotten", which is true of the
+      browser only. A rule on the server that erases devices which can never sign in again would close both. It
+      deletes rows in production, so it waits for a yes.
+    - Other tabs of the embed that are open at the press (as D65 point 8): a popup in another tab keeps its own memory
+      and stores again as it is used. Pressing "Forget me" again, in either tab, erases what was stored since, on the
+      device and on the server.
+    - Nothing on screen says that the forget is underway while the server is asked.
+    - With storage full, the older picture stays in storage for the next visit; the newer one lives in the window.
+    - Safari was not measured (no WebKit build on the machine the check ran on). `commit()` is in Safari 15 and later;
+      without it the transaction ends by itself, as before.
+    - An erase the server carried out but whose answer was lost (or stalled) reads as "could not reach"; the next press
+      then makes a new device and erases that one (no harm, one row made and gone).
+    - A size peek that is still loading on the same product page at the press has a store of its own: it can store a
+      new device as it finishes. It shows nothing (the profile is gone) and the next press erases that device.
+    - A size shown after "Forget me" for a try link that was resolved before it is not counted: the api unbinds the
+      erased device from the try session (`set null`) and does not bind the new one (fit-shown answers 409
+      `not_resolved`). In the merchant's favour; changing it is an api change of its own.
+    - "Remember me" switched off while the plain forget runs (the last moment of the wait) deletes a stored key of
+      another device without taking it: the page holds no key by then to tell own from other.

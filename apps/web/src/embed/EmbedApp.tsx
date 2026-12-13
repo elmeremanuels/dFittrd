@@ -25,9 +25,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { BodyProfile, TryResolveResponse } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
-import { ApiError } from '@/api/client';
+import { ApiError, type DeviceCredentials } from '@/api/client';
 import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, withFigure, type AboutField, type AboutForm } from './aboutYou';
 import { embedStrings } from './strings';
+import { forgetAssistantChoice, keepAssistantChoice } from './AssistantTips';
 import { AvatarPrompt } from './AvatarPrompt';
 import { isMockToken, mockTokensEnabled, resolveMock, type EmbedApi, type EmbedDeps } from './deps';
 import { AboutScreen, BlockedScreen, EmbedFooter, EmbedFrame, LoadingScreen, ProductHeader } from './EmbedScreens';
@@ -42,7 +43,7 @@ import { nearestPaletteId } from '@/features/capture/faceFeatures';
 import type { FaceFeaturesView } from './FacePhotoRows';
 import type { FaceLookResultLike } from './deps';
 import type { FacePhotoNotice, FacePhotoState } from './FacePhotoRows';
-import type { StoredFace } from './storage';
+import { createEmbedStore, type StoredFace } from './storage';
 import { tellForgotten } from './forgotten';
 import { bodyGeometry } from '@/render/body';
 import { drawnHeadColour } from '@/render/face';
@@ -92,7 +93,11 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const [selected, setSelected] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [chooseFallback, setChooseFallback] = useState<string | null>(null);
-  const [forgetStatus, setForgetStatus] = useState<string | null>(null);
+  /**
+   * The footer's line after "Forget me" (null: the usual one about what is saved). `localOnly`: the server could not be
+   * reached; `notDeleted`: the rows could not be deleted from this browser.
+   */
+  const [forgetStatus, setForgetStatus] = useState<'forgotten' | 'localOnly' | 'notDeleted' | null>(null);
   /** D65: ended by Forget me; each card that makes pictures (SeeItOnMe) keeps the one of its own time. */
   const [forgetting, setForgetting] = useState(() => new AbortController());
   const [context, setContext] = useState<ParentContext>(NO_CONTEXT);
@@ -132,6 +137,10 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   // from the shop page). Switching never changes the metric values the fit engine reads.
   const about = useMemo(() => switchUnits(aboutState, units), [aboutState, units]);
   const apiRef = useRef<EmbedApi | null>(null);
+  /** D67: counts the presses of "Forget me"; a try link that was being asked at a press is asked again afterwards. */
+  const forgetRuns = useRef(0);
+  /** D67: "Forget me" is underway: resolves when it is done (null: none is). */
+  const forgetDone = useRef<Promise<void> | null>(null);
   const fitShownFor = useRef<Set<string>>(new Set());
   const readySent = useRef(false);
   const avatarRef = useRef<HTMLDivElement | null>(null);
@@ -150,12 +159,18 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   // --- resolve the try token (and the remembered profile) -------------------------------------
   useEffect(() => {
     let cancelled = false;
+    let presses = forgetRuns.current;
     (async () => {
       try {
         await store.init();
         // The stored "Remember me" opt-out is only known after init (UX-1 / F2).
         if (!cancelled) setRememberState(store.remember);
         if (mockToken && !mock) throw new ApiError(410, 'gone', 'try link expired');
+        // D67: while "Forget me" is underway the page's client sends nothing ("Try again" pressed meanwhile): the try
+        // link is asked once it is done, by the client the page goes on with.
+        if (forgetDone.current) await forgetDone.current;
+        if (cancelled) return;
+        presses = forgetRuns.current;
         const resolved = mock ? resolveMock(token, deps.referrer) : await api().resolveTry(token, { enforces3dRule: true });
         if (cancelled) return;
         // Men's gate: a product that needs the 3D view is not opened on a device that cannot show it.
@@ -172,7 +187,11 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         // D52: the avatar kept on this device leads: its figure is the shopper's "Body type" (when they chose it), and
         // without a colour of their own the drawing takes the avatar's skin.
         // D66: with "Remember me" off nothing of the avatar may be in storage (an earlier version left it there).
-        if (!store.remember) dropStoredAvatars();
+        // D67: nor the shopping assistant's "hide" choice.
+        if (!store.remember) {
+          dropStoredAvatars();
+          forgetAssistantChoice();
+        }
         const kept = resolved.shop.avatar ? loadAvatar(resolved.shop.id, store.remember) : null;
         if (cancelled) return;
         setKeptAvatar(kept);
@@ -193,13 +212,26 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         }
         dispatch({ type: 'resolved', paused: resolved.shop.paused, remembered: !!remembered });
       } catch (e) {
-        if (!cancelled) dispatch({ type: 'failed', kind: classifyError(e) });
+        if (cancelled) return;
+        // D67: "Forget me" was pressed while the try link was asked. The client of before the press sends nothing more
+        // and takes a 401 as final (the device it asked with is being erased), so this says nothing about the link:
+        // it is asked again, by the client the page goes on with, once the forget is done.
+        if (!mock && presses !== forgetRuns.current) {
+          if (forgetDone.current) await forgetDone.current;
+          if (!cancelled) setAttempt((a) => a + 1);
+          return;
+        }
+        dispatch({ type: 'failed', kind: classifyError(e) });
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [token, attempt, mock, mockToken, deps.referrer, deps.webgl2, store, api, faceLive, realistic]);
+
+  // D67: the footer's "Forgotten" line says nothing is stored: it goes the moment this page keeps something again (a
+  // new device after "Try again", the units), whatever caused it. The line that asks to press again stays.
+  useEffect(() => store.onKept(() => setForgetStatus((s) => (s === 'forgotten' ? null : s))), [store]);
 
   // The face as drawn: the tile matched to the colour of the drawn head (the confirmed swatch);
   // without a confirmed colour the tile keeps the photo's own (de-lit) colour. The previous URL is
@@ -352,6 +384,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     setSelected(null);
     setChosen(null);
     setChooseFallback(null);
+    // D67: the footer's line after "Forget me" holds until the shopper goes on. From here measurements are kept (and a
+    // size is counted) again, so the line goes.
+    setForgetStatus(null);
     dispatch({ type: 'submitAbout', scan });
   };
 
@@ -377,18 +412,33 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     // D66: the avatar and its pictures too: out of storage when off (kept for this window), stored again when on.
     if (on) keepAvatarsInStorage();
     else keepAvatarsInMemoryOnly();
+    // D67: and the shopping assistant's "hide" choice.
+    keepAssistantChoice(on);
     await store.setRemember(on);
-    if (on && data && profile) await store.saveProfile({ shopId: data.shop.id, profile, about, savedAt: Date.now() });
-    setForgetStatus(null);
+    // D67: `forgetting` is of the same render as `profile`. Ended: these are measurements of before a "Forget me" (or of
+    // its wait for the server), and those are not saved again, however the switch and the server's answer cross.
+    if (on && data && profile && !forgetting.signal.aborted) await store.saveProfile({ shopId: data.shop.id, profile, about, savedAt: Date.now() });
+    // The usual line about what is saved shows again. A line that asks the shopper to do something more stays.
+    setForgetStatus((s) => (s === 'forgotten' ? null : s));
   };
 
   /** Counts the face photos read (and every "face off" and "Forget me"): a read that ends after a later one is dropped. */
   const facePhotoRun = useRef(0);
   /** "Forget me" is underway (the server is being asked): a second press changes nothing. */
   const forgetBusy = useRef(false);
+  /**
+   * D67: devices the server could not be asked to erase (it was out of reach at "Forget me"). Their keys stay in this
+   * page's memory only, never on the device, and the next press asks again. Closing the popup drops them.
+   */
+  const unerased = useRef<DeviceCredentials[]>([]);
   const forget = async (): Promise<void> => {
     if (forgetBusy.current) return;
     forgetBusy.current = true;
+    forgetRuns.current++;
+    let finish = (): void => undefined;
+    forgetDone.current = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     try {
       // D65: first of all, the pictures underway stop (SeeItOnMe): nothing more is sent, reported or kept for them.
       // The signal stays ended until the forget is done (below), so a card opened meanwhile makes no picture either.
@@ -397,21 +447,82 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       facePhotoRun.current++;
       // D66: the avatar and every picture of it leave this device at once, whatever the server answers below.
       forgetAllAvatars();
+      // D67: and the shopping assistant's "hide" choice; one made while the server is asked is not stored.
+      forgetAssistantChoice(true);
+      // D67: the client of before the press sends nothing more and makes no device. A request of the popup that is
+      // answered 401 once the device is erased, or one made while the server is asked, would otherwise register a new
+      // device, unasked: stored under the "Forgotten" line, or left on the server with its key nowhere. `api()` hands
+      // out this retired client until the forget is done; the erase below has a client of its own.
+      const settling = mock ? null : (api().retire?.() ?? null);
       // D66: so does everything else kept here (measurements, units, colour, face, hair), also when the popup is closed
       // before the server has answered. Only the device's key stays, in this page's memory, to ask the server with.
+      // D67: from here until the plain forget below the store writes nothing to the device, whatever is switched or
+      // chosen in the still usable popup meanwhile.
       const wiped = store.forget(true);
       // D66: the size peek on the product page shows that profile: it goes too.
       tellForgotten();
-      let serverOk = true;
-      if (!mock && store.getDevice().token) {
-        try {
-          await api().deleteMe();
-        } catch {
-          serverOk = false;
+      /** Keys the server did not erase in this press. */
+      const left: DeviceCredentials[] = [];
+      if (!mock) {
+        const earlier = unerased.current;
+        unerased.current = [];
+        // A page that holds no key of its own may still find one stored on the device (another page of the embed made
+        // it): the wipe takes it along.
+        if (!store.getDevice().token) await wiped;
+        const asks: Promise<void>[] = [];
+        /** Keys an erase was carried out with. */
+        const erased = new Set<string>();
+        const ask = (client: EmbedApi, key: () => DeviceCredentials): void => {
+          asks.push(
+            client.deleteMe().then(
+              () => {
+                const used = client.erasedWith?.();
+                if (used) erased.add(used);
+              },
+              async () => {
+                // The key as it stands now (it may have been rotated on the way, or a newer one of the same device
+                // taken along from the device, which the wipe must have read first): the next press asks again with it.
+                await wiped;
+                const k = key();
+                if (k.token) left.push(k);
+              },
+            ),
+          );
+        };
+        /** A device this page holds a key for apart from its own: asked through a store of its own, in memory only. */
+        const askHeld = (k: DeviceCredentials): void => {
+          const held = createEmbedStore({ remember: false, openDb: null });
+          void held.setDevice({ deviceId: k.deviceId ?? '', token: k.token ?? '', expiresAt: k.expiresAt ?? new Date(0).toISOString() });
+          ask(deps.makeApi(held), () => held.getDevice());
+        };
+        if (store.getDevice().token) ask(deps.makeApi(store), () => store.getDevice());
+        // D67: and the devices an earlier press could not reach the server for.
+        for (const k of earlier) askHeld(k);
+        // D67: and a device of another page of the embed whose key was on this device (two pages each went on after
+        // an earlier forget): the wipe has just deleted the only stored copy of that key.
+        await wiped;
+        for (const k of store.takeOtherDevices()) askHeld(k);
+        // D67: device work of the retired client whose request had already left (a first visit still registering, a
+        // rotation) is waited for here, after the erase has left: that leaves in the turn of the press (keepalive, also
+        // when the popup is closed right after) with the key the page holds. A rotation answered first makes the server
+        // refuse that key as rotated, and the erase then asks again with the newer one; one answered after the erase
+        // finds no device to rotate.
+        if (settling) await settling;
+        await Promise.all(asks);
+        // Device work that gave this page a key no erase was carried out with (a first visit's registration; without
+        // Web Locks, a registration answered last while the page still held its refused key): its device is erased too.
+        const after = store.getDevice();
+        if (settling && after.token && !erased.has(after.token) && !left.some((k) => k.token === after.token)) {
+          ask(deps.makeApi(store), () => store.getDevice());
+          await Promise.all(asks);
         }
       }
-      await wiped;
-      await store.forget();
+      const gone = await store.forget();
+      // D67: a key of another device found while the server was asked (a switch of "Remember me" read it) is this
+      // page's only copy: the next press asks the server with it.
+      if (!mock) left.push(...store.takeOtherDevices());
+      forgetAssistantChoice();
+      unerased.current = left;
       apiRef.current = null;
       setProfile(null);
       setAbout(EMPTY_ABOUT);
@@ -424,14 +535,19 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       setHairPick(null);
       // D66: with the card gone in the same render (it reports its avatar while it is open), no avatar is offered.
       setKeptAvatar(null);
+      // D67: a face photo chosen while the server was asked is dropped too when its reading ends.
+      facePhotoRun.current++;
       dropFace();
       closePrompt(false);
       // D65: from here a new card gets a signal of its own.
       setForgetting(new AbortController());
       dispatch({ type: 'forgotten' });
-      setForgetStatus(serverOk ? embedStrings().footer.forgotten : embedStrings().footer.forgottenLocalOnly);
+      // The footer says "Forgotten" only when it is: the rows gone from this browser and every device erased.
+      setForgetStatus(!gone ? 'notDeleted' : left.length === 0 ? 'forgotten' : 'localOnly');
     } finally {
       forgetBusy.current = false;
+      forgetDone.current = null;
+      finish();
     }
   };
 
@@ -811,7 +927,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         <main ref={mainRef} className={`mx-auto flex w-full flex-1 flex-col px-4 py-4 sm:px-6 ${flow.step === 'result' ? '' : 'max-w-[560px] sm:px-4'}`} aria-live="off">
           {body}
         </main>
-        <EmbedFooter remember={remember} onRemember={(on) => void onRemember(on)} onForget={() => void forget()} forgetStatus={forgetStatus} wordmark={data?.shop.hideWordmark !== true} />
+        <EmbedFooter remember={remember} onRemember={(on) => void onRemember(on)} onForget={() => void forget()} forgetStatus={forgetStatus === 'forgotten' ? embedStrings().footer.forgotten : forgetStatus === 'localOnly' ? embedStrings().footer.forgottenLocalOnly : forgetStatus === 'notDeleted' ? embedStrings().footer.forgetNotDeleted : null} wordmark={data?.shop.hideWordmark !== true} />
       </div>
       {showPrompt ? (
         <AvatarPrompt

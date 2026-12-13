@@ -14,11 +14,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { MOCK_GARMENTS_BY_ID, type TryResolveResponse } from '@curtain/schema';
+import { ASSISTANT_HIDDEN_KEY, forgetAssistantChoice } from '../AssistantTips';
 import type { EmbedApi, EmbedDeps } from '../deps';
 import { EmbedApp } from '../EmbedApp';
 import { loadAvatar, loadTone, loadWear, resetAvatarStoreForTests, saveAvatar, saveTone, saveWear, TONE_EVENT, type KeptAvatar } from '../avatarStore';
 import { hasKeptAvatar } from '../lookTile';
-import { createEmbedStore, EmbedDb } from '../storage';
+import { createEmbedStore, EmbedDb, type EmbedStore } from '../storage';
 
 const cards = vi.hoisted(() => ({ signals: [] as Array<AbortSignal | undefined> }));
 vi.mock('../SeeItOnMe', () => ({
@@ -47,6 +48,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   resetAvatarStoreForTests();
+  forgetAssistantChoice();
 });
 
 const SHOP = '00000000-0000-4000-8000-0000000000e1';
@@ -274,5 +276,102 @@ describe('D65: Forget me stops the pictures underway', () => {
     await waitFor(() => expect(later.aborted).toBe(true));
     await screen.findByRole('heading', { name: 'About you' });
     expect(api.deleteMe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('D67: "Forget me" and "Remember me", the rest of what is kept here', () => {
+  /** The fitting room on a store of the test's own, up to the result. `avatar: false`: a shop without "See it on me". */
+  async function openOn(store: EmbedStore, api: EmbedApi, avatar = true): Promise<ReturnType<typeof userEvent.setup>> {
+    const user = userEvent.setup();
+    const deps: EmbedDeps = { store, makeApi: () => api, parent: { postMessage: vi.fn() }, referrer: `${SHOP_ORIGIN}/product/linen-wrap-dress/`, ancestorOrigins: null, appUrl: 'https://app.curtain.example/', canScan: false, locale: 'en-AU' };
+    render(
+      <MemoryRouter>
+        <EmbedApp token="try-token-0123456789abcdef" deps={deps} />
+      </MemoryRouter>,
+    );
+    await user.type(await screen.findByLabelText(/^Height/), '168');
+    await user.type(screen.getByLabelText(/^Weight/), '62');
+    await user.click(screen.getByTestId('see-my-size'));
+    await screen.findByTestId(avatar ? 'stub-see-it-on-me' : 'embed-result');
+    return user;
+  }
+  async function newStore(remember = true): Promise<EmbedStore> {
+    const store = createEmbedStore({ openDb: () => new EmbedDb(`curtain-embed-forget-d67-${++dbN}`) });
+    await store.init();
+    if (!remember) await store.setRemember(false);
+    await store.setDevice({ deviceId: '11111111-1111-4111-8111-111111111111', token: 'device-token', expiresAt: '2099-01-01T00:00:00.000Z' });
+    return store;
+  }
+  const noAvatarShop = (): EmbedApi => fakeApi({ resolveTry: vi.fn(async () => ({ ...resolved(), shop: { ...resolved().shop, avatar: false } })) });
+
+  it('"Remember me" off empties the avatar storage at the press itself, not after the database has followed; on fills it at the press', async () => {
+    saveAvatar(SHOP, AVATAR, true);
+    saveTone(SHOP, 'warm', true);
+    const store = await newStore();
+    const user = await openOn(store, fakeApi());
+    expect(keptKeys()).toHaveLength(2);
+    // the database never finishes the switch
+    vi.spyOn(store, 'setRemember').mockImplementation(() => new Promise(() => undefined));
+    await user.click(screen.getByLabelText('Remember me on this shop'));
+    expect(keptKeys()).toEqual([]);
+    expect(loadAvatar(SHOP, false)?.id).toBe('avatar-1');
+    await user.click(screen.getByLabelText('Remember me on this shop'));
+    expect(keptKeys()).toHaveLength(2);
+    vi.restoreAllMocks();
+  });
+
+  it('a visit with "Remember me" off clears what an earlier version left, also on a shop without "See it on me"', async () => {
+    saveAvatar(SHOP, AVATAR, true);
+    saveTone(SHOP, 'warm', true);
+    localStorage.setItem(ASSISTANT_HIDDEN_KEY, '1');
+    localStorage.setItem('unrelated.key', 'stays');
+    resetAvatarStoreForTests();
+    await openOn(await newStore(false), noAvatarShop(), false);
+    expect(keptKeys()).toEqual([]);
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    expect(localStorage.getItem('unrelated.key')).toBe('stays');
+  });
+
+  it('a visit with "Remember me" on leaves the shopping assistant\'s "hide" choice where it is; off takes it out, on puts it back', async () => {
+    localStorage.setItem(ASSISTANT_HIDDEN_KEY, '1');
+    const user = await openOn(await newStore(), noAvatarShop(), false);
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
+    await user.click(screen.getByLabelText('Remember me on this shop'));
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+    await user.click(screen.getByLabelText('Remember me on this shop'));
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBe('1');
+  });
+
+  it('"Forget me" removes the shopping assistant\'s "hide" choice, before the server is asked', async () => {
+    localStorage.setItem(ASSISTANT_HIDDEN_KEY, '1');
+    let atDelete: string | null = 'not asked';
+    const api = fakeApi({
+      resolveTry: vi.fn(async () => ({ ...resolved(), shop: { ...resolved().shop, avatar: false } })),
+      deleteMe: vi.fn(async () => {
+        atDelete = localStorage.getItem(ASSISTANT_HIDDEN_KEY);
+        return { deleted: true, deviceId: 'd' };
+      }),
+    });
+    const user = await openOn(await newStore(), api, false);
+    await user.click(screen.getByRole('button', { name: 'Forget me' }));
+    await screen.findByText(/Nothing about you is stored here any more/);
+    expect(atDelete).toBeNull();
+    expect(localStorage.getItem(ASSISTANT_HIDDEN_KEY)).toBeNull();
+  });
+
+  it('after a forget the server could not be reached for, a card opened later makes pictures again', async () => {
+    const api = fakeApi({ deleteMe: vi.fn(async () => Promise.reject(new Error('offline'))) });
+    const user = await openOn(await newStore(), api);
+    const first = cards.signals.at(-1)!;
+    await user.click(screen.getByRole('button', { name: 'Forget me' }));
+    await screen.findByText(/We could not reach Curtain/);
+    expect(first.aborted).toBe(true);
+    await user.type(await screen.findByLabelText(/^Height/), '170');
+    await user.type(screen.getByLabelText(/^Weight/), '64');
+    await user.click(screen.getByTestId('see-my-size'));
+    await screen.findByTestId('stub-see-it-on-me');
+    const next = cards.signals.at(-1)!;
+    expect(next).not.toBe(first);
+    expect(next.aborted).toBe(false);
   });
 });

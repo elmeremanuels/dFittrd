@@ -459,6 +459,44 @@ describe('D66: "Forget me" empties the device at once', () => {
     expect(screen.queryByTestId('face-photo-on')).toBeNull();
   });
 
+  it('D67: a face photo chosen while the server is asked is not put back either when its reading ends after the forget (face photo builds)', async () => {
+    const del = held<{ deleted: boolean; deviceId: string }>();
+    const read = held<FaceLookResultLike>();
+    const TILE = { width: 20, height: 23, rgba: new Uint8ClampedArray(20 * 23 * 4).fill(200), skinLab: { L: 40, a: 12, b: 20 } };
+    const faceLook = vi.fn(() => read.promise);
+    let urls = 0;
+    const api = fakeApi({ ...noAvatarShop, deleteMe: vi.fn(() => del.promise) });
+    const { user, store } = await open(api, { facePhotoLive: true, faceLook, tileUrl: async () => `blob:test/${++urls}` });
+    await toResult(user, '168', '62', false);
+
+    // "Forget me"; the server is slow, and the popup is still usable
+    await user.click(screen.getByRole('button', { name: 'Forget me' }));
+    await waitFor(() => expect(api.deleteMe).toHaveBeenCalledTimes(1));
+    // meanwhile the shopper opens the figure's sheet and gives a face photo
+    await user.click(screen.getByTestId('avatar-open'));
+    await user.click(screen.getByTestId('avatar-face-switch'));
+    await user.click(screen.getByTestId('face-photo-age'));
+    await user.click(screen.getByTestId('face-photo-yes'));
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    await user.click(screen.getByTestId('face-photo-choose'));
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    click.mockRestore();
+    await user.upload(input, new File([new Uint8Array([0xff, 0xd8, 0xff])], 'me.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(faceLook).toHaveBeenCalledTimes(1));
+
+    // the server answers: the forget is done. The photo's reading ends after that.
+    del.answer({ deleted: true, deviceId: 'd' });
+    expect(await screen.findByText(/Nothing about you is stored here any more/)).toBeInTheDocument();
+    read.answer({ faceFound: true, tile: TILE, suggestion: null, notices: [] } as FaceLookResultLike);
+    await quiet(100);
+    expect(await store.loadFace(SHOP)).toBeNull();
+    await toResult(user, '170', '64', false);
+    await quiet();
+    expect(screen.queryByTestId('face-chip')).toBeNull();
+    await user.click(screen.getByTestId('avatar-open'));
+    expect(screen.queryByTestId('face-photo-on')).toBeNull();
+  });
+
   it('the hair choice is gone from the figure too (realistic body builds)', async () => {
     const { user, store } = await open(fakeApi(noAvatarShop), { realisticBody: true });
     await toResult(user, '168', '62', false);

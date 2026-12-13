@@ -204,6 +204,8 @@ export interface EmbedCatalogue {
     fitBy: string;
     forgotten: string;
     forgottenLocalOnly: string;
+    /** D67: the rows could not be deleted from this browser's storage. */
+    forgetNotDeleted: string;
   };
   units: { legend: string; name: Record<Units, string>; short: Record<Units, string> };
   about: {
@@ -738,7 +740,9 @@ export const EN: EmbedCatalogue = {
     notSaved: 'Nothing is saved; closing this window clears it.',
     fitBy: 'Fit by {brand}',
     forgotten: 'Forgotten. Nothing about you is stored here any more.',
-    forgottenLocalOnly: 'Deleted from this browser. We could not reach Curtain to delete the anonymous device; try again later.',
+    // D67: the key to ask Curtain with stays in this window's memory only, so pressing again works until it is closed.
+    forgottenLocalOnly: 'Deleted from this browser. We could not reach Curtain to delete the anonymous device. Press “Forget me” again in a moment, before you close this window.',
+    forgetNotDeleted: 'We could not delete what is saved in this browser. Press “Forget me” again, or clear this site’s data in your browser.',
   },
   units: {
     legend: 'Units',

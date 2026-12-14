@@ -23,6 +23,13 @@ const optionalSecret = z
   .optional()
   .transform((v) => (v && v.trim().length > 0 ? v.trim() : undefined));
 
+/**
+ * The longest life a device token can ever have been handed out with (D68). The dead-device prune falls back on it for
+ * a device whose newest token's expiry is not stored (services/devices.ts), so keep it the upper bound of
+ * DEVICE_TOKEN_TTL_DAYS and never lower it.
+ */
+export const DEVICE_TOKEN_TTL_MAX_DAYS = 365;
+
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -56,7 +63,7 @@ export const EnvSchema = z.object({
 
   // ---- product knobs -------------------------------------------------------------------
   K_ANON: z.coerce.number().int().min(1).default(5),
-  DEVICE_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  DEVICE_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(DEVICE_TOKEN_TTL_MAX_DAYS).default(30),
   TRY_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(600),
   SDK_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(120),
   /** GET /v1/try/:token and POST /v1/try/:token/fit-shown, per client IP per minute (SEC-1). */
@@ -213,7 +220,11 @@ export const EnvSchema = z.object({
    * and day, under the per-shop daily cap. A 429 shows the embed's "busy" screen with a retry.
    */
   DEVICE_CREATE_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).default(300),
-  /** An expired but validly signed device token may still rotate (only rotate) for this many days past expiry. */
+  /**
+   * An expired but validly signed device token may still rotate (only rotate) for this many days past expiry. D68: the
+   * hourly prune erases a device once its newest token can neither sign in nor rotate any more: this many days plus two
+   * after that token's expiry (services/devices.ts).
+   */
   DEVICE_TOKEN_ROTATE_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(180),
 
   // ---- media proxy + domain proof (carry-over #11, #12) --------------------------------

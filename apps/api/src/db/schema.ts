@@ -320,14 +320,26 @@ export const productImages = pgTable(
   (t) => [index('product_images_product_idx').on(t.productId)],
 );
 
-export const devices = pgTable('devices', {
-  id: id(),
-  tokenVersion: integer('token_version').notNull().default(0),
-  platform: text('platform').$type<'web' | 'ios' | 'android'>().notNull(),
-  appVersion: text('app_version').notNull(),
-  createdAt: ts('created_at').notNull().defaultNow(),
-  lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
-});
+export const devices = pgTable(
+  'devices',
+  {
+    id: id(),
+    tokenVersion: integer('token_version').notNull().default(0),
+    platform: text('platform').$type<'web' | 'ios' | 'android'>().notNull(),
+    appVersion: text('app_version').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+    /**
+     * D68: expiry of the newest token, stored by register and rotate before the token is signed (its `exp` is this
+     * moment rounded down to the second). Null on devices from before migration 0015, and set back to null by the
+     * trigger `devices_token_expiry_guard` (migration 0015) when token_version changes without it: an api from before
+     * D68 that rotates a token. The dead-device prune (services/devices.ts) keeps a device while this plus the
+     * rotation grace lies ahead; for null it falls back on last_seen_at plus DEVICE_TOKEN_TTL_MAX_DAYS.
+     */
+    tokenExpiresAt: ts('token_expires_at'),
+  },
+  (t) => [index('devices_last_seen_idx').on(t.lastSeenAt), index('devices_token_expires_idx').on(t.tokenExpiresAt)],
+);
 
 export const fitSignatures = pgTable('fit_signatures', {
   deviceId: uuid('device_id')
@@ -393,6 +405,8 @@ export const trySessions = pgTable(
     uniqueIndex('try_sessions_jti_uq').on(t.tokenJti),
     uniqueIndex('try_sessions_intent_uq').on(t.intentToken),
     index('try_sessions_shop_created_idx').on(t.shopId, t.createdAt),
+    // D68: erasing a device sets device_id to null here; without this every erased device scans the table.
+    index('try_sessions_device_idx').on(t.deviceId).where(sql`${t.deviceId} is not null`),
   ],
 );
 
@@ -456,11 +470,18 @@ export const usageEvents = pgTable(
     productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
     kind: text('kind').$type<UsageKind>().notNull(),
     costUsd: doublePrecision('cost_usd').notNull().default(0),
-    /** `intent:<token>` for deep-link sessions, `deck:<device>:<product>:<day>` for deck swipes. */
+    /** `intent:<token>` for deep-link sessions, `deck:<device>:<shop>:<item>:<day>` for deck swipes (`erased:<id>` once the device is erased, D68). */
     idempotencyKey: text('idempotency_key').notNull(),
     at: ts('at').notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('usage_events_idem_uq').on(t.idempotencyKey), index('usage_events_shop_at_idx').on(t.shopId, t.at)],
+  (t) => [
+    uniqueIndex('usage_events_idem_uq').on(t.idempotencyKey),
+    index('usage_events_shop_at_idx').on(t.shopId, t.at),
+    // D68: as try_sessions_device_idx.
+    index('usage_events_device_idx').on(t.deviceId).where(sql`${t.deviceId} is not null`),
+    // D68: deck keys of erased devices still carrying the id; empty but for the moment of an erase (scrubErasedDeckKeys).
+    index('usage_events_erased_deck_idx').on(t.id).where(sql`${t.deviceId} is null and ${t.idempotencyKey} like 'deck:%'`),
+  ],
 );
 
 export const usageDaily = pgTable(

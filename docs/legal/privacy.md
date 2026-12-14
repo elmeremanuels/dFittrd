@@ -98,7 +98,7 @@ We do not sell personal information, we do not use it for advertising, and we do
 ## How long we keep it
 
 - **Data in your browser:** until you press **Forget me**, switch off **Remember me**, or clear your browser data.
-- **Device number, try-on sessions, chosen size, ledger and usage records:** [RETENTION PERIOD, for example 13 months]. [FOUNDER: the code does not delete these automatically yet. Until an automatic clean-up exists, they are kept until you press Forget me or the shop's data is purged.] After **Forget me**, the device number, its pairings and its ledger are deleted. Session and usage counts the shop is billed for are kept without the device number, so they no longer link to you.
+- **Device number, try-on sessions, chosen size, ledger and usage records:** [RETENTION PERIOD, for example 13 months]. [FOUNDER: since D68 (14 Dec 2026) the server erases a device number and everything linked to it once its key can no longer sign in or be renewed: with the default settings 212 days after the last visit that renewed the key (547 days after the last visit for devices from before D68). Until then they are kept unless you press Forget me or the shop's data is purged. Try-on sessions and usage records stay, without the device number.] After **Forget me**, the device number, its pairings and its ledger are deleted. Session and usage counts the shop is billed for are kept without the device number, so they no longer link to you.
 - **See it on me pictures:** deleted within 24 hours.
 - **Server logs:** about seven days.
 - **Shop data:** when a merchant uninstalls Curtain we pause the shop and delete the shop and everything linked to it 48 hours later (sooner if Shopify asks us to). Product data stays in the merchant's own shop.

@@ -27,8 +27,13 @@ export class TokenService {
     this.key = new TextEncoder().encode(secret);
   }
 
-  async signDevice(deviceId: string, tokenVersion: number, ttlDays: number): Promise<{ token: string; expiresAt: Date }> {
-    const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
+  /** The expiry for a device token issued at `issuedAt`; the routes store it before they sign (D68). */
+  static deviceExpiry(ttlDays: number, issuedAt: Date = new Date()): Date {
+    return new Date(issuedAt.getTime() + ttlDays * 86_400_000);
+  }
+
+  /** `expiresAt` defaults to now plus `ttlDays`; the JWT `exp` is that moment rounded down to the second. */
+  async signDevice(deviceId: string, tokenVersion: number, ttlDays: number, expiresAt: Date = TokenService.deviceExpiry(ttlDays)): Promise<{ token: string; expiresAt: Date }> {
     const token = await new SignJWT({ ver: tokenVersion, typ: 'device' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(deviceId)

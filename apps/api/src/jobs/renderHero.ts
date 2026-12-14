@@ -41,7 +41,12 @@ export function makeRenderHeroHandler(app: App) {
   return async ({ jobId }: RenderHeroJob): Promise<void> => {
     const job = await db.query.renderJobs.findFirst({ where: eq(renderJobs.id, jobId) });
     if (!job || job.status === 'done' || job.status === 'expired') return;
-    await db.update(renderJobs).set({ status: 'running', startedAt: now() }).where(eq(renderJobs.id, jobId));
+    // The device may have been erased since the job was read (D68): then nothing is rendered or paid for.
+    const started = await db.update(renderJobs).set({ status: 'running', startedAt: now() }).where(eq(renderJobs.id, jobId)).returning({ id: renderJobs.id });
+    if (started.length === 0) {
+      await app.renders.remove(job.personPath);
+      return;
+    }
     const fail = async (error: string) => {
       await db.update(renderJobs).set({ status: 'failed', error: error.slice(0, 500), finishedAt: now() }).where(eq(renderJobs.id, jobId));
       await app.renders.remove(job.personPath);
@@ -98,11 +103,19 @@ export function makeRenderHeroHandler(app: App) {
         }
       }
 
-      await db
+      const finished = await db
         .update(renderJobs)
         .set({ status: 'done', provider: ledger.provider, model: ledger.model, costUsd, latencyMs: ledger.latencyMs, resultPath, videoPath, finishedAt: now(), personPath: null })
-        .where(eq(renderJobs.id, jobId));
+        .where(eq(renderJobs.id, jobId))
+        .returning({ id: renderJobs.id });
       await app.renders.remove(job.personPath);
+      if (finished.length === 0) {
+        // The device was erased while the picture was being made (D68): no row points at these files any more.
+        await app.renders.remove(resultPath);
+        await app.renders.remove(videoPath);
+        app.log.info({ jobId }, 'hero render finished after its device was erased; files removed');
+        return;
+      }
 
       const retentionHours = Math.min(job.retentionHours, ledger.retentionHours ?? job.retentionHours);
       await writeLedger(db, {

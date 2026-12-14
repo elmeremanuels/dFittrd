@@ -1,8 +1,9 @@
-/** prune-renders (hourly), purge-shop (48 h after shop/redact), usage-rollup (nightly, Shopify + Stripe). */
+/** prune-renders (hourly, with dead devices), purge-shop (48 h after shop/redact), usage-rollup (nightly, Shopify + Stripe). */
 import { and, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm';
 import type { App } from '../app.js';
 import { renderJobs, shops, usageDaily } from '../db/schema.js';
 import { DAY, utcDay } from '../lib/time.js';
+import { eraseDeadDevices, scrubErasedDeckKeys } from '../services/devices.js';
 import { planInfo } from '../services/shops.js';
 import { fitSessionsBetween } from '../services/usage.js';
 import { periodFor } from '../lib/time.js';
@@ -19,6 +20,39 @@ export function makePruneRendersHandler(app: App) {
     }
     return due.length;
   };
+}
+
+/**
+ * D68, run by the hourly prune: erases devices that can never sign in again (services/devices.ts) as DELETE /v1/me
+ * does. Logs the count only, never a device id. A failed query carries the batch's ids in its message and params, so
+ * the error is replaced by one with the database error code only: pg-boss keeps a failed job's error in its tables.
+ */
+export function makePruneDeadDevicesHandler(app: App, opts: { batch?: number; maxBatches?: number } = {}) {
+  const { db, env, now } = app.ctx;
+  return async (): Promise<number> => {
+    let erased: number;
+    let scrubbed: number;
+    try {
+      erased = await eraseDeadDevices(db, app.renders, now(), env.DEVICE_TOKEN_ROTATE_GRACE_DAYS, opts);
+      scrubbed = await scrubErasedDeckKeys(db);
+    } catch (err) {
+      const code = errorCode(err);
+      app.log.error({ code }, 'dead-device prune failed');
+      throw new Error(`dead-device prune failed (${code})`);
+    }
+    if (erased > 0) app.log.info({ erased }, 'dead devices erased');
+    if (scrubbed > 0) app.log.info({ scrubbed }, 'deck keys of erased devices rewritten');
+    return erased;
+  };
+}
+
+/** A Postgres or Node error code (`40P01`, `EACCES`) from an error or its cause; never the message. */
+function errorCode(err: unknown): string {
+  for (let e: unknown = err, depth = 0; e && typeof e === 'object' && depth < 4; e = (e as { cause?: unknown }).cause, depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[A-Z0-9_]{1,32}$/.test(code)) return code;
+  }
+  return 'unknown';
 }
 
 export interface PurgeShopJob {

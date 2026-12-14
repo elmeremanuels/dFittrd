@@ -1357,8 +1357,8 @@ Each point was first shown by a test that failed on the code before it.
     - A device whose newest key reached no page (the answer to a rotation was lost), or whose key expired longer ago
       than the rotation grace (210 days without a visit, with the defaults), cannot be erased from a browser either:
       the client makes a new device and erases that one. The footer then says "Forgotten", which is true of the
-      browser only. A rule on the server that erases devices which can never sign in again would close both. It
-      deletes rows in production, so it waits for a yes.
+      browser only. Since D68 the server erases devices which can never sign in again, once their newest key is dead
+      (212 days with the defaults); that closes both, though not at once.
     - Other tabs of the embed that are open at the press (as D65 point 8): a popup in another tab keeps its own memory
       and stores again as it is used. Pressing "Forget me" again, in either tab, erases what was stored since, on the
       device and on the server.
@@ -1375,3 +1375,62 @@ Each point was first shown by a test that failed on the code before it.
       `not_resolved`). In the merchant's favour; changing it is an api change of its own.
     - "Remember me" switched off while the plain forget runs (the last moment of the wait) deletes a stored key of
       another device without taking it: the page holds no key by then to tell own from other.
+
+## D68 — The server erases devices that can never sign in again (14 Dec 2026)
+
+Elmer's yes on 14 Dec 2026, after D67 point 17: devices that no browser or app can reach any more were kept for good.
+Points 2 to 6 were sharpened after two independent review rounds (each finding verified); each fix has a test that
+failed before it.
+
+1. **Which devices.** A device signs in with its newest key only: rotation refuses every older one. That key works for
+   `DEVICE_TOKEN_TTL_DAYS` (30) after it was handed out and may still rotate for `DEVICE_TOKEN_ROTATE_GRACE_DAYS` (180)
+   past that. After that nothing can use the device: not the embed, not the app, not `DELETE /v1/me`. The hourly prune
+   (`prune-renders`) now erases such a device two days later (`DEAD_DEVICE_MARGIN_DAYS`, for clock differences), as
+   `DELETE /v1/me` does (`eraseDevices`, `services/devices.ts`): render files, fit signature, pairings, swipes,
+   wardrobe, render jobs and ledger. Try sessions and usage counts the shop is billed for stay, without the device. With
+   the defaults a device goes 212 days after its newest key was handed out (its last visit that renewed the key).
+2. **By the key's own expiry, not today's setting.** New column `devices.token_expires_at` (migration 0015): the expiry
+   of the newest key, stored at register and rotate before the key is signed; the key's `exp` is that moment rounded
+   down to the second, so never later. A device with a stored expiry is dead once that expiry + grace + margin has
+   passed. Lowering `DEVICE_TOKEN_TTL_DAYS` later therefore takes no device early: a key handed out with 30 days keeps
+   its device for 30 + 180 + 2. A shorter grace later takes devices sooner, which is right: the auth code reads the same
+   grace, so their keys can no longer rotate either.
+3. **When the expiry is not known, the longest possible life.** Devices from before 0015 have no stored expiry, and an
+   api from before D68 (still serving while a deploy switches over, or after a rollback) rotates a key without storing
+   it. The trigger `devices_token_expiry_guard` (migration 0015) sets the column back to null whenever `token_version`
+   changes without it, so a stored expiry always belongs to the newest key. For null the prune waits until
+   `last_seen_at` + `DEVICE_TOKEN_TTL_MAX_DAYS` (365, the upper bound of the setting) + grace + margin: 547 days. The 28
+   devices in production on 14 Dec are in this group; a visit that rotates the key makes the expiry exact again.
+4. **The deck billing key carried the device id.** Deck sessions are billed once per
+   `deck:<device>:<shop>:<item>:<day>` (`usage_events.idempotency_key`), and that key stayed after an erase, also after
+   "Forget me". After every erase, and in every hourly prune, a key of a device that is gone (`device_id` null) becomes
+   `erased:<row id>` (still unique; the device can never swipe again). The hourly pass also takes keys left by an erase
+   of an api from before D68 (during a deploy or after a rollback). A partial index holds only such rows, so the pass is
+   a lookup. The key of a try session (`intent:`) holds no device id and keeps deduplicating. Production had no deck keys
+   on 14 Dec.
+5. **Cheap, quiet and safe against a request underway.** 500 devices per batch, at most 20 batches a run (10,000 an
+   hour); the rest waits for the next hour. Each erase (prune and `DELETE /v1/me`) first locks the device rows in its
+   transaction: a request of the device that is underway, such as a swipe that bills a deck key in another tab, finishes
+   first, and a later one fails on the missing device. The prune checks the condition again on the locked rows. New
+   partial indexes on `try_sessions.device_id` and `usage_events.device_id`: erasing sets those to null, and without an
+   index every erased device scanned both tables. Indexes on `devices.last_seen_at` and `devices.token_expires_at` for
+   the select. The log has counts only, never a device id, and a failed query is replaced by an error with the database
+   error code only: pg-boss keeps a failed job's error, and the query's message and parameters hold the batch's ids.
+6. **No picture outlives its device.** "Forget me" while a hero render (`POST /v1/renders/hero`) was being made left
+   the finished picture on the volume: the job wrote it after the erase, its row was gone, and the 24-hour clean-up works from rows.
+   The same for "Forget me" in another tab between the job row and its person picture. Both now see that their row is
+   gone and remove the file (the request answers 401 `invalid_token`), and a job whose device was erased before it
+   started calls no provider, so nothing is paid for it.
+7. **What it closes from D67 point 17.** A device whose key no browser holds any more (the window was closed while the
+   server could not be reached, a rotation answer was lost, or the key expired past the grace) is erased once that key
+   is dead, plus the margin. Not at once: the server cannot tell a dropped key from one a shopper still keeps.
+8. In production on 14 Dec: 28 devices, the oldest made on 8 Dec 2026, none with a stored expiry; the first can go in
+   June 2028 at the earliest unless its key is rotated. Nothing is erased now.
+9. Not done:
+   - The embed with "Remember me" off makes a new device on every open and drops its key when the window closes. Those
+     devices stay until their key is dead (212 days). A short life for keys the client will not keep (and no rotation
+     for them) would take them within days; that is a change of its own.
+   - Merchant numbers of a closed month are frozen at their first read (analytics snapshots). A month first read more
+     than about seven months after it closed no longer counts the swipes and wardrobe of devices erased since.
+   - The privacy text is still a draft (`docs/legal/privacy.md`, not in force); its note on retention now describes
+     this rule. The retention period itself stays a decision for the founder and counsel.

@@ -14,7 +14,7 @@ import { MAX_HEIGHT, MAX_WIDTH } from '@curtain/tryon-providers';
 import { requireDevice } from '../auth/device.js';
 import { renderJobs } from '../db/schema.js';
 import { JOB } from '../jobs/queue.js';
-import { badRequest, forbidden, HttpError, notFound, tooLarge, unprocessable } from '../lib/errors.js';
+import { badRequest, forbidden, HttpError, notFound, tooLarge, unauthorized, unprocessable } from '../lib/errors.js';
 import { HOUR } from '../lib/time.js';
 import { asGarment, findProduct, findProductById } from '../services/products.js';
 import { menComingSoon, shopperReadiness } from '../services/readiness.js';
@@ -100,7 +100,12 @@ export const renderRoutes: FastifyPluginAsyncZod = async (app) => {
         })
         .returning();
       const personPath = await app.renders.write(job!.id, 'person', stripped);
-      await db.update(renderJobs).set({ personPath }).where(eq(renderJobs.id, job!.id));
+      const kept = await db.update(renderJobs).set({ personPath }).where(eq(renderJobs.id, job!.id)).returning({ id: renderJobs.id });
+      if (kept.length === 0) {
+        // The device was erased in the meantime (D68, "Forget me" in another tab): the picture must not stay behind.
+        await app.renders.remove(personPath);
+        throw unauthorized('unknown device', 'invalid_token');
+      }
       await queue.send(JOB.renderHero, { jobId: job!.id }, { singletonKey: job!.id, retryLimit: 2, expireInSeconds: 600 });
       return reply.code(202).send({ jobId: job!.id, status: 'queued' as const, disclaimer: ESTIMATE_DISCLAIMER });
     },

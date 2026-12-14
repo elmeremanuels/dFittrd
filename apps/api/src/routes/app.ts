@@ -36,11 +36,13 @@ import {
   type SwipeWireEvent,
 } from '@curtain/schema';
 import { requireDevice, requireDeviceForRotation } from '../auth/device.js';
-import { devices, fitSignatures, ledgerEntries, pairings, renderJobs, swipeEvents, trySessions, wardrobeItems } from '../db/schema.js';
+import { TokenService } from '../auth/tokens.js';
+import { devices, fitSignatures, ledgerEntries, pairings, swipeEvents, trySessions, wardrobeItems } from '../db/schema.js';
 import { forbidden, notFound, unauthorized, unprocessable } from '../lib/errors.js';
 import { HOUR, utcDay } from '../lib/time.js';
 import { fitCohort } from '../services/analytics.js';
 import { comingSoonShopIds, menComingSoon, shopperReadiness, withoutComingSoon } from '../services/readiness.js';
+import { ERASED_TABLES, eraseDevices } from '../services/devices.js';
 import { byteLength, fieldNames, listLedger, toDto, writeLedger } from '../services/ledger.js';
 import { asGarment, findProduct, findProductById, listActiveGarments } from '../services/products.js';
 import { findShopById, type ShopRow } from '../services/shops.js';
@@ -86,8 +88,10 @@ export const appRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { rateLimit: { max: env.DEVICE_CREATE_RATE_LIMIT_PER_HOUR, timeWindow: '1 hour', keyGenerator: (req: { ip: string }) => `device-mint:${req.ip}` } },
     },
     async (req, reply) => {
-      const [row] = await db.insert(devices).values({ platform: req.body.platform, appVersion: req.body.appVersion }).returning();
-      const { token, expiresAt } = await tokens.signDevice(row!.id, row!.tokenVersion, env.DEVICE_TOKEN_TTL_DAYS);
+      // D68: the token's expiry is stored before the token exists, so the dead-device prune never sees an older one.
+      const tokenExpiresAt = TokenService.deviceExpiry(env.DEVICE_TOKEN_TTL_DAYS);
+      const [row] = await db.insert(devices).values({ platform: req.body.platform, appVersion: req.body.appVersion, tokenExpiresAt }).returning();
+      const { token, expiresAt } = await tokens.signDevice(row!.id, row!.tokenVersion, env.DEVICE_TOKEN_TTL_DAYS, tokenExpiresAt);
       return reply.code(201).send({ deviceId: row!.id, token, expiresAt: expiresAt.toISOString(), tokenVersion: row!.tokenVersion });
     },
   );
@@ -106,13 +110,15 @@ export const appRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req) => {
       const version = req.device!.tokenVersion + 1;
+      const issuedAt = new Date();
+      const tokenExpiresAt = TokenService.deviceExpiry(env.DEVICE_TOKEN_TTL_DAYS, issuedAt);
       const bumped = await db
         .update(devices)
-        .set({ tokenVersion: version, lastSeenAt: new Date(), ...(req.body?.appVersion ? { appVersion: req.body.appVersion } : {}) })
+        .set({ tokenVersion: version, lastSeenAt: issuedAt, tokenExpiresAt, ...(req.body?.appVersion ? { appVersion: req.body.appVersion } : {}) })
         .where(and(eq(devices.id, req.device!.id), eq(devices.tokenVersion, req.device!.tokenVersion)))
         .returning({ id: devices.id });
       if (bumped.length === 0) throw unauthorized('token was rotated', 'token_rotated');
-      const { token, expiresAt } = await tokens.signDevice(req.device!.id, version, env.DEVICE_TOKEN_TTL_DAYS);
+      const { token, expiresAt } = await tokens.signDevice(req.device!.id, version, env.DEVICE_TOKEN_TTL_DAYS, tokenExpiresAt);
       return { deviceId: req.device!.id, token, expiresAt: expiresAt.toISOString(), tokenVersion: version };
     },
   );
@@ -178,21 +184,10 @@ export const appRoutes: FastifyPluginAsyncZod = async (app) => {
     };
   });
 
-  /** GDPR erase in one call: the device row cascades to everything; render files are removed too. */
+  /** GDPR erase in one call (services/devices.ts): render files, the deck keys with the device id, and the device row, which cascades. */
   app.delete('/v1/me', { schema: { response: { 200: MeDeleteResponseSchema } }, preHandler: requireDevice }, async (req) => {
-    const deviceId = req.device!.id;
-    const jobs = await db.select().from(renderJobs).where(eq(renderJobs.deviceId, deviceId));
-    for (const j of jobs) {
-      await app.renders.remove(j.personPath);
-      await app.renders.remove(j.resultPath);
-      await app.renders.remove(j.videoPath);
-    }
-    await db.delete(devices).where(eq(devices.id, deviceId));
-    return {
-      deleted: true as const,
-      tables: ['devices', 'fit_signatures', 'pairings', 'swipe_events', 'wardrobe_items', 'render_jobs', 'ledger_entries', 'try_sessions.device_id', 'usage_events.device_id'],
-      at: new Date().toISOString(),
-    };
+    await eraseDevices(db, app.renders, [req.device!.id]);
+    return { deleted: true as const, tables: [...ERASED_TABLES], at: new Date().toISOString() };
   });
 
   // ---- catalogue ----------------------------------------------------------------------------

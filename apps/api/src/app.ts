@@ -19,6 +19,7 @@ import { registerJobs } from './jobs/index.js';
 import type { JobQueue } from './jobs/queue.js';
 import { HttpError } from './lib/errors.js';
 import { logSafeUrl } from './lib/logUrl.js';
+import { MediaCache } from './lib/mediaProxy.js';
 import { fetchTransport, nodeTransport, systemLookup, type LookupLike, type PinnedTransport } from './lib/safeFetch.js';
 import { appRoutes } from './routes/app.js';
 import { merchantRoutes } from './routes/merchant.js';
@@ -119,6 +120,7 @@ export async function build(opts: BuildOptions): Promise<App> {
     fetch: fetchImpl,
     lookup: opts.lookup ?? systemLookup,
     publicTransport: opts.publicTransport ?? (opts.fetch ? fetchTransport(opts.fetch) : nodeTransport),
+    media: { cache: new MediaCache(env.MEDIA_PROXY_CACHE_MB * 1024 * 1024), inflight: new Map() },
     now,
     shopify: new ShopifyClient(env, opts.db, fetchImpl),
     stripe: new StripeClient(env, fetchImpl),

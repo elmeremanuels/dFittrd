@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** D61: the 3D shop mannequin on the About step and on the result, with the viewer replaced by a recorder (jsdom has no WebGL). */
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_GARMENTS_BY_ID, type GarmentPayload } from '@curtain/schema';
 import type { FigureRingAnchor, FigureViewOptions } from '@curtain/garment-viewer/figureView';
@@ -14,6 +14,7 @@ import { AboutScreen } from '../EmbedScreens';
 import { figureRingsOf, Mannequin3D, MANNEQUIN_START_YAW } from '../Mannequin3D';
 import { ResultScreen } from '../ResultScreen';
 import { embedStrings } from '../strings';
+import { WaitFigure } from '../waitFigure';
 
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
 
@@ -45,13 +46,13 @@ afterEach(cleanup);
 const DRESS = MOCK_GARMENTS_BY_ID['aalter-studio-1']!;
 const ABOUT: AboutForm = { ...EMPTY_ABOUT, height: '170', weight: '65' };
 
-function Result({ garment = DRESS, mannequin3d = true, onAvatar, skinHex = null, mannequinHex = null }: { garment?: GarmentPayload; mannequin3d?: boolean; onAvatar?: () => void; skinHex?: string | null; mannequinHex?: string | null }) {
+function Result({ garment = DRESS, mannequin3d = true, onAvatar, skinHex = null, mannequinHex = null, avatarCard }: { garment?: GarmentPayload; mannequin3d?: boolean; onAvatar?: () => void; skinHex?: string | null; mannequinHex?: string | null; avatarCard?: ReactNode }) {
   const profile = profileFromAbout(ABOUT, garment.category);
   const embedFit = fitForProfile(garment, profile);
   const advice = adviseSize(embedFit.fit, 'regular');
   const [selected, setSelected] = useState(advice.size!);
   return (
-    <ResultScreen garment={garment} profile={profile} embedFit={embedFit} advice={advice} preference="regular" selected={selected} onSelect={setSelected} onChoose={() => {}} onEdit={() => {}} returning={false} chooseFallback={null} chosen={null} currentVariantSize={null} units="metric" onUnits={() => {}} mannequin3d={mannequin3d} skinHex={skinHex} mannequinHex={mannequinHex} {...(onAvatar ? { onAvatar } : {})} />
+    <ResultScreen garment={garment} profile={profile} embedFit={embedFit} advice={advice} preference="regular" selected={selected} onSelect={setSelected} onChoose={() => {}} onEdit={() => {}} returning={false} chooseFallback={null} chosen={null} currentVariantSize={null} units="metric" onUnits={() => {}} mannequin3d={mannequin3d} skinHex={skinHex} mannequinHex={mannequinHex} {...(onAvatar ? { onAvatar } : {})} {...(avatarCard ? { avatarCard } : {})} />
   );
 }
 
@@ -179,6 +180,109 @@ describe('the 3D shop mannequin (D61)', () => {
     render(<Result />);
     await waitFor(() => expect(screen.getByTestId('mirror')).toBeInTheDocument());
     expect(screen.queryByTestId('mannequin')).not.toBeInTheDocument();
+  });
+});
+
+describe('D70: the mannequin while a picture is made', () => {
+  /** What the "See it on me" card is given while a garment picture in `size` is made. */
+  function Probe({ size }: { size: string | null }) {
+    const figure = useContext(WaitFigure);
+    return <div data-testid="probe">{figure ? figure(size) : null}</div>;
+  }
+  const fit = fitForProfile(DRESS, profileFromAbout(ABOUT, DRESS.category)).fit;
+  const advised = adviseSize(fit, 'regular').size!;
+  const other = fit.perSize.map((s) => s.size).find((s) => s !== advised)!;
+  /**
+   * The result, then the card next to it: its mannequin mounts after the result's (this test runner hands one of two
+   * dynamic imports of a mocked module started at the same moment the real module, which has no WebGL here).
+   */
+  async function withCard(size: string | null): Promise<void> {
+    const { rerender } = render(<Result />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+    rerender(<Result avatarCard={<Probe size={size} />} />);
+  }
+  /** The view's options without its callbacks (each mannequin has its own). */
+  const optsIn = (el: HTMLElement): Record<string, unknown> => {
+    const { onRings: _onRings, ...rest } = viewer.mounts.find((m) => el.contains(m.canvas))!.opts;
+    return rest;
+  };
+
+  it('D70: the result offers the See it on me card its mannequin in the size on screen only, and none on a wide popup', async () => {
+    // the size on screen: a second mannequin, the same as the result's (rings, body, colour, label, estimate label)
+    for (const size of [advised, null]) {
+      cleanup();
+      viewer.mounts.length = 0;
+      await withCard(size);
+      await waitFor(() => expect(viewer.mounts).toHaveLength(2));
+      const probe = screen.getByTestId('probe');
+      expect(within(probe).getByTestId('wait-figure')).toBeInTheDocument();
+      const main = screen.getAllByTestId('mannequin').find((m) => !probe.contains(m))!;
+      expect(optsIn(probe)).toEqual(optsIn(main));
+      expect((optsIn(probe).rings as { id: string }[]).length).toBeGreaterThan(0);
+      expect(within(probe).getByTestId('mannequin-canvas')).toHaveAttribute('aria-label', within(main).getByTestId('mannequin-canvas').getAttribute('aria-label'));
+      expect(within(probe).getByTestId('estimate-label')).toBeInTheDocument();
+    }
+    // another size: nothing (never the figure of a size that is not on screen)
+    cleanup();
+    viewer.mounts.length = 0;
+    await withCard(other);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(viewer.mounts).toHaveLength(1);
+    expect(screen.getByTestId('probe')).toBeEmptyDOMElement();
+    // a wide popup (two columns from 500 px): the result's mannequin stands next to the card already
+    cleanup();
+    viewer.mounts.length = 0;
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: 500px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    try {
+      await withCard(advised);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(viewer.mounts).toHaveLength(1);
+      expect(screen.getByTestId('probe')).toBeEmptyDOMElement();
+    } finally {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    }
+  });
+
+  it('D70: where the 3D mannequin is not in use (no WebGL2, or it failed) the card is offered no figure: the drawn one is not the shop mannequin its caption names', async () => {
+    // no WebGL2: the result draws its figure in 2D, and the card gets nothing to show under "the shop mannequin"
+    render(<Result mannequin3d={false} avatarCard={<Probe size={advised} />} />);
+    expect(screen.getAllByTestId('mirror')).toHaveLength(1);
+    expect(screen.getByTestId('probe')).toBeEmptyDOMElement();
+    // the 3D mannequin failed: the drawn figure stands in on the result, and the card again gets nothing
+    cleanup();
+    viewer.fail = true;
+    render(<Result avatarCard={<Probe size={advised} />} />);
+    await waitFor(() => expect(screen.getAllByTestId('mirror').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByTestId('probe')).toBeEmptyDOMElement());
+    expect(screen.queryByTestId('mannequin')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('mirror')).toHaveLength(1);
+  });
+
+  it('D70: a mannequin taken off the page lets its WebGL context go; one mounted again keeps it', async () => {
+    // which canvases had their context let go (a mannequin of an earlier test may let go of its own meanwhile)
+    const lost: HTMLCanvasElement[] = [];
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+      return { getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext: () => void lost.push(this) } : null) };
+    } as unknown as HTMLCanvasElement['getContext']);
+    try {
+      const { rerender, unmount } = render(<Mannequin3D family="female" body={{}} label="m" />);
+      await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+      const canvas = viewer.mounts[0]!.canvas;
+      // the men's figure is a new view on the same canvas: the context stays
+      rerender(<Mannequin3D family="male" body={{}} label="m" />);
+      await waitFor(() => expect(viewer.mounts).toHaveLength(2));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(viewer.mounts[1]!.canvas).toBe(canvas);
+      expect(callsOf('dispose')).toHaveLength(1);
+      expect(lost).not.toContain(canvas);
+      // taken off the page: the view is disposed and its context let go
+      unmount();
+      await waitFor(() => expect(lost.filter((c) => c === canvas)).toHaveLength(1));
+      expect(callsOf('dispose')).toHaveLength(2);
+      expect(getContext).toHaveBeenCalledWith('webgl2');
+    } finally {
+      getContext.mockRestore();
+    }
   });
 });
 

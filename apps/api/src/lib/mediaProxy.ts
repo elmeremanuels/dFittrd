@@ -32,6 +32,20 @@ export interface CachedMedia {
   expiresAt: number;
 }
 
+/** D70: the key of a shop's image in the proxy's cache (`/v1/sdk/media?shop=<id>&u=<url>`). */
+export const mediaKey = (shopId: string, url: string): string => `${shopId}\n${url}`;
+
+/**
+ * D70: the proxy's cache and its downloads in flight, one of each per api process (built in app.ts). Only the media
+ * route writes them; the avatar's picture routes read them, so the product photo the popup header loaded is not fetched
+ * from the shop again.
+ */
+export interface SharedMedia {
+  cache: MediaCache;
+  /** A download in flight per key; it fills `cache` before it leaves this map. */
+  inflight: Map<string, Promise<CachedMedia>>;
+}
+
 /** Byte-bounded LRU with per-entry expiry (Map keeps insertion order; a hit re-inserts). */
 export class MediaCache {
   private readonly map = new Map<string, CachedMedia>();

@@ -357,3 +357,65 @@ describe('D63: each try is reported once, and the service can ask for fewer trie
     });
   });
 });
+
+describe('D70: a garment picture and a turn say what happens now', () => {
+  const avatar: Avatar = { id: 'a', image: 'avatar', ref: { waist: 0.2, hip: 0.3, feet: 0.97 }, family: 'female', bust: 'small' };
+  const FIG = 'side:0.14:0.17:0.16:0.018';
+  const profile: ImageTools = {
+    ...tools(),
+    profileBandsOf: async (m: string) => {
+      const [kind, w, h, u, l] = m.split(':');
+      return kind === 'side' ? { waist: Number(w), hip: Number(h), upper: Number(u), lean: Number(l) } : null;
+    },
+  };
+  const TURN = { worn: 'W', figure: 'F', garment: 'p' };
+
+  it('wear: building before the first request, checking when its answer is in, retry before the next request, nothing after the verdict', async () => {
+    const seen: string[] = [];
+    const masks = [mask(0.17, 0.26), mask(0.2, 0.31)];
+    const client: RenderClient = {
+      portrait: vi.fn(),
+      wear: async (q) => (seen.push(`request ${q.attempt}`), { image: `w${q.attempt}`, mask: masks.shift()! }),
+    };
+    // a narrowed picture, then a kept one
+    expect(await wearOnAvatar(client, tools(), avatar, 'p', undefined, undefined, (p) => seen.push(p))).toBe('w2');
+    expect(seen).toEqual(['building', 'request 1', 'checking', 'retry', 'request 2', 'checking']);
+    // refused on both of the two tries the service allows: no third "one more try"
+    const phases: string[] = [];
+    const twice: RenderClient = { portrait: vi.fn(), wear: async () => ({ image: 'w', mask: mask(0.15, 0.2), maxTries: 2 }) };
+    expect(await wearOnAvatar(twice, tools(), avatar, 'p', undefined, undefined, (p) => phases.push(p))).toBeNull();
+    expect(phases).toEqual(['building', 'checking', 'retry', 'checking']);
+  });
+
+  it('turn: the same, the one more try after a side view facing the other way included', async () => {
+    const seen: string[] = [];
+    const client = (lean: (n: number) => number): RenderClient => ({
+      portrait: vi.fn(),
+      wear: vi.fn(),
+      turn: async (q) => (seen.push(`request ${q.attempt}`), { image: `s${q.attempt}`, mask: `side:0.15:0.18:0.17:${lean(q.attempt!)}`, ...(q.withFigureMask ? { figureMask: FIG } : {}) }),
+    });
+    // facing the other way, then the figure's way
+    expect(await turnOnAvatar(client((n) => (n === 1 ? -0.04 : 0.04)), profile, avatar, { ...TURN, view: 'side' }, (p) => seen.push(p))).toBe('s2');
+    expect(seen).toEqual(['building', 'request 1', 'checking', 'retry', 'request 2', 'checking']);
+    // facing the other way twice: the first is shown, and nothing is said after the second's verdict
+    seen.length = 0;
+    expect(await turnOnAvatar(client(() => -0.04), profile, avatar, { ...TURN, view: 'side' }, (p) => seen.push(p))).toBe('s1');
+    expect(seen).toEqual(['building', 'request 1', 'checking', 'retry', 'request 2', 'checking']);
+    // a back view kept at once
+    const phases: string[] = [];
+    const back: RenderClient = { portrait: vi.fn(), wear: vi.fn(), turn: async () => ({ image: 'b', mask: mask(0.2, 0.3) }) };
+    expect(await turnOnAvatar(back, profile, avatar, { ...TURN, view: 'back' }, (p) => phases.push(p))).toBe('b');
+    expect(phases).toEqual(['building', 'checking']);
+  });
+
+  it('a service error ends after building, with no checking', async () => {
+    const phases: string[] = [];
+    const wear: RenderClient = { portrait: vi.fn(), wear: vi.fn().mockRejectedValue(new RenderError('limit')) };
+    await expect(wearOnAvatar(wear, tools(), avatar, 'p', undefined, undefined, (p) => phases.push(p))).rejects.toThrow('limit');
+    expect(phases).toEqual(['building']);
+    phases.length = 0;
+    const turn: RenderClient = { portrait: vi.fn(), wear: vi.fn(), turn: vi.fn().mockRejectedValue(new RenderError('busy')) };
+    await expect(turnOnAvatar(turn, profile, avatar, { ...TURN, view: 'back' }, (p) => phases.push(p))).rejects.toThrow('busy');
+    expect(phases).toEqual(['building']);
+  });
+});

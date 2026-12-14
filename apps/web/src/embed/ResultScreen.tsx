@@ -26,6 +26,7 @@ import type { Units } from './units';
 import { avatarSkinFlag, maleShapeFlag } from './look';
 import { assistantTips, pairSize } from './assistant';
 import { AssistantTips } from './AssistantTips';
+import { WaitFigure } from './waitFigure';
 import type { AssistantPair } from '@curtain/schema';
 
 const BAND_CLASS: Record<string, string> = {
@@ -196,6 +197,37 @@ export function ResultScreen({
   // D49: the fit card (confidence, the engine's notes) is a detail once a size is advised; when none fits it explains
   // the closest size, so it stays in view.
   const fitPanel = <FitPanel fit={shown} hasMeasurements scoreNote={scoreNote} waistOnly={waistOnly} />;
+  /** The figure of the size on screen: the 3D shop mannequin (D61), or the drawn figure where it cannot be drawn. */
+  const sizeFigure = (): ReactNode =>
+    mannequin ? (
+      <Mannequin3D
+        family={figure}
+        body={{ heightCm, bust: userBody.measurements.bust, waist: userBody.measurements.waist, hip: userBody.measurements.hip }}
+        rings={showRings ? rings : null}
+        skinHex={mannequinHex}
+        label={t.mannequinAlt(figure, garment.name, advice.noPoints ? null : selected)}
+        bodyLabel={t.bodyLabel}
+        estimateLines={t.estimateLines}
+        onFail={() => setMannequinFailed(true)}
+      />
+    ) : (
+      <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
+    );
+  /**
+   * D70: the same figure for the avatar card while a garment picture is made in `size`, on a narrow popup only (from
+   * 500 px it stands next to the card already), and never for a size other than the one on screen. Only the 3D shop
+   * mannequin, which the card's caption names: the drawn figure (no WebGL2, or the mannequin failed) is not it.
+   */
+  const waitFigure = (size: string | null): ReactNode => {
+    if (!mannequin) return null;
+    if (size !== null && size !== selected) return null;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 500px)').matches) return null;
+    return (
+      <div className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]" data-testid="wait-figure">
+        {sizeFigure()}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4 pb-2" data-testid="embed-result" style={{ '--estimate-clear': `${barHeight}px`, '--bar-clear': `${barHeight}px` } as CSSProperties}>
@@ -286,20 +318,7 @@ export function ResultScreen({
             <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
               {/* overflow-clip, not hidden: the frame must not be a scroll box, or the estimate label could not ride above the bar. */}
               <div ref={avatarRef} className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]">
-                {mannequin ? (
-                  <Mannequin3D
-                    family={figure}
-                    body={{ heightCm, bust: userBody.measurements.bust, waist: userBody.measurements.waist, hip: userBody.measurements.hip }}
-                    rings={showRings ? rings : null}
-                    skinHex={mannequinHex}
-                    label={t.mannequinAlt(figure, garment.name, advice.noPoints ? null : selected)}
-                    bodyLabel={t.bodyLabel}
-                    estimateLines={t.estimateLines}
-                    onFail={() => setMannequinFailed(true)}
-                  />
-                ) : (
-                  <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
-                )}
+                {sizeFigure()}
               </div>
               {face ? (
                 // The head is about 30 px wide at phone size: the face is shown large here as well.
@@ -372,7 +391,7 @@ export function ResultScreen({
                 ) : null}
               </section>
             ) : null}
-            {avatarCard}
+            {avatarCard ? <WaitFigure.Provider value={waitFigure}>{avatarCard}</WaitFigure.Provider> : null}
           </div>
         </div>
           {assistant ? (

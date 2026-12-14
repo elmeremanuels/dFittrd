@@ -1520,3 +1520,71 @@ verified, each fix with a test that fails without it); points 2 to 7 carry what 
    - Two tabs of one browser with "Remember me" on in one and off in the other: the tab that switched off renews the
      shared key as a short one and does not store it, so the other tab's next request finds its key rotated and
      registers a new device.
+
+## D70 — Honest waiting, and free work before the tap (15 Dec 2026)
+
+Elmer, 15 Dec 2026: "ga verder met northstar": step 2 of `docs/reports/claude/speed-cost-outfits.md` ("Honest waiting
+and free prefetching"). Founder: nothing; it costs nothing and neither D62 number gets worse. Nothing paid starts
+without a tap (D62), nothing new leaves the device, and "about 20 seconds" stays until real phones have reported their
+waits (`render_tries` had no production rows on 15 Dec). One independent review (four angles, each finding checked by a
+second agent: 11 confirmed, none on cost or privacy) and a check of the fixes; every fix has a test that fails without
+it (mutants run).
+
+1. **The wait line says what happens now, and nothing else.** A garment picture and a turn now report the same phases
+   as the avatar (`wearOnAvatar` / `turnOnAvatar` take `onPhase`, `@curtain/avatar`): drawing when the request is out
+   ("Putting the Linen Dress in size M on your avatar…", the size the request is made in), checking once its answer is
+   in and this device checks it ("Checking the picture against your figure, on this device…"), "One more try…" only as
+   a new request goes out. While our 3D figure is still being drawn on the device the line says so ("Drawing your 3D
+   figure on this device…"); the avatar's "about 20 seconds" shows only once its request is out. The service's own
+   steps (the second model, the outline) are not shown: the device cannot see them, and no line switches on a timer.
+   "three times" left the two refusal lines: since D63 a garment can get two tries. One live region (`role=status`)
+   stands before the tap, so the first phase is announced too.
+2. **Our figure is drawn ahead, on the device only.** The front figure once the face is read (it is still sent only on
+   "Build my avatar"), the side and back once a worn picture is shown; one at a time, in idle time, never while a paid
+   picture is being made. In memory, at most four, keyed by everything they are drawn from (family, skin, turn and
+   every `FigureBody` field), so another body or "Adjust my figure" draws anew; size and garment are no input. Forget
+   me and "Delete my avatar" drop them, and one finished after Forget me is not kept. A tap joins a figure still being
+   drawn; one that then ran out of time is drawn once more from the tap with a full wait of its own (only while the tap
+   still wants it), before the shopper is told.
+3. **A figure that was not drawn is not sent (a cost bug).** The figure snapshot waited at most 12 s for the realistic
+   body and then took the still anyway: an empty frame, which passes the api's checks and was paid for. It is now
+   refused (`FigureSlowError`), with its own true line ("Your 3D figure took too long to draw on this device. Try
+   again."), apart from a browser that cannot draw it at all. Every snapshot lets its WebGL context go at once, also
+   when the mount fails, and so does the result's mannequin when it leaves the page.
+4. **Something true stays on screen while a picture is made.** For a turn: the front picture, dimmed, with its estimate
+   label; no size or side chip is live (a second paid tap). For a garment on a narrow popup (under 500 px; wider, the
+   result's mannequin stands next to the card already): the shop mannequin in the size being made, with its rings and
+   its estimate badge, captioned as such; never the picture of another size, and nothing where the 3D mannequin is not
+   in use (no WebGL2, or it failed).
+5. **A picture is shown under its own size only (found in review; older than D70).** When the popup's size changed
+   while a garment picture or a turn was made, the picture of the old size was shown under the new size's caption and
+   chip, and a turn could store it under the new size. Now a picture is kept under the size it was made in (it was paid
+   for: shown free when the shopper picks that size again), and the card shows what the popup shows for the size on
+   screen. A turn whose size left the screen while its figure was drawn sends nothing.
+6. **Forget me (found in review; partly older than D70).** A figure refused after Forget me brought the erased picture
+   back with a note; a working wait (with the new dimmed picture) stayed until the server erase ended; a face read
+   during Forget me brought the selfie back; a tap after it hung on a wait line. Now Forget me leaves any wait at once,
+   and nothing after it is drawn, asked, shown or noted. A card opened while the server is asked still reads a face,
+   as before, but builds nothing.
+7. **The shop photo is fetched once.** The popup header already loads the product photo through the media proxy when the
+   popup opens (`GET /v1/sdk/media`); the picture routes now read those bytes (`ctx.media`, keyed by shop and address)
+   instead of fetching the photo from the shop again, and wait for a download already underway. They never write into
+   the proxy's cache (the proxy checks the allowlist and the image type only on a miss). A photo is made once at a
+   time (`PhotoCache`), and in `wear` it is made while the avatar picture is checked. No new route, no client or SDK
+   change, nothing paid. The api logs where each photo came from: `kept`, `shared`, `fetched`, or `joined` (waited for
+   another request's), so each `shared` or `fetched` is one read or one fetch.
+8. **The times stay as D65 defines them; no new column.** `tap_ms` still runs from the tap (`tapped()`, after the
+   kept-picture and visit-limit checks, before the figure is awaited) to the verdict; a figure still being drawn at the
+   tap stays inside it, one drawn ahead adds nothing. On first tries `tap_ms − try_ms` is the wait for our figure (about
+   0 for a garment, which is the baseline), and `server_ms − edit_ms − outline_ms` holds the shop photo. Rows of the
+   avatar and turns from before this deploy are not comparable on that difference.
+9. Not done:
+   - A "taking longer than usual" line: we do not know "usual" yet.
+   - Warming the turn's other shop photos (its second and third) after a garment picture.
+   - Stopping the tries when the shopper leaves the card ("Edit"): the picture is kept on the device and shown free on
+     return; the tries already asked for are paid, as before.
+   - A picture shown when Forget me is pressed stays on screen until the server erase ends and the card is removed (as
+     before D70); nothing is asked or kept meanwhile.
+   - On a wide popup with a long fit list, the result's mannequin can be above the visible part during the wait.
+   - Phones are not measured: drawing a figure ahead costs the phone 2–3 figure fits per avatar (about 0.6 s each,
+     measured off-phone), free for the merchant.

@@ -9,19 +9,20 @@
  * photo never leaves the device.
  */
 import { Camera, CheckCircle2, Download, RefreshCw, ScanFace, Shirt, Sparkles, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { RENDER_WAIT_MAX_MS, WEAR_WITH_BY_FAMILY, WEAR_WITH_CATEGORIES } from '@curtain/schema';
-import { buildAvatar, bustWord, FINAL_ERRORS, renderClock, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type ImageTools, type RenderClient, type TurnView, type WearWith } from '@curtain/avatar';
+import { buildAvatar, bustWord, FINAL_ERRORS, renderClock, RenderError, turnOnAvatar, wearOnAvatar, type Avatar, type BuildPhase, type ImageTools, type RenderClient, type TurnView, type WearWith } from '@curtain/avatar';
 import type * as ImageModule from '@curtain/avatar/image';
 import type { FigureBody } from '@curtain/garment-viewer/figureView';
 import { FigurePreview, type FigureShape } from './FigurePreview';
 import type { EmbedApi } from './deps';
-import { figureSnapshot } from './avatarFigure';
+import { figureSnapshot, isFigureSlow } from './avatarFigure';
 import { forgetAvatar, loadAvatar, loadWear, notePictureShown, picturesLeft, saveAvatar, saveWear, saveTone, type KeptAvatar } from './avatarStore';
 import { toneOf } from './assistant';
 import { embedStrings } from './strings';
 import type { AvatarSizes, SizeLevel } from './sizeOnAvatar';
+import { WaitFigure } from './waitFigure';
 
 interface FaceRead {
   headJpeg: string | null;
@@ -36,7 +37,11 @@ type Phase =
   | { s: 'selfie'; line?: string }
   /** The face is read on this device; nothing is sent until "Build my avatar" (as on the status page). */
   | { s: 'scanned'; look: FaceRead; preview: string }
-  | { s: 'working'; line: string; step: 1 | 2 | 3 }
+  /**
+   * D70: `line` says what happens now. `keep`: the picture a turn is made from, shown dimmed meanwhile; `size`: the size
+   * a garment picture is made in.
+   */
+  | { s: 'working'; line: string; step: 1 | 2 | 3; keep?: string; size?: string | null }
   | { s: 'shown'; image: string; worn: boolean }
   | { s: 'error'; line: string };
 
@@ -44,6 +49,35 @@ type Phase =
 type View = 'front' | TurnView;
 const VIEWS: readonly View[] = ['front', 'side', 'back'];
 const YAW_DEG: Record<TurnView, number> = { side: 90, back: 180 };
+
+/** D70: the inputs of one picture of our 3D figure. */
+type FigureIn = Parameters<SeeItOnMeDeps['snapshot']>[0];
+/** D70: every field of the figure's body; a new one fails the typecheck here, so a figure is never reused for another body. */
+const FIGURE_BODY_FIELDS = { heightCm: 1, shoulderCm: 1, bust: 1, waist: 1, hip: 1, thigh: 1, calf: 1, upperArm: 1, armCm: 1 } satisfies Record<keyof Required<FigureBody>, 1>;
+const FIGURE_BODY_KEYS = Object.keys(FIGURE_BODY_FIELDS) as (keyof FigureBody)[];
+/** D70: what a figure is drawn from (`figureSnapshot`); the size, the bottom and the garment are not in it. */
+const figureKey = (i: FigureIn): string => JSON.stringify([i.family, i.skinHex || null, i.yawDeg || 0, ...FIGURE_BODY_KEYS.map((k) => i.body[k] ?? null)]);
+/** D70: figures drawn ahead kept in memory at most (each a 1024×1536 still), the oldest dropped first. */
+const MAX_FIGURES = 4;
+/**
+ * D70: a figure drawn, or why it could not be (never kept), as the reason word the shopper reads: `figure_slow` its body
+ * did not load in time on this device, `webgl` this browser cannot draw it.
+ */
+type FigureDrawn = { image: string } | { failed: 'figure_slow' | 'webgl' };
+interface DrawnFigure {
+  p: Promise<FigureDrawn>;
+  done: boolean;
+}
+
+/** D70: runs `fn` when the browser has a moment (at most 2 s on), in 200 ms where it cannot tell; gives its cancel. */
+function whenIdle(fn: () => void): () => void {
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(fn, { timeout: 2000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(fn, 200);
+  return () => clearTimeout(id);
+}
 
 /** D57: a size's level on its button, in the colours of the advice's own bands. */
 const LEVEL_CLASS: Record<SizeLevel, string> = { tight: 'text-bad', snug: 'text-warn', good: 'text-ok', roomy: 'text-ink-soft', loose: 'text-warn' };
@@ -173,6 +207,8 @@ function stopIfForgotten(forgotten: AbortSignal): void {
 export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, body, getApi, forgetSignal, remember, termsUrl, deps, startSignal = 0, onAvatar, onColourDrawing, units = 'metric', sizes = null, onSize }: SeeItOnMeProps) {
   const t = embedStrings().seeOnMe;
   const d = useMemo<SeeItOnMeDeps>(() => ({ ...defaultDeps, ...deps, tools: { ...defaultDeps.tools, ...deps?.tools } }), [deps]);
+  /** D70: the result's shop mannequin in a size, for the wait of a garment picture (null: none to show). */
+  const waitFigure = useContext(WaitFigure);
   // D52: the avatar kept on this device is always the one shown, whatever "Body type" says: hiding it when the two
   // disagreed (D50) lost a man's avatar to a profile still on "Women's figure". The popup follows the avatar instead.
   const [avatar, setAvatar] = useState<KeptAvatar | null>(() => loadAvatar(shopId, remember));
@@ -198,6 +234,11 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   // D56: the size on the avatar; the popup's size leads, a pick under the picture is passed up to it.
   const [sizeNow, setSizeNow] = useState<string | null>(sizes?.size ?? null);
   /**
+   * D70: the size on screen now, set with `sizeNow`, for a picture that comes back after the popup's size changed
+   * meanwhile (its size chips stay live while a picture is made): such a picture is never shown under another size.
+   */
+  const sizeOnScreen = useRef<string | null>(sizeNow);
+  /**
    * The device's key for this garment's picture: the default (the advised size, the first bottom) keeps the plain
    * product key, which the shop's gallery reads (D55) and pictures made before D44/D56 used.
    */
@@ -206,6 +247,16 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   // D58: the side of the picture on screen; a new size, bottom or avatar starts at the front again.
   const [view, setView] = useState<View>('front');
   const [turnNote, setTurnNote] = useState<string | null>(null);
+  /**
+   * D56: the avatar in `size`, as a size picked in the popup shows it: the picture from this device when it was made
+   * before, else the avatar with the button naming the size (a new picture is never made without a press).
+   */
+  const showSize = (a: Avatar, size: string | null, w: WearWith | null = bottom): void => {
+    setView('front');
+    setTurnNote(null);
+    const kept = loadWear(shopId, a.id, wearKey(w, size), remember);
+    setPhase(kept ? { s: 'shown', image: kept, worn: true } : { s: 'shown', image: a.image, worn: false });
+  };
 
   // The shrinkHead helper is synchronous in the steps; load the module once so it can be called directly.
   const imageMod = useRef<typeof ImageModule | null>(null);
@@ -284,6 +335,61 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     setPhase({ s: 'error', line: t.reason(w) ?? t.failed });
   };
 
+  /**
+   * D70: our figure drawn ahead, on this device and in memory only (never in the avatar store, never sent before the tap
+   * that sends it). Keyed by what it is drawn from, so another body, skin, figure or side is drawn anew; one that could
+   * not be drawn is not kept, so the next tap draws it again. Forget me and "Delete my avatar" drop them all.
+   */
+  const figures = useRef(new Map<string, DrawnFigure>());
+  const figureOf = (input: FigureIn): DrawnFigure => {
+    const key = figureKey(input);
+    const kept = figures.current.get(key);
+    if (kept) return kept;
+    const drawn: DrawnFigure = { p: Promise.resolve({ failed: 'webgl' }), done: false };
+    drawn.p = d.snapshot(input).then(
+      (image): FigureDrawn => {
+        drawn.done = true;
+        return { image };
+      },
+      (err: unknown): FigureDrawn => {
+        drawn.done = true;
+        if (figures.current.get(key) === drawn) figures.current.delete(key);
+        return { failed: isFigureSlow(err) ? 'figure_slow' : 'webgl' };
+      },
+    );
+    // After Forget me nothing is kept for later.
+    if (forgotten.aborted) return drawn;
+    figures.current.set(key, drawn);
+    for (const old of figures.current.keys()) {
+      if (figures.current.size <= MAX_FIGURES) break;
+      figures.current.delete(old);
+    }
+    return drawn;
+  };
+  /**
+   * D70: the figure a tap sends, asked for after `tapped()` (what is left of its drawing counts in the wait). One drawn
+   * ahead is joined; if that one is refused, it is drawn once more from the tap with a full wait of its own (joined, it
+   * had only what was left of its wait), before the shopper is told, and only while the tap still `wanted` it (a turn
+   * whose size left the screen meanwhile is not drawn again). `ready`: drawn already, the request goes out now. Nothing
+   * is sent or paid here.
+   */
+  const figureAtTap = (input: FigureIn, wanted: () => boolean = () => true): { ready: boolean; p: Promise<FigureDrawn> } => {
+    const joined = figures.current.has(figureKey(input));
+    const drawn = figureOf(input);
+    return { ready: drawn.done, p: joined ? drawn.p.then((got) => ('failed' in got && !forgotten.aborted && wanted() ? figureOf(input).p : got)) : drawn.p };
+  };
+  useEffect(() => {
+    const drop = (): void => {
+      figures.current.clear();
+      // D65: a wait ends with Forget me: neither the picture it was made from nor its line stays (nothing is made now).
+      setPhase((p) => (p.s === 'working' ? { s: 'idle' } : p));
+    };
+    forgotten.addEventListener('abort', drop);
+    return () => forgotten.removeEventListener('abort', drop);
+  }, [forgotten]);
+  /** D70: the wait line of a garment picture or a turn: what happens now (`drawing`: its request is out). */
+  const lineOf = (p: BuildPhase, drawing: string): string => (p === 'checking' ? t.checkingWorn : p === 'retry' ? t.retry : drawing);
+
   const shown = (): void => {
     notePictureShown(shopId);
     setLeft(picturesLeft(shopId));
@@ -291,6 +397,8 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
 
   /** The garment on the avatar: from this device when it was made before, else one call (three at most). */
   const wear = async (a: Avatar, w: WearWith | null = bottom, size: string | null = sizeNow): Promise<void> => {
+    // D65: after Forget me nothing is asked, shown or waited for on this card.
+    if (forgotten.aborted) return setPhase({ s: 'idle' });
     setView('front');
     setTurnNote(null);
     const key = wearKey(w, size);
@@ -298,15 +406,24 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
     if (kept) return setPhase({ s: 'shown', image: kept, worn: true });
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     tapped();
-    setPhase({ s: 'working', line: t.wearing(garmentName), step: 3 });
+    // D70: the line names the size the picture is made in (the caption's rule), and then says what happens now.
+    const drawing = sizes && size ? t.wearingSize(garmentName, size) : t.wearing(garmentName);
+    const working = (line: string): void => setPhase({ s: 'working', line, step: 3, size });
+    working(drawing);
     try {
       const fit = sizes?.sizes.find((x) => x.size === size)?.fit;
-      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined, fit);
+      const image = await wearOnAvatar(client, tools, a, productId, w ?? undefined, fit, (p) => {
+        if (!forgotten.aborted) working(lineOf(p, drawing));
+      });
       // D65: Forget me was pressed meanwhile: nothing is kept or shown.
       if (forgotten.aborted) return;
       if (!image) return setPhase({ s: 'error', line: t.garmentNotKept(garmentName) });
+      // Kept under the size it was made in and counted in this visit (it was paid for: shown free when the shopper
+      // picks that size again).
       saveWear(shopId, a.id, key, image, remember);
       shown();
+      // D70: the popup's size changed while it was made: never shown under another size; the size on screen is.
+      if (sizeOnScreen.current !== size) return showSize(a, sizeOnScreen.current, w);
       setPhase({ s: 'shown', image, worn: true });
     } catch (e) {
       if (!forgotten.aborted) fail(e);
@@ -319,8 +436,12 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
    * stays, with one line saying why.
    */
   const turn = async (a: KeptAvatar, v: View): Promise<void> => {
+    // D65: after Forget me nothing is asked, shown or waited for on this card.
+    if (forgotten.aborted) return setPhase({ s: 'idle' });
     setTurnNote(null);
-    const front = loadWear(shopId, a.id, wearKey(bottom), remember) ?? (phase.s === 'shown' && phase.worn && view === 'front' ? phase.image : null);
+    // D70: one size throughout: the front, the fit sent and the key kept under are all of the size on screen at the tap.
+    const size = sizeNow;
+    const front = loadWear(shopId, a.id, wearKey(bottom, size), remember) ?? (phase.s === 'shown' && phase.worn && view === 'front' ? phase.image : null);
     if (v === 'front' || !front) {
       if (front) {
         setView('front');
@@ -328,29 +449,44 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
       } else void wear(a);
       return;
     }
-    const key = wearKey(bottom, sizeNow, v);
+    const key = wearKey(bottom, size, v);
     const kept = loadWear(shopId, a.id, key, remember);
     if (kept) {
       setView(v);
       return setPhase({ s: 'shown', image: kept, worn: true });
     }
     const stay = (line: string): void => {
+      // D70: the popup's size changed meanwhile: the size on screen now, as the popup shows it (the line was about
+      // another size's picture).
+      if (sizeOnScreen.current !== size) return showSize(a, sizeOnScreen.current);
       setView('front');
       setPhase({ s: 'shown', image: front, worn: true });
       setTurnNote(line);
     };
     if (picturesLeft(shopId) <= 0) return stay(t.reason('session') ?? t.failed);
     tapped();
-    setPhase({ s: 'working', line: t.turning(v), step: 3 });
+    // D70: the figure drawn ahead when it is ready (the wait from the tap still counts what is left of it), else drawn
+    // now, and the line says so. The front stays on screen, dimmed, until the new side is there.
+    const figure = figureAtTap({ family: a.family, body: a.body ?? body, skinHex: a.skinHex ?? null, yawDeg: YAW_DEG[v] }, () => sizeOnScreen.current === size);
+    const working = (line: string): void => setPhase({ s: 'working', line, step: 3, keep: front });
+    working(figure.ready ? t.turning(v) : t.figureDrawing);
     try {
-      const figure = await d.snapshot({ family: a.family, body: a.body ?? body, skinHex: a.skinHex ?? null, yawDeg: YAW_DEG[v] }).catch(() => null);
-      if (!figure) return stay(t.reason('webgl') ?? t.failed);
-      const fit = sizes?.sizes.find((x) => x.size === sizeNow)?.fit;
-      const image = await turnOnAvatar(client, tools, a, { worn: front, figure, view: v, garment: productId, ...(fit ? { fit } : {}) });
+      const drawn = await figure.p;
+      // D65: Forget me was pressed while the figure was drawn: nothing is shown, noted or asked.
+      if (forgotten.aborted) return;
+      // D70: the popup's size changed while the figure was drawn: nothing is asked for a size no longer on screen.
+      if (sizeOnScreen.current !== size) return showSize(a, sizeOnScreen.current);
+      if ('failed' in drawn) return stay(t.reason(drawn.failed) ?? t.failed);
+      const fit = sizes?.sizes.find((x) => x.size === size)?.fit;
+      const image = await turnOnAvatar(client, tools, a, { worn: front, figure: drawn.image, view: v, garment: productId, ...(fit ? { fit } : {}) }, (p) => {
+        if (!forgotten.aborted) working(lineOf(p, t.turning(v)));
+      });
       if (forgotten.aborted) return;
       if (!image) return stay(t.turnNotKept(v));
+      // Kept under the size it was made in (it was paid for: shown free when the shopper picks that size again).
       saveWear(shopId, a.id, key, image, remember);
       shown();
+      if (sizeOnScreen.current !== size) return showSize(a, sizeOnScreen.current);
       setView(v);
       setPhase({ s: 'shown', image, worn: true });
     } catch (e) {
@@ -360,13 +496,18 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
 
   /** Read the face on this device; the shopper sees the photo and presses "Build my avatar" (nothing is sent before). */
   const readLook = async (source: Blob | HTMLCanvasElement, preview: string): Promise<void> => {
+    // D70: Forget me pressed while this face is read: the selfie does not come back (the card left the wait already). A
+    // card opened while the server is asked (signal aborted before the read) still reads, as before.
+    const forgottenBefore = forgotten.aborted;
+    const gone = (): boolean => forgotten.aborted && !forgottenBefore;
     setPhase({ s: 'working', line: t.reading, step: 1 });
     try {
       const look = await d.readFace(source);
+      if (gone()) return;
       if (!look?.headJpeg) return setPhase({ s: 'error', line: t.noFace });
       setPhase({ s: 'scanned', look, preview });
     } catch (e) {
-      fail(e);
+      if (!gone()) fail(e);
     }
   };
 
@@ -394,19 +535,27 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   };
 
   const build = async (look: FaceRead): Promise<void> => {
+    // D65: after Forget me nothing is asked, shown or waited for on this card.
+    if (forgotten.aborted) return setPhase({ s: 'idle' });
     const family = making;
     if (!look.headJpeg || !family) return;
     if (picturesLeft(shopId) <= 0) return setPhase({ s: 'error', line: t.reason('session') ?? t.failed });
     tapped();
-    setPhase({ s: 'working', line: t.building, step: 2 });
+    // D70: "about 20 seconds" only once the request is out; while our figure is still drawn here, the line says so.
+    const figure = figureAtTap({ family, body: figureBody, skinHex: look.skinHex });
+    setPhase({ s: 'working', line: figure.ready ? t.building : t.figureDrawing, step: 2 });
     try {
-      const figure = await d.snapshot({ family, body: figureBody, skinHex: look.skinHex }).catch(() => null);
-      if (!figure) return setPhase({ s: 'error', line: t.reason('webgl') ?? t.failed });
+      const drawn = await figure.p;
+      // D65: Forget me was pressed while the figure was drawn: nothing is shown or asked.
+      if (forgotten.aborted) return;
+      if ('failed' in drawn) return setPhase({ s: 'error', line: t.reason(drawn.failed) ?? t.failed });
       const built = await buildAvatar(
         client,
         tools,
-        { figure, face: look.headJpeg, description: look.description, family, bust: bustWord(figureBody.bust, figureBody.waist), statureCm: figureBody.heightCm ?? 168 },
-        (p) => setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 }),
+        { figure: drawn.image, face: look.headJpeg, description: look.description, family, bust: bustWord(figureBody.bust, figureBody.waist), statureCm: figureBody.heightCm ?? 168 },
+        (p) => {
+          if (!forgotten.aborted) setPhase({ s: 'working', line: p === 'checking' ? t.checking : p === 'retry' ? t.retry : t.building, step: 2 });
+        },
       );
       if (forgotten.aborted) return;
       if (!built) return setPhase({ s: 'error', line: t.notKept });
@@ -473,19 +622,67 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
   const popupSize = sizes?.size ?? null;
   useEffect(() => {
     if (!popupSize || popupSize === sizeNow) return;
+    sizeOnScreen.current = popupSize;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the popup's size, once per change
     setSizeNow(popupSize);
-    if (phase.s !== 'shown' || !phase.worn || !avatar) return;
-    setView('front');
-    setTurnNote(null);
-    const kept = loadWear(shopId, avatar.id, wearKey(bottom, popupSize), remember);
-    setPhase(kept ? { s: 'shown', image: kept, worn: true } : { s: 'shown', image: avatar.image, worn: false });
+    // A picture being made meanwhile is shown under its own size only (wear and turn check `sizeOnScreen`). D70: the
+    // avatar shown because the last size had no picture yet also follows (a new avatar has none: it stays met as is).
+    if (phase.s !== 'shown' || !avatar) return;
+    showSize(avatar, popupSize);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new size from the popup
   }, [popupSize]);
 
   // D58: turning is offered where the api has the route (the shop's embed always; a host without it shows no row).
   const canTurn = useMemo(() => typeof getApi().requestTurn === 'function', [getApi]);
   const turned: TurnView | null = phase.s === 'shown' && phase.worn && view !== 'front' ? view : null;
+
+  // D70: the figure the next tap sends, drawn ahead while the shopper looks: the front on the scanned step (the same
+  // inputs as Build), the side and the back once a garment picture is shown (the same inputs as a turn). One at a time,
+  // when the browser has a moment; none starts while a picture is made (the step's change cancels the next start; one
+  // already drawing finishes) or after Forget me. Nothing is sent, counted or timed here: that starts at the tap.
+  const ahead: FigureIn[] =
+    phase.s === 'scanned' && making
+      ? [{ family: making, body: figureBody, skinHex: phase.look.skinHex }]
+      : phase.s === 'shown' && phase.worn && avatar && canTurn
+        ? (['side', 'back'] as const).map((v) => ({ family: avatar.family, body: avatar.body ?? body, skinHex: avatar.skinHex ?? null, yawDeg: YAW_DEG[v] }))
+        : [];
+  const aheadKey = ahead.map(figureKey).join('\n');
+  useEffect(() => {
+    if (ahead.length === 0 || forgotten.aborted) return;
+    let stopped = false;
+    let cancel = (): void => undefined;
+    let i = 0;
+    const next = (): void => {
+      if (stopped || forgotten.aborted) return;
+      for (; i < ahead.length; i++) {
+        const kept = figures.current.get(figureKey(ahead[i]!));
+        if (!kept) break;
+        // One at a time: a figure still drawing (started before this step was left and entered again) is waited for,
+        // never drawn next to.
+        if (!kept.done) {
+          i++;
+          cancel = () => undefined;
+          void kept.p.then(next);
+          return;
+        }
+      }
+      const input = ahead[i++];
+      if (!input) return;
+      cancel = whenIdle(() => {
+        if (!stopped && !forgotten.aborted) void figureOf(input).p.then(next);
+      });
+    };
+    next();
+    return () => {
+      stopped = true;
+      cancel();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by what is drawn: another body, skin, figure or step
+  }, [aheadKey]);
+
+  /** D70: while a garment picture is made, the size it is made in (undefined: no garment picture is being made). */
+  const waitSize = phase.s === 'working' && phase.step === 3 && !phase.keep ? (phase.size ?? null) : undefined;
+  const waitShown = waitSize !== undefined ? (waitFigure?.(waitSize) ?? null) : null;
   /** The sides already on this device for this garment, size and bottom: a swipe moves between these only (never a new picture). */
   const keptViews = useMemo<View[]>(
     () => (avatar && phase.s === 'shown' && phase.worn ? VIEWS.filter((v) => v === 'front' || !!loadWear(shopId, avatar.id, wearKey(bottom, sizeNow, v), remember)) : ['front']),
@@ -523,6 +720,26 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
             );
           })}
         </ol>
+      ) : null}
+
+      {phase.s === 'working' && phase.keep ? (
+        // D70: while another side is made, the front picture it is made from stays, dimmed, with its label. No chip is
+        // live meanwhile (a second tap would be a second paid picture).
+        <figure className="relative mt-2 overflow-hidden rounded-lg bg-cream" aria-busy="true" data-testid="see-it-on-me-wait">
+          <img src={phase.keep} alt={t.alt(garmentName)} className="w-full opacity-60 select-none" draggable={false} data-testid="see-it-on-me-wait-image" />
+          <span className="chip pointer-events-none absolute top-2 left-2 bg-ink/85 text-[10px] text-cream shadow" data-testid="see-it-on-me-wait-label">
+            <Sparkles className="h-3 w-3" aria-hidden /> {t.label}
+          </span>
+        </figure>
+      ) : waitShown ? (
+        // D70: while a garment picture is made, the shop mannequin in that size, with its rings and estimate label (on a
+        // narrow popup; on a wide one it stands next to the card).
+        <figure className="mt-2" aria-busy="true" data-testid="see-it-on-me-wait-figure">
+          <div className="mx-auto w-full max-w-[12rem]">{waitShown}</div>
+          <figcaption className="mt-1.5 text-center text-[11px] leading-snug text-ink-mute" data-testid="see-it-on-me-wait-caption">
+            {t.waitCaption(waitSize ?? null)}
+          </figcaption>
+        </figure>
       ) : null}
 
       {phase.s === 'shown' ? (
@@ -602,6 +819,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
                     className={`chip text-xs ${sizeNow === size ? 'bg-ink text-cream' : 'border border-line bg-white text-ink'}`}
                     onClick={() => {
                       if (sizeNow === size) return;
+                      sizeOnScreen.current = size;
                       setSizeNow(size);
                       onSize?.(size);
                       void wear(avatar, bottom, size);
@@ -658,6 +876,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
               className="btn-ghost text-xs"
               onClick={() => {
                 forgetAvatar(shopId);
+                figures.current.clear();
                 setAvatar(null);
                 setPhase({ s: 'idle' });
                 setNote(t.forgotten);
@@ -780,11 +999,14 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
         </div>
       ) : null}
 
-      {busy ? (
-        <p role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-xs text-ink-soft" data-testid="see-it-on-me-working">
-          <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-coral border-t-transparent" aria-hidden /> {phase.line}
-        </p>
-      ) : null}
+      {/* D70: one live region, on the page before the tap, so the first line of a wait is announced too. */}
+      <div role="status" aria-live="polite" aria-atomic="true" data-testid="see-it-on-me-live">
+        {busy ? (
+          <p className="mt-2 flex items-center gap-2 text-xs text-ink-soft" data-testid="see-it-on-me-working">
+            <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-coral border-t-transparent" aria-hidden /> {phase.line}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }

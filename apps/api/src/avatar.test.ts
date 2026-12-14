@@ -10,7 +10,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderResponseSchema } from '@curtain/schema';
 import { FakeAvatarProvider } from '@curtain/tryon-providers';
 import { ledgerEntries, pairings, products, renderTries, shops, usageEvents } from './db/schema.js';
-import { erasedDevice } from './routes/avatar.js';
+import { mediaKey } from './lib/mediaProxy.js';
+import { erasedDevice, PhotoCache, type ShopPhoto } from './routes/avatar.js';
 import { createDevice, makeApp, seedShop, type TestApp } from './test/helpers.js';
 
 async function jpeg(width: number, height: number, colour = '#c9b8a6'): Promise<string> {
@@ -583,5 +584,230 @@ describe('D63: what one shown picture costs', () => {
       expect(fake.stopped).toBe(before + 1);
       expect(await counted(d.deviceId)).toEqual({ tries: [], usage: 0, ledger: 0 });
     });
+  });
+});
+
+describe('D70: the shop photo is fetched once', () => {
+  const fake = new FakeAvatarProvider();
+  /** The api's log lines (info and up): where each picture's shop photo came from. */
+  const logs: string[] = [];
+  let t: TestApp;
+  let s: Awaited<ReturnType<typeof seedShop>>;
+  let avatar: string;
+  let figure: string;
+  /** A shop photo under the media proxy's byte cap (MEDIA_PROXY_MAX_BYTES below), and one over it. */
+  let small: Buffer;
+  let big: Buffer;
+  const BASE = 'https://cdn.aalter.example/d70/';
+  /** The shop's photos by address; one in `held` is answered only once its promise is done. */
+  const served = new Map<string, Buffer>();
+  const held = new Map<string, Promise<void>>();
+  const hold = (url: string): (() => void) => {
+    let release!: () => void;
+    held.set(url, new Promise<void>((r) => (release = r)));
+    return () => release();
+  };
+  const fetches = (url: string): number => t.fetchMock.calls.filter((c) => c.url === url).length;
+  /** The popup header's photo, through the media proxy. */
+  const media = (url: string) => t.app.inject({ method: 'GET', url: `/v1/sdk/media?shop=${s.shop.id}&u=${encodeURIComponent(url)}` });
+  const wear = (auth: Record<string, string>, over: Record<string, unknown> = {}) =>
+    t.app.inject({ method: 'POST', url: '/v1/renders/wear', headers: auth, payload: { shopId: s.shop.id, productId: 'aalter-studio-1', avatar, seed: 42, family: 'female', bust: 'medium', consent: consent(), attempt: 1, ...over } });
+  /** What each picture's log line says about its shop photo, in order: `photo` for a garment, `photos` for a turn. */
+  const sources = (lines: string[] = logs): unknown[] =>
+    lines.flatMap((line) => {
+      const l = JSON.parse(line) as { msg?: string; photo?: unknown; photos?: unknown };
+      return l.msg === 'wear: shop photo' ? [l.photo] : l.msg === 'turn: shop photos' ? [l.photos] : [];
+    });
+  const until = async (ok: () => boolean): Promise<void> => {
+    for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(ok()).toBe(true);
+  };
+  /** A new address for the product's photo, so each test starts cold: nothing kept here, nothing in the proxy. */
+  const usePhoto = async (name: string, bytes: Buffer = small): Promise<string> => {
+    const url = `${BASE}${name}.jpg`;
+    served.set(url, bytes);
+    const id = s.productIds['aalter-studio-1']!;
+    const row = (await t.handle.db.query.products.findFirst({ where: eq(products.id, id) }))!;
+    await t.handle.db.update(products).set({ payload: { ...row.payload, productPhotos: [url] } }).where(eq(products.id, id));
+    return url;
+  };
+
+  beforeAll(async () => {
+    t = await makeApp({ AVATAR_RENDERS: '1', MEDIA_PROXY_MAX_BYTES: '16384', LOG_LEVEL: 'info' }, { avatar: fake, logStream: { write: (line) => void logs.push(line) } });
+    s = await seedShop(t);
+    await t.handle.db.update(shops).set({ settings: sql`${shops.settings} || ${JSON.stringify({ avatar: true, monthlyImageCap: 1000 })}::jsonb` }).where(eq(shops.id, s.shop.id));
+    avatar = await jpeg(683, 1024, '#efe6da');
+    figure = await jpeg(512, 768);
+    small = await sharp({ create: { width: 800, height: 1000, channels: 3, background: '#2f4f3a' } }).jpeg().toBuffer();
+    big = await sharp({ create: { width: 400, height: 600, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).jpeg().toBuffer();
+    t.fetchMock.on(BASE, async (url) => {
+      await held.get(url);
+      const bytes = served.get(url);
+      return bytes ? new Response(bytes, { status: 200, headers: { 'content-type': 'image/jpeg' } }) : new Response('gone', { status: 404 });
+    });
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it('D70: the photo the popup header loaded is the one the first picture uses: one fetch from the shop, and nothing paid before the tap', async () => {
+    const url = await usePhoto('header');
+    const d = await createDevice(t);
+    fake.calls.length = 0;
+    // the popup opens: its header shows the product photo through the media proxy
+    const header = await media(url);
+    expect(header.statusCode).toBe(200);
+    expect(fetches(url)).toBe(1);
+    // nothing went to the picture service
+    expect(fake.calls).toEqual([]);
+    // the tap: the first picture is made from those bytes, without asking the shop again
+    const res = await wear(d.auth);
+    expect(res.statusCode).toBe(200);
+    expect(fake.calls.filter((c) => c.op === 'edit')).toEqual([expect.objectContaining({ images: 2 })]);
+    expect(fetches(url)).toBe(1);
+    expect(sources().at(-1)).toBe('shared');
+  });
+
+  it('D70: header and picture at the same moment: one fetch', async () => {
+    const url = await usePhoto('together');
+    const d = await createDevice(t);
+    const release = hold(url);
+    const asked = vi.spyOn(t.app.ctx.media.inflight, 'get');
+    const askedFor = (): number => asked.mock.calls.filter(([k]) => k === mediaKey(s.shop.id, url)).length;
+    try {
+      const header = media(url);
+      // the header's download is out; the shop has not answered yet
+      await until(() => fetches(url) === 1);
+      const picture = wear(d.auth);
+      // the picture finds that download (the header asked first) and waits for it
+      await until(() => askedFor() === 2);
+      release();
+      const [h, p] = await Promise.all([header, picture]);
+      expect(h.statusCode).toBe(200);
+      expect(p.statusCode).toBe(200);
+    } finally {
+      release();
+      asked.mockRestore();
+    }
+    expect(fetches(url)).toBe(1);
+    expect(sources().at(-1)).toBe('shared');
+  });
+
+  it('D70: a photo the proxy will not serve (over its byte cap) is still fetched for the picture, and the proxy keeps refusing it', async () => {
+    expect(small.length).toBeLessThan(t.env.MEDIA_PROXY_MAX_BYTES);
+    expect(big.length).toBeGreaterThan(t.env.MEDIA_PROXY_MAX_BYTES);
+    const url = await usePhoto('large', big);
+    const d = await createDevice(t);
+    expect((await media(url)).statusCode).toBe(502);
+    expect(fetches(url)).toBe(1);
+    // the picture route fetches it itself (it takes up to 12 MB)
+    const res = await wear(d.auth);
+    expect(res.statusCode).toBe(200);
+    expect(fetches(url)).toBe(2);
+    expect(sources().at(-1)).toBe('fetched');
+    // its copy never reaches the proxy: the header still gets nothing for it
+    const again = await media(url);
+    expect(again.statusCode).toBe(502);
+    expect(again.json().error.code).toBe('media_unavailable');
+  });
+
+  it('D70: the log says where the photo came from (shared, then kept)', async () => {
+    const url = await usePhoto('logged');
+    const d = await createDevice(t);
+    const before = logs.length;
+    expect((await media(url)).statusCode).toBe(200);
+    expect((await wear(d.auth)).statusCode).toBe(200);
+    // the next try of the same garment uses the copy kept here; a turn says it for each of its photos
+    expect((await wear(d.auth, { seed: 7, attempt: 2 })).statusCode).toBe(200);
+    const turn = await t.app.inject({
+      method: 'POST',
+      url: '/v1/renders/turn',
+      headers: d.auth,
+      payload: { shopId: s.shop.id, productId: 'aalter-studio-1', worn: avatar, figure, view: 'side', seed: 42, family: 'female', bust: 'medium', consent: consent(), attempt: 1 },
+    });
+    expect(turn.statusCode).toBe(200);
+    const lines = logs.slice(before);
+    expect(sources(lines)).toEqual(['shared', 'kept', ['kept']]);
+    expect(fetches(url)).toBe(1);
+    // the line says only that: no address, no picture
+    for (const line of lines.filter((l) => l.includes('shop photo'))) {
+      expect(line).not.toContain(url);
+      expect(line).not.toContain('base64');
+    }
+  });
+
+  it('D70: the shop photo is made while the avatar is checked: an avatar refused meanwhile is refused at once, and the photo is kept', async () => {
+    const url = await usePhoto('early');
+    const d = await createDevice(t);
+    const release = hold(url);
+    try {
+      // a picture lying on its side is no avatar: refused while the shop has not answered yet
+      const refused = await wear(d.auth, { avatar: await jpeg(1024, 683) });
+      expect(refused.statusCode).toBe(422);
+      expect(refused.json().error.code).toBe('not_an_avatar');
+      // the photo was asked for all the same
+      await until(() => fetches(url) === 1);
+    } finally {
+      release();
+    }
+    // the next picture uses it without asking the shop again
+    expect((await wear(d.auth)).statusCode).toBe(200);
+    expect(fetches(url)).toBe(1);
+  });
+
+  it('D70: two pictures of the same garment at the same moment, with no header before: one fetch from the shop', async () => {
+    const url = await usePhoto('twice');
+    const [a, b] = [await createDevice(t), await createDevice(t)];
+    const release = hold(url);
+    try {
+      const both = [wear(a.auth), wear(b.auth)];
+      await until(() => fetches(url) === 1);
+      // while the shop has not answered, no second download goes out
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        expect(fetches(url)).toBe(1);
+      }
+      release();
+      expect((await Promise.all(both)).map((r) => r.statusCode)).toEqual([200, 200]);
+    } finally {
+      release();
+    }
+    expect(fetches(url)).toBe(1);
+  });
+
+  it('D70: a photo is made once at a time: who asks meanwhile waits for it (and is logged as joined), one that could not be made is made again, a kept one lasts 30 minutes', async () => {
+    const cache = new PhotoCache();
+    let clock = 0;
+    const now = (): number => clock;
+    const answers: Array<{ resolve: (p: ShopPhoto) => void; reject: (e: Error) => void }> = [];
+    const make = (): Promise<ShopPhoto> => new Promise<ShopPhoto>((resolve, reject) => answers.push({ resolve, reject }));
+    const photo = 'data:image/jpeg;base64,AA==';
+    const first = cache.take('p', now, make);
+    const second = cache.take('p', now, make);
+    expect(answers).toHaveLength(1);
+    answers[0]!.resolve({ url: photo, from: 'shared' });
+    expect(await first).toEqual({ url: photo, from: 'shared' });
+    // one read of the shared bytes, so the log says `shared` once
+    expect(await second).toEqual({ url: photo, from: 'joined' });
+    clock = 30 * 60_000;
+    expect(await cache.take('p', now, make)).toEqual({ url: photo, from: 'kept' });
+    expect(answers).toHaveLength(1);
+    // after 30 minutes it is made again; one that could not be read is not kept
+    clock = 30 * 60_000 + 1;
+    const later = cache.take('p', now, make);
+    expect(answers).toHaveLength(2);
+    answers[1]!.resolve({ url: null, from: 'fetched' });
+    expect(await later).toEqual({ url: null, from: 'fetched' });
+    const failing = cache.take('p', now, make);
+    const failingToo = cache.take('p', now, make);
+    expect(answers).toHaveLength(3);
+    answers[2]!.reject(new Error('d70: no photo'));
+    await expect(failing).rejects.toThrow('d70: no photo');
+    await expect(failingToo).rejects.toThrow('d70: no photo');
+    const again = cache.take('p', now, make);
+    expect(answers).toHaveLength(4);
+    answers[3]!.resolve({ url: photo, from: 'fetched' });
+    expect(await again).toEqual({ url: photo, from: 'fetched' });
+    expect(await cache.take('p', now, make)).toEqual({ url: photo, from: 'kept' });
   });
 });

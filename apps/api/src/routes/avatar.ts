@@ -39,6 +39,7 @@ import {
 import { AvatarProviderError, FAL_EDIT_USD, portraitPrompt, turnPrompt, wearKindOf, wearPrompt, type AvatarProvider, type EditUse } from '@curtain/tryon-providers';
 import { requireDevice } from '../auth/device.js';
 import { HttpError, notFound, unprocessable } from '../lib/errors.js';
+import { mediaKey } from '../lib/mediaProxy.js';
 import { fetchPublicBytes } from '../lib/safeFetch.js';
 import { writeLedger, type LedgerWrite } from '../services/ledger.js';
 import { findProduct, type ProductRow } from '../services/products.js';
@@ -153,15 +154,41 @@ class DayCounter {
   }
 }
 
-/** The shop's product photos, fetched once per product for a while (the three seeds of a garment share one). */
-class PhotoCache {
+/**
+ * D70: where a shop photo came from: the copy kept here (`kept`), the media proxy's bytes, which the popup header asked
+ * for when it opened (`shared`), or the shop itself (`fetched`); `joined` when this request waited for the same photo
+ * another request was making, so each `shared` or `fetched` in the log is one read or one fetch.
+ */
+export interface ShopPhoto {
+  /** The photo as a JPEG data URL; null when it could not be read. */
+  url: string | null;
+  from: 'kept' | 'shared' | 'fetched' | 'joined';
+}
+
+/**
+ * The shop's product photos, fetched once per product for a while (the three seeds of a garment share one). D70: and
+ * made once at a time: whoever asks while a photo is being made waits for that one; one that could not be made is not
+ * kept, so the next ask makes it again.
+ */
+export class PhotoCache {
   private map = new Map<string, { url: string; at: number }>();
-  get(key: string, now: number): string | null {
+  private making = new Map<string, Promise<ShopPhoto>>();
+  take(key: string, now: () => number, make: () => Promise<ShopPhoto>): Promise<ShopPhoto> {
     const hit = this.map.get(key);
-    if (!hit || now - hit.at > 30 * 60_000) return null;
-    return hit.url;
+    if (hit && now() - hit.at <= 30 * 60_000) return Promise.resolve({ url: hit.url, from: 'kept' });
+    const underway = this.making.get(key);
+    if (underway) return underway.then((photo) => ({ ...photo, from: 'joined' as const }));
+    const pending = make()
+      .then((photo) => {
+        if (photo.url) this.set(key, photo.url, now());
+        return photo;
+      })
+      .finally(() => this.making.delete(key));
+    this.making.set(key, pending);
+    return pending;
   }
-  set(key: string, url: string, now: number): void {
+  private set(key: string, url: string, now: number): void {
+    this.map.delete(key);
     if (this.map.size >= 64) this.map.delete(this.map.keys().next().value!);
     this.map.set(key, { url, at: now });
   }
@@ -179,7 +206,7 @@ function providerFailure(err: unknown): HttpError {
 }
 
 export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
-  const { db, env, now, publicTransport, lookup } = app.ctx;
+  const { db, env, now, publicTransport, lookup, media } = app.ctx;
   if (!env.AVATAR_RENDERS) return;
   const day = new DayCounter();
   const photos = new PhotoCache();
@@ -286,18 +313,29 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
     return box;
   };
 
-  /** One of the shop's own photos of a product as a JPEG data URL, fetched through the SSRF guard; null when unreadable. */
-  const photoOf = async (product: ProductRow, photoUrl: string): Promise<string | null> => {
-    const key = `${product.id}:${photoUrl}`;
-    const hit = photos.get(key, now().getTime());
-    if (hit) return hit;
-    const bytes = await fetchPublicBytes(publicTransport, photoUrl, { lookup, maxBytes: 12 * 1024 * 1024, timeoutMs: 15_000, contentTypePrefix: 'image/' }).catch(() => null);
-    const jpeg = bytes ? await sharp(bytes, { limitInputPixels: 6000 * 6000 }).rotate().flatten({ background: '#ffffff' }).resize({ width: 1024, height: 1536, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer().catch(() => null) : null;
-    if (!jpeg) return null;
-    const url = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
-    photos.set(key, url, now().getTime());
-    return url;
+  /**
+   * D70: the bytes of a shop's image as the media proxy holds them, or as its download in flight brings them (the popup
+   * header asks for the product photo when it opens); null when it has none (no entry, or one it refused).
+   */
+  const sharedBytes = async (shopId: string, url: string): Promise<Uint8Array | null> => {
+    const key = mediaKey(shopId, url);
+    const entry = media.cache.get(key, now().getTime()) ?? (await media.inflight.get(key)?.catch(() => undefined));
+    return entry?.body ?? null;
   };
+
+  /**
+   * One of the shop's own photos of a product as a JPEG data URL (null when unreadable), and where it came from (D70):
+   * the copy kept here; else the media proxy's bytes for this shop and URL; else fetched here through the SSRF guard. It
+   * never writes the proxy's cache: the proxy serves a cached entry without checking its allowlist and type again, and
+   * this download takes more (any image type, up to 12 MB).
+   */
+  const photoOf = (shop: ShopRow, product: ProductRow, photoUrl: string): Promise<ShopPhoto> =>
+    photos.take(`${product.id}:${photoUrl}`, () => now().getTime(), async () => {
+      const shared = await sharedBytes(shop.id, photoUrl);
+      const bytes = shared ?? (await fetchPublicBytes(publicTransport, photoUrl, { lookup, maxBytes: 12 * 1024 * 1024, timeoutMs: 15_000, contentTypePrefix: 'image/' }).catch(() => null));
+      const jpeg = bytes ? await sharp(bytes, { limitInputPixels: 6000 * 6000 }).rotate().flatten({ background: '#ffffff' }).resize({ width: 1024, height: 1536, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer().catch(() => null) : null;
+      return { url: jpeg ? `data:image/jpeg;base64,${jpeg.toString('base64')}` : null, from: shared ? 'shared' : 'fetched' };
+    });
 
   const provider = (): AvatarProvider => app.ctx.avatar();
   const base = { label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
@@ -360,12 +398,16 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       const { shop, product } = await gate(b.shopId, b.productId);
       const kind = wearKindOf(String(product.payload.category ?? ''));
       if (!kind) throw unprocessable('avatar_not_wearable', 'this product cannot be shown on the avatar');
+      // The shop's own photo, never one from the shopper: the first product photo the shop sent. D70: made while the
+      // avatar is checked; a request refused meanwhile lets it finish, and it is kept for the next one.
+      const photoUrl = product.payload.productPhotos?.[0];
+      const photo = photoUrl ? photoOf(shop, product, photoUrl) : null;
+      void photo?.catch(() => undefined);
       const avatar = await cleanPicture(b.avatar, 'avatar');
       if (!avatar) throw unprocessable('not_an_avatar', 'the avatar must be an upright picture, at most 2048 px');
-      // The shop's own photo, fetched here through the SSRF guard: the first product photo the shop sent.
-      const photoUrl = product.payload.productPhotos?.[0];
-      if (!photoUrl) throw unprocessable('no_product_photo', 'the shop sent no photo of this product');
-      const garment = await photoOf(product, photoUrl);
+      if (!photo) throw unprocessable('no_product_photo', 'the shop sent no photo of this product');
+      const { url: garment, from } = await photo;
+      req.log.info({ photo: from }, 'wear: shop photo');
       if (!garment) throw unprocessable('no_product_photo', 'the product photo could not be read');
       spend(req.device!.id, 2, 1);
       const p = provider();
@@ -416,7 +458,9 @@ export const avatarRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!figure) throw unprocessable('not_a_figure', 'the figure must be the 3D view, upright, at most 2048 px');
       // The shop's own photos (three at most): one of them may show this side of the garment. None is no reason to stop:
       // the garment is in the picture already.
-      const shopPhotos = (await Promise.all((product.payload.productPhotos ?? []).slice(0, 3).map((u) => photoOf(product, u)))).filter((u): u is string => !!u);
+      const got = await Promise.all((product.payload.productPhotos ?? []).slice(0, 3).map((u) => photoOf(shop, product, u)));
+      req.log.info({ photos: got.map((g) => g.from) }, 'turn: shop photos');
+      const shopPhotos = got.flatMap((g) => (g.url ? [g.url] : []));
       spend(req.device!.id, b.withFigureMask ? 3 : 2, 1);
       const p = provider();
       const used = usage();

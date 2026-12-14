@@ -141,9 +141,22 @@ export function Mannequin3D({ family, body, rings = null, skinHex = null, label,
     return () => {
       cancelled = true;
       seen?.disconnect();
-      viewRef.current?.dispose();
+      const mounted = viewRef.current;
+      mounted?.dispose();
       viewRef.current = null;
       setReady(false);
+      // D70: a mannequin taken off the page lets its WebGL context go (`dispose` leaves it to the garbage collector,
+      // and a phone holds only a few: the result's, the card's while it waits, a figure being drawn). One mounted again
+      // on the same canvas (a new figure, StrictMode) keeps it: its canvas is still on the page.
+      if (mounted)
+        setTimeout(() => {
+          if (canvas.isConnected) return;
+          try {
+            canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+          } catch {
+            /* gone with the canvas */
+          }
+        }, 0);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new view per figure; the rest follows below
   }, [family, frameStatureCm]);

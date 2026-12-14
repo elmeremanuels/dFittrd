@@ -4,14 +4,16 @@
  * picture, the avatar kept on this device, a garment picture made once, and the api's limits in plain words.
  */
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, RenderOutcomeRequestSchema, TurnRenderRequestSchema, WearRenderRequestSchema, type AvatarRenderRequest, type RenderOutcomeRequest, type TurnRenderRequest, type WearRenderRequest } from '@curtain/schema';
 import { ApiError } from '@/api/client';
 import { SeeItOnMe, type SeeItOnMeDeps } from '../SeeItOnMe';
+import { FigureSlowError } from '../avatarFigure';
 import { loadAvatar, loadWear, resetAvatarStoreForTests } from '../avatarStore';
 import type { EmbedApi } from '../deps';
 import { embedStrings } from '../strings';
+import { WaitFigure } from '../waitFigure';
 
 const SHOP = '00000000-0000-4000-8000-000000000001';
 const t = embedStrings().seeOnMe;
@@ -328,6 +330,9 @@ describe('See it on me', () => {
       expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
       expect(screen.queryByTestId('see-it-on-me-turn-note')).toBeNull();
       expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+      // D70: nor the front it was made from, dimmed, nor a wait line: nothing is made any more
+      expect(screen.queryByTestId('see-it-on-me-wait-image')).toBeNull();
+      expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
     }
   });
 
@@ -488,6 +493,8 @@ describe('See it on me', () => {
     expect(screen.getByTestId('see-it-on-me-turn-front')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('data-view', 'front');
 
+    // D70: the side and the back figures are drawn ahead on this device, so the turn starts with its request
+    await waitFor(() => expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({ yawDeg: 180 })));
     fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
     expect(await screen.findByTestId('see-it-on-me-working')).toHaveTextContent(t.turning('side'));
     await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42@M')));
@@ -496,7 +503,7 @@ describe('See it on me', () => {
     expect(screen.getByTestId('see-it-on-me-label')).toHaveTextContent(t.label);
     // what went: the front picture and the 3D figure turned a quarter, drawn from the avatar's own figure
     expect(a.turn[0]).toMatchObject({ view: 'side', worn: JPEG('worn-42@M'), figure: JPEG('figure-90'), family: 'female', fit: { size: 'M' }, withFigureMask: true });
-    expect(snapshot).toHaveBeenLastCalledWith(expect.objectContaining({ yawDeg: 90, body: expect.objectContaining({ heightCm: 168, hip: 100 }) }));
+    expect(snapshot).toHaveBeenCalledWith(expect.objectContaining({ yawDeg: 90, body: expect.objectContaining({ heightCm: 168, hip: 100 }) }));
     expect(a.turn.every((r) => TurnRenderRequestSchema.safeParse(r).success)).toBe(true);
 
     fireEvent.click(screen.getByTestId('see-it-on-me-turn-back'));
@@ -678,7 +685,8 @@ describe('See it on me', () => {
     await buildThrough();
     await waitFor(() => screen.getByTestId('see-it-on-me-image'));
     fireEvent.click(screen.getByText(t.forget));
-    expect(screen.getByRole('status')).toHaveTextContent(t.forgotten);
+    // D70: next to the card's one live region for the wait
+    expect(screen.getByText(t.forgotten)).toHaveAttribute('role', 'status');
     expect(Object.keys(localStorage).filter((k) => k.startsWith('curtain.avatar'))).toEqual([]);
   });
 
@@ -707,5 +715,741 @@ describe('See it on me', () => {
     await waitFor(() => expect(screen.getByTestId('see-it-on-me-error')).toHaveTextContent(t.notKept));
     expect(a.api.requestAvatar).toHaveBeenCalledTimes(3);
     expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
+  });
+});
+
+describe('D70: honest waiting', () => {
+  const SIZES = { recommended: 'M', size: 'M', sizes: [{ size: 'M', fit: { size: 'M', bands: { hip: 'good' as const } }, level: 'good' as const }, { size: 'L', fit: { size: 'L', bands: { hip: 'roomy' as const } }, level: 'roomy' as const }] };
+  const base = { label: AVATAR_ESTIMATE_LABEL, disclaimer: ESTIMATE_DISCLAIMER } as const;
+  /** The wait line on screen now. */
+  const working = (): string => screen.getByTestId('see-it-on-me-working').textContent?.trim() ?? '';
+  const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+  /** A figure recorder: the turns asked for (90 the side, 180 the back; the front's 0 left out). */
+  const turnsOf = (snapshot: { mock: { calls: Array<[{ yawDeg?: number }]> } }): number[] => snapshot.mock.calls.map(([i]) => i.yawDeg ?? 0).filter((y) => y !== 0);
+
+  it('the wait names the size, then says the device checks, then One more try only when a new request goes out', async () => {
+    const wears: WearRenderRequest[] = [];
+    const answers: Array<(outline: string) => void> = [];
+    const a = api({
+      requestWear: vi.fn((r: WearRenderRequest) => {
+        wears.push(r);
+        return new Promise((resolve) => answers.push((outline) => resolve({ image: JPEG(`worn-${r.seed}`), mask: outline, ...base })));
+      }),
+    } as Partial<EmbedApi>);
+    // the check of the first garment picture waits for the test
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    const plain = deps().tools!;
+    const tools = {
+      ...plain,
+      bandsOf: async (m: string) => {
+        if (m === mask(0.15, 0.22)) await held;
+        return plain.bandsOf(m);
+      },
+    };
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ tools })} sizes={SIZES} />);
+    await buildThrough();
+    // the request is out, for size M
+    await waitFor(() => expect(wears).toHaveLength(1));
+    expect(working()).toBe(t.wearingSize('Linen Dress', 'M'));
+    // its answer is in: this device checks it, and nothing more is asked meanwhile
+    answers[0]!(mask(0.15, 0.22));
+    await waitFor(() => expect(working()).toBe(t.checkingWorn));
+    expect(wears).toHaveLength(1);
+    // it came out narrower: one more try, said as the second request goes out
+    release();
+    await waitFor(() => expect(wears).toHaveLength(2));
+    expect(working()).toBe(t.retry);
+    answers[1]!(mask(0.21, 0.31));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-7')));
+    expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
+  });
+
+  it('a garment refused on both of its two tries (maxTries 2) does not say three times', async () => {
+    const a = api({ requestWear: vi.fn(async (r: WearRenderRequest) => ({ image: JPEG(`worn-${r.seed}`), mask: mask(0.15, 0.22), maxTries: 2, ...base })) } as Partial<EmbedApi>);
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} />);
+    await buildThrough();
+    expect(await screen.findByTestId('see-it-on-me-error')).toHaveTextContent(t.garmentNotKept('Linen Dress'));
+    expect(a.api.requestWear).toHaveBeenCalledTimes(2);
+    for (const line of [t.garmentNotKept('Linen Dress'), t.turnNotKept('side'), t.turnNotKept('back')]) expect(line).not.toMatch(/three|times/);
+  });
+
+  it('the avatar: while the figure is drawn the line says so; about 20 seconds only once the request is out', async () => {
+    let drawn: (image: string) => void = () => undefined;
+    const snapshot = vi.fn(() => new Promise<string>((r) => (drawn = r)));
+    let answer: () => void = () => undefined;
+    const a = api({
+      requestAvatar: vi.fn((r: AvatarRenderRequest) => new Promise((resolve) => (answer = () => resolve({ image: JPEG('avatar'), mask: mask(0.2, 0.3), ...(r.withFigureMask ? { figureMask: mask(0.2, 0.3) } : {}), ...base })))),
+    } as Partial<EmbedApi>);
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+    selfieThrough();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    expect(working()).toBe(t.figureDrawing);
+    expect(a.api.requestAvatar).not.toHaveBeenCalled();
+    drawn(JPEG('figure'));
+    await waitFor(() => expect(a.api.requestAvatar).toHaveBeenCalledTimes(1));
+    expect(working()).toBe(t.building);
+    expect(t.building).toMatch(/about 20 seconds/);
+    answer();
+    await screen.findByTestId('see-it-on-me-meet');
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    expect((a.api.requestAvatar as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toMatchObject({ figure: JPEG('figure') });
+  });
+
+  it('one live region exists before the tap, so the first phase is announced', async () => {
+    let face: (look: { headJpeg: string; description: string; skinHex: string }) => void = () => undefined;
+    render(<SeeItOnMe {...props} getApi={() => api().api} deps={deps({ readFace: () => new Promise((r) => (face = r)) })} />);
+    const live = screen.getByTestId('see-it-on-me-live');
+    expect(live).toHaveAttribute('role', 'status');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    expect(live).toHaveAttribute('aria-atomic', 'true');
+    expect(live).toBeEmptyDOMElement();
+    selfieThrough();
+    // the first line of a wait lands in the region that was already there, the only one on the card
+    expect(await screen.findByTestId('see-it-on-me-working')).toHaveTextContent(t.reading);
+    expect(screen.getByTestId('see-it-on-me-live')).toBe(live);
+    expect(live).toContainElement(screen.getByTestId('see-it-on-me-working'));
+    expect(screen.getByTestId('see-it-on-me-working')).not.toHaveAttribute('role');
+    expect(screen.getAllByRole('status')).toEqual([live]);
+    face({ headJpeg: JPEG('head'), description: 'd', skinHex: '#d7bd96' });
+    await screen.findByTestId('see-it-on-me-scanned');
+    expect(screen.getByTestId('see-it-on-me-live')).toBe(live);
+    expect(live).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    expect(live).toContainElement(screen.getByTestId('see-it-on-me-working'));
+  });
+
+  it('the figure is drawn ahead on the scanned step: nothing is sent before Build, and Build uses it (one snapshot)', async () => {
+    const a = api();
+    const snapshot = vi.fn(async () => JPEG('figure-ahead'));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+    selfieThrough();
+    await screen.findByTestId('see-it-on-me-scanned');
+    await waitFor(() => expect(snapshot).toHaveBeenCalledTimes(1));
+    expect(snapshot).toHaveBeenCalledWith({ family: 'female', body: props.body, skinHex: '#d7bd96' });
+    await pause(300);
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    // nothing sent, nothing counted, nothing stored
+    for (const call of [a.api.requestAvatar, a.api.requestWear, a.api.requestTurn]) expect(call).not.toHaveBeenCalled();
+    expect(screen.getByTestId('see-it-on-me-left')).toHaveTextContent('20 pictures left');
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('curtain.avatar'))).toEqual([]);
+    // Build: the request goes out with that figure, and the line is the request's at once
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    expect(working()).toBe(t.building);
+    await screen.findByTestId('see-it-on-me-meet');
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    expect(a.avatar[0]).toMatchObject({ figure: JPEG('figure-ahead') });
+  });
+
+  it('after a garment picture the side and back figures are drawn ahead one at a time; a turn uses them and sends the same request', async () => {
+    const a = api();
+    let side: (image: string) => void = () => undefined;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((r) => (side = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} sizes={SIZES} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    // the back waits until the side is drawn
+    await pause(400);
+    expect(turnsOf(snapshot)).toEqual([90]);
+    side(JPEG('figure-90'));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90, 180]));
+    expect(a.api.requestTurn).not.toHaveBeenCalled();
+    // the turn: its request at once, with the figure drawn ahead, and no figure drawn at the tap
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(working()).toBe(t.turning('side'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42@M')));
+    expect(a.turn[0]).toMatchObject({ view: 'side', worn: JPEG('worn-42@M'), figure: JPEG('figure-90'), family: 'female', fit: { size: 'M' }, withFigureMask: true });
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-back'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('back-42@M')));
+    expect(a.turn[1]).toMatchObject({ view: 'back', worn: JPEG('worn-42@M'), figure: JPEG('figure-180'), withFigureMask: false });
+    expect(a.turn.every((r) => TurnRenderRequestSchema.safeParse(r).success)).toBe(true);
+    expect(turnsOf(snapshot)).toEqual([90, 180]);
+  });
+
+  it('a figure that could not be drawn ahead is drawn again at the tap', async () => {
+    const a = api();
+    let sides = 0;
+    let again: (image: string) => void = () => undefined;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => {
+      if (i.yawDeg !== 90) return Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`));
+      // the side figure drawn ahead fails (a body that did not load in time); the one at the tap is drawn
+      return ++sides === 1 ? Promise.reject(new Error('figure not drawn')) : new Promise<string>((r) => (again = r));
+    });
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90, 180]));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(working()).toBe(t.figureDrawing);
+    expect(turnsOf(snapshot)).toEqual([90, 180, 90]);
+    expect(a.api.requestTurn).not.toHaveBeenCalled();
+    again(JPEG('figure-90'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42')));
+    expect(a.turn[0]).toMatchObject({ view: 'side', figure: JPEG('figure-90') });
+  });
+
+  it('Forget me and Delete my avatar drop the figures drawn ahead and start no new one', async () => {
+    // Forget me while the side figure is drawn ahead: the back is not started, and the side is not kept
+    const forget = new AbortController();
+    const a = api();
+    let side: (image: string) => void = () => undefined;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((r) => (side = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps({ snapshot })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    forget.abort();
+    side(JPEG('figure-90'));
+    await pause(400);
+    expect(turnsOf(snapshot)).toEqual([90]);
+    // a side pressed after Forget me draws nothing and sends nothing (D65), and leaves no wait on screen
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await pause(30);
+    expect(turnsOf(snapshot)).toEqual([90]);
+    expect(a.turn).toHaveLength(0);
+    for (const id of ['see-it-on-me-image', 'see-it-on-me-wait-image', 'see-it-on-me-working']) expect(screen.queryByTestId(id)).toBeNull();
+
+    // "Delete my avatar": nothing more is drawn, and the next avatar (the same figure) has its sides drawn anew
+    cleanup();
+    localStorage.clear();
+    resetAvatarStoreForTests();
+    const b = api();
+    const figure = vi.fn(async (i: { yawDeg?: number }) => JPEG(`figure-${i.yawDeg ?? 0}`));
+    render(<SeeItOnMe {...props} getApi={() => b.api} deps={deps({ snapshot: figure })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(figure)).toEqual([90, 180]));
+    fireEvent.click(screen.getByText(t.forget));
+    await pause(400);
+    expect(turnsOf(figure)).toEqual([90, 180]);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(figure)).toEqual([90, 180, 90, 180]));
+  });
+
+  it('while the side is made the front picture stays, dimmed, with its estimate label; no chip is live', async () => {
+    const a = api();
+    let answer: () => void = () => undefined;
+    (a.api.requestTurn as ReturnType<typeof vi.fn>).mockImplementation((r: TurnRenderRequest) => {
+      a.turn.push(r);
+      return new Promise((resolve) => (answer = () => resolve({ image: JPEG('side-made'), mask: side(0.14, 0.17, 0.16), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), ...base })));
+    });
+    render(<SeeItOnMe {...props} category="top" getApi={() => a.api} deps={deps()} sizes={SIZES} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42-jeans@M')));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(a.turn).toHaveLength(1));
+    const wait = screen.getByTestId('see-it-on-me-wait');
+    expect(wait).toHaveAttribute('aria-busy', 'true');
+    const kept = screen.getByTestId('see-it-on-me-wait-image');
+    expect(kept).toHaveAttribute('src', JPEG('worn-42-jeans@M'));
+    expect(kept).toHaveAttribute('alt', t.alt('Linen Dress'));
+    expect(kept).toHaveClass('opacity-60');
+    expect(screen.getByTestId('see-it-on-me-wait-label')).toHaveTextContent(t.label);
+    // no chip and no button: a second tap would be a second paid picture
+    for (const id of ['see-it-on-me-turn', 'see-it-on-me-size', 'see-it-on-me-with', 'see-it-on-me-image']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(within(wait).queryAllByRole('button')).toEqual([]);
+    expect(within(wait).queryAllByRole('radio')).toEqual([]);
+    answer();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-made')));
+    expect(screen.queryByTestId('see-it-on-me-wait')).toBeNull();
+  });
+
+  it('a garment picture is waited for next to the shop mannequin in that size; another size is never asked', async () => {
+    const asked: Array<string | null> = [];
+    const mannequin = (size: string | null) => {
+      asked.push(size);
+      return <div data-testid="shop-mannequin">{size}</div>;
+    };
+    const answers: Array<() => void> = [];
+    const a = api({
+      requestWear: vi.fn((r: WearRenderRequest) => new Promise((resolve) => answers.push(() => resolve({ image: JPEG(`worn-${r.seed}@${r.fit?.size}`), mask: mask(0.21, 0.31), ...base })))),
+    } as Partial<EmbedApi>);
+    render(
+      <WaitFigure.Provider value={mannequin}>
+        <SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={SIZES} />
+      </WaitFigure.Provider>,
+    );
+    await buildThrough();
+    // M is made: the mannequin in M, said to be what it is; no picture of the shopper meanwhile
+    const wait = await screen.findByTestId('see-it-on-me-wait-figure');
+    expect(wait).toHaveAttribute('aria-busy', 'true');
+    expect(within(wait).getByTestId('shop-mannequin')).toHaveTextContent('M');
+    expect(screen.getByTestId('see-it-on-me-wait-caption')).toHaveTextContent(t.waitCaption('M'));
+    expect(screen.queryByTestId('see-it-on-me-wait-image')).toBeNull();
+    expect(new Set(asked)).toEqual(new Set(['M']));
+    answers[0]!();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    expect(screen.queryByTestId('see-it-on-me-wait-figure')).toBeNull();
+    // L: the mannequin in L, never the picture in M
+    const before = asked.length;
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    expect(within(screen.getByTestId('see-it-on-me-wait-figure')).getByTestId('shop-mannequin')).toHaveTextContent('L');
+    expect(screen.getByTestId('see-it-on-me-wait-caption')).toHaveTextContent(t.waitCaption('L'));
+    expect(screen.queryByTestId('see-it-on-me-image')).toBeNull();
+    expect(new Set(asked.slice(before))).toEqual(new Set(['L']));
+    answers[1]!();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@L')));
+    // a turn keeps its own front picture: the mannequin is not asked for
+    const turnsBefore = asked.length;
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42@L')));
+    expect(asked).toHaveLength(turnsBefore);
+
+    // where the result has nothing to show (a wide popup), the card shows its line only
+    cleanup();
+    localStorage.clear();
+    resetAvatarStoreForTests();
+    const b = api({ requestWear: vi.fn(() => new Promise(() => undefined)) } as Partial<EmbedApi>);
+    render(
+      <WaitFigure.Provider value={() => null}>
+        <SeeItOnMe {...props} getApi={() => b.api} deps={deps()} sizes={SIZES} />
+      </WaitFigure.Provider>,
+    );
+    await buildThrough();
+    await waitFor(() => expect(b.api.requestWear).toHaveBeenCalledTimes(1));
+    expect(working()).toBe(t.wearingSize('Linen Dress', 'M'));
+    expect(screen.queryByTestId('see-it-on-me-wait-figure')).toBeNull();
+    expect(screen.queryByTestId('see-it-on-me-wait-caption')).toBeNull();
+  });
+
+  it('Forget me while the figure is drawn at the tap: one refused after it brings nothing back, no note, no error, nothing asked (a turn and Build)', async () => {
+    // a turn: the side figure drawn ahead is still drawing at the tap, and is refused after Forget me
+    const forget = new AbortController();
+    const a = api();
+    let refuse: () => void = () => undefined;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((_, reject) => (refuse = () => reject(new FigureSlowError()))) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps({ snapshot })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(working()).toBe(t.figureDrawing);
+    forget.abort();
+    // the popup erases this device's store meanwhile
+    localStorage.clear();
+    refuse();
+    await pause(50);
+    for (const id of ['see-it-on-me-image', 'see-it-on-me-wait-image', 'see-it-on-me-working', 'see-it-on-me-turn', 'see-it-on-me-turn-note', 'see-it-on-me-error']) expect(screen.queryByTestId(id)).toBeNull();
+    // not drawn again from the tap either, and nothing asked
+    expect(turnsOf(snapshot)).toEqual([90]);
+    expect(a.turn).toHaveLength(0);
+
+    // Build: the front figure drawn ahead on the scanned step is refused after Forget me
+    cleanup();
+    localStorage.clear();
+    resetAvatarStoreForTests();
+    const forgetB = new AbortController();
+    const b = api();
+    let refuseFront: () => void = () => undefined;
+    const front = vi.fn(() => new Promise<string>((_, reject) => (refuseFront = () => reject(new Error('no webgl2 context')))));
+    render(<SeeItOnMe {...props} getApi={() => b.api} forgetSignal={forgetB.signal} deps={deps({ snapshot: front })} />);
+    selfieThrough();
+    await screen.findByTestId('see-it-on-me-scanned');
+    await waitFor(() => expect(front).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    expect(working()).toBe(t.figureDrawing);
+    forgetB.abort();
+    refuseFront();
+    await pause(50);
+    for (const id of ['see-it-on-me-image', 'see-it-on-me-working', 'see-it-on-me-error']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(front).toHaveBeenCalledTimes(1);
+    expect(b.api.requestAvatar).not.toHaveBeenCalled();
+    expect(loadAvatar(SHOP, true)).toBeNull();
+  });
+
+  it('after Forget me a tap on the card asks nothing and leaves no wait line (another size, Build on a card opened meanwhile)', async () => {
+    // another size tapped once Forget me was pressed: nothing is drawn, asked or waited for
+    const forget = new AbortController();
+    const a = api();
+    render(<SeeItOnMe {...props} getApi={() => a.api} forgetSignal={forget.signal} deps={deps()} sizes={SIZES} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    forget.abort();
+    localStorage.clear();
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    await pause(50);
+    expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
+    expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+    expect(a.api.requestWear).toHaveBeenCalledTimes(1);
+
+    // a card opened while the server is asked still reads the face, but Build draws and asks nothing
+    cleanup();
+    localStorage.clear();
+    resetAvatarStoreForTests();
+    const gone = new AbortController();
+    gone.abort();
+    const b = api();
+    const snapshot = vi.fn(async () => JPEG('figure'));
+    render(<SeeItOnMe {...props} getApi={() => b.api} forgetSignal={gone.signal} deps={deps({ snapshot })} />);
+    selfieThrough();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    await pause(50);
+    expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(b.api.requestAvatar).not.toHaveBeenCalled();
+  });
+
+  it('Forget me while the face is read: the selfie does not come back', async () => {
+    const forget = new AbortController();
+    let face: (look: { headJpeg: string; description: string; skinHex: string }) => void = () => undefined;
+    const snapshot = vi.fn(async () => JPEG('figure'));
+    render(<SeeItOnMe {...props} getApi={() => api().api} forgetSignal={forget.signal} deps={deps({ snapshot, readFace: () => new Promise((r) => (face = r)) })} />);
+    selfieThrough();
+    await waitFor(() => expect(working()).toBe(t.reading));
+    forget.abort();
+    face({ headJpeg: JPEG('head'), description: 'd', skinHex: '#d7bd96' });
+    await pause(50);
+    expect(screen.queryByTestId('see-it-on-me-scanned')).toBeNull();
+    expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
+    expect(snapshot).not.toHaveBeenCalled();
+  });
+
+  it('the popup size changes while a garment picture is made: kept under its own size, never shown under the other; that size comes back free', async () => {
+    const answers: Array<() => void> = [];
+    const a = api({
+      requestWear: vi.fn((r: WearRenderRequest) => new Promise((resolve) => answers.push(() => resolve({ image: JPEG(`worn-${r.seed}@${r.fit?.size}`), mask: mask(0.21, 0.31), ...base })))),
+    } as Partial<EmbedApi>);
+    const getApi = () => a.api;
+    const d = deps();
+    const card = (size: string) => <SeeItOnMe {...props} getApi={getApi} deps={d} sizes={{ ...SIZES, size }} />;
+    const { rerender } = render(card('M'));
+    await buildThrough();
+    await waitFor(() => expect(a.api.requestWear).toHaveBeenCalledTimes(1));
+    expect(working()).toBe(t.wearingSize('Linen Dress', 'M'));
+    // the shopper taps L in the result's size chips (live during the wait); then M's picture comes in
+    rerender(card('L'));
+    answers[0]!();
+    // L is shown as the popup shows a size not made yet: the avatar, and the button naming L; never M's picture
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'L'));
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('avatar'));
+    expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
+    expect(document.querySelector(`img[src="${JPEG('worn-42@M')}"]`)).toBeNull();
+    // M's picture was paid for: kept under M (the advised size's plain key), nothing under L
+    const id = loadAvatar(SHOP, true)!.id;
+    expect(loadWear(SHOP, id, 'p1', true)).toBe(JPEG('worn-42@M'));
+    expect(loadWear(SHOP, id, 'p1@L', true)).toBeNull();
+    // back to M: its picture from this device, labelled M, and no new picture
+    rerender(card('M'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.sizeCaption('Linen Dress', 'M'));
+    expect(screen.getByTestId('see-it-on-me-size-M')).toHaveAttribute('aria-checked', 'true');
+    expect(a.api.requestWear).toHaveBeenCalledTimes(1);
+
+    // L is made, and M is picked again meanwhile: M's own picture is shown, and L's is kept for later
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    await waitFor(() => expect(a.api.requestWear).toHaveBeenCalledTimes(2));
+    rerender(card('L'));
+    rerender(card('M'));
+    answers[1]!();
+    await waitFor(() => expect(screen.queryByTestId('see-it-on-me-working')).toBeNull());
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M'));
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.sizeCaption('Linen Dress', 'M'));
+    expect(screen.getByTestId('see-it-on-me-size-M')).toHaveAttribute('aria-checked', 'true');
+    expect(loadWear(SHOP, id, 'p1@L', true)).toBe(JPEG('worn-42@L'));
+    rerender(card('L'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@L')));
+    expect(screen.getByTestId('see-it-on-me-caption')).toHaveTextContent(t.sizeCaption('Linen Dress', 'L'));
+    expect(a.api.requestWear).toHaveBeenCalledTimes(2);
+  });
+
+  it('the popup size changes while a side is made: nothing is asked for a size gone from screen; a side made is kept under its own size only', async () => {
+    const answers: Array<() => void> = [];
+    const a = api();
+    (a.api.requestTurn as ReturnType<typeof vi.fn>).mockImplementation((r: TurnRenderRequest) => {
+      a.turn.push(r);
+      return new Promise((resolve) => answers.push(() => resolve({ image: JPEG(`${r.view}-${r.seed}@${r.fit?.size}`), mask: side(0.14, 0.17, 0.16), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), ...base })));
+    });
+    let drawSide: (image: string) => void = () => undefined;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((r) => (drawSide = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    const getApi = () => a.api;
+    const d = deps({ snapshot });
+    const card = (size: string) => <SeeItOnMe {...props} getApi={getApi} deps={d} sizes={{ ...SIZES, size }} />;
+    const { rerender } = render(card('M'));
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    // Side is tapped while its figure is drawn; L is picked before it is there: nothing is asked for M's side
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(working()).toBe(t.figureDrawing);
+    rerender(card('L'));
+    drawSide(JPEG('figure-90'));
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'L'));
+    await pause(30);
+    expect(a.turn).toHaveLength(0);
+    // back to M; Side again: the request carries M's front and M's fit
+    rerender(card('M'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(a.turn).toHaveLength(1));
+    expect(a.turn[0]).toMatchObject({ view: 'side', worn: JPEG('worn-42@M'), fit: { size: 'M' }, figure: JPEG('figure-90') });
+    // L is picked while the side is made: the side is kept under M, and L is shown as the popup shows it
+    rerender(card('L'));
+    answers[0]!();
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'L'));
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('avatar'));
+    expect(screen.queryByTestId('see-it-on-me-turn-note')).toBeNull();
+    const id = loadAvatar(SHOP, true)!.id;
+    expect(loadWear(SHOP, id, 'p1^side', true)).toBe(JPEG('side-42@M'));
+    expect(loadWear(SHOP, id, 'p1@L^side', true)).toBeNull();
+    // back to M: its side comes from this device, no new picture
+    rerender(card('M'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42@M')));
+    expect(a.turn).toHaveLength(1);
+  });
+
+  it('a side figure that took too long is not drawn again once the size it was for has left the screen', async () => {
+    const a = api();
+    const sides: Array<{ resolve: (image: string) => void; reject: (e: unknown) => void }> = [];
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((resolve, reject) => sides.push({ resolve, reject })) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    const d = deps({ snapshot });
+    const getApi = () => a.api;
+    const card = (size: string) => <SeeItOnMe {...props} getApi={getApi} deps={d} sizes={{ ...SIZES, size }} />;
+    const { rerender } = render(card('M'));
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    // the shopper picks L in the result; then M's side figure runs out of time
+    rerender(card('L'));
+    sides[0]!.reject(new FigureSlowError());
+    expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'L'));
+    await pause(50);
+    expect(turnsOf(snapshot)).toEqual([90]);
+    expect(a.api.requestTurn).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('see-it-on-me-working')).toBeNull();
+  });
+
+  it('a figure drawn ahead that took too long is drawn once more from the tap, with a wait of its own; nothing is asked before it is there (a turn and Build)', async () => {
+    const a = api();
+    const sides: Array<{ resolve: (image: string) => void; reject: (e: unknown) => void }> = [];
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((resolve, reject) => sides.push({ resolve, reject })) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    expect(working()).toBe(t.figureDrawing);
+    // the one drawn ahead ran out of time (joined at the tap, it had only what was left of its wait): drawn again
+    sides[0]!.reject(new FigureSlowError());
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90, 90]));
+    expect(working()).toBe(t.figureDrawing);
+    expect(screen.queryByTestId('see-it-on-me-turn-note')).toBeNull();
+    expect(a.api.requestTurn).not.toHaveBeenCalled();
+    sides[1]!.resolve(JPEG('figure-90-again'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-42')));
+    expect(a.turn).toHaveLength(1);
+    expect(a.turn[0]).toMatchObject({ view: 'side', figure: JPEG('figure-90-again') });
+
+    // Build: the front drawn ahead on the scanned step ran out of time: drawn again from the tap
+    cleanup();
+    localStorage.clear();
+    resetAvatarStoreForTests();
+    const b = api();
+    const fronts: Array<{ resolve: (image: string) => void; reject: (e: unknown) => void }> = [];
+    const front = vi.fn(() => new Promise<string>((resolve, reject) => fronts.push({ resolve, reject })));
+    render(<SeeItOnMe {...props} getApi={() => b.api} deps={deps({ snapshot: front })} />);
+    selfieThrough();
+    await screen.findByTestId('see-it-on-me-scanned');
+    await waitFor(() => expect(front).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    expect(working()).toBe(t.figureDrawing);
+    fronts[0]!.reject(new FigureSlowError());
+    await waitFor(() => expect(front).toHaveBeenCalledTimes(2));
+    expect(working()).toBe(t.figureDrawing);
+    expect(screen.queryByTestId('see-it-on-me-error')).toBeNull();
+    expect(b.api.requestAvatar).not.toHaveBeenCalled();
+    fronts[1]!.resolve(JPEG('front-again'));
+    await screen.findByTestId('see-it-on-me-meet');
+    expect(b.avatar).toHaveLength(1);
+    expect(b.avatar[0]).toMatchObject({ figure: JPEG('front-again') });
+  });
+
+  it('a figure too slow at the tap too says so in true words; one this browser cannot draw says that; nothing is asked', async () => {
+    const a = api();
+    let calls = 0;
+    let first: (e: unknown) => void = () => undefined;
+    // the side drawn ahead (held), then the tap's own draw: both too slow; every later one cannot be drawn here
+    const snapshot = vi.fn((i: { yawDeg?: number }) => {
+      if (i.yawDeg !== 90) return Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`));
+      calls++;
+      if (calls === 1) return new Promise<string>((_, reject) => (first = reject));
+      return Promise.reject(calls === 2 ? new FigureSlowError() : new Error('no webgl2 context'));
+    });
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    first(new FigureSlowError());
+    expect(await screen.findByTestId('see-it-on-me-turn-note')).toHaveTextContent(t.reason('figure_slow')!);
+    expect(t.reason('figure_slow')).not.toBe(t.reason('webgl'));
+    expect(t.reason('figure_slow')).toMatch(/took too long/);
+    expect(turnsOf(snapshot)).toEqual([90, 90]);
+    // the front stays, with its chips
+    expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42'));
+    expect(screen.getByTestId('see-it-on-me-turn-front')).toHaveAttribute('aria-checked', 'true');
+    // a browser that cannot draw the figure is told that
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-turn-note')).toHaveTextContent(t.reason('webgl')!));
+    expect(a.api.requestTurn).not.toHaveBeenCalled();
+  });
+
+  it('figures are drawn ahead one at a time, also when the step is left and entered again while one is still drawing', async () => {
+    const a = api();
+    let drawSide: (image: string) => void = () => undefined;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((r) => (drawSide = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} sizes={SIZES} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    // another size is made and shown meanwhile: the step is left, and entered again with the side still drawing
+    fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@L')));
+    await pause(500);
+    expect(turnsOf(snapshot)).toEqual([90]);
+    drawSide(JPEG('figure-90'));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90, 180]));
+  });
+
+  it('D65: tap_ms runs from the tap: a figure still drawn at the tap stays in it, one drawn ahead adds nothing (a turn and Build)', async () => {
+    const HOLD = 150;
+    const TURN = '00000000-0000-4000-8000-0000000000a1';
+    const AVATAR = '00000000-0000-4000-8000-0000000000a2';
+    /** A card whose turns and avatars are answered with a try id; the outcome of `tryId` once it is reported. */
+    function tried(snapshot: SeeItOnMeDeps['snapshot']): { outcome: (tryId: string) => RenderOutcomeRequest | undefined } {
+      const reported = vi.fn(async () => undefined);
+      const a = api({
+        requestAvatar: vi.fn(async (r: AvatarRenderRequest) => ({ image: JPEG('avatar'), mask: mask(0.2, 0.3), ...(r.withFigureMask ? { figureMask: mask(0.2, 0.3) } : {}), tryId: AVATAR, maxTries: 3, ...base })),
+        requestTurn: vi.fn(async (r: TurnRenderRequest) => ({ image: JPEG(`${r.view}-${r.seed}`), mask: side(0.14, 0.17, 0.16), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), tryId: TURN, maxTries: 3, ...base })),
+        renderOutcome: reported,
+      } as Partial<EmbedApi>);
+      render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+      return { outcome: (tryId) => (reported.mock.calls as unknown as Array<[RenderOutcomeRequest]>).map(([o]) => o).find((o) => o.tryId === tryId) };
+    }
+    const fresh = (): void => {
+      cleanup();
+      localStorage.clear();
+      sessionStorage.clear();
+      resetAvatarStoreForTests();
+    };
+
+    // a turn whose side figure is still drawing at the tap: the wait for it is in tap_ms, not in try_ms
+    let drawSide: (image: string) => void = () => undefined;
+    const held90 = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 ? new Promise<string>((r) => (drawSide = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    let card = tried(held90);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(held90)).toEqual([90]));
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    let from = performance.now();
+    await pause(HOLD);
+    let held = performance.now() - from;
+    drawSide(JPEG('figure-90'));
+    await waitFor(() => expect(card.outcome(TURN)).toBeDefined());
+    let o = card.outcome(TURN)!;
+    expect(o.shown).toBe(true);
+    expect(o.tapMs! - o.tryMs!).toBeGreaterThanOrEqual(Math.floor(held) - 1);
+
+    // a turn whose figure was drawn ahead: from the tap to the request is about nothing
+    fresh();
+    const ready = vi.fn(async (i: { yawDeg?: number }) => JPEG(`figure-${i.yawDeg ?? 0}`));
+    card = tried(ready);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(ready)).toEqual([90, 180]));
+    await pause(400);
+    fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+    await waitFor(() => expect(card.outcome(TURN)).toBeDefined());
+    o = card.outcome(TURN)!;
+    expect(o.tapMs! - o.tryMs!).toBeGreaterThanOrEqual(0);
+    expect(o.tapMs! - o.tryMs!).toBeLessThan(150);
+
+    // Build with the front still drawing at the tap
+    fresh();
+    let drawFront: (image: string) => void = () => undefined;
+    const front = vi.fn(() => new Promise<string>((r) => (drawFront = r)));
+    card = tried(front);
+    selfieThrough();
+    await screen.findByTestId('see-it-on-me-scanned');
+    await waitFor(() => expect(front).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    from = performance.now();
+    await pause(HOLD);
+    held = performance.now() - from;
+    drawFront(JPEG('figure'));
+    await waitFor(() => expect(card.outcome(AVATAR)).toBeDefined());
+    o = card.outcome(AVATAR)!;
+    expect(o.shown).toBe(true);
+    expect(o.tapMs! - o.tryMs!).toBeGreaterThanOrEqual(Math.floor(held) - 1);
+
+    // Build with the front drawn ahead
+    fresh();
+    const drawn = vi.fn(async () => JPEG('figure'));
+    card = tried(drawn);
+    selfieThrough();
+    await screen.findByTestId('see-it-on-me-scanned');
+    await waitFor(() => expect(drawn).toHaveBeenCalledTimes(1));
+    await pause(400);
+    fireEvent.click(screen.getByTestId('see-it-on-me-build'));
+    await waitFor(() => expect(card.outcome(AVATAR)).toBeDefined());
+    o = card.outcome(AVATAR)!;
+    expect(o.tapMs! - o.tryMs!).toBeGreaterThanOrEqual(0);
+    expect(o.tapMs! - o.tryMs!).toBeLessThan(150);
+  });
+
+  it('no figure is drawn ahead while a paid picture is made: the back waits until the side is shown', async () => {
+    // Side tapped while its figure is still drawn ahead, or right after the garment picture is shown
+    for (const when of ['side still drawing', 'right after the picture'] as const) {
+      cleanup();
+      localStorage.clear();
+      resetAvatarStoreForTests();
+      const a = api();
+      let answer: () => void = () => undefined;
+      (a.api.requestTurn as ReturnType<typeof vi.fn>).mockImplementation((r: TurnRenderRequest) => {
+        a.turn.push(r);
+        return new Promise((resolve) => (answer = () => resolve({ image: JPEG('side-made'), mask: side(0.14, 0.17, 0.16), ...(r.withFigureMask ? { figureMask: side(0.14, 0.17, 0.16) } : {}), ...base })));
+      });
+      let drawSide: (image: string) => void = () => undefined;
+      const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 && when === 'side still drawing' ? new Promise<string>((r) => (drawSide = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+      render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+      await buildThrough();
+      await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+      if (when === 'side still drawing') {
+        await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+        fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+        drawSide(JPEG('figure-90'));
+      } else fireEvent.click(screen.getByTestId('see-it-on-me-turn-side'));
+      // the side's request is out and held: no other figure is drawn meanwhile
+      await waitFor(() => expect(a.turn).toHaveLength(1));
+      await pause(400);
+      expect(turnsOf(snapshot)).toEqual([90]);
+      answer();
+      await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('side-made')));
+      // shown: now the back is drawn ahead
+      await waitFor(() => expect(turnsOf(snapshot)).toEqual([90, 180]));
+    }
+  });
+
+  it('"Delete my avatar" while a figure is drawn ahead: the next one is never started, and that figure is not kept', async () => {
+    const a = api();
+    let drawSide: (image: string) => void = () => undefined;
+    let sides = 0;
+    const snapshot = vi.fn((i: { yawDeg?: number }) => (i.yawDeg === 90 && ++sides === 1 ? new Promise<string>((r) => (drawSide = r)) : Promise.resolve(JPEG(`figure-${i.yawDeg ?? 0}`))));
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot })} />);
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90]));
+    fireEvent.click(screen.getByText(t.forget));
+    drawSide(JPEG('figure-90'));
+    await pause(400);
+    expect(turnsOf(snapshot)).toEqual([90]);
+    // the next avatar (the same figure) has its side drawn anew: the one finished after the delete was not kept
+    await buildThrough();
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42')));
+    await waitFor(() => expect(turnsOf(snapshot)).toEqual([90, 90, 180]));
   });
 });

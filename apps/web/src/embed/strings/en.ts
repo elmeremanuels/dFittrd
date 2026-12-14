@@ -488,7 +488,15 @@ export interface EmbedCatalogue {
     building: string;
     checking: string;
     retry: string;
+    /** D70: our 3D figure is still being drawn on this device; nothing has been sent yet. */
+    figureDrawing: string;
     wearing: (garment: string) => string;
+    /** D70: the garment's request is out, in the size it is drawn in. */
+    wearingSize: (garment: string, size: string) => string;
+    /** D70: the garment picture or the turn has come back and this device checks it against the figure. */
+    checkingWorn: string;
+    /** D70: under the shop mannequin in the size being made, while a garment picture is made (narrow popups). */
+    waitCaption: (size: string | null) => string;
     notKept: string;
     garmentNotKept: (garment: string) => string;
     caption: (garment: string) => string;
@@ -1053,9 +1061,13 @@ export const EN: EmbedCatalogue = {
     building: 'Building your avatar with your proportions… about 20 seconds.',
     checking: 'Checking your shape and proportions…',
     retry: 'One more try…',
+    figureDrawing: 'Drawing your 3D figure on this device…',
     wearing: (garment) => `Putting the ${garment} on your avatar…`,
+    wearingSize: (garment, size) => `Putting the ${garment} in size ${size} on your avatar…`,
+    checkingWorn: 'Checking the picture against your figure, on this device…',
+    waitCaption: (size) => (size ? `The shop mannequin in your proportions, in size ${size}, while your picture is made.` : 'The shop mannequin in your proportions, while your picture is made.'),
     notKept: 'The picture did not keep your shape, so we do not show it. Try again.',
-    garmentNotKept: (garment) => `The ${garment} came out narrower than your figure three times, so we do not show it.`,
+    garmentNotKept: (garment) => `The ${garment} came out narrower than your figure, so we do not show it.`,
     caption: (garment) => `Your avatar in the ${garment}: an AI estimate with the proportions of your figure.`,
     avatarCaption: 'Your avatar: an AI estimate with the proportions of your figure.',
     alt: (garment) => `You in the ${garment}, photo-real AI estimate`,
@@ -1077,7 +1089,7 @@ export const EN: EmbedCatalogue = {
         ? `Your avatar in the ${garment}, from the side: an AI estimate with the proportions of your figure.`
         : `Your avatar in the ${garment}, from behind: an AI estimate. The back follows the shop’s photos where they show it; where they do not, it is a guess.`,
     turnAlt: (view, garment) => `You in the ${garment} from ${view === 'side' ? 'the side' : 'behind'}, photo-real AI estimate`,
-    turnNotKept: (view) => `The picture from ${view === 'side' ? 'the side' : 'behind'} did not keep your figure three times, so we do not show it.`,
+    turnNotKept: (view) => `The picture from ${view === 'side' ? 'the side' : 'behind'} did not keep your figure, so we do not show it.`,
     left: (n) => (n === 1 ? '1 picture left in this visit' : `${n} pictures left in this visit`),
     save: 'Send or save',
     newAvatar: 'New avatar',
@@ -1096,6 +1108,8 @@ export const EN: EmbedCatalogue = {
         no_product_photo: 'The shop has no photo of this garment to put on your avatar.',
         avatar_not_wearable: 'This product cannot be shown on the avatar.',
         webgl: 'This browser cannot draw the 3D figure your avatar is made from.',
+        // D70: the figure's body did not load in time on this device (slow, not a browser that cannot draw it); nothing was sent
+        figure_slow: 'Your 3D figure took too long to draw on this device. Try again.',
       })[code] ?? null,
   },
   view3d: {

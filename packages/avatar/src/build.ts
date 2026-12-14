@@ -156,6 +156,11 @@ export class RenderError extends Error {
   }
 }
 
+/**
+ * What a picture is at, as the device sees it: `building`, its first request is out; `checking`, an answer is in and
+ * this device checks it; `retry`, a new request goes out after one that was not kept (D70: the avatar, a garment and a
+ * turn alike). The service's own steps inside one request are not seen here, and none of these follows a verdict.
+ */
 export type BuildPhase = 'building' | 'checking' | 'retry';
 
 export interface Avatar {
@@ -247,15 +252,25 @@ export async function buildAvatar(
 export const WEAR_SEEDS = [42, 7, 1234] as const;
 
 /**
- * Put a garment on the avatar. Resolves to the picture, or null when it came out narrower than the figure three times
- * (not shown then).
+ * Put a garment on the avatar. Resolves to the picture, or null when it came out narrower than the figure on every try
+ * (three, or fewer when the service says so; not shown then). D70: `onPhase` as for the avatar.
  */
-export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools, 'bandsOf'>, avatar: Avatar, garment: string, withBottom?: WearWith, fit?: WearFit): Promise<string | null> {
+export async function wearOnAvatar(
+  client: RenderClient,
+  tools: Pick<ImageTools, 'bandsOf'>,
+  avatar: Avatar,
+  garment: string,
+  withBottom?: WearWith,
+  fit?: WearFit,
+  onPhase: (p: BuildPhase) => void = () => undefined,
+): Promise<string | null> {
   let tries: number = WEAR_SEEDS.length;
   for (let i = 0; i < tries; i++) {
+    onPhase(i === 0 ? 'building' : 'retry');
     const sent = renderClock();
     const out = await client.wear({ avatar: avatar.image, garment, seed: WEAR_SEEDS[i]!, family: avatar.family, bust: avatar.bust, ...(withBottom ? { with: withBottom } : {}), ...(fit ? { fit } : {}), attempt: i + 1 });
     tries = triesAfter(out, tries);
+    onPhase('checking');
     let kept = false;
     try {
       kept = garmentKept(avatar.ref, await tools.bandsOf(await maskOf(client, out)));
@@ -275,13 +290,15 @@ export async function wearOnAvatar(client: RenderClient, tools: Pick<ImageTools,
  *  - side: the depth at the waist and hips is held to our 3D figure seen from the same side, and the feet must point
  *    the figure's way (`profileCheck`). A side view that faces the other way gets one more try and is shown when
  *    that try is no better.
- * Resolves to null when three pictures failed; rejects with the service's error.
+ * Resolves to null when three pictures failed; rejects with the service's error. D70: `onPhase` as for the avatar; the
+ * one more try after a side view facing the other way is a `retry` too.
  */
 export async function turnOnAvatar(
   client: RenderClient,
   tools: Pick<ImageTools, 'bandsOf' | 'profileBandsOf' | 'loadImage' | 'faceMetrics'>,
   avatar: Avatar,
   input: { worn: string; figure: string; view: TurnView; garment: string; fit?: WearFit },
+  onPhase: (p: BuildPhase) => void = () => undefined,
 ): Promise<string | null> {
   if (!client.turn) throw new RenderError('off');
   if (input.view === 'side' && !tools.profileBandsOf) throw new RenderError('render');
@@ -303,6 +320,7 @@ export async function turnOnAvatar(
     return shown?.image ?? null;
   };
   for (let i = 0; i < tries; i++) {
+    onPhase(i === 0 ? 'building' : 'retry');
     const sent = renderClock();
     let out: Rendered;
     try {
@@ -325,6 +343,7 @@ export async function turnOnAvatar(
       throw e;
     }
     times.set(out, { sent });
+    onPhase('checking');
     tries = triesAfter(out, tries);
     let verdict: 'shown' | 'spare' | 'refused';
     try {

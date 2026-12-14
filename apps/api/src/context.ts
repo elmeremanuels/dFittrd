@@ -5,6 +5,7 @@ import type { TokenService } from './auth/tokens.js';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import type { JobQueue } from './jobs/queue.js';
+import type { SharedMedia } from './lib/mediaProxy.js';
 import type { LookupLike, PinnedTransport } from './lib/safeFetch.js';
 import type { ShopifyClient } from './shopify/client.js';
 import type { StripeClient } from './billing/stripe.js';
@@ -34,5 +35,7 @@ export interface AppContext {
    * tests get an adapter over their injected `fetch`. Never call `fetch` on a merchant URL directly.
    */
   publicTransport: PinnedTransport;
+  /** D70: the media proxy's cache and downloads in flight (routes/sdk.ts writes them; the avatar routes read them). */
+  media: SharedMedia;
   now: () => Date;
 }

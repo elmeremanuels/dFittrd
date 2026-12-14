@@ -20,7 +20,7 @@ import type { Db } from '../db/client.js';
 import { products, shops, trySessions } from '../db/schema.js';
 import { randomAlnum } from '../lib/crypto.js';
 import { HttpError, notFound } from '../lib/errors.js';
-import { MediaCache, PROXY_IMAGE_TYPES, sniffImageType, type CachedMedia } from '../lib/mediaProxy.js';
+import { mediaKey, PROXY_IMAGE_TYPES, sniffImageType, type CachedMedia } from '../lib/mediaProxy.js';
 import { qrSvg } from '../lib/qr.js';
 import { safeFetch, UnsafeUrlError } from '../lib/safeFetch.js';
 import { originOf } from '../services/embed.js';
@@ -117,8 +117,9 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   // ---- media proxy (carry-over #11) ------------------------------------------------------------
-  const mediaCache = new MediaCache(env.MEDIA_PROXY_CACHE_MB * 1024 * 1024);
-  const inflight = new Map<string, Promise<CachedMedia>>();
+  // D70: the cache and the downloads in flight are the app's (ctx.media), so the avatar's picture routes can read the
+  // product photo the popup header loaded (routes/avatar.ts `photoOf`). Only this route writes them.
+  const { cache: mediaCache, inflight } = app.ctx.media;
   const loadMedia = async (url: string): Promise<CachedMedia> => {
     const t = now().getTime();
     const negative: CachedMedia = { body: null, contentType: null, expiresAt: t + MEDIA_NEGATIVE_TTL_MS };
@@ -139,18 +140,24 @@ export const sdkRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { querystring: MediaProxyQuerySchema, hide: true }, config: { rateLimit: { max: env.MEDIA_PROXY_RATE_LIMIT_PER_MIN, timeWindow: '1 minute' } } },
     async (req, reply) => {
       const { shop: shopId, u } = req.query;
-      const key = `${shopId}\n${u}`;
+      const key = mediaKey(shopId, u);
       let entry = mediaCache.get(key, now().getTime());
       if (!entry) {
         const shop = await findShopById(db, shopId);
         if (!shop || shop.uninstalledAt || !(await isShopMediaUrl(db, shop, u))) throw new HttpError(404, 'not_found', 'media not found');
         let pending = inflight.get(key);
         if (!pending) {
-          pending = loadMedia(u).finally(() => inflight.delete(key));
+          // D70: cached before it leaves `inflight`, so a reader that looks in the cache and then in `inflight` never
+          // misses a download that has just finished.
+          pending = loadMedia(u)
+            .then((loaded) => {
+              mediaCache.set(key, loaded);
+              return loaded;
+            })
+            .finally(() => inflight.delete(key));
           inflight.set(key, pending);
         }
         entry = await pending;
-        mediaCache.set(key, entry);
       }
       if (!entry.body || !entry.contentType) throw new HttpError(502, 'media_unavailable', 'the image could not be loaded from the shop');
       return reply

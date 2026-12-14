@@ -5,7 +5,8 @@
  * - A registration of the popup's client that had left before the press while the page still held its old key (the
  *   rotation of that key was refused, so the client registers): without Web Locks the erase client could not wait for
  *   it, so its device was made after the erase and left on the server under "Forgotten". The forget now asks again with
- *   the key that work gave the page, unless an erase was already carried out with it.
+ *   the key that work gave the page, unless an erase was already carried out with it. (D69: the refused key now leaves
+ *   the page before the registration, so the press finds none; the outcome asked for is the same.)
  * - A Chrome whose settings deny the site storage fails every open with "The user denied permission to access the
  *   database." (UnknownError): nothing can ever be stored there, so "Forget me" says "Forgotten", not "could not delete".
  */
@@ -37,8 +38,9 @@ describe('D67: "Forget me" while the popup registers a device and still holds it
     const store = storeOn(dbName);
     const { user } = room(server, store);
     await waitFor(() => expect(server.log).toContain('POST /v1/devices (none) (held)'));
-    // the page still holds its old key at the press
-    expect(store.getDevice().token).toBe('tok.d1.v1');
+    // D69: the refused key left the page at once (it was sent once more, to erase its device should it still be there)
+    expect(store.getDevice().token).toBeNull();
+    expect(server.log).toContain('DELETE /v1/me tok.d1.v1 keepalive -> 401 invalid_token');
 
     await pressForget(user);
     await quiet(100);

@@ -32,10 +32,11 @@ import {
   WardrobePutParamsSchema,
   WardrobePutRequestSchema,
   FS_LENGTH,
+  DEVICE_TOKEN_SHORT_TTL_HOURS,
   type SwipeRejection,
   type SwipeWireEvent,
 } from '@curtain/schema';
-import { requireDevice, requireDeviceForRotation } from '../auth/device.js';
+import { requireDevice, requireDeviceForErase, requireDeviceForRotation } from '../auth/device.js';
 import { TokenService } from '../auth/tokens.js';
 import { devices, fitSignatures, ledgerEntries, pairings, swipeEvents, trySessions, wardrobeItems } from '../db/schema.js';
 import { forbidden, notFound, unauthorized, unprocessable } from '../lib/errors.js';
@@ -76,6 +77,8 @@ function issuePath(path: readonly PropertyKey[] | undefined): string {
 export const appRoutes: FastifyPluginAsyncZod = async (app) => {
   const { ctx } = app;
   const { db, env, tokens } = ctx;
+  /** D69: the life in days of a new device key: DEVICE_TOKEN_TTL_DAYS, or DEVICE_TOKEN_SHORT_TTL_HOURS for a short one. */
+  const keyDays = (remember: boolean): number => (remember ? env.DEVICE_TOKEN_TTL_DAYS : DEVICE_TOKEN_SHORT_TTL_HOURS / 24);
 
   // ---- devices ---------------------------------------------------------------------------
   app.post(
@@ -89,17 +92,20 @@ export const appRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       // D68: the token's expiry is stored before the token exists, so the dead-device prune never sees an older one.
-      const tokenExpiresAt = TokenService.deviceExpiry(env.DEVICE_TOKEN_TTL_DAYS);
-      const [row] = await db.insert(devices).values({ platform: req.body.platform, appVersion: req.body.appVersion, tokenExpiresAt }).returning();
-      const { token, expiresAt } = await tokens.signDevice(row!.id, row!.tokenVersion, env.DEVICE_TOKEN_TTL_DAYS, tokenExpiresAt);
+      // D69: with `remember: false` a short key, and the row says so for this version (0, the first).
+      const remember = req.body.remember !== false;
+      const days = keyDays(remember);
+      const tokenExpiresAt = TokenService.deviceExpiry(days);
+      const [row] = await db.insert(devices).values({ platform: req.body.platform, appVersion: req.body.appVersion, tokenExpiresAt, shortKeyVersion: remember ? null : 0 }).returning();
+      const { token, expiresAt } = await tokens.signDevice(row!.id, row!.tokenVersion, days, tokenExpiresAt);
       return reply.code(201).send({ deviceId: row!.id, token, expiresAt: expiresAt.toISOString(), tokenVersion: row!.tokenVersion });
     },
   );
 
   /**
-   * Rotation (carry-over #10): accepts a token up to DEVICE_TOKEN_ROTATE_GRACE_DAYS past expiry. The
-   * version bump is conditional on the presented version, so a token rotates at most once, even
-   * when two rotations race; the loser gets 401 `token_rotated`.
+   * Rotation (carry-over #10): accepts a token up to DEVICE_TOKEN_ROTATE_GRACE_DAYS past expiry (D69: a short key up
+   * to DEVICE_TOKEN_SHORT_GRACE_HOURS). The version bump is conditional on the presented version, so a token rotates at
+   * most once, even when two rotations race; the loser gets 401 `token_rotated`.
    */
   app.post(
     '/v1/devices/rotate',
@@ -111,14 +117,17 @@ export const appRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => {
       const version = req.device!.tokenVersion + 1;
       const issuedAt = new Date();
-      const tokenExpiresAt = TokenService.deviceExpiry(env.DEVICE_TOKEN_TTL_DAYS, issuedAt);
+      // D69: the new key is short or long as asked now, whatever the old one was.
+      const remember = req.body?.remember !== false;
+      const days = keyDays(remember);
+      const tokenExpiresAt = TokenService.deviceExpiry(days, issuedAt);
       const bumped = await db
         .update(devices)
-        .set({ tokenVersion: version, lastSeenAt: issuedAt, tokenExpiresAt, ...(req.body?.appVersion ? { appVersion: req.body.appVersion } : {}) })
+        .set({ tokenVersion: version, lastSeenAt: issuedAt, tokenExpiresAt, shortKeyVersion: remember ? null : version, ...(req.body?.appVersion ? { appVersion: req.body.appVersion } : {}) })
         .where(and(eq(devices.id, req.device!.id), eq(devices.tokenVersion, req.device!.tokenVersion)))
         .returning({ id: devices.id });
       if (bumped.length === 0) throw unauthorized('token was rotated', 'token_rotated');
-      const { token, expiresAt } = await tokens.signDevice(req.device!.id, version, env.DEVICE_TOKEN_TTL_DAYS, tokenExpiresAt);
+      const { token, expiresAt } = await tokens.signDevice(req.device!.id, version, days, tokenExpiresAt);
       return { deviceId: req.device!.id, token, expiresAt: expiresAt.toISOString(), tokenVersion: version };
     },
   );
@@ -184,8 +193,11 @@ export const appRoutes: FastifyPluginAsyncZod = async (app) => {
     };
   });
 
-  /** GDPR erase in one call (services/devices.ts): render files, the deck keys with the device id, and the device row, which cascades. */
-  app.delete('/v1/me', { schema: { response: { 200: MeDeleteResponseSchema } }, preHandler: requireDevice }, async (req) => {
+  /**
+   * GDPR erase in one call (services/devices.ts): render files, the deck keys with the device id, and the device row, which
+   * cascades. D69: the device's newest key erases it whatever its age (`requireDeviceForErase`).
+   */
+  app.delete('/v1/me', { schema: { response: { 200: MeDeleteResponseSchema } }, preHandler: requireDeviceForErase }, async (req) => {
     await eraseDevices(db, app.renders, [req.device!.id]);
     return { deleted: true as const, tables: [...ERASED_TABLES], at: new Date().toISOString() };
   });

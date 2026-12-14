@@ -242,12 +242,15 @@ describe('D67: "Remember me" switched off before "Forget me", with a key another
     const { server, dbName, mine, user } = await rotatedElsewhere();
     await user.click(screen.getByLabelText('Remember me on this shop'));
     await waitFor(async () => expect(await rowsIn(dbName)).toEqual([REMEMBER_PREF_KEY]));
-    expect(mine.getDevice().token).toBe('tok.d1.v2');
+    // D69: the key taken along (v2) is renewed at once as a short one, since the browser keeps it no more: still d1.
+    await waitFor(() => expect(mine.getDevice().token).toBe('tok.d1.v3'));
+    expect(server.log).toContain('POST /v1/devices/rotate tok.d1.v2 -> d1 v3 (short)');
+    expect(await rowsIn(dbName)).toEqual([REMEMBER_PREF_KEY]);
 
     const before = server.log.length;
     await pressForget(user);
     expect(await screen.findByText(FORGOTTEN, undefined, { timeout: 3000 })).toBeInTheDocument();
-    expect(server.since(before)).toEqual(['DELETE /v1/me tok.d1.v2 keepalive -> erased d1']);
+    expect(server.since(before)).toEqual(['DELETE /v1/me tok.d1.v3 keepalive -> erased d1']);
     expect([...server.devices.keys()]).toEqual([]);
     // forgetting keeps the shopper's choice not to be remembered, and nothing else
     expect(await rowsIn(dbName)).toEqual([REMEMBER_PREF_KEY]);

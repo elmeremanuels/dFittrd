@@ -1,7 +1,8 @@
 /**
  * JWTs (jose, HS256 with JWT_SECRET):
  *  - device tokens: 30 days, `sub` = device id, `ver` = token_version (rotation invalidates old ones;
- *    an expired token can still rotate within DEVICE_TOKEN_ROTATE_GRACE_DAYS);
+ *    an expired token can still rotate within DEVICE_TOKEN_ROTATE_GRACE_DAYS). D69: asked for with `remember: false`,
+ *    24 hours (DEVICE_TOKEN_SHORT_TTL_HOURS), rotating within DEVICE_TOKEN_SHORT_GRACE_HOURS only;
  *  - try tokens: 10 minutes, `jti` stored in try_sessions, carries shop + product;
  *  - signed render URLs: HMAC, not JWT (short and cacheable).
  */

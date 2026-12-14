@@ -18,7 +18,7 @@ import Dexie from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_ABOUT } from '../aboutYou';
 import { lookForMonk } from '../look';
-import { createEmbedStore, EMBED_DB_NAME, EmbedDb, REMEMBER_PREF_KEY, UNITS_PREF_KEY, type EmbedStore, type RememberedProfile, type StoredFace } from '../storage';
+import { createEmbedStore, EMBED_DB_NAME, EmbedDb, keyVersion, newerKey, REMEMBER_PREF_KEY, UNITS_PREF_KEY, type EmbedStore, type RememberedProfile, type StoredFace } from '../storage';
 
 const SHOP_A = '00000000-0000-4000-8000-00000000000a';
 const SHOP_B = '00000000-0000-4000-8000-00000000000b';
@@ -568,5 +568,43 @@ describe('D67: what the page put in memory during the forget window goes when th
     // the window has ended: a new save is kept on the device again
     await s.saveProfile(remembered(SHOP_B));
     expect(await rowsIn(name)).toEqual([`profile:${SHOP_B}`]);
+  });
+});
+
+describe('D69: which stored key of the page\'s own device is the newer one', () => {
+  /** A device key shaped as the api's (header.claims.signature); only `ver` is read. */
+  const jwt = (ver: number, life: number): { deviceId: string; token: string; expiresAt: string } => {
+    const claims = btoa(JSON.stringify({ sub: D1, ver, typ: 'device', pad: 'x'.repeat(ver) })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return { deviceId: D1, token: `eyJhbGciOiJIUzI1NiJ9.${claims}.sig${ver}`, expiresAt: new Date(Date.UTC(2099, 0, 1) + life).toISOString() };
+  };
+  const DAY = 86_400_000;
+
+  it('reads the version a key names, and nothing from a key it cannot read', () => {
+    expect(keyVersion(jwt(7, DAY).token)).toBe(7);
+    expect(keyVersion('tok.d1.v2')).toBeNull();
+    expect(keyVersion('a.' + btoa('{"ver":"2"}') + '.b')).toBeNull();
+    expect(keyVersion(null)).toBeNull();
+  });
+
+  it('a short key another page stored after rotating this page\'s long one is the newer key, though it expires weeks earlier', async () => {
+    const name = freshDbName();
+    const s = storeOn(name);
+    await s.init();
+    await s.setDevice(jwt(1, 30 * DAY));
+    const other = storeOn(name);
+    await other.init();
+    // The other page switched "Remember me" off and on again; its renewal to a long key did not get through.
+    await other.setDevice(jwt(2, DAY));
+    await s.forget(true);
+    expect(s.getDevice().token).toBe(jwt(2, DAY).token);
+    expect(s.takeOtherDevices()).toEqual([]);
+  });
+
+  it('an older key is not the newer one, though it expires later; keys without a version go by expiry', () => {
+    expect(newerKey(jwt(1, 30 * DAY), jwt(2, DAY))).toBe(false);
+    expect(newerKey(jwt(2, DAY), jwt(1, 30 * DAY))).toBe(true);
+    expect(newerKey(key(D1, 2), key(D1, 1))).toBe(true);
+    expect(newerKey(key(D1, 1), key(D1, 2))).toBe(false);
+    expect(newerKey(jwt(1, 30 * DAY), key(D1, 1))).toBe(true);
   });
 });

@@ -152,7 +152,8 @@ describe('D67: device work that began before a 401 changed the key is not joined
     await expect(a).resolves.toEqual({ deleted: true });
     await b;
     expect(regs).toBe(1);
-    expect(calls.filter((x) => x.startsWith('DELETE'))).toEqual(['DELETE /v1/me Bearer k.jwt', 'DELETE /v1/me Bearer fresh1.jwt']);
+    // D69: the key whose rotation was refused is sent once more to erase its device, should it be dead and still there.
+    expect(calls.filter((x) => x.startsWith('DELETE'))).toEqual(['DELETE /v1/me Bearer k.jwt', 'DELETE /v1/me Bearer k.jwt', 'DELETE /v1/me Bearer fresh1.jwt']);
     expect(dev.token).toBe('fresh1.jwt');
   });
 });

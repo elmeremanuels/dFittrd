@@ -263,6 +263,23 @@ describe('D68: devices that can never sign in again are erased, and only those',
     expect(rows.map((x) => x.indexname).sort()).toEqual(['devices_last_seen_idx', 'devices_token_expires_idx', 'try_sessions_device_idx', 'usage_events_device_idx', 'usage_events_erased_deck_idx']);
   });
 
+  it('the prune finds dead devices through indexes, not by reading the whole table (D69: the short-key clause has its own)', async () => {
+    const r = await db().execute(sql`select indexdef from pg_indexes where indexname = 'devices_short_key_expires_idx'`);
+    const rows = ((r as unknown as { rows?: unknown[] }).rows ?? (r as unknown as unknown[])) as Array<{ indexdef: string }>;
+    expect(rows[0]?.indexdef).toMatch(/\(token_expires_at\) WHERE \(short_key_version = token_version\)/);
+    // With sequential scans priced out, a clause that no index serves still has to read the table: none may.
+    const query = db().select({ id: devices.id }).from(devices).where(deadDeviceCondition(new Date(), GRACE)).limit(500);
+    await db().execute(sql`set enable_seqscan = off`);
+    try {
+      const plan = await db().execute(sql`explain ${query}`);
+      const lines = (((plan as unknown as { rows?: unknown[] }).rows ?? (plan as unknown as unknown[])) as Array<Record<string, string>>).map((x) => Object.values(x)[0]);
+      expect(lines.join('\n')).not.toMatch(/Seq Scan on devices/);
+      expect(lines.join('\n')).toMatch(/devices_short_key_expires_idx/);
+    } finally {
+      await db().execute(sql`set enable_seqscan = on`);
+    }
+  });
+
   it('the hourly prune rewrites a deck key left by an erase without the rewrite (an api from before D68), and logs the count only', async () => {
     const gone = '7d1c2e9a-35b8-4f6e-a0c4-9b2f1e8d6a31';
     const [left] = await db()

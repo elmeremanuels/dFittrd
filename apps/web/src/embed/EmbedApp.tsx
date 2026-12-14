@@ -415,6 +415,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     // D67: and the shopping assistant's "hide" choice.
     keepAssistantChoice(on);
     await store.setRemember(on);
+    // D69: the device key follows the switch now (short while off, long while on), not at the next request.
+    void api().matchRemember?.();
     // D67: `forgetting` is of the same render as `profile`. Ended: these are measurements of before a "Forget me" (or of
     // its wait for the server), and those are not saved again, however the switch and the server's answer cross.
     if (on && data && profile && !forgetting.signal.aborted) await store.saveProfile({ shopId: data.shop.id, profile, about, savedAt: Date.now() });

@@ -226,7 +226,7 @@ describe('device token lifetime', () => {
     expect(ledger.map((l) => l.kind)).toEqual(['device', 'erase']);
   });
 
-  it('D67: "Forget me" sends the erase with a key in its last week as it is (one request, in the turn of the press); an expired one is rotated first', async () => {
+  it('D67: "Forget me" sends the erase with a key in its last week as it is (one request, in the turn of the press); D69: an expired one too, rotated only after an older api says expired', async () => {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       calls.push(`${init?.method} ${new URL(String(url)).pathname} ${(init?.headers as Record<string, string>).Authorization ?? ''}`);
@@ -245,7 +245,21 @@ describe('device token lifetime', () => {
     calls.length = 0;
     const expired = withDevice(fetchImpl, { ...OLD, expiresAt: '2026-11-03T10:00:00.000Z' });
     await expired.client.deleteMe();
-    expect(calls).toEqual(['POST /v1/devices/rotate Bearer old.jwt', 'DELETE /v1/me Bearer new.jwt']);
+    expect(calls).toEqual(['DELETE /v1/me Bearer old.jwt']);
+
+    // An api from before D69 refuses an expired key for the erase too: then it is rotated, and the erase asked again.
+    calls.length = 0;
+    const older = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string>).Authorization ?? '';
+      calls.push(`${init?.method} ${new URL(String(url)).pathname} ${auth}`);
+      if (String(url).endsWith('/v1/devices/rotate')) return json({ ...OLD, token: 'new.jwt', expiresAt: '2026-12-04T10:00:00.000Z', tokenVersion: 2 });
+      if (auth === 'Bearer old.jwt') return json({ error: { code: 'token_expired', message: 'expired' } }, 401);
+      return json({ deleted: true, tables: [], at: '2026-11-04T10:00:00Z' });
+    }) as unknown as typeof fetch;
+    const viaOlder = withDevice(older, { ...OLD, expiresAt: '2026-11-03T10:00:00.000Z' });
+    await viaOlder.client.deleteMe();
+    expect(calls).toEqual(['DELETE /v1/me Bearer old.jwt', 'POST /v1/devices/rotate Bearer old.jwt', 'DELETE /v1/me Bearer new.jwt']);
+    expect(viaOlder.client.erasedWith()).toBe('new.jwt');
   });
 
   it('keeps using a still-valid token when the rotation fails offline', async () => {
@@ -292,30 +306,48 @@ describe('device token lifetime', () => {
     expect(device().deviceId).toBe(OLD.deviceId);
   });
 
-  it('registers a new device when the server refuses the rotation (past the grace)', async () => {
+  it('registers a new device when the server refuses the rotation (past the grace), after erasing the dead device with its key (D69)', async () => {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      calls.push(`${init?.method} ${new URL(String(url)).pathname}`);
+      calls.push(`${init?.method} ${new URL(String(url)).pathname} ${(init?.headers as Record<string, string>).Authorization ?? ''}`.trim());
       if (String(url).endsWith('/v1/devices/rotate')) return json({ error: { code: 'invalid_token', message: 'invalid or expired device token' } }, 401);
       if (String(url).endsWith('/v1/devices')) return json({ ...TOKEN, deviceId: '99999999-9999-4999-8999-999999999999' }, 201);
+      if (String(url).endsWith('/v1/me')) return json({ deleted: true, tables: [], at: '2026-11-04T10:00:00Z' });
       return json({ items: [] });
     }) as unknown as typeof fetch;
     const { client, device } = withDevice(fetchImpl, { ...OLD, expiresAt: '2026-10-01T10:00:00.000Z' });
     await client.getWardrobe();
-    expect(calls).toEqual(['POST /v1/devices/rotate', 'POST /v1/devices', 'GET /v1/wardrobe']);
+    expect(calls).toEqual(['POST /v1/devices/rotate Bearer old.jwt', 'DELETE /v1/me Bearer old.jwt', 'POST /v1/devices', 'GET /v1/wardrobe Bearer jwt.device.token']);
     expect(device().deviceId).toBe('99999999-9999-4999-8999-999999999999');
+    // Not this client's own erase ("Forget me" was not pressed).
+    expect(client.erasedWith()).toBeNull();
   });
 
-  it('a token expired longer than the grace is not sent for rotation', async () => {
+  it('D69: a token expired longer than the grace by this page\'s clock is offered for rotation too: the api\'s clock decides', async () => {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       calls.push(`${init?.method} ${new URL(String(url)).pathname}`);
+      if (String(url).endsWith('/v1/devices/rotate')) return json({ ...OLD, token: 'new.jwt', expiresAt: '2026-12-04T10:00:00.000Z', tokenVersion: 2 });
+      return json({ items: [] });
+    }) as unknown as typeof fetch;
+    const { client, device } = withDevice(fetchImpl, { ...OLD, expiresAt: '2026-01-01T10:00:00.000Z' });
+    await client.getWardrobe();
+    expect(calls).toEqual(['POST /v1/devices/rotate', 'GET /v1/wardrobe']);
+    expect(device()).toMatchObject({ deviceId: OLD.deviceId, token: 'new.jwt' });
+  });
+
+  it('D69: a rotation refused as rotated (an older key) erases nothing with it', async () => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method} ${new URL(String(url)).pathname}`);
+      if (String(url).endsWith('/v1/devices/rotate')) return json({ error: { code: 'token_rotated', message: 'rotated' } }, 401);
       if (String(url).endsWith('/v1/devices')) return json({ ...TOKEN, deviceId: '99999999-9999-4999-8999-999999999999' }, 201);
       return json({ items: [] });
     }) as unknown as typeof fetch;
-    const { client } = withDevice(fetchImpl, { ...OLD, expiresAt: '2026-01-01T10:00:00.000Z' });
+    const { client } = withDevice(fetchImpl, { ...OLD, expiresAt: '2026-10-01T10:00:00.000Z' });
+    (client as unknown as { opts: { rotatedWaitMs: number } }).opts.rotatedWaitMs = 0;
     await client.getWardrobe();
-    expect(calls).toEqual(['POST /v1/devices', 'GET /v1/wardrobe']);
+    expect(calls).toEqual(['POST /v1/devices/rotate', 'POST /v1/devices', 'GET /v1/wardrobe']);
   });
 
   it('deleteSignature calls DELETE /v1/me/signature and logs an erase (carry-over #9)', async () => {

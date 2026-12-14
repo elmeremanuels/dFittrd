@@ -37,7 +37,13 @@ export const resolved = (): TryResolveResponse => ({
 /** The api's device rules, in memory. */
 export class FakeServer {
   clock = Date.parse('2026-12-13T10:00:00Z');
-  devices = new Map<string, { version: number }>();
+  devices = new Map<string, { version: number; exp?: number; short?: boolean }>();
+  /**
+   * D69: model the api's expiry rules too (off by default, as the D67 tests were written without them): a request with
+   * an expired newest key answers 401 token_expired; rotation takes it up to 24 hours past expiry for a short key (180
+   * days for a long one), else 401 invalid_token; `DELETE /v1/me` takes the newest key whatever its age.
+   */
+  expiries = false;
   /** What the server saw, one line per request. */
   log: string[] = [];
   private n = 0;
@@ -63,10 +69,15 @@ export class FakeServer {
   /** The shop has the shopping assistant on. */
   assistant = false;
 
-  register(): { deviceId: string; token: string; expiresAt: string; tokenVersion: number } {
+  /** D69: a key asked for with `remember: false` lives 24 hours, else 30 days. */
+  private life(init?: RequestInit): number {
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as { remember?: boolean }) : null;
+    return body?.remember === false ? DAY : 30 * DAY;
+  }
+  register(life = 30 * DAY): { deviceId: string; token: string; expiresAt: string; tokenVersion: number } {
     const id = `d${++this.n}`;
-    this.devices.set(id, { version: 1 });
-    return { deviceId: id, token: `tok.${id}.v1`, expiresAt: new Date(this.clock + 30 * DAY).toISOString(), tokenVersion: 1 };
+    this.devices.set(id, { version: 1, exp: this.clock + life, short: life === DAY });
+    return { deviceId: id, token: `tok.${id}.v1`, expiresAt: new Date(this.clock + life).toISOString(), tokenVersion: 1 };
   }
   private who(header: string | undefined): { id: string } | Response {
     const m = /^Bearer tok\.(d\d+)\.v(\d+)$/.exec(header ?? '');
@@ -104,8 +115,9 @@ export class FakeServer {
       return json({ error: { code: 'unavailable', message: 'try later' } }, 503);
     }
     if (method === 'POST' && path === '/v1/devices') {
-      const d = this.register();
-      this.log.push(`POST /v1/devices -> ${d.deviceId}`);
+      const life = this.life(init);
+      const d = this.register(life);
+      this.log.push(`POST /v1/devices -> ${d.deviceId}${life === DAY ? ' (short)' : ''}`);
       return json(d, 201);
     }
     const who = this.who(init?.headers ? (init.headers as Record<string, string>).Authorization : undefined);
@@ -115,10 +127,22 @@ export class FakeServer {
       return who;
     }
     const row = this.devices.get(who.id)!;
+    if (this.expiries && row.exp !== undefined && this.clock > row.exp) {
+      const refuse = (code: string): Response => {
+        this.log.push(`${method} ${path} ${key}${keep} -> 401 ${code}`);
+        return json({ error: { code, message: code } }, 401);
+      };
+      if (method === 'POST' && path === '/v1/devices/rotate') {
+        if (this.clock > row.exp + (row.short ? DAY : 180 * DAY)) return refuse('invalid_token');
+      } else if (!(method === 'DELETE' && path === '/v1/me')) return refuse('token_expired');
+    }
     if (method === 'POST' && path === '/v1/devices/rotate') {
       row.version++;
-      this.log.push(`POST /v1/devices/rotate ${key} -> ${who.id} v${row.version}`);
-      return json({ deviceId: who.id, token: `tok.${who.id}.v${row.version}`, expiresAt: new Date(this.clock + 30 * DAY).toISOString(), tokenVersion: row.version });
+      const life = this.life(init);
+      row.exp = this.clock + life;
+      row.short = life === DAY;
+      this.log.push(`POST /v1/devices/rotate ${key} -> ${who.id} v${row.version}${life === DAY ? ' (short)' : ''}`);
+      return json({ deviceId: who.id, token: `tok.${who.id}.v${row.version}`, expiresAt: new Date(this.clock + life).toISOString(), tokenVersion: row.version });
     }
     if (method === 'DELETE' && path === '/v1/me') {
       this.devices.delete(who.id);
@@ -133,7 +157,7 @@ export class FakeServer {
   }
 
   client(store: EmbedStore, opts: { timeoutMs?: number } = {}): ApiClient {
-    return new ApiClient({ baseUrl: 'https://api.example.test', fetchImpl: this.fetch, getDevice: () => store.getDevice(), setDevice: (d) => store.setDevice(d), reloadDevice: () => store.reloadDevice(), onLedger: () => undefined, ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}), now: () => new Date(this.clock), rotatedWaitMs: 30 });
+    return new ApiClient({ baseUrl: 'https://api.example.test', fetchImpl: this.fetch, getDevice: () => store.getDevice(), setDevice: (d) => store.setDevice(d), reloadDevice: () => store.reloadDevice(), remember: () => store.remember, onLedger: () => undefined, ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}), now: () => new Date(this.clock), rotatedWaitMs: 30 });
   }
   /** The requests since `from`, without the popup's own bookkeeping. */
   since(from: number): string[] {

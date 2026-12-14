@@ -30,6 +30,14 @@ const optionalSecret = z
  */
 export const DEVICE_TOKEN_TTL_MAX_DAYS = 365;
 
+/**
+ * D69: how long past its expiry a short device key (asked for with `remember: false`, DEVICE_TOKEN_SHORT_TTL_HOURS) may
+ * still rotate. Not DEVICE_TOKEN_ROTATE_GRACE_DAYS: no browser keeps such a key, so the dead-device prune erases its
+ * device this long plus DEAD_DEVICE_MARGIN_DAYS after the key's expiry (services/devices.ts). A fixed value, read by the
+ * auth code and the prune alike; when DEVICE_TOKEN_ROTATE_GRACE_DAYS is shorter, that one holds for short keys too.
+ */
+export const DEVICE_TOKEN_SHORT_GRACE_HOURS = 24;
+
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),

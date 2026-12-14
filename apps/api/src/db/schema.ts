@@ -337,8 +337,23 @@ export const devices = pgTable(
      * rotation grace lies ahead; for null it falls back on last_seen_at plus DEVICE_TOKEN_TTL_MAX_DAYS.
      */
     tokenExpiresAt: ts('token_expires_at'),
+    /**
+     * D69: the token_version whose key was asked for with `remember: false` (the browser does not keep it): a short key
+     * (DEVICE_TOKEN_SHORT_TTL_HOURS) that may rotate for DEVICE_TOKEN_SHORT_GRACE_HOURS past its expiry only, so the
+     * dead-device prune takes the device a few days after its last visit. Written by register and rotate with the
+     * version they hand out (null for a long key). The newest key is short only while this equals token_version: a
+     * rotation by an api that does not know the column (D68, during a deploy or after a rollback) hands out a long key and
+     * bumps the version, so the long rules hold again. Only read together with a stored expiry.
+     */
+    shortKeyVersion: integer('short_key_version'),
   },
-  (t) => [index('devices_last_seen_idx').on(t.lastSeenAt), index('devices_token_expires_idx').on(t.tokenExpiresAt)],
+  (t) => [
+    index('devices_last_seen_idx').on(t.lastSeenAt),
+    index('devices_token_expires_idx').on(t.tokenExpiresAt),
+    // D69: the prune's short-key clause compares two columns, which no plain index serves; without this one the hourly
+    // pass reads the whole table (every long key in its grace lies in that clause's range).
+    index('devices_short_key_expires_idx').on(t.tokenExpiresAt).where(sql`${t.shortKeyVersion} = ${t.tokenVersion}`),
+  ],
 );
 
 export const fitSignatures = pgTable('fit_signatures', {

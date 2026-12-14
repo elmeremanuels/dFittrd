@@ -1358,7 +1358,9 @@ Each point was first shown by a test that failed on the code before it.
       than the rotation grace (210 days without a visit, with the defaults), cannot be erased from a browser either:
       the client makes a new device and erases that one. The footer then says "Forgotten", which is true of the
       browser only. Since D68 the server erases devices which can never sign in again, once their newest key is dead
-      (212 days with the defaults); that closes both, though not at once.
+      (212 days with the defaults); that closes both, though not at once. Since D69 the erase takes the newest key
+      whatever its age, and a key the api refuses to rotate is used to erase its device before a new one is made, so
+      only the first case (a key that reached no page) remains.
     - Other tabs of the embed that are open at the press (as D65 point 8): a popup in another tab keeps its own memory
       and stores again as it is used. Pressing "Forget me" again, in either tab, erases what was stored since, on the
       device and on the server.
@@ -1428,9 +1430,93 @@ failed before it.
    June 2028 at the earliest unless its key is rotated. Nothing is erased now.
 9. Not done:
    - The embed with "Remember me" off makes a new device on every open and drops its key when the window closes. Those
-     devices stay until their key is dead (212 days). A short life for keys the client will not keep (and no rotation
-     for them) would take them within days; that is a change of its own.
+     devices stay until their key is dead (212 days). Done in D69: such a device now gets a 24-hour key and goes about
+     four days after its last visit.
    - Merchant numbers of a closed month are frozen at their first read (analytics snapshots). A month first read more
      than about seven months after it closed no longer counts the swipes and wardrobe of devices erased since.
    - The privacy text is still a draft (`docs/legal/privacy.md`, not in force); its note on retention now describes
      this rule. The retention period itself stays a decision for the founder and counsel.
+
+## D69 — A browser that does not keep the device key gets a short one (14 Dec 2026)
+
+Elmer's yes on 14 Dec 2026, after D68 point 9: devices of the embed with "Remember me" off were kept for 212 days,
+although no browser keeps their key once the window closes. Two independent review rounds followed (each finding
+verified, each fix with a test that fails without it); points 2 to 7 carry what they changed.
+
+1. **The ask.** `POST /v1/devices` and `POST /v1/devices/rotate` take `remember: false` (optional, `@curtain/schema`).
+   The api then hands out a key of `DEVICE_TOKEN_SHORT_TTL_HOURS` (24) instead of `DEVICE_TOKEN_TTL_DAYS` (30). Absent
+   or true: the 30-day key, as before, so the app, an older embed and every existing device change nothing. Each
+   rotation hands out the kind asked for then: switched on, a short key becomes a long one; switched off, the other way.
+2. **Short belongs to the key, not to the device.** New column `devices.short_key_version` (migration 0016, null for
+   every existing device): the `token_version` that was handed out as a short key. The newest key is short only while it
+   equals `token_version` and the expiry is stored (`hasShortKey`, `auth/device.ts`). An api that does not know the
+   column (D68, still serving while a deploy switches over, or after an automatic rollback) bumps the version when it
+   rotates and hands out a 30-day key that the browser may keep; that device is then under the long rules again,
+   without a trigger. (A first version kept a `remember` flag on the device; the review showed that a D68 rotation left
+   it standing on a 30-day key, which the prune then took three days after expiry.)
+3. **A short grace.** A short key may rotate for `DEVICE_TOKEN_SHORT_GRACE_HOURS` (24) past its expiry, not 180 days
+   (`shortKeyPastGrace`: 401 `invalid_token` after that). The dead-device prune of D68 takes such a device that long plus
+   the margin (2 days) after the key's expiry: four days after the last visit that renewed the key. Both read the same
+   row, so they agree whatever setting was in force when the key was handed out; an unknown expiry (null, the D68
+   trigger) follows the long rules, short or not. The clause compares two columns, so it has a partial index of its
+   own (`devices_short_key_expires_idx`, migration 0016); without it the hourly pass read the whole table, as every
+   long key in its grace lies in its range (a test asks the planner). When `DEVICE_TOKEN_ROTATE_GRACE_DAYS` is set shorter than a day, that
+   one holds for short keys too, in both places. A test asks twin devices at every edge (short, long, unknown expiry,
+   rotated by a D68 api), one to rotate and one to be pruned: the prune never takes a device whose twin could still
+   rotate, and takes it once the margin has passed.
+4. **"Forget me" with a key of any age.** `DELETE /v1/me` now takes the device's newest key whatever its age
+   (`requireDeviceForErase`: signature, device and version checked, expiry not). A popup left open for two days holds a
+   short key that can neither sign in nor rotate, while the prune keeps its device two days more; without this, "Forget
+   me" registered a new device, erased that one and said "Forgotten". An older key is refused as before
+   (`token_rotated`), and the erase sends the key it holds as it is, also when expired; only an api from before D69,
+   which answers `token_expired`, makes it rotate first and ask again. When another request comes first, the renewal
+   of that key is refused (`invalid_token`) and the client would make a new device and drop the key; it now first
+   sends `DELETE /v1/me` with the refused key (`eraseDead`, not waited for), so the dead device goes at once instead of
+   two days later by the prune, and a later "Forget me" reaches all there is. The refused key leaves the page at once
+   too: a "Forget me" pressed while the new device is being made waits for it and erases it, instead of asking with the
+   refused key and making a device of its own (which, without Web Locks and answered last, pushed the other one's key
+   out of the store; a test found it in the third review round). With an older key, an unknown device or a forged key
+   that erase is refused and does nothing. The client also offers a key past the rotation grace by its
+   own clock for rotation now (it used to register at once): the api's clock decides.
+5. **The client.** The embed tells the `ApiClient` whether "Remember me" is on (`remember: () => store.remember`). Off:
+   it registers and rotates with `remember: false`. A key it asked for as short is judged by its age on the page's own
+   clock only, never by `expiresAt`: renewed once 12 hours old (half its life), and used as it is when a renewal fails
+   while it is younger than 24 hours. A page clock that is a day off therefore renews once per 12 hours, not on every
+   request; the server's `token_expired` still has the last word. Any other key is renewed at once as a short one. On:
+   a key asked for as short (also one an older api answered with a 30-day key) is renewed at once as a long one; other
+   keys by the 7-day rule as before.
+6. **The switch.** Switching "Remember me" renews the key right away (`matchRemember`), not at the next request: the
+   shopper may close the page first. It waits for device work already underway (a registration or rotation asked for
+   under the switch as it was) and then checks the key; each switch calls it again, so the last one decides. Without a
+   key it sends nothing, nor does a client that has sent an erase (the clients of "Forget me": a device they make
+   exists only to be erased; following the switch there registered a device after the erase). A renewal that fails
+   (offline) is left to the next request, which renews such a key too.
+7. **Forget me and its stores of its own.** The in-memory store "Forget me" uses for a key it holds apart from its own
+   keeps nothing, so a device it has to register to erase now has a short key. "Remember me" off takes the newest
+   stored key along (D67) and now renews it as a short one at once; "Forget me" then erases that same device with it.
+   The D67 tests run with the client wired as in production; the test server can model the api's expiry rules.
+   Which stored key of the page's own device is the newer one is now decided by the token version the key names (its
+   `ver` claim), not by its expiry: a rotation to a short key moves the expiry back by weeks, and a newer short key
+   another tab stored was passed over by "Forget me" and by the switch.
+8. **Checked:** api tests (24-hour key and kinds per rotation, the real auth path with a fake clock through the four
+   days, the twin test, the erase with a key of any age, a long grace below a day, the prune's plan, the published
+   numbers), client tests (renewal times, a page clock a day ahead, an older api, offline, the switch during a
+   registration and during a renewal, the erase as it is, a refused renewal erasing the dead device, an erasing client
+   ignoring the switch, the app unchanged), the store's key order, the production wiring of the embed's client, and
+   embed tests through the fitting room (off → short, on → long and stored, off → short and gone from the device;
+   after 49 hours "Forget me", a request or the switch first, each leaving no device; the switch during "Forget me").
+9. Not done:
+   - Merchant numbers count a closed month at its first read. The swipes and wardrobe of a shopper with "Remember me" off
+     are erased with the device after about four days, so a month read after it closed no longer holds them; their try
+     sessions stay, without the device, and only count as rows of a hidden group. This follows from erasing the device,
+     as the shopper asked; numbers that outlive the device would need counts made before the erase.
+   - "Remember me" switched and "Forget me" pressed straight after, and the popup closed within one round trip: the
+     erase leaves with the key of before the switch's renewal, the server has rotated it already (`token_rotated`), and
+     the erase is asked again with the new key only while the page is still open (D67 accepts the same for any rotation
+     underway). The device then goes by the prune: within four days after a switch to off, 212 after a switch to on.
+   - Switched on while the renewal cannot get through (offline) and the popup closed before any other request: the
+     browser keeps the short key. A visit within two days renews it as a long one; a later visit gets a new device, and
+     the old one goes by the prune.
+   - Two tabs of one browser with "Remember me" on in one and off in the other: the tab that switched off renews the
+     shared key as a short one and does not store it, so the other tab's next request finds its key rotated and
+     registers a new device.

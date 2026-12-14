@@ -14,6 +14,7 @@ import type {
   AnalyticsPeriodsResponse,
   BillingAnomaliesResponse,
   DeviceCreateRequest,
+  DeviceRotateRequest,
   DeviceTokenResponse,
   FitCohortResponse,
   BagAddedRequest,
@@ -57,7 +58,7 @@ import type {
   WardrobeListResponse,
   WardrobePutRequest,
 } from '@curtain/schema';
-import { TRY_CAP_REQUIRES_3D, WARDROBE_SIZE_UNKNOWN } from '@curtain/schema';
+import { DEVICE_TOKEN_SHORT_TTL_HOURS, TRY_CAP_REQUIRES_3D, WARDROBE_SIZE_UNKNOWN } from '@curtain/schema';
 import type { ClientLedgerEntry } from '@/db/db';
 import { newId } from '@/lib/ids';
 
@@ -90,6 +91,12 @@ export interface ApiClientOptions {
   reloadDevice?: () => Promise<DeviceCredentials>;
   /** How long to wait for another tab's rotated token after a `token_rotated` 401 (tests: 0). */
   rotatedWaitMs?: number;
+  /**
+   * D69: does this browser keep the device key between visits ("Remember me")? Read at each registration and renewal.
+   * False: the client asks for short keys (`remember: false`, DEVICE_TOKEN_SHORT_TTL_HOURS), so the server erases the
+   * device a few days after the page that held the key is gone. Not given: true.
+   */
+  remember?: () => boolean;
   onLedger: (entry: ClientLedgerEntry) => void | Promise<void>;
   appVersion?: string;
   now?: () => Date;
@@ -122,6 +129,15 @@ export class NetworkError extends Error {
 
 /** Rotate the device token once less than this is left (tokens live 30 days). */
 export const ROTATE_WITHIN_MS = 7 * 86_400_000;
+
+/**
+ * D69: a short key (asked for with "Remember me" off) is renewed once this client got it this long ago: half its life,
+ * by this page's own clock, so a clock that is off does not renew it on every request.
+ */
+export const SHORT_RENEW_AFTER_MS = (DEVICE_TOKEN_SHORT_TTL_HOURS * 3_600_000) / 2;
+const SHORT_TTL_MS = DEVICE_TOKEN_SHORT_TTL_HOURS * 3_600_000;
+/** `rotateWithin` for a key sent as it is, never renewed first (the erase, D69). */
+const AS_IS = -Infinity;
 
 /**
  * An expired token can still be rotated (never used for anything else) for this long past its
@@ -226,6 +242,14 @@ export class ApiClient {
   private erasedKey: string | null = null;
   /** D67: see `retire`. */
   private retired = false;
+  /** D69: this client has sent an erase: it no longer suits its key to "Remember me" (`matchRemember`). */
+  private erasing = false;
+  /**
+   * D69: the last key this client asked for as a short one ("Remember me" off), and when it came. Only a key asked for
+   * here counts as short: an api that ignores the ask (one from before D69) hands out a long key, and that key is then
+   * not renewed on every request.
+   */
+  private shortKey: { token: string; at: number } | null = null;
 
   constructor(options: ApiClientOptions) {
     this.opts = {
@@ -265,7 +289,9 @@ export class ApiClient {
     /** The device key this request is sent with. */
     let sent: string | null = null;
     if (auth === 'device') {
-      sent = await this.ensureDevice(init.rotate === false ? 0 : ROTATE_WITHIN_MS);
+      // `rotate: false` (the erase): the key as it is, also when it expired (D69: the api erases with the newest key of
+      // any age); asked again after a 401, an expired one is renewed first (an api from before D69 wants that).
+      sent = await this.ensureDevice(init.rotate === false ? (init.retryOn401 === false ? 0 : AS_IS) : ROTATE_WITHIN_MS);
       // D67: retired while it waited for its key (a first visit still registering): not sent either.
       if (this.retired) throw new NetworkError(appStrings().app.api.networkError(method, path), RETIRED);
       headers.Authorization = `Bearer ${sent}`;
@@ -322,6 +348,8 @@ export class ApiClient {
             // (same device id) instead of registering a new device (carry-over #10).
             if (this.holdsStill(current)) {
               this.keyChanges++;
+              // D69: the server's word goes before this page's clock: a short key it calls expired is renewed.
+              if (this.shortKey?.token === current.token) this.shortKey = null;
               await this.opts.setDevice({ deviceId: current.deviceId ?? '', token: current.token, expiresAt: this.opts.now().toISOString(), tokenVersion: 0 });
             }
           } else if (code === 'token_rotated' && current.token) {
@@ -423,7 +451,9 @@ export class ApiClient {
    * Device JWT: memory/IndexedDB first. A token in its last week is ROTATED (`POST /v1/devices/rotate`,
    * same device id) — registering a fresh device instead would orphan this device's server rows (its
    * signature, swipes, pairings), and a later `DELETE /v1/me` would erase the wrong device. An
-   * already expired token is rotated too, within ROTATE_GRACE_MS past its expiry (carry-over #10).
+   * already expired token is rotated too (carry-over #10); D69: whatever its age, as the api's clock decides, and a
+   * device whose newest key the api no longer rotates is erased with that key (`eraseDead`) before a new one is made.
+   * D69: with "Remember me" off the keys are short ones, renewed when half their life is gone (`wantsRenewal`).
    *
    * Tabs and windows share the stored token (AUTH-1). Rotation and registration run under one Web
    * Lock across tabs, and re-read the stored credentials first, so a tab that waited for the lock
@@ -434,7 +464,7 @@ export class ApiClient {
    */
   async ensureDevice(rotateWithin = ROTATE_WITHIN_MS): Promise<string> {
     const d = this.opts.getDevice();
-    if (d.token && this.msLeft(d) > rotateWithin) return d.token;
+    if (d.token && !this.wantsRenewal(d, rotateWithin)) return d.token;
     if (!this.devicePromise || this.devicePromiseFrom !== this.keyChanges) {
       // D67: device work that began before a 401 changed the key read the store before that change, and can hand back
       // the refused key (a rotation falls back to the still-valid key when it fails). It is not joined: new work
@@ -454,6 +484,65 @@ export class ApiClient {
 
   private clearDevicePromise(run: Promise<string>): void {
     if (this.devicePromise === run) this.devicePromise = null;
+  }
+
+  /** D69: false while "Remember me" is off (the browser does not keep the key). */
+  private remembers(): boolean {
+    return this.opts.remember?.() !== false;
+  }
+
+  /** D69: how long ago this client got `d` as a short key, by this page's clock; null when it is not one. */
+  private shortAge(d: DeviceCredentials): number | null {
+    const short = this.shortKey;
+    return short && d.token && short.token === d.token ? this.opts.now().getTime() - short.at : null;
+  }
+
+  /**
+   * Does the key want renewing before it is sent? `rotateWithin` AS_IS: never (the erase sends it as it is); 0: only when
+   * it expired. D69: a key this client asked for as a short one is judged by its age on this page's clock alone, never by
+   * its `expiresAt`, so a clock that is off does not renew it on every request: with "Remember me" on it is renewed at
+   * once (the browser keeps it now: a long one), off once it is half its life old. Any other key: in its last
+   * `rotateWithin` with "Remember me" on, at once with it off (for a short one), and once expired.
+   */
+  private wantsRenewal(d: DeviceCredentials, rotateWithin: number): boolean {
+    if (rotateWithin === AS_IS) return false;
+    const age = this.shortAge(d);
+    if (age !== null) {
+      if (rotateWithin === 0) return age >= SHORT_TTL_MS - 60_000;
+      return this.remembers() || age >= SHORT_RENEW_AFTER_MS;
+    }
+    const left = this.msLeft(d);
+    if (rotateWithin === 0 || left <= 0) return left <= 0;
+    return this.remembers() ? left <= rotateWithin : true;
+  }
+
+  /** May the key be used as it is when its renewal fails (offline, a server hiccup)? */
+  private stillValid(d: DeviceCredentials): boolean {
+    const age = this.shortAge(d);
+    return age !== null ? age < SHORT_TTL_MS - 60_000 : this.msLeft(d) > 60_000;
+  }
+
+  /** D69: the key `res` was asked for with `remember` false: a short one, from now. */
+  private noteKey(res: DeviceTokenResponse, remember: boolean): void {
+    this.shortKey = remember ? null : { token: res.token, at: this.opts.now().getTime() };
+  }
+
+  /**
+   * D69: "Remember me" was switched. A key that no longer suits it (a short key the browser now keeps, a long one it no
+   * longer keeps) is renewed now, not at the next request: the shopper may close the page first. Device work already
+   * underway (asked for under the switch as it was) is waited for first, then the key is checked; each switch calls this
+   * again, so the last one decides. Without a key nothing is sent, nor by a client that is erasing (its key is only
+   * there to be erased). A renewal that fails (offline) is left to the next request, which renews such a key too.
+   */
+  async matchRemember(): Promise<void> {
+    if (this.devicePromise) await this.devicePromise.then(noop, noop);
+    const d = this.opts.getDevice();
+    if (this.retired || this.erasing || !d.token || !this.wantsRenewal(d, ROTATE_WITHIN_MS)) return;
+    try {
+      await this.ensureDevice();
+    } catch {
+      /* the next request renews it */
+    }
   }
 
   private msLeft(d: DeviceCredentials): number {
@@ -486,16 +575,24 @@ export class ApiClient {
   private async refreshDevice(): Promise<string> {
     // Another tab may have rotated or registered while this one waited for the lock.
     const d = await this.loadDevice();
-    const left = this.msLeft(d);
-    if (d.token && left > ROTATE_WITHIN_MS) return d.token;
-    if (d.token && left > -ROTATE_GRACE_MS) {
+    if (d.token && !this.wantsRenewal(d, ROTATE_WITHIN_MS)) return d.token;
+    // D69: also a key past the rotation grace by this page's clock is offered: the api's clock decides, and its refusal
+    // lets the dead device be erased (below) rather than left to the prune.
+    if (d.token) {
       try {
-        return await this.rotateDevice(d.token, left > 60_000);
+        return await this.rotateDevice(d.token, this.stillValid(d));
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 401)) throw e;
         if (e.code === 'token_rotated') {
           const next = await this.awaitNewerToken(d.token);
           if (next) return next;
+        } else if (e.code === 'invalid_token') {
+          this.eraseDead(d.token);
+          // The refused key leaves the page now, not once the new one comes: a "Forget me" pressed meanwhile then waits
+          // for this registration and erases its device, instead of asking with the refused key and making a device of
+          // its own (which, answered last, would push this one's key out of the store). `keyChanges` stays as it is:
+          // this is the device work underway, and requests that come meanwhile join it.
+          if (this.holdsStill(d)) await this.opts.setDevice({ deviceId: d.deviceId ?? '', token: '', expiresAt: new Date(0).toISOString(), tokenVersion: 0 });
         }
         // invalid_token (erased, unknown, past the grace) or a rotated token nobody kept: register.
       }
@@ -503,16 +600,32 @@ export class ApiClient {
     return this.registerDevice();
   }
 
+  /**
+   * D69: the api refused to rotate `token` (`invalid_token`): it can never sign in or rotate again. When it is still its
+   * device's newest key, that device is dead, and the prune would erase it only days later; meanwhile this page gets a
+   * new device, so a "Forget me" here would reach the new one only. It is erased now with that key (the api takes the
+   * newest key of any age for the erase, D69 point 4). An older key, an unknown device or a forged key erases nothing
+   * (401). Best effort, not waited for; a failure is left to the prune.
+   */
+  private eraseDead(token: string): void {
+    this.request('DELETE', '/v1/me', undefined, { auth: { bearer: token }, retryOn401: false, keepalive: true }).catch(noop);
+  }
+
   private async registerDevice(): Promise<string> {
-    const req: DeviceCreateRequest = { platform: 'web', appVersion: this.opts.appVersion };
+    const remember = this.remembers();
+    const req: DeviceCreateRequest = { platform: 'web', appVersion: this.opts.appVersion, ...(remember ? {} : { remember: false }) };
     const res = await this.request<DeviceTokenResponse>('POST', '/v1/devices', req, { auth: 'none' });
+    this.noteKey(res, remember);
     await this.opts.setDevice(res);
     return res.token;
   }
 
   private async rotateDevice(current: string, stillValid: boolean): Promise<string> {
     try {
-      const res = await this.request<DeviceTokenResponse>('POST', '/v1/devices/rotate', { appVersion: this.opts.appVersion }, { auth: { bearer: current }, retryOn401: false });
+      const remember = this.remembers();
+      const body: DeviceRotateRequest = { appVersion: this.opts.appVersion, ...(remember ? {} : { remember: false }) };
+      const res = await this.request<DeviceTokenResponse>('POST', '/v1/devices/rotate', body, { auth: { bearer: current }, retryOn401: false });
+      this.noteKey(res, remember);
       await this.opts.setDevice(res);
       return res.token;
     } catch (e) {
@@ -545,9 +658,11 @@ export class ApiClient {
   /**
    * D66: sent with `keepalive`, so the erase still reaches the server when the page that asked is closed right after.
    * D67: a key that is still valid is not rotated first (in its last week it would be): the erase leaves in the turn of
-   * the press and waits for one request, not two. An expired key is rotated after the server's `token_expired`.
+   * the press and waits for one request, not two. D69: an expired key is sent as it is too (the api erases with the
+   * newest key of any age); it is rotated only after an older api's `token_expired`.
    */
   async deleteMe(): Promise<MeDeleteResponse> {
+    this.erasing = true;
     let used: string | null = null;
     const out = await this.request<MeDeleteResponse>('DELETE', '/v1/me', undefined, { keepalive: true, rotate: false, sentWith: (key) => (used = key) });
     this.erasedKey = used;

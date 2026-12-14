@@ -265,6 +265,28 @@ function expiry(d: DeviceCredentials): number {
   return Number.isNaN(at) ? -Infinity : at;
 }
 
+/** The token version a device key names (its `ver` claim, read without checking it: the api does); null if unreadable. */
+export function keyVersion(token: string | null): number | null {
+  const part = token?.split('.')[1];
+  if (!part) return null;
+  try {
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { ver?: unknown } | null;
+    return typeof claims?.ver === 'number' && Number.isInteger(claims.ver) ? claims.ver : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Is `a` a newer key of the same device than `b`? By token version when both name one: D69's rotation of a long key to
+ * a short one moves the expiry back by weeks. By expiry otherwise (a rotation to a key of the same kind moves it on).
+ */
+export function newerKey(a: DeviceCredentials, b: DeviceCredentials): boolean {
+  const va = keyVersion(a.token);
+  const vb = keyVersion(b.token);
+  return va !== null && vb !== null ? va > vb : expiry(a) > expiry(b);
+}
+
 export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
   let remember = options.remember ?? true;
   const persistLooks = options.persistLooks ?? false;
@@ -523,10 +545,9 @@ export function createEmbedStore(options: EmbedStoreOptions = {}): EmbedStore {
     if (found.token === device.token) return;
     if (device.token && device.deviceId && found.deviceId && found.deviceId !== device.deviceId) {
       if (!others.some((o) => o.token === found.token)) others.push(found);
-    } else if (own && (!device.token || expiry(found) > expiry(device))) {
-      // Of the page's own device only a newer key is taken (a rotation always moves the expiry on, as long as the
-      // api's DEVICE_TOKEN_TTL_DAYS is longer than the week in which the client rotates a key): the stored row can
-      // also be an older one, when the write of this page's newer key was refused.
+    } else if (own && (!device.token || newerKey(found, device))) {
+      // Of the page's own device only a newer key is taken (`newerKey`): the stored row can also be an older one, when
+      // the write of this page's newer key was refused.
       device = found;
     }
   };

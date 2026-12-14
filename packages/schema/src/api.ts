@@ -94,24 +94,36 @@ export type CompletenessResultDto = CompletenessResult;
 
 export const DEVICE_PLATFORMS = ['web', 'ios', 'android'] as const;
 
+/**
+ * D69: the life of a device key asked for with `remember: false`: the browser does not keep the key ("Remember me" off
+ * in the embed), so it only has to last while the page is open. The client renews such a key once it is half this old.
+ * The api lets it rotate for a short grace only, and the dead-device prune erases its device a few days later.
+ */
+export const DEVICE_TOKEN_SHORT_TTL_HOURS = 24;
+
 /** POST /v1/devices */
 export const DeviceCreateRequestSchema = z.object({
   platform: z.enum(DEVICE_PLATFORMS),
   appVersion: z.string().min(1).max(32),
+  /** D69: false asks for a short key (DEVICE_TOKEN_SHORT_TTL_HOURS): the browser will not keep it. Absent or true: 30 days. */
+  remember: z.boolean().optional(),
 });
 export type DeviceCreateRequest = z.infer<typeof DeviceCreateRequestSchema>;
 
 export const DeviceTokenResponseSchema = z.object({
   deviceId: uuid,
-  /** Bearer JWT, 30 days. */
+  /** Bearer JWT, 30 days (DEVICE_TOKEN_SHORT_TTL_HOURS when asked for with `remember: false`). */
   token: z.string().min(1),
   expiresAt: isoDate,
   tokenVersion: z.number().int().nonnegative(),
 });
 export type DeviceTokenResponse = z.infer<typeof DeviceTokenResponseSchema>;
 
-/** POST /v1/devices/rotate (bearer) → same response, previous token invalidated. */
-export const DeviceRotateRequestSchema = z.object({ appVersion: z.string().min(1).max(32).optional() });
+/**
+ * POST /v1/devices/rotate (bearer) → same response, previous token invalidated. D69: `remember` as at register, for the
+ * new key; a short key the browser now keeps becomes a long one and the other way round.
+ */
+export const DeviceRotateRequestSchema = z.object({ appVersion: z.string().min(1).max(32).optional(), remember: z.boolean().optional() });
 export type DeviceRotateRequest = z.infer<typeof DeviceRotateRequestSchema>;
 
 // ---------------------------------------------------------------------------

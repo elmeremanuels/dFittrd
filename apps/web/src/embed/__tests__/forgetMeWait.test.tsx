@@ -514,12 +514,13 @@ describe('D67: an erase whose answer stalls', () => {
     expect(await screen.findByLabelText(/^Height/)).toHaveValue('');
 
     // the server is back: the press asks again with the key kept in memory. It names no device any more, so the
-    // client registers one to erase it, and nothing is left behind
+    // client registers one to erase it, and nothing is left behind. D69: that client works on a store of its own that
+    // keeps nothing, so the device it makes has a short key (gone within days even if this erase had not got through)
     server.stall = null;
     before = server.log.length;
     await pressForget(user);
     expect(await screen.findByText(FORGOTTEN)).toBeInTheDocument();
-    expect(server.log.slice(before)).toEqual(['DELETE /v1/me tok.d1.v1 keepalive -> 401 invalid_token', 'POST /v1/devices -> d2', 'DELETE /v1/me tok.d2.v1 keepalive -> erased d2']);
+    expect(server.log.slice(before)).toEqual(['DELETE /v1/me tok.d1.v1 keepalive -> 401 invalid_token', 'POST /v1/devices -> d2 (short)', 'DELETE /v1/me tok.d2.v1 keepalive -> erased d2']);
     expect([...server.devices.keys()]).toEqual([]);
 
     // nothing is stuck: a new size is stored again (the store's window has ended), and the line has gone

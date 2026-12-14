@@ -10,7 +10,7 @@ import { originOf, type ParentWindowLike } from './protocol';
 import type { FaceFeaturesView } from './FacePhotoRows';
 import { createEmbedStore, lookStorageEnabled, type EmbedStore } from './storage';
 
-export type EmbedApi = Pick<ApiClient, 'resolveTry' | 'resolvePeek' | 'fitShown' | 'deleteMe' | 'requestHeroRender' | 'heroRenderStatus'> & Partial<Pick<ApiClient, 'requestRealism' | 'requestAvatar' | 'requestWear' | 'requestTurn' | 'renderOutcome' | 'bagAdded' | 'retire' | 'erasedWith'>>;
+export type EmbedApi = Pick<ApiClient, 'resolveTry' | 'resolvePeek' | 'fitShown' | 'deleteMe' | 'requestHeroRender' | 'heroRenderStatus'> & Partial<Pick<ApiClient, 'requestRealism' | 'requestAvatar' | 'requestWear' | 'requestTurn' | 'renderOutcome' | 'bagAdded' | 'retire' | 'erasedWith' | 'matchRemember'>>;
 
 /** What the on-device face step returns (the type of `faceLookFromPhoto`, without importing the worker code). */
 export interface FaceLookResultLike {
@@ -62,6 +62,8 @@ export function makeEmbedApi(store: EmbedStore): EmbedApi {
     getDevice: () => store.getDevice(),
     setDevice: (d) => store.setDevice(d),
     reloadDevice: () => store.reloadDevice(),
+    // D69: with "Remember me" off the device's keys are short ones, so the server erases it within days.
+    remember: () => store.remember,
     onLedger: (entry) => {
       embedLedger.push(entry);
       if (embedLedger.length > 50) embedLedger.shift();

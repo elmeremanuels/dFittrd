@@ -4,11 +4,11 @@
  * render_jobs and ledger_entries and sets try_sessions.device_id and usage_events.device_id to null (the counts the shop
  * is billed for stay, without the device), and rewrites the deck billing keys that carried the device id.
  */
-import { and, inArray, isNull, like, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, like, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { devices, renderJobs, usageEvents } from '../db/schema.js';
-import { DEVICE_TOKEN_TTL_MAX_DAYS } from '../env.js';
-import { DAY } from '../lib/time.js';
+import { DEVICE_TOKEN_SHORT_GRACE_HOURS, DEVICE_TOKEN_TTL_MAX_DAYS } from '../env.js';
+import { DAY, HOUR } from '../lib/time.js';
 import type { RenderStore } from './renders.js';
 
 /** The tables `eraseDevices` empties or unlinks, as DELETE /v1/me reports them. */
@@ -79,12 +79,19 @@ export const DEAD_DEVICE_MARGIN_DAYS = 2;
  * read by the auth code too) past its expiry. token_expires_at holds that expiry, or null when it is not known (a device
  * from before migration 0015, or rotated by an api from before D68: the trigger devices_token_expiry_guard clears it). For
  * null the newest token was handed out at or before last_seen_at, with a life of at most DEVICE_TOKEN_TTL_MAX_DAYS.
- * Both cases wait DEAD_DEVICE_MARGIN_DAYS more.
+ * D69: a short key (short_key_version = token_version, with its expiry stored) rotates for DEVICE_TOKEN_SHORT_GRACE_HOURS
+ * only (`hasShortKey`, `shortKeyPastGrace`, auth/device.ts), so its device goes that long after the expiry. Every case
+ * waits DEAD_DEVICE_MARGIN_DAYS more.
  */
 export function deadDeviceCondition(now: Date, graceDays: number): SQL {
   const pastGrace = new Date(now.getTime() - (graceDays + DEAD_DEVICE_MARGIN_DAYS) * DAY);
+  const pastShortGrace = new Date(now.getTime() - DEVICE_TOKEN_SHORT_GRACE_HOURS * HOUR - DEAD_DEVICE_MARGIN_DAYS * DAY);
   const unknownBefore = new Date(pastGrace.getTime() - DEVICE_TOKEN_TTL_MAX_DAYS * DAY);
-  return or(lt(devices.tokenExpiresAt, pastGrace), and(isNull(devices.tokenExpiresAt), lt(devices.lastSeenAt, unknownBefore)))!;
+  return or(
+    lt(devices.tokenExpiresAt, pastGrace),
+    and(eq(devices.shortKeyVersion, devices.tokenVersion), lt(devices.tokenExpiresAt, pastShortGrace)),
+    and(isNull(devices.tokenExpiresAt), lt(devices.lastSeenAt, unknownBefore)),
+  )!;
 }
 
 /**

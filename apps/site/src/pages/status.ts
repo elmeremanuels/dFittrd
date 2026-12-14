@@ -901,13 +901,13 @@ ${chapterBar()}
 <section class="band-sand st-section" id="shopper" aria-labelledby="shopper-h">
   <div class="wrap">
     ${sectionHead('07', L('The shopper', 'De klant'), L('Four screens, *one size.*', 'Vier schermen, *één maat.*'), 'shopper-h')}
-    <p class="lead section-lead">${L('What a shopper saw on a product page on 7 December 2026, in our local test shop with a made-up product. The fitting room in our demo shops is calmer now, with a 3D mannequin and a button that puts the size in the bag.', 'Wat een klant op 7 december 2026 op een productpagina zag, in onze lokale testwinkel met een verzonnen product. De paskamer in onze demowinkels is nu rustiger, met een 3D-paspop en een knop die de maat in de winkelwagen legt.')}</p>
+    <p class="lead section-lead">${L('What a shopper sees on a product page today, in our WooCommerce demo shop: a made-up brand, Aalter Studio, with real Printful products and nothing for sale. The measurements are typed in; no photo.', 'Wat een klant vandaag op een productpagina ziet, in onze WooCommerce-demowinkel: een verzonnen merk, Aalter Studio, met echte Printful-producten, waar niets te koop is. De maten zijn ingetypt; geen foto.')}</p>
   </div>
   ${lookbook(L('Shopper journey', 'Route van de klant'), [
-    { id: 'product/mobile-10-product-page', title: L('1 · The product page', '1 · De productpagina'), text: L('A “Try it on” button sits under the size picker.', 'Een knop ‘Try it on’ staat onder de maatkiezer.'), device: 'phone' },
-    { id: 'product/mobile-11-about-you-filled', title: L('2 · About you', '2 · Over jou'), text: L('Height and weight, or their own measurements. About 30 seconds.', 'Lengte en gewicht, of hun eigen maten. Ongeveer 30 seconden.'), device: 'phone' },
-    { id: 'product/mobile-12-size-result', title: L('3 · Their size', '3 · Hun maat'), text: L('A size from the shop’s chart, and how it fits at chest, waist and hips.', 'Een maat uit de maattabel van de winkel, en hoe die zit bij borst, taille en heupen.'), device: 'phone' },
-    { id: 'product/mobile-14-size-selected', title: L('4 · Back in the shop', '4 · Terug in de winkel'), text: L('One tap selects the size. Add to cart is still the shop’s button.', 'Eén tik kiest de maat. In winkelwagen blijft de knop van de winkel.'), device: 'phone' },
+    { id: 'product/mobile-20-product-page', title: L('1 · The product page', '1 · De productpagina'), text: L('A “Try it on” button sits under the shop’s own size picker and button.', 'Een knop ‘Try it on’ staat onder de maatkiezer en de knop van de winkel.'), device: 'phone' },
+    { id: 'product/mobile-21-about-you', title: L('2 · About you', '2 · Over jou'), text: L('Height and weight, or their own measurements. A 3D mannequin takes their shape while they type. About 30 seconds.', 'Lengte en gewicht, of hun eigen maten. Een 3D-paspop neemt hun vorm aan terwijl ze typen. Ongeveer 30 seconden.'), device: 'phone' },
+    { id: 'product/mobile-22-size-result', title: L('3 · Their size', '3 · Hun maat'), text: L('A size from the shop’s chart, and how it fits at chest, waist and hips, marked on the mannequin. An estimate.', 'Een maat uit de maattabel van de winkel, en hoe die zit bij borst, taille en heupen, aangegeven op de paspop. Een inschatting.'), device: 'phone' },
+    { id: 'product/mobile-23-in-bag', title: L('4 · In the bag', '4 · In de winkelwagen'), text: L('One tap puts the size in the bag, through the shop’s own button.', 'Eén tik legt de maat in de winkelwagen, via de eigen knop van de winkel.'), device: 'phone' },
   ])}
 </section>
 

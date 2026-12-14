@@ -211,5 +211,33 @@
       900,
       1800
     ]
+  },
+  "product/mobile-20-product-page": {
+    "w": 780,
+    "h": 1688,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-21-about-you": {
+    "w": 780,
+    "h": 1586,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-22-size-result": {
+    "w": 780,
+    "h": 1586,
+    "widths": [
+      780
+    ]
+  },
+  "product/mobile-23-in-bag": {
+    "w": 780,
+    "h": 1688,
+    "widths": [
+      780
+    ]
   }
 }

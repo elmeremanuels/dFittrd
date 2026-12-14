@@ -40,8 +40,11 @@ export const partnerProducts: Record<string, { title: string; url: string }> = {
 /** The permission behind every partner image (docs/DECISIONS.md, "Pilot permission (8 Nov 2026)"; docs/REFINEMENT.md B1). */
 export const PARTNER_CREDIT = 'Courtesy of Bohohippychic, used with permission';
 
+/** The source note of the screens from our WooCommerce demo shop: a made-up brand selling real Printful products, with Printful's photos. */
+export const WOO_DEMO_CREDIT = 'Curtain WooCommerce demo shop (made-up brand; Printful products and photos)';
+
 /** Every image's alt text, in English and in Dutch (the Dutch pages, D39). */
-const alts: Record<string, { alt: string; altNl: string; estimate?: boolean }> = {
+const alts: Record<string, { alt: string; altNl: string; estimate?: boolean; credit?: string }> = {
   'photos/street-cream-coat': { alt: "A woman in a long cream coat, a black top and wide blue jeans walks across a city street, one hand in her pocket.", altNl: "Een vrouw in een lange crèmekleurige jas, een zwarte top en een wijde blauwe jeans steekt een straat in de stad over, één hand in haar zak." },
   'photos/green-jacket': { alt: "A woman in a dark green belted jacket, cream wide trousers and a cap leans against a stone wall, holding a green clutch.", altNl: "Een vrouw in een donkergroen jasje met ceintuur, een wijde crèmekleurige broek en een pet leunt tegen een stenen muur, met een groene clutch in haar hand." },
   'photos/rust-knit': { alt: "A woman in a rust cable-knit sweater and a white skirt stands in a field, one arm raised against the sun.", altNl: "Een vrouw in een roestbruine kabeltrui en een witte rok staat in een veld, één arm opgeheven tegen de zon." },
@@ -69,6 +72,10 @@ const alts: Record<string, { alt: string; altNl: string; estimate?: boolean }> =
   'product/mobile-11-about-you-filled': { alt: 'Phone view of the "About you" step: height 165 cm, weight 58 kg, fit preference Regular, and a "See my size" button.', altNl: "Telefoonbeeld van de stap ‘About you’: lengte 165 cm, gewicht 58 kg, pasvorm Regular, en een knop ‘See my size’." },
   'product/mobile-12-size-result': { alt: 'Phone view of the result: "We recommend L", fit score 92%, compare sizes M, L and XL, and a figure with size rings labelled "Estimate · not measured".', altNl: "Telefoonbeeld van het resultaat: ‘We recommend L’, pasvormscore 92%, maten M, L en XL om te vergelijken, en een figuur met maatringen met het label ‘Estimate · not measured’.", estimate: true },
   'product/mobile-14-size-selected': { alt: 'Phone view of the demo product page after the fit: size L is selected in the size picker, with the note "Curtain selected size L for you".', altNl: "Telefoonbeeld van de productpagina in de demo na het passen: maat L staat geselecteerd, met de melding ‘Curtain selected size L for you’." },
+  'product/mobile-20-product-page': { alt: 'Phone view of the demo shop’s product page for a white long-sleeve midi dress: the size picker, the shop’s add-to-cart button, and a "Try it on" button under it.', altNl: "Telefoonbeeld van de productpagina in de demowinkel voor een witte midi-jurk met lange mouw: de maatkiezer, de knop van de winkel voor de winkelwagen, en daaronder een knop ‘Try it on’.", credit: WOO_DEMO_CREDIT },
+  'product/mobile-21-about-you': { alt: 'Phone view of the "About you" step: height 170 cm, weight 60 kg, fit Regular, a grey 3D mannequin labelled "Estimate · not measured", and a "See my size" button.', altNl: "Telefoonbeeld van de stap ‘About you’: lengte 170 cm, gewicht 60 kg, pasvorm Regular, een grijze 3D-paspop met het label ‘Estimate · not measured’, en een knop ‘See my size’.", estimate: true, credit: WOO_DEMO_CREDIT },
+  'product/mobile-22-size-result': { alt: 'Phone view of the result: "We recommend S", 70% fit, labelled an estimate; sizes XS, S and M to compare; a 3D mannequin with the fit at the chest (good fit), waist (tight) and hips (not checked); and an "Add size S to bag" button.', altNl: "Telefoonbeeld van het resultaat: ‘We recommend S’, 70% pasvorm, gelabeld als inschatting; de maten XS, S en M om te vergelijken; een 3D-paspop met de pasvorm bij de borst (goed), de taille (strak) en de heupen (niet gecontroleerd); en een knop ‘Add size S to bag’.", estimate: true, credit: WOO_DEMO_CREDIT },
+  'product/mobile-23-in-bag': { alt: 'Phone view of the demo shop after the tap: the shop’s notice that the long-sleeve midi dress was added to the cart, above the product photo.', altNl: "Telefoonbeeld van de demowinkel na de tik: de melding van de winkel dat de midi-jurk met lange mouw in de winkelwagen ligt, boven de productfoto.", credit: WOO_DEMO_CREDIT },
   'product/desktop-10-product-form': { alt: 'Demo shop product form for an ecru cotton poplin shirt dress: colour, size, Add to basket, and a black "Try it on" button under the size picker.', altNl: "Het productformulier van de demowinkel voor een ecru katoenen blousejurk: kleur, maat, In winkelmand, en een zwarte knop ‘Try it on’ onder de maatkeuze." },
   'product/desktop-11-size-result': { alt: 'The Curtain widget recommending size L with a 92% fit score, compare sizes M, L and XL, the fit at chest and waist, and a figure with size rings labelled as an estimate.', altNl: "De Curtain-widget raadt maat L aan met een pasvormscore van 92%, maten M, L en XL om te vergelijken, de pasvorm bij borst en taille, en een figuur met maatringen gelabeld als inschatting.", estimate: true },
   'product/desktop-12-size-peek': { alt: 'Under the Try it on button: "Your size: L. Size L fits you well. Only you can see this. The shop can\'t.", next to a small figure tagged Estimate.', altNl: "Onder de knop ‘Try it on’: ‘Your size: L. Size L fits you well. Only you can see this. The shop can’t.’, naast een klein figuur met het label Estimate.", estimate: true },
@@ -105,7 +112,9 @@ for (const [id, s] of Object.entries(sizeMap)) {
   const partnerDerived = kind === 'partner' || (kind === 'render' && product !== undefined);
   const credit = c
     ? c.photographer
-    : kind === 'partner'
+    : a.credit
+      ? a.credit
+      : kind === 'partner'
       ? 'Bohohippychic'
       : kind === 'render'
         ? partnerDerived

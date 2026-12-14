@@ -1,6 +1,6 @@
 import { html } from '../lib/html.ts';
 import { chapter, picture } from '../lib/components.ts';
-import { altOf, images, type ImageInfo } from '../data/images.ts';
+import { altOf, images, WOO_DEMO_CREDIT, type ImageInfo } from '../data/images.ts';
 import { L } from '../lib/i18n.ts';
 import { type Page } from './types.ts';
 
@@ -8,6 +8,7 @@ import { type Page } from './types.ts';
 const ownCreditNl: Record<string, string> = {
   'Curtain garment engine, synthetic garment': 'Curtain garment engine, synthetisch kledingstuk',
   'Curtain demo shop (fictional products)': 'Curtain-demowinkel (verzonnen producten)',
+  [WOO_DEMO_CREDIT]: 'WooCommerce-demowinkel van Curtain (verzonnen merk; producten en foto’s van Printful)',
 };
 function creditOf(i: ImageInfo): string {
   return L(i.credit, ownCreditNl[i.credit] ?? i.credit);
@@ -29,7 +30,7 @@ export const credits: Page = {
     const count = (n: number): string => String(n).padStart(2, '0');
     return html`
 <section class="page-hero wrap split split--7-5">
-  ${chapter({ level: 1, kicker: L('Colophon', 'Colofon'), title: L('Image *credits.*', 'Waar de beelden *vandaan komen.*'), standfirst: L('The photos come from Unsplash and are hosted by us. Product screens come from our own demo store, with made-up products, and the 3D pictures are our own renders of synthetic test garments.', 'De foto’s komen van Unsplash en staan op onze eigen server. De productschermen komen uit onze eigen demowinkel, met verzonnen producten, en de 3D-beelden zijn onze eigen renders van synthetische testkledingstukken.') })}
+  ${chapter({ level: 1, kicker: L('Colophon', 'Colofon'), title: L('Image *credits.*', 'Waar de beelden *vandaan komen.*'), standfirst: L('The photos come from Unsplash and are hosted by us. Product screens come from our own demo shops, with made-up products or real Printful products under a made-up brand, and the 3D pictures are our own renders of synthetic test garments.', 'De foto’s komen van Unsplash en staan op onze eigen server. De productschermen komen uit onze eigen demowinkels, met verzonnen producten of echte Printful-producten onder een verzonnen merk, en de 3D-beelden zijn onze eigen renders van synthetische testkledingstukken.') })}
   <nav class="jump page-hero__aside page-hero__aside--end" aria-label="${L('On this page', 'Op deze pagina')}"><ol>
     <li><a href="#photography"><span class="badge" aria-hidden="true">${count(photos.length)}</span><span class="jump__label">${L('Photography', 'Fotografie')}</span></a></li>
     <li><a href="#screens"><span class="badge" aria-hidden="true">${count(own.length)}</span><span class="jump__label">${L('Product screens and renders', 'Productschermen en renders')}</span></a></li>

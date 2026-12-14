@@ -185,8 +185,26 @@ describe('EmbedApp', () => {
     const size = button.textContent!.replace('Choose size ', '');
     await user.click(button);
     const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
-    expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size }, SHOP_ORIGIN]);
+    // The advised size: the page may call it Curtain's advice.
+    expect(screen.getByTestId('recommended-size')).toHaveTextContent(size);
+    expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, advised: true }, SHOP_ORIGIN]);
     expect(screen.getByText(`Size ${size} selected on the shop page`)).toBeInTheDocument();
+  });
+
+  it('a size the shopper picked instead of the advice is posted without `advised`', async () => {
+    const user = userEvent.setup();
+    const { parent } = setup();
+    await fillAbout(user);
+    await screen.findByTestId('embed-result');
+    const recommended = screen.getByTestId('recommended-size').textContent!;
+    const radios = within(screen.getByRole('radiogroup', { name: 'Compare sizes' })).getAllByRole('radio');
+    const other = radios.find((r) => r.getAttribute('aria-checked') !== 'true' && !(r.textContent ?? '').includes(recommended))!;
+    await user.click(other);
+    await user.click(screen.getByTestId('choose-size'));
+    const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
+    const sent = msg![0] as { size: string; advised?: true };
+    expect(sent.size).not.toBe(recommended);
+    expect(sent).not.toHaveProperty('advised');
   });
 
   it('a page outside the allowed origins gets nothing posted and a "choose it on the shop page" hint', async () => {
@@ -233,7 +251,7 @@ describe('EmbedApp', () => {
     await waitFor(() => expect(parent.postMessage.mock.calls.some((c) => (c[0] as { type: string }).type === 'curtain:size-selected')).toBe(true));
     expect(api.bagAdded!.mock.invocationCallOrder[0]!).toBeLessThan(parent.postMessage.mock.invocationCallOrder.at(-1)!);
     const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
-    expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, addToCart: true }, SHOP_ORIGIN]);
+    expect(msg).toEqual([{ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: garment.id, size, addToCart: true, advised: true }, SHOP_ORIGIN]);
     // D47: counted for the shop (the size label only).
     await waitFor(() => expect(api.bagAdded).toHaveBeenCalledWith(TOKEN, { intentToken: 'intent-token-0123456789', size }));
   });

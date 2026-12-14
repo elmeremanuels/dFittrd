@@ -4,7 +4,7 @@ import type { ManualMethod } from '@curtain/schema';
 import { appStrings } from '../../../strings';
 import { MANUAL_FIELDS, MANUAL_RANGES, MEASUREMENT_LABELS, MEASUREMENT_UNITS, METHOD_LABELS, TAPE_INSTRUCTIONS, validateManual, type ManualField, type ManualForm } from '../captureMachine';
 import type { Sex } from '../types';
-import { Panel, PrimaryButton, StepHeader } from './ui';
+import { Panel, PrimaryButton, StepHeader, useCaptureVariant } from './ui';
 
 interface Props {
   form: ManualForm;
@@ -20,6 +20,7 @@ export function ManualStep({ form, hasScan, onChange, onDone }: Props): ReactNod
   const [submitted, setSubmitted] = useState(false);
   const errors = validateManual(form);
   const t = appStrings().capture.manual;
+  const variant = useCaptureVariant();
   const set = (k: keyof ManualForm, v: string): void => onChange({ ...form, [k]: v });
 
   const submit = (): void => {
@@ -30,7 +31,7 @@ export function ManualStep({ form, hasScan, onChange, onDone }: Props): ReactNod
   return (
     <Panel className="space-y-5">
       <StepHeader
-        eyebrow={t.eyebrow}
+        eyebrow={t.eyebrow[variant]}
         title={t.title}
         subtitle={hasScan ? t.subtitleScan : t.subtitleNoScan}
       />

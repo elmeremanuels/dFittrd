@@ -116,7 +116,7 @@ Every message is `{ source: 'curtain', v: 1, type, … }`; anything else is igno
 | --- | --- | --- | --- |
 | iframe → page | `curtain:ready` | `{}` | Clears the loading state and answers with `curtain:context`. |
 | page → iframe | `curtain:context` | `{ locale, currentVariantSize? }` | `locale` is `data-locale`, else `<html lang>`, else the browser language; the embed uses its region for the default units (cm or in) only, never for the language of its text (D21). `currentVariantSize` is the size selected on the page when a size control is found. |
-| iframe → page | `curtain:size-selected` | `{ productExternalId, size }` | Ignored unless `productExternalId` is the opened product and `size` is 1–64 characters. Closes the overlay, then selects the variant (below). |
+| iframe → page | `curtain:size-selected` | `{ productExternalId, size, addToCart?, advised? }` | Ignored unless `productExternalId` is the opened product and `size` is 1–64 characters. Closes the overlay, then selects the variant (below). The line under the button calls the size Curtain's advice only with `advised: true`; any other size is "your own choice". |
 | iframe → page | `curtain:close` | `{}` | Closes the overlay. |
 | iframe → page | `curtain:resize` | `{ height }` | Ignored: the overlay is full-screen. |
 | peek → page | `curtain:peek-size` | `{ height }` | Size peek only (below): `112` (`PEEK_HEIGHT`) shows the peek, anything else collapses it to 0. |
@@ -156,9 +156,9 @@ that is paused opens no overlay (see "Paused plan" below).
 ## Size peek
 
 A returning shopper (one who found their size in the overlay on this shop, with "Remember me" on)
-sees "Your size: M", one short fit note and a small drawing of their own figure in that size, next
-to the button on every product page, without clicking. The founder's request; privacy D3 and D7
-decide how it is built:
+sees "Your size: M", one short fit note and a small 3D mannequin of their own figure (D61; in a browser
+without WebGL2 a flat drawing of their figure in that size), next to the button on every product page,
+without clicking. The founder's request; privacy D3 and D7 decide how it is built:
 
 - **A cross-origin iframe.** After each bound button the SDK inserts
   `<iframe src="{data-app}/embed/peek?shop={data-shop}&product={id}" title="Your size"

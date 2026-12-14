@@ -593,7 +593,7 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ type: 'curtain:context', cart: true }), EMBED_ORIGIN);
     const seen: SizeSelectedDetail[] = [];
     document.addEventListener('curtain:size-selected', (e) => seen.push((e as CustomEvent<SizeSelectedDetail>).detail), { once: true });
-    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true }));
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M', addToCart: true, advised: true }));
     await vi.waitFor(() => expect(seen).toHaveLength(1), { timeout: 3000 });
     expect(radios[1]!.checked).toBe(true);
     expect(clicked).toHaveBeenCalledTimes(1);
@@ -635,6 +635,8 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(radios[2]!.checked).toBe(true);
     expect(clicked).not.toHaveBeenCalled();
     expect(document.querySelector('label[for="sz-2"]')!.getAttribute('data-curtain-fit')).toBe('Your fit');
+    // Not the advised size (no `advised`): the line does not call it Curtain's advice.
+    expect(document.querySelector('.pk-fitnote')?.textContent).toBe('Size L is your own choice, not Curtain’s advice.');
     destroy();
     closeModal();
     document.body.innerHTML = '';

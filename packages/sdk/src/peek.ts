@@ -1,7 +1,7 @@
 /**
  * The size peek: a small cross-origin iframe (`{data-app}/embed/peek?shop=…&product=…`) right after
  * each button. For a shopper who already found their size on this shop it shows "Your size: M" and
- * a drawing of their figure; for everyone else it stays at height 0. The iframe is inserted only
+ * a 3D mannequin of their figure (D61; a drawing without WebGL2); for everyone else it stays at height 0. The iframe is inserted only
  * when the button comes within 300 px of the viewport, and it takes no space until it reports a
  * height.
  *

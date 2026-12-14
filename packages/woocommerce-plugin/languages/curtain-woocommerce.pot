@@ -1105,7 +1105,7 @@ msgid "Show the shopper's size on product pages"
 msgstr ""
 
 #: includes/class-settings.php
-msgid "A shopper who found their size here before sees it next to the button, with a small drawing of their figure in that size, without clicking. Only the shopper sees it: your store cannot read it. Not shown with the Curtain app experience."
+msgid "A shopper who found their size here before sees it next to the button, with a small 3D mannequin of their figure (a flat drawing in browsers without 3D), without clicking. Only the shopper sees it: your store cannot read it. Not shown with the Curtain app experience."
 msgstr ""
 
 #: includes/class-settings.php

@@ -110,6 +110,33 @@ describe('See it on me', () => {
     expect(screen.getByTestId('see-it-on-me-file')).toHaveAttribute('capture', 'user');
   });
 
+  it('the consent names everything the three requests carry about the shopper, and the figure note points to it', () => {
+    const said = [t.consentBody, ...t.consentPoints].join(' ');
+    // Every field of the requests: either named in the consent (with the words that name it) or not about the shopper.
+    const named: Record<string, RegExp> = {
+      face: /cut-out of your head and neck/,
+      figure: /3D figure drawn from your measurements.*figure turned to that side/,
+      description: /skin colour and undertone, eye colour, and hair colour, length and style/,
+      family: /women’s or men’s figure/,
+      bust: /chest shape/,
+      avatar: /avatar picture \(with your face\) again/,
+      with: /what you picked to wear it with/,
+      fit: /the size, a word per area for how it fits/,
+      worn: /that picture of you in the garment again/,
+      view: /every side or back view/,
+    };
+    const notAboutYou = new Set(['shopId', 'productId', 'seed', 'withFigureMask', 'attempt', 'consent']);
+    for (const schema of [AvatarRenderRequestSchema, WearRenderRequestSchema, TurnRenderRequestSchema])
+      for (const field of Object.keys(schema.shape)) {
+        if (notAboutYou.has(field)) continue;
+        expect(named, `a field the consent does not name: ${field}`).toHaveProperty(field);
+        expect(said).toMatch(named[field]!);
+      }
+    expect(said).not.toMatch(/two things/);
+    expect(t.figureSent).toMatch(/list above says everything else we send/);
+    expect(t.figureSent).not.toMatch(/all we send/);
+  });
+
   it('scans first, shows the scan and its warnings, and sends nothing until Build; then meets the avatar before the garment', async () => {
     const a = api();
     render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ readFace: async () => ({ headJpeg: JPEG('head'), description: 'd', skinHex: '#d7bd96', warnings: ['The light is uneven across the face.'] }) })} />);
@@ -657,7 +684,7 @@ describe('See it on me', () => {
     const snapshot = vi.fn(async () => JPEG('figure'));
     render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps({ snapshot, drawFigure: false })} />);
     fireEvent.click(screen.getByTestId('see-it-on-me-start'));
-    expect(screen.getByTestId('figure-preview')).toHaveTextContent('No numbers, no photo of your body');
+    expect(screen.getByTestId('figure-preview')).toHaveTextContent('with no numbers, never a photo of your body');
     expect(screen.queryByTestId('figure-preview-canvas')).toBeNull(); // no WebGL: the sentence and the sliders only
     fireEvent.click(screen.getByTestId('figure-adjust'));
     const waist = screen.getByTestId('figure-slider-waist');

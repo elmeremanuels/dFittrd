@@ -22,8 +22,10 @@ export interface Strings {
   peek: string;
   /** D45: the tag on the chosen size's swatch in the size picker. */
   fitTag: string;
-  /** D45: the line under the button after a size was chosen in the popup; `{size}` is the size. */
+  /** D45: the line under the button after the advised size was chosen in the popup; `{size}` is the size. */
   fitLine: string;
+  /** The same line when the shopper chose another size than the advised one (a size chip, "Select size X anyway"). */
+  fitLineOwn: string;
   /** D45: the toast after the size went into the cart and the theme shows nothing of its own. */
   addedToBag: (size: string) => string;
   /** Must stay identical to ESTIMATE_DISCLAIMER in @curtain/schema (asserted in tests). */
@@ -49,6 +51,7 @@ export const EN: Strings = {
   peek: 'Your size',
   fitTag: 'Your fit',
   fitLine: 'Size {size} is Curtain’s advice for you (an estimate).',
+  fitLineOwn: 'Size {size} is your own choice, not Curtain’s advice.',
   addedToBag: (z) => `Size ${z} is in your bag`,
   disclaimer: ESTIMATE_DISCLAIMER,
 };

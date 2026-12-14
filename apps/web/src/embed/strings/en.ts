@@ -330,6 +330,11 @@ export interface EmbedCatalogue {
     /** Names of a men's garment's points that differ from `points` (slice M2: "Chest", never "Bust"). */
     pointsMen: Record<string, string>;
     bands: Record<FitBand, string>;
+    /**
+     * The rows of "How size … fits you" compare the room with the room the garment is designed with (the fit engine's
+     * `gapCm`). The size rings' chips say the room itself, garment minus body ("about 4 cm room", `rings.room`). These
+     * rows therefore say "looser" or "tighter than designed" and never "room", so the two never read as one number.
+     */
     asDesigned: string;
     moreRoom: (length: string) => string;
     /** A men's chest whose room follows from fitting the waist (fit engine `waistLedCm`). */
@@ -447,6 +452,10 @@ export interface EmbedCatalogue {
     label: string;
     start: string;
     consentTitle: string;
+    /**
+     * Everything the api gets for "See it on me", in plain words (`requestAvatar`, `requestWear`, `requestTurn`): what
+     * makes the avatar once, then what goes again with every picture. A field added to those requests is added here.
+     */
     consentBody: string;
     consentPoints: string[];
     consentYes: string;
@@ -455,7 +464,7 @@ export interface EmbedCatalogue {
     makeMy: string;
     seeOnMy: string;
     colourDrawing: string;
-    /** D54: the figure that is sent, shown before the yes, and its sliders. */
+    /** D54: the figure that is sent, shown before the yes (under `consentPoints`, which it points to), and its sliders. */
     figureSent: string;
     figureSentAlt: string;
     adjustFigure: string;
@@ -899,9 +908,9 @@ export const EN: EmbedCatalogue = {
     pointsMen: POINTS_MEN,
     bands: { tight: 'Too tight', snug: 'Tight', good: 'Good fit', roomy: 'Roomy', loose: 'Loose', short: 'Short', long: 'Long' },
     asDesigned: 'as designed',
-    moreRoom: (length) => `${length} more room than designed`,
-    moreRoomForWaist: (length) => `${length} more room, so the waist fits`,
-    lessRoom: (length) => `${length} less room than designed`,
+    moreRoom: (length) => `${length} looser than designed`,
+    moreRoomForWaist: (length) => `${length} looser than designed, so the waist fits`,
+    lessRoom: (length) => `${length} tighter than designed`,
     lengthRight: 'the right length',
     longer: (length) => `${length} longer than ideal`,
     shorter: (length) => `${length} shorter than ideal`,
@@ -1025,17 +1034,21 @@ export const EN: EmbedCatalogue = {
     label: 'AI estimate · not a photo · not a guarantee of fit',
     start: 'Make my avatar',
     consentTitle: 'Your avatar',
-    consentBody: 'Take one selfie. Your phone reads it; then two things are sent to our picture partner to make your avatar:',
+    consentBody: 'Take one selfie. This device reads it. To make your avatar, these go to our picture partner once:',
     consentPoints: [
-      'a small cut-out of your head and neck (never the full photo, never your body),',
-      'the 3D figure drawn from your measurements (no numbers).',
+      'a cut-out of your head and neck from the selfie (never the full photo, never your body),',
+      'the 3D figure drawn from your measurements (a picture, no numbers),',
+      'words read from the selfie: your skin colour and undertone, eye colour, and hair colour, length and style,',
+      'whether you picked a women’s or men’s figure, and one word for your chest shape (small, medium or full).',
+      'Then, for every picture of you in a garment: your avatar picture (with your face) again, the same figure and chest-shape words, the size, a word per area for how it fits (such as “snug” at the waist) and what you picked to wear it with.',
+      'For every side or back view: that picture of you in the garment again, the figure turned to that side, and the same figure, chest-shape, size and fit words.',
     ],
     consentYes: 'Yes, use my face',
     consentNo: 'Not now',
     makeMy: 'Make my avatar',
     seeOnMy: 'See it on my avatar',
     colourDrawing: 'No selfie? Colour the drawing',
-    figureSent: 'This figure and a cut-out of your head are all we send. No numbers, no photo of your body.',
+    figureSent: 'We send this figure as a picture, with no numbers, never a photo of your body. The list above says everything else we send.',
     figureSentAlt: 'The 3D figure your avatar is made from, drawn from your measurements on this device',
     adjustFigure: 'Adjust my figure',
     adjustNote: 'Shapes your avatar only; your size advice stays the same.',

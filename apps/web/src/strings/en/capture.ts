@@ -132,7 +132,7 @@ export interface CaptureStrings {
     manualInstead: string;
   };
   manual: {
-    eyebrow: string;
+    eyebrow: ByVariant;
     title: string;
     subtitleScan: string;
     subtitleNoScan: string;
@@ -161,7 +161,8 @@ export interface CaptureStrings {
     saving: string;
     use: string;
     rescan: string;
-    stored: string;
+    /** `embed`: nothing of the scan is kept or synced there (`persist={false}`); the profile follows "Remember me". */
+    stored: ByVariant;
   };
 }
 
@@ -317,7 +318,7 @@ export const CAPTURE_EN: CaptureStrings = {
     retake: 'Retake',
   },
   body: {
-    eyebrow: { app: 'Step 2 of 3', embed: 'Step 1 of 2' },
+    eyebrow: { app: 'Step 2 of 3', embed: 'Scan step 1 of 2' },
     title: 'Body scan',
     subtitle: {
       app: '8 seconds. Stand 2–3 m away in fitted clothing, phone upright.',
@@ -349,7 +350,7 @@ export const CAPTURE_EN: CaptureStrings = {
     manualInstead: 'Enter measurements manually instead',
   },
   manual: {
-    eyebrow: 'Step 3 of 3',
+    eyebrow: { app: 'Step 3 of 3', embed: 'Scan step 2 of 2' },
     title: 'Your measurements',
     subtitleScan: 'The scan keeps these honest; they sharpen the scan. Leave blank what you do not know.',
     subtitleNoScan: 'No scan this time — these drive the fit directly.',
@@ -376,6 +377,9 @@ export const CAPTURE_EN: CaptureStrings = {
     saving: 'Saving on device…',
     use: 'Use these measurements',
     rescan: 'Redo the body scan',
-    stored: 'Stored only on this device, your photos encrypted. Only an 80-number fit signature (no photo, no face or skin data) can sync, and you can delete everything in one tap.',
+    stored: {
+      app: 'Stored only on this device, your photos encrypted. Only an 80-number fit signature (no photo, no face or skin data) can sync, and you can delete everything in one tap.',
+      embed: 'The scan video is measured in this browser and never kept or uploaded. No measurement is sent to Curtain or the shop. These measurements are saved in this browser, for this shop only, while “Remember me” is on; “Forget me” deletes them.',
+    },
   },
 };

@@ -29,7 +29,7 @@
       },
       "show_size": {
         "label": "Show the shopper's size on product pages",
-        "info": "A shopper who found their size here before sees it next to the button, with a small drawing of their figure in that size, without clicking. Only the shopper sees it: your store cannot read it."
+        "info": "A shopper who found their size here before sees it next to the button, with a small 3D mannequin of their figure (a flat drawing in browsers without 3D), without clicking. Only the shopper sees it: your store cannot read it."
       },
       "unstyled": {
         "label": "Use my theme's button styling",

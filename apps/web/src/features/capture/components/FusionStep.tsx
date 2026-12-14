@@ -5,7 +5,7 @@ import { appStrings } from '../../../strings';
 import { MEASUREMENT_LABELS, MEASUREMENT_UNITS, TAPE_INSTRUCTIONS, confidencePercent, parseNumber } from '../captureMachine';
 import type { FuseResult } from '../fuse';
 import { fill } from './text';
-import { ConfidenceBar, EstimateBadge, GhostButton, Panel, PrimaryButton, StepHeader } from './ui';
+import { ConfidenceBar, EstimateBadge, GhostButton, Panel, PrimaryButton, StepHeader, useCaptureVariant } from './ui';
 
 interface Props {
   result: FuseResult;
@@ -21,6 +21,7 @@ export function FusionStep({ result, busy, error, onRemeasure, onRescan, onConfi
   const [draft, setDraft] = useState('');
   const conflicts = result.conflicts;
   const t = appStrings().capture.fusion;
+  const variant = useCaptureVariant();
   const sources: Record<string, string> = t.sources;
   const tapeFallback = appStrings().capture.measurements.tapeFallback;
 
@@ -131,9 +132,9 @@ export function FusionStep({ result, busy, error, onRemeasure, onRescan, onConfi
           <RefreshCw className="h-4 w-4" aria-hidden /> {t.rescan}
         </GhostButton>
       ) : null}
-      <p className="flex items-start gap-2 text-xs text-ink/50">
+      <p className="flex items-start gap-2 text-xs text-ink/50" data-testid="fusion-stored">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {t.stored}
+        {t.stored[variant]}
       </p>
     </Panel>
   );

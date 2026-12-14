@@ -787,7 +787,7 @@ final class Settings {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Shopper\'s size', 'curtain-woocommerce' ); ?></th>
 						<td><label><input type="checkbox" name="curtain[show_size]" value="1" <?php checked( ! empty( $s['show_size'] ) ); ?>> <?php esc_html_e( 'Show the shopper\'s size on product pages', 'curtain-woocommerce' ); ?></label>
-						<p class="description"><?php esc_html_e( 'A shopper who found their size here before sees it next to the button, with a small drawing of their figure in that size, without clicking. Only the shopper sees it: your store cannot read it. Not shown with the Curtain app experience.', 'curtain-woocommerce' ); ?></p></td>
+						<p class="description"><?php esc_html_e( 'A shopper who found their size here before sees it next to the button, with a small 3D mannequin of their figure (a flat drawing in browsers without 3D), without clicking. Only the shopper sees it: your store cannot read it. Not shown with the Curtain app experience.', 'curtain-woocommerce' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="curtain_button_scope"><?php esc_html_e( 'Show for', 'curtain-woocommerce' ); ?></label></th>

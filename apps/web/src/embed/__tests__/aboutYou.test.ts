@@ -3,7 +3,8 @@ import type { FitResult } from '@curtain/fit-engine';
 import { peekNote } from '../peek';
 import { MOCK_GARMENTS_BY_ID, PILOT_PULL_ON_SKIRT, PILOT_SKIRT_CHART_ONLY } from '@curtain/schema';
 import { populationPrior } from '@/features/capture/prior';
-import { adviseSize, embedNoteList, embedNotes, EMPTY_ABOUT, fitForProfile, fitWithAdvice, measurementFieldsFor, mergeAboutIntoScan, neighbourSizes, priorKeys, profileFromAbout, sizeConfidence, validateAbout, type AboutForm } from '../aboutYou';
+import { adviseSize, embedNoteList, embedNotes, EMPTY_ABOUT, fitForProfile, fitWithAdvice, gapText, measurementFieldsFor, mergeAboutIntoScan, neighbourSizes, priorKeys, profileFromAbout, sizeConfidence, validateAbout, type AboutForm } from '../aboutYou';
+import { roomText } from '@/render/rings';
 import type { GarmentPayload } from '@curtain/schema';
 
 const dress = MOCK_GARMENTS_BY_ID['aalter-studio-1']!;
@@ -272,5 +273,21 @@ describe('pull-on garments: the warning and the estimate label reach the shopper
     const { list, fit } = run('73.5', '100', 'regular', PILOT_SKIRT_CHART_ONLY);
     expect(list.some((n) => n.kind === 'pullOn' || n.kind === 'estimate')).toBe(false);
     expect(fit.pullOnUnchecked).toBeUndefined();
+  });
+});
+
+describe('the fit list and the size rings say two different measures', () => {
+  // The list compares the room with the room the garment is designed with (`gapCm`); a ring chip gives the room
+  // itself, garment minus body. Side by side they must not read as two answers to one question.
+  const point = (gapCm: number) => ({ point: 'bust', measure: 'girth', gapCm, band: 'good' }) as unknown as Parameters<typeof gapText>[0];
+  it('the list says looser or tighter than designed, never "room"', () => {
+    expect(gapText(point(1.8))).toBe('1.8 cm looser than designed');
+    expect(gapText(point(-0.6))).toBe('0.6 cm tighter than designed');
+    expect(gapText(point(0.2))).toBe('as designed');
+    for (const d of [1.8, -0.6, 0.2]) expect(gapText(point(d))).not.toMatch(/room/);
+  });
+  it('the ring chip keeps the room against the body', () => {
+    expect(roomText(4.4)).toBe('4 cm room');
+    expect(roomText(4.4, 'metric', true)).toBe('about 4 cm room');
   });
 });

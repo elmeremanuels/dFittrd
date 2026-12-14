@@ -673,7 +673,8 @@ export function bandText(band: PointFit['band']): string {
 }
 
 /**
- * "2.0 cm more room than designed" / "0.6 in less room …", relative to the ease the garment is designed for.
+ * "2.0 cm looser than designed" / "0.6 in tighter …", relative to the ease the garment is designed for (not the room
+ * against the body, which the size rings' chips give).
  * A length (inseam, sleeve, body length of a men's garment): "2.0 cm shorter than ideal" / "longer".
  */
 export function gapText(p: PointFit, units: Units = 'metric'): string {

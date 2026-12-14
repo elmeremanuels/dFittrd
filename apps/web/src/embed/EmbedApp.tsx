@@ -400,7 +400,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       const counted = api().bagAdded!(token, { intentToken: data.trySession.intentToken, size: size.slice(0, 16) }).catch(() => undefined);
       await Promise.race([counted, new Promise((r) => setTimeout(r, 1200))]);
     }
-    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size, ...(bag ? { addToCart: true as const } : {}) });
+    // Only the advised size is called Curtain's advice on the page; a size picked by chip or "anyway" is the shopper's own.
+    const advised = advice?.size != null && size === advice.size;
+    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size, ...(bag ? { addToCart: true as const } : {}), ...(advised ? { advised: true as const } : {}) });
     setChosen(sent ? size : null);
     setChooseFallback(sent ? null : size);
   };

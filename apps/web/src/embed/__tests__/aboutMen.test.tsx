@@ -168,7 +168,7 @@ describe('men’s result', () => {
     const { fit } = fitForProfile(SYNTHETIC_MENS_TEE, profile);
     const chest = usablePoints(fit.perSize.find((s) => s.size === fit.recommendedSize)).find((p) => p.point === 'bust')!;
     expect(chest.waistLedCm).toBeGreaterThan(0);
-    expect(gapText(chest)).toMatch(/^\d+\.\d cm more room, so the waist fits$/);
+    expect(gapText(chest)).toMatch(/^\d+\.\d cm looser than designed, so the waist fits$/);
     expect(pointLabelFor('shoulder', 'men')).toBe('Shoulder width');
   });
   it('a women’s chart that carries the men’s columns shows them as before M2: not at all', () => {

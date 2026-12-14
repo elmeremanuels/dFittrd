@@ -22,6 +22,8 @@ import { type Page } from './types.ts';
  * `returnsProjection`, `garmentReview`) stays English: they translate it themselves.
  */
 const statusDate = (): string => L('7 December 2026', '7 december 2026');
+/** The road (section 05) is kept more current than the rest of the page: the date it was last brought up to date. */
+const roadDate = (): string => L('14 December 2026', '14 december 2026');
 /** A number with a decimal point, written with a decimal comma on the Dutch page: `0.5 cm` → `0,5 cm`. */
 const dec = (s: string): string => L(s, s.replace(/(\d)\.(\d)/g, '$1,$2'));
 /** Something worked out in English, whatever page is being drawn (for the private prospect pages). */
@@ -120,44 +122,62 @@ const road = (): Checkpoint[] => [
     pics: { src: ['/img/renders/engine-dress-S-col-660.webp', '/img/renders/engine-dress-M-col-660.webp', '/img/renders/engine-dress-L-col-660.webp'], note: L('3D estimates: one dress from the engine in S, M and L.', '3D-inschattingen: één jurk uit de engine in S, M en L.') },
   },
   {
-    state: 'now',
+    state: 'done',
     phase: L('Going live', 'Live gaan'),
     when: 'December 2026',
     title: L('Server and Shopify app', 'Server en Shopify-app'),
-    text: L('Where we are now.', 'Hier staan we nu.'),
+    text: L('Our server, in use since 8 December, and the Shopify app on our development store.', 'Onze server, in gebruik sinds 8 december, en de Shopify-app op onze ontwikkelwinkel.'),
     items: [
       { state: 'done', text: L('Server stack rehearsed on a test server: first deploy, upgrade, automatic rollback, backup and restore, power cut.', 'Serveromgeving geoefend op een testserver: eerste deploy, upgrade, automatische rollback, back-up en herstel, stroomuitval.') },
-      { state: 'done', text: L('Website ready to publish: every launch check closed.', 'Website klaar om te publiceren: elke lanceercheck afgerond.') },
-      { state: 'now', text: L('Buy the server, close to the first shop’s shoppers, and point the domain at it.', 'De server kopen, dicht bij de klanten van de eerste winkel, en het domein ernaar laten wijzen.') },
-      { state: 'open', text: L('GitHub settings and the first deploy, approved by hand.', 'GitHub-instellingen en de eerste deploy, met de hand goedgekeurd.') },
-      { state: 'open', text: L('A check after every deploy: health, security headers, the button script, backups.', 'Een controle na elke deploy: gezondheid, security headers, het script van de knop, back-ups.') },
+      { state: 'done', text: L('The server bought and our app and API addresses pointed at it: the fitting room and our API run there.', 'De server gekocht en de adressen van onze app en API ernaar laten verwijzen: de paskamer en onze API draaien daar.') },
+      { state: 'done', text: L('Every deploy waits for an approval in GitHub, is checked from outside, and rolls back by itself when that check fails.', 'Elke deploy wacht op een goedkeuring in GitHub, wordt van buitenaf gecontroleerd, en draait vanzelf terug als die controle faalt.') },
+      { state: 'done', text: L('The Shopify app created; its settings and the theme block are deployed from GitHub.', 'De Shopify-app aangemaakt; de instellingen en het themablok worden uitgerold vanuit GitHub.') },
+    ],
+  },
+  {
+    state: 'done',
+    phase: L('Demo shops', 'Demowinkels'),
+    when: 'December 2026',
+    title: L('Two demo shops', 'Twee demowinkels'),
+    text: L('A full run before any real shopper sees it: one made-up brand, on WooCommerce and on Shopify.', 'Een volledige doorloop voordat een echte klant het ziet: één verzonnen merk, op WooCommerce en op Shopify.'),
+    items: [
+      { state: 'done', text: L('A WooCommerce shop with our plugin, and a Shopify development store with our app and theme block: install, size chart, the button, a size, “Choose size”.', 'Een WooCommerce-winkel met onze plugin, en een Shopify-ontwikkelwinkel met onze app en het themablok: installeren, maattabel, de knop, een maat, ‘Choose size’.') },
+      { state: 'done', text: L('Add to bag from the fitting room (it presses the shop’s own button), with the chosen size marked on the page and on the order line, so a shop can count what was added from Curtain and see the size on the order.', 'Vanuit de paskamer in de winkelwagen (via de eigen knop van de winkel), met de gekozen maat gemarkeerd op de pagina en op de orderregel, zodat een winkel kan tellen wat via Curtain in de winkelwagen kwam en de maat op de bestelling ziet.') },
+      { state: 'done', text: L('A shopping assistant in the fitting room: the size, colours that may suit the shopper, and what goes with it from the shop’s own products.', 'Een winkelassistent in de paskamer: de maat, kleuren die de klant kunnen staan, en wat erbij past uit de eigen producten van de winkel.') },
+      { state: 'done', text: L('A calm fitting room: one main button per screen, details one tap away.', 'Een rustige paskamer: één hoofdknop per scherm, details één tik verder.') },
+      { state: 'open', text: L('Still open: the first test on real phones, Android and iPhone.', 'Nog open: de eerste test op echte telefoons, Android en iPhone.') },
     ],
   },
   {
     state: 'now',
-    phase: L('In test on this page', 'In test op deze pagina'),
+    phase: L('In the demo shops', 'In de demowinkels'),
     when: 'December 2026',
     title: L('A photo-real avatar of the shopper', 'Een fotorealistische avatar van de klant'),
-    text: L('The shopper as the model, from measurements and a face scan.', 'De klant als model, uit maten en een gezichtsscan.'),
+    text: L('The shopper as the model, from measurements and a face scan: first tested on this page, now in the fitting room of the demo shops.', 'De klant als model, uit maten en een gezichtsscan: eerst getest op deze pagina, nu in de paskamer van de demowinkels.'),
     items: [
       { state: 'done', text: L('One image model makes head and body in one picture; it is measured against the figure before it is shown.', 'Eén beeldmodel maakt hoofd en lichaam in één beeld; dat wordt tegen het figuur gemeten voordat het getoond wordt.') },
-      { state: 'done', text: L('For women and men: tried with six people in six sizes.', 'Voor vrouwen en mannen: geprobeerd met zes mensen in zes maten.') },
-      { state: 'done', text: L('The shop’s garment on the avatar, print for print.', 'Het kledingstuk van de winkel op de avatar, print voor print.') },
-      { state: 'done', text: L('A first picture from the live image service passed our checks against the 3D render. Where two sizes differ by less than 1.5 cm, the picture says it does not show the size.', 'Een eerste beeld van de live beeldservice kwam door onze controles tegen de 3D-render. Waar twee maten minder dan 1,5 cm verschillen, zegt het beeld dat het de maat niet laat zien.') },
-      { state: 'open', text: L('Not at shops yet: a test on this page only.', 'Nog niet bij winkels: alleen een test op deze pagina.') },
+      { state: 'done', text: L('“See it on me” after the size advice: the shopper’s avatar in the shop’s garment. Per shop, and off until we switch it on for that shop (so far only our demo shops).', '‘See it on me’ na het maatadvies: de avatar van de klant in het kledingstuk van de winkel. Per winkel, en uit tot wij het voor die winkel aanzetten (tot nu toe alleen onze demowinkels).') },
+      { state: 'done', text: L('A row of sizes under the picture: the shopper picks a size and gets a new picture, made with the fit in words for that size (too tight, tight, good fit) from the size advice. An AI estimate: it does not show the measured difference between sizes yet.', 'Een rij maten onder het beeld: de klant kiest een maat en krijgt een nieuw beeld, gemaakt met de pasvorm in woorden voor die maat (te strak, strak, goed) uit het maatadvies. Een inschatting met AI: het gemeten verschil tussen maten is nog niet te zien.') },
+      { state: 'done', text: L('Turn around: the avatar from the side and from behind, each side checked before it is shown.', 'Omdraaien: de avatar van opzij en van achteren, elke kant gecontroleerd voordat hij getoond wordt.') },
+      { state: 'done', text: L('The avatar with the product photos, from the front, side and back: at the place the shop chooses in the row, or right under the photos where the theme slides them (as in our WooCommerce demo). A first version, in the demo shops.', 'De avatar bij de productfoto’s, van voren, opzij en van achteren: op de plek die de winkel kiest in de rij, of direct onder de foto’s waar het thema ze laat schuiven (zoals in onze WooCommerce-demo). Een eerste versie, in de demowinkels.') },
+      { state: 'done', text: L('“Forget me” deletes what the fitting room kept in this browser, and its device number and pictures on our server. With “Remember me” off, our server erases that device from its database about four days after the last visit; encrypted backups roll off later.', '‘Forget me’ wist wat de paskamer in deze browser bewaarde, en het toestelnummer en de beelden daarvan op onze server. Met ‘Remember me’ uit wist onze server dat toestel ongeveer vier dagen na het laatste bezoek uit de database; versleutelde back-ups vallen later weg.') },
+      { state: 'open', text: L('Not at real shops yet: first a lawyer’s text for the face-scan consent.', 'Nog niet bij echte winkels: eerst een tekst van een jurist voor de toestemming voor de gezichtsscan.') },
     ],
     pics: { src: ['/img/tryon/example-figure.webp', '/img/tryon/example-snapshot.webp', '/img/tryon/example-wear-1.webp'], note: L('The figure (a 3D estimate), the avatar and the shop’s dress on it (AI-made estimates).', 'Het figuur (een 3D-inschatting), de avatar en de jurk van de winkel erop (inschattingen gemaakt met AI).') },
   },
   {
-    state: 'next',
-    phase: L('Test store', 'Testwinkel'),
+    state: 'now',
+    phase: L('Cost and speed', 'Kosten en snelheid'),
     when: 'December 2026',
-    title: L('Private Shopify app on a test store', 'Besloten Shopify-app op een testwinkel'),
-    text: L('A full run before any real shopper sees it.', 'Een volledige doorloop voordat een echte klant het ziet.'),
+    title: L('Faster pictures, at a lower cost', 'Snellere beelden, tegen lagere kosten'),
+    text: L('Where we are now. Every paid picture in a shop’s fitting room is measured, so the next saving is chosen on real numbers once there are enough.', 'Hier staan we nu. Elk betaald beeld in de paskamer van een winkel wordt gemeten, zodat de volgende besparing gekozen wordt op echte cijfers zodra die er genoeg zijn.'),
     items: [
-      { state: 'open', text: L('Create the app in Shopify’s developer dashboard; deploy its settings and the theme block.', 'De app aanmaken in het developer dashboard van Shopify; de instellingen en het themablok uitrollen.') },
-      { state: 'open', text: L('About an hour on a development store: install, size chart, the button, a size, “Choose size”.', 'Ongeveer een uur op een ontwikkelwinkel: installeren, maattabel, de knop, een maat, ‘Choose size’.') },
-      { state: 'open', text: L('First test on real phones, Android and iPhone.', 'Eerste test op echte telefoons, Android en iPhone.') },
+      { state: 'done', text: L('Every paid picture in a shop’s fitting room recorded with its price, its wait and whether the shopper saw it. The shop’s console shows the cost per shown picture and the usual wait.', 'Elk betaald beeld in de paskamer van een winkel vastgelegd met de prijs, de wachttijd en of de klant het zag. De console van de winkel toont de kosten per getoond beeld en de gebruikelijke wachttijd.') },
+      { state: 'done', text: L('A paid picture is made only on a tap and, with “Remember me” on, kept on the phone for the next time. Closing the fitting room stops the request at once.', 'Een betaald beeld wordt alleen op een tik gemaakt en, met ‘Remember me’ aan, op de telefoon bewaard voor de volgende keer. Wie de paskamer sluit, stopt de aanvraag meteen.') },
+      { state: 'done', text: L('The dearer back-up image model only after the first one fails or stalls (then for five minutes), with fixed time limits.', 'Het duurdere reservebeeldmodel alleen nadat het eerste faalt of blijft hangen (dan vijf minuten lang), met vaste tijdslimieten.') },
+      { state: 'open', text: L('Next: a wait that shows what is happening, with everything that costs nothing loaded ahead.', 'Hierna: een wachtscherm dat laat zien wat er gebeurt, met alles wat niets kost al vooraf geladen.') },
+      { state: 'open', text: L('A look board on the phone: sizes, garments and combinations tried without a paid picture; the AI makes only the look the shopper asks for, every garment in one picture.', 'Een lookbord op de telefoon: maten, kledingstukken en combinaties proberen zonder betaald beeld; de AI maakt alleen de look waar de klant om vraagt, alle kledingstukken in één beeld.') },
+      { state: 'open', text: L('Image models compared on the price per shown picture, next to how well they keep the face, the garment and the shape.', 'Beeldmodellen vergeleken op de prijs per getoond beeld, naast hoe goed ze gezicht, kledingstuk en vorm vasthouden.') },
     ],
   },
   {
@@ -179,11 +199,24 @@ const road = (): Checkpoint[] => [
     title: L('3D at shops', '3D bij winkels'),
     text: L('The garment in 3D on the shopper’s own figure, in the size the advice chose.', 'Het kledingstuk in 3D op het eigen figuur van de klant, in de maat die het advies koos.'),
     items: [
+      { state: 'done', text: L('A 3D shop mannequin, one for women and one for men, shaped by the shopper’s measurements: in the size advice of the demo shops.', 'Een 3D-paspop, één voor vrouwen en één voor mannen, gevormd door de maten van de klant: in het maatadvies van de demowinkels.') },
+      { state: 'open', text: L('A 3D garment on the women’s mannequin: built, not shown at shops yet. The shapes are not good enough to show: shoulders and necklines need better construction first.', 'Een 3D-kledingstuk op de damespaspop: gebouwd, nog niet te zien bij winkels. De vormen zijn nog niet goed genoeg om te tonen: schouders en halslijnen moeten eerst beter opgebouwd worden.') },
       { state: 'open', text: L('The pipeline runs by itself for dresses and tops: 20 garments end to end, at least 80% passing the automatic check.', 'De pipeline draait zelfstandig voor jurken en tops: 20 kledingstukken van begin tot eind, minstens 80% door de automatische controle.') },
       { state: 'open', text: L('The approval screen: a shop approves or rejects each garment, and can move a waist or hem line.', 'Het goedkeuringsscherm: een winkel keurt elk kledingstuk goed of af, en kan een taille- of zoomlijn verschuiven.') },
-      { state: 'now', text: L('The realistic figure with base layer and skin in the live view: in test in “Try it yourself” on this page.', 'Het realistische figuur met onderlaag en huid in de live weergave: in test in ‘Probeer het zelf’ op deze pagina.') },
-      { state: 'open', text: L('Budgets on a mid-range phone: at most 3 MB per garment, first frame within 2.5 s, 30 frames a second while turning.', 'Budgetten op een middenklasse telefoon: hoogstens 3 MB per kledingstuk, eerste beeld binnen 2,5 s, 30 beelden per seconde tijdens het draaien.') },
       { state: 'open', text: L('Each garment approved by its shop before a shopper sees it, always labelled an estimate.', 'Elk kledingstuk goedgekeurd door de eigen winkel voordat een klant het ziet, altijd gelabeld als inschatting.') },
+    ],
+  },
+  {
+    state: 'later',
+    phase: L('Turn and switch', 'Draaien en wisselen'),
+    when: 'April 2027',
+    title: L('Turn it, and switch S, M and L', 'Ronddraaien, en wisselen tussen S, M en L'),
+    text: L('The aim: the garment turns smoothly on the phone, and another size needs no new paid picture.', 'Het doel: het kledingstuk draait soepel op de telefoon, en een andere maat vraagt geen nieuw betaald beeld.'),
+    items: [
+      { state: 'done', text: L('Side and back pictures of the avatar: in the demo shops, see December 2026.', 'Beelden van de avatar van opzij en van achteren: in de demowinkels, zie december 2026.') },
+      { state: 'open', text: L('A smooth turn in 3D on the phone, checked from every side.', 'Soepel draaien in 3D op de telefoon, vanaf elke kant gecontroleerd.') },
+      { state: 'open', text: L('S, M and L switched without a new paid picture each time: pictures made once per garment and reused.', 'Wisselen tussen S, M en L zonder elke keer een nieuw betaald beeld: beelden één keer per kledingstuk gemaakt en hergebruikt.') },
+      { state: 'open', text: L('Budgets on a mid-range phone: at most 3 MB per garment, first frame within 2.5 s, 30 frames a second while turning.', 'Budgetten op een middenklasse telefoon: hoogstens 3 MB per kledingstuk, eerste beeld binnen 2,5 s, 30 beelden per seconde tijdens het draaien.') },
     ],
   },
   {
@@ -194,7 +227,7 @@ const road = (): Checkpoint[] => [
     text: L('From the pilot to any Shopify or WooCommerce fashion shop.', 'Van de pilot naar elke modewinkel op Shopify of WooCommerce.'),
     items: [
       { state: 'open', text: L('Trousers, skirts, outerwear and knitwear in 3D; shoes and accessories keep size advice only.', 'Broeken, rokken, jassen en breigoed in 3D; schoenen en accessoires houden alleen maatadvies.') },
-      { state: 'open', text: L('Men’s sizing and the men’s figure switched on (built, waiting for real charts).', 'Herenmaten en het herenfiguur aangezet (gebouwd, wacht op echte maattabellen).') },
+      { state: 'now', text: L('The men’s figure: in the demo shops. Men’s sizing: built, switched on at shops once we have read real men’s size charts.', 'Het herenfiguur: in de demowinkels. Herenmaten: gebouwd, aan bij winkels zodra we echte maattabellen voor heren hebben gelezen.') },
       { state: 'open', text: L('A public Shopify App Store app and the WordPress.org plugin listing.', 'Een openbare app in de Shopify App Store en de vermelding van de plugin op WordPress.org.') },
       { state: 'open', text: L('A per-shop fabric library, calibrated against real fabric and the shop’s own video.', 'Een stoffenbibliotheek per winkel, gekalibreerd op echte stof en de eigen video van de winkel.') },
     ],
@@ -204,12 +237,12 @@ const road = (): Checkpoint[] => [
     phase: L('Where it leads', 'Waar het heen gaat'),
     when: L('Mid-May 2027', 'Medio mei 2027'),
     title: L('The dot on the horizon', 'De stip op de horizon'),
-    text: L('A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree.', 'Een klant ziet zichzelf in het kledingstuk in de eigen maat, draait het rond, wisselt tussen S, M en L, en het advies en het beeld zijn het altijd eens.'),
+    text: L('A shopper sees themselves wearing the garment in their own size, rotates it, switches S, M and L, and the advice and the picture always agree, at the lowest cost to the shop.', 'Een klant ziet zichzelf in het kledingstuk in de eigen maat, draait het rond, wisselt tussen S, M en L, en het advies en het beeld zijn het altijd eens, tegen de laagste kosten voor de winkel.'),
     items: [
       { state: 'open', text: L('A personal figure from the shopper’s own short video, made on the phone wherever the phone can.', 'Een persoonlijk figuur uit een korte eigen video van de klant, gemaakt op de telefoon waar de telefoon dat kan.') },
-      { state: 'now', text: L('The shopper’s own avatar wearing the shop’s garment: in test, see December 2026.', 'De eigen avatar van de klant in het kledingstuk van de winkel: in test, zie december 2026.') },
+      { state: 'now', text: L('The shopper’s own avatar wearing the shop’s garment: in the demo shops, see December 2026.', 'De eigen avatar van de klant in het kledingstuk van de winkel: in de demowinkels, zie december 2026.') },
       { state: 'open', text: L('The size difference visible in that picture, from the 3D drape.', 'Het verschil in maat zichtbaar in dat beeld, uit de 3D-drape.') },
-      { state: 'open', text: L('On the product page: the shopper’s avatar wearing the garment as one of the product photos, kept with their profile; the shop chooses its place in the row.', 'Op de productpagina: de avatar van de klant in het kledingstuk als een van de productfoto’s, bewaard bij het profiel; de winkel kiest de plek in de rij.') },
+      { state: 'now', text: L('On the product page: the shopper’s avatar wearing the garment as one of the product photos, kept with their profile; the shop chooses its place in the row. A first version is in the demo shops (right under the photos where the theme slides them).', 'Op de productpagina: de avatar van de klant in het kledingstuk als een van de productfoto’s, bewaard bij het profiel; de winkel kiest de plek in de rij. Een eerste versie staat in de demowinkels (direct onder de foto’s waar het thema ze laat schuiven).') },
       { state: 'open', text: L('The aim: fewer returns for size, and less shipping back and forth.', 'Het doel: minder retouren om de maat, en minder heen en weer sturen.') },
     ],
   },
@@ -804,7 +837,7 @@ export const status: Page = {
     <div class="st-hero__card" aria-hidden="true">
       <p class="kicker">${L('Overall', 'Totaal')}</p>
       <p class="st-hero__big">${doneCount}<span>/${checkpoints.length}</span></p>
-      <p>${L('checkpoints done', 'mijlpalen klaar')}</p>
+      <p>${L(`checkpoints done on ${roadDate()}`, `mijlpalen klaar op ${roadDate()}`)}</p>
     </div>
   </div>
 </section>
@@ -855,8 +888,8 @@ ${chapterBar()}
 <section class="section wrap st-section" id="road" aria-labelledby="road-h">
   ${sectionHead('05', L('The road', 'De roadmap'), L('From the first idea *to the horizon.*', 'Van het eerste idee *tot de horizon.*'), 'road-h')}
   <p class="lead section-lead">${L(
-    `${doneCount} of ${checkpoints.length} checkpoints done, ${countWord()[nowCount] ?? String(nowCount)} in progress. Each month is named once, with the checkpoints of that month under it; at the end, where it all leads. Dates ahead are targets, not promises.`,
-    `${doneCount} van de ${checkpoints.length} mijlpalen klaar, ${countWord()[nowCount] ?? String(nowCount)} bezig. Elke maand staat er één keer, met de mijlpalen van die maand eronder; aan het eind waar het allemaal heen gaat. Data die nog komen zijn doelen, geen beloftes.`,
+    `On ${roadDate()}: ${doneCount} of ${checkpoints.length} checkpoints done, ${countWord()[nowCount] ?? String(nowCount)} in progress. Each month is named once, with the checkpoints of that month under it; at the end, where it all leads. Dates ahead are targets, not promises.`,
+    `Op ${roadDate()}: ${doneCount} van de ${checkpoints.length} mijlpalen klaar, ${countWord()[nowCount] ?? String(nowCount)} bezig. Elke maand staat er één keer, met de mijlpalen van die maand eronder; aan het eind waar het allemaal heen gaat. Data die nog komen zijn doelen, geen beloftes.`,
   )}</p>
   ${roadmap()}
 </section>

@@ -61,8 +61,8 @@ export function faq(): Qa[] {
     {
       q: L('What is the 3D estimate?', 'Wat is de 3D-inschatting?'),
       a: L(
-        html`<p>A 3D version of your garment, built from your own front and back product photos and draped on a figure shaped by the shopper's measurements, on their phone. It's always labelled an estimate and will only appear for pieces you've approved. Today it runs in our demo shop only; at real shops it stays off until the approval screen is finished. <a href="/3d/">How it's made</a>.</p>`,
-        html`<p>Een 3D-versie van je kledingstuk, gemaakt van je eigen productfoto’s van voren en van achteren, en gedrapeerd op een figuur met de maten van de klant, op diens telefoon. Het staat altijd als inschatting gelabeld en verschijnt alleen bij stukken die jij hebt goedgekeurd. Nu draait het alleen in onze demowinkel; bij echte winkels blijft het uit tot het goedkeuringsscherm af is. <a href="/3d/">Hoe het gemaakt wordt</a>.</p>`,
+        html`<p>A 3D version of your garment, built from your own front and back product photos and draped on a figure shaped by the shopper's measurements, on their phone. It's always labelled an estimate and will only appear for pieces you've approved. It is built, but not shown at any shop yet, our demo shops included: its shapes must get better first, and the approval screen is still being finished. <a href="/3d/">How it's made</a>.</p>`,
+        html`<p>Een 3D-versie van je kledingstuk, gemaakt van je eigen productfoto’s van voren en van achteren, en gedrapeerd op een figuur met de maten van de klant, op diens telefoon. Het staat altijd als inschatting gelabeld en verschijnt alleen bij stukken die jij hebt goedgekeurd. Het is gebouwd, maar nog bij geen enkele winkel te zien, ook niet in onze demowinkels: de vormen moeten eerst beter, en het goedkeuringsscherm wordt nog afgemaakt. <a href="/3d/">Hoe het gemaakt wordt</a>.</p>`,
       ),
     },
     {

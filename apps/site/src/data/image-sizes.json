@@ -136,58 +136,6 @@
       1200
     ]
   },
-  "product/mobile-10-product-page": {
-    "w": 780,
-    "h": 1688,
-    "widths": [
-      780
-    ]
-  },
-  "product/mobile-11-about-you-filled": {
-    "w": 780,
-    "h": 1586,
-    "widths": [
-      780
-    ]
-  },
-  "product/mobile-12-size-result": {
-    "w": 780,
-    "h": 1586,
-    "widths": [
-      780
-    ]
-  },
-  "product/mobile-14-size-selected": {
-    "w": 780,
-    "h": 1688,
-    "widths": [
-      780
-    ]
-  },
-  "product/desktop-10-product-form": {
-    "w": 1322,
-    "h": 906,
-    "widths": [
-      900,
-      1322
-    ]
-  },
-  "product/desktop-11-size-result": {
-    "w": 1184,
-    "h": 1632,
-    "widths": [
-      900,
-      1184
-    ]
-  },
-  "product/desktop-12-size-peek": {
-    "w": 1322,
-    "h": 470,
-    "widths": [
-      900,
-      1322
-    ]
-  },
   "product/desktop-13-3d-estimate": {
     "w": 1088,
     "h": 1508,
@@ -238,6 +186,30 @@
     "h": 1688,
     "widths": [
       780
+    ]
+  },
+  "product/desktop-20-product-form": {
+    "w": 1192,
+    "h": 1228,
+    "widths": [
+      900,
+      1192
+    ]
+  },
+  "product/desktop-21-size-result": {
+    "w": 1800,
+    "h": 1414,
+    "widths": [
+      900,
+      1800
+    ]
+  },
+  "product/desktop-22-size-peek": {
+    "w": 1192,
+    "h": 804,
+    "widths": [
+      900,
+      1192
     ]
   }
 }

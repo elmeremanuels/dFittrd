@@ -82,12 +82,12 @@ export function fittingRoom(): SafeHtml {
     </div>
     <ul class="fitting__notes">
       <li>${L(
-        html`<strong>Built, in our own test:</strong> the 3D figure, the avatar and the assistant’s fixed questions. <strong>Next:</strong> questions in plain words, answered by an AI model that knows only your catalogue, about four to eight weeks.`,
-        html`<strong>Gebouwd, in onze eigen test:</strong> het 3D-figuur, de avatar en de vaste vragen van de assistent. <strong>Hierna:</strong> vragen in gewone woorden, beantwoord door een AI-model dat alleen jouw catalogus kent, over ongeveer vier tot acht weken.`,
+        html`<strong>Built, in our demo shops:</strong> a 3D mannequin shaped by the shopper’s measurements, the avatar and the assistant’s fixed questions. The dress on our 3D figure pictured here is from our own test. <strong>Later:</strong> questions in plain words, answered by an AI model that knows only your catalogue.`,
+        html`<strong>Gebouwd, in onze demowinkels:</strong> een 3D-paspop met de maten van de klant, de avatar en de vaste vragen van de assistent. De jurk op ons 3D-figuur hier is uit onze eigen test. <strong>Later:</strong> vragen in gewone woorden, beantwoord door een AI-model dat alleen jouw catalogus kent.`,
       )}</li>
       <li>${L(
-        html`<strong>At real shops it stays off</strong> until the approval screen is finished: you approve every piece first. The size always comes from the size advice, never from the picture.`,
-        html`<strong>Bij echte winkels blijft het uit</strong> tot het goedkeuringsscherm af is: jij keurt eerst elk stuk goed. De maat komt altijd uit het maatadvies, nooit uit het beeld.`,
+        html`<strong>Not at real shops yet.</strong> “See it on me” is on in our demo shops only, until a lawyer has checked the consent text for the face scan. 3D garments stay off at every shop until their shapes are good enough and you approve each piece. The size always comes from the size advice, never from the picture.`,
+        html`<strong>Nog niet bij echte winkels.</strong> ‘See it on me’ staat alleen aan in onze demowinkels, tot een jurist de toestemmingstekst voor de gezichtsscan heeft bekeken. 3D-kledingstukken blijven bij elke winkel uit tot de vormen goed genoeg zijn en jij elk stuk goedkeurt. De maat komt altijd uit het maatadvies, nooit uit het beeld.`,
       )}</li>
       <li>${L(
         html`<strong>Size advice needs no photo.</strong> For the avatar, after a yes, one cut-out of the head is sent once to build it, and not stored. Measurements stay on the phone.`,

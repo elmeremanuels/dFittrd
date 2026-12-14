@@ -112,7 +112,7 @@ export const ESTIMATE_CAPTION = (): string => L('Estimated drape on a standard m
 /** …and the in-shop viewer, which drapes the garment on a figure built from the shopper's measurements. */
 export const ESTIMATE_CAPTION_VIEWER = (): string => L('Estimated drape on a figure built from the entered measurements. Not a photo, not a guarantee of fit.', 'Geschatte drape op een figuur gemaakt van de ingevulde maten. Geen foto, geen garantie op pasvorm.');
 /** One line per section instead of a credit under every screenshot. */
-export const DEMO_NOTE = (): string => L('Screens: our demo shop, Aalter Studio, with fictional products.', 'Schermen: onze demowinkel, Aalter Studio, met verzonnen producten.');
+export const DEMO_NOTE = (): string => L('Screens from our WooCommerce demo shop, Aalter Studio: a made-up brand with real Printful products. Nothing is for sale.', 'Schermen uit onze WooCommerce-demowinkel, Aalter Studio: een verzonnen merk met echte Printful-producten. Er is niets te koop.');
 
 /* ---------- typography blocks ---------- */
 export interface ChapterOpts {

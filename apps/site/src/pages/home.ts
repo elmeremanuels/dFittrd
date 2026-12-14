@@ -68,7 +68,7 @@ export const home: Page = {
         html`<strong>Drie vragen, één maat.</strong> Geen tabel om te ontcijferen: een antwoord uit je eigen maattabel, met de redenen erbij.`,
       )}</p>
       <figure class="hero__result">
-        <div class="phone phone--sm"><div class="phone__screen">${picture('product/mobile-12-size-result', { sizes: '(min-width: 1024px) 176px, 132px', eager: true, alt: L('The Curtain result on a phone: We recommend L, fit score 92%.', 'Het resultaat van Curtain op een telefoon: We recommend L, pasvormscore 92%.') })}</div></div>
+        <div class="phone phone--sm"><div class="phone__screen">${picture('product/mobile-22-size-result', { sizes: '(min-width: 1024px) 176px, 132px', eager: true, alt: L('The Curtain result on a phone: “We recommend S”, 70% fit, an estimate.', 'Het resultaat van Curtain op een telefoon: ‘We recommend S’, 70% pasvorm, een inschatting.') })}</div></div>
         <figcaption><span class="tag tag--estimate">${L('Estimate', 'Inschatting')}</span>${L(
           html`<strong>A size and a fit score.</strong> The result screen in our demo shop. Advice, not a guarantee.`,
           html`<strong>Een maat en een pasvormscore.</strong> Het resultaatscherm in onze demowinkel. Een advies, geen garantie.`,
@@ -132,19 +132,19 @@ ${marquee(
   <p class="micro section-note">${DEMO_NOTE()}</p>
   <ol class="steps">
     <li class="step">
-      ${device('product/mobile-10-product-page', { device: 'phone', caption: L('The button sits under your size picker.', 'De knop staat onder je maatkeuze.'), pos: '50% 100%' })}
+      ${device('product/mobile-20-product-page', { device: 'phone', caption: L('The button sits under your size picker and add-to-cart button.', 'De knop staat onder je maatkiezer en je winkelwagenknop.'), pos: '50% 100%' })}
       <p class="step__n" aria-hidden="true"><span class="badge">01</span></p><h3 class="h3">${L('Try it on', 'Passen')}</h3>
       <p>${L('Your shopper taps the button. An overlay opens on your page, with nothing to install.', 'Je klant tikt op de knop. Er opent een venster op je pagina, zonder iets te installeren.')}</p>
     </li>
     <li class="step step--down">
-      ${device('product/mobile-11-about-you-filled', { device: 'phone', caption: L('Height, weight, how they like things to fit.', 'Lengte, gewicht, en hoe ze iets het liefst laten zitten.') })}
+      ${device('product/mobile-21-about-you', { device: 'phone', caption: L('Height, weight, how they like things to fit.', 'Lengte, gewicht en hoe ze willen dat iets zit.') })}
       <p class="step__n" aria-hidden="true"><span class="badge">02</span></p><h3 class="h3">${L('Get a size', 'Een maat krijgen')}</h3>
-      <p>${L('Or their own measurements. Curtain answers with a size, the fit at each point and how confident it is.', 'Of hun eigen maten. Curtain antwoordt met een maat, de pasvorm op elk punt en hoe zeker het is.')}</p>
+      <p>${L('Or their own measurements. Curtain answers with a size, a fit score and the fit at each point, marked on a 3D mannequin.', 'Of hun eigen maten. Curtain antwoordt met een maat, een pasvormscore en de pasvorm op elk punt, aangegeven op een 3D-paspop.')}</p>
     </li>
     <li class="step">
-      ${device('product/mobile-14-size-selected', { device: 'phone', caption: L('One tap selects the size in your product form.', 'Eén tik kiest de maat in je productformulier.'), pos: '50% 0%' })}
-      <p class="step__n" aria-hidden="true"><span class="badge">03</span></p><h3 class="h3">${L('Choose it', 'Kiezen')}</h3>
-      <p>${L('The size is set in your form. Add to cart is still your button, your checkout, your customer.', 'De maat staat in je formulier. In winkelmand blijft jouw knop, jouw kassa, jouw klant.')}</p>
+      ${device('product/mobile-23-in-bag', { device: 'phone', caption: L('One tap puts it in the bag in that size, through your own button.', 'Eén tik legt het in die maat in de winkelwagen, via je eigen knop.'), pos: '50% 0%' })}
+      <p class="step__n" aria-hidden="true"><span class="badge">03</span></p><h3 class="h3">${L('Into the bag', 'In de winkelwagen')}</h3>
+      <p>${L('The size is set in your form and your own add-to-cart button does the rest: your checkout, your customer. Or they only select the size and add it themselves.', 'De maat staat in je formulier en je eigen winkelwagenknop doet de rest: jouw kassa, jouw klant. Of ze kiezen alleen de maat en leggen het zelf in de winkelwagen.')}</p>
     </li>
   </ol>
   <p class="center-link">${textLink('/how-it-works/', L('The full walkthrough', 'De hele rondleiding'))}</p>
@@ -184,8 +184,8 @@ ${fittingRoom()}
         html`<strong>Je maattabellen.</strong> Begin met een AU-, UK-, EU- of US-sjabloon en koppel het in één keer aan hele collecties.`,
       )}</li>
       <li>${L(
-        html`<strong>Approve 3D (optional, coming).</strong> Nothing goes live until you approve it. The approval screen runs in our demo and is being finished, so 3D stays off at real shops for now.`,
-        html`<strong>3D goedkeuren (optioneel, komt eraan).</strong> Niets gaat live voordat jij het goedkeurt. Het goedkeuringsscherm draait in onze demo en wordt afgemaakt, dus 3D blijft bij echte winkels voorlopig uit.`,
+        html`<strong>Approve 3D garments (optional, coming).</strong> Nothing goes live until you approve it. The approval screen runs in our own test and is being finished, and the shapes must get better first, so 3D garments stay off at every shop for now.`,
+        html`<strong>3D-kledingstukken goedkeuren (optioneel, komt eraan).</strong> Niets gaat live voordat jij het goedkeurt. Het goedkeuringsscherm draait in onze eigen test en wordt afgemaakt, en de vormen moeten eerst beter, dus 3D-kledingstukken staan voorlopig bij geen enkele winkel aan.`,
       )}</li>
     </ol>
     <div class="install" role="group" aria-label="${L('Where Curtain is installed', 'Waar je Curtain installeert')}">

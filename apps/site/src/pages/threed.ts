@@ -138,7 +138,7 @@ export const threed: Page = {
 <section class="page-hero wrap split threed-hero">
   ${chapter({
     level: 1,
-    kicker: L('In development · demo only', 'In ontwikkeling · alleen demo'),
+    kicker: L('In development · not in shops yet', 'In ontwikkeling · nog niet in winkels'),
     title: L('Your product photos, *in three dimensions.*', 'Je productfoto’s, *in drie dimensies.*'),
     standfirst: L(
       'Product photos become a 3D garment, draped on a figure from the shopper’s own numbers, and then a photo-real finish of it. An honest preview at the size Curtain recommended. *We call it an estimate, every time.*',
@@ -234,12 +234,12 @@ export const threed: Page = {
   ${chapter({ num: '06', kicker: L('Honest status', 'Eerlijke stand van zaken'), title: L('Where it *stands.*', 'Waar het *staat.*'), id: 'status-h' })}
   <ul class="status-list">${L(
     html`
-    <li class="card card--mint"><p class="card__h status-list__h">Demo only</p><p>The 3D estimate works in our demo store today. At a real shop, including our pilot shop, it stays off until the approval screen and preview are finished.</p></li>
+    <li class="card card--mint"><p class="card__h status-list__h">Our own test only</p><p>The 3D estimate runs only in our own local test setup today: not in the public demo shops and not at any real shop. Everywhere, including our pilot shop, it stays off until its shapes are good enough and the approval screen and preview are finished.</p></li>
     <li class="card card--lilac"><p class="card__h status-list__h">Improving</p><p>Each garment goes through our engine one product at a time. We're still improving which garment types come out well; dresses are furthest along.</p></li>
     <li class="card card--shade"><p class="card__h status-list__h">Needs</p><p>A phone or computer with WebGL2. Without it, the button doesn't appear and the size advice works as usual.</p></li>
   `,
     html`
-    <li class="card card--mint"><p class="card__h status-list__h">Alleen demo</p><p>De 3D-inschatting werkt vandaag in onze demowinkel. Bij een echte winkel, ook onze pilotwinkel, blijft die uit tot het goedkeuringsscherm en de preview af zijn.</p></li>
+    <li class="card card--mint"><p class="card__h status-list__h">Alleen in onze eigen test</p><p>De 3D-inschatting draait vandaag alleen in onze eigen lokale testopstelling: niet in de openbare demowinkels en bij geen enkele echte winkel. Overal, ook bij onze pilotwinkel, blijft die uit tot de vormen goed genoeg zijn en het goedkeuringsscherm en de preview af zijn.</p></li>
     <li class="card card--lilac"><p class="card__h status-list__h">Wordt beter</p><p>Elk kledingstuk gaat één product tegelijk door onze engine. We werken nog aan welke soorten kledingstukken er goed uitkomen; jurken zijn het verst.</p></li>
     <li class="card card--shade"><p class="card__h status-list__h">Nodig</p><p>Een telefoon of computer met WebGL2. Zonder verschijnt de knop niet en werkt het maatadvies gewoon zoals altijd.</p></li>
   `,

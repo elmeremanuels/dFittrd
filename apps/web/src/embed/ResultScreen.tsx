@@ -5,7 +5,7 @@
  */
 import { CheckCircle2, Pencil, Plus, ShoppingBag, Sparkles } from 'lucide-react';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import type { BodyProfile, GarmentPayload } from '@curtain/schema';
+import { outfitSlotOf, type BodyProfile, type GarmentPayload } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { EstimateDisclaimer } from '@/components/EstimateBadge';
 import { FitPanel } from '@/components/FitPanel';
@@ -13,7 +13,8 @@ import { shownFitScore, shownSizeScore } from '@/lib/fitScore';
 import { pct } from '@/lib/format';
 import type { FigureFamily } from '@/render/body';
 import { ringInputsFor } from '@/render/ringInputs';
-import { ringOverlayFor } from '@/render/rings';
+import { mergeOutfitRings } from '@/render/outfitRings';
+import { ringOverlayFor, type RingOverlay } from '@/render/rings';
 import { hasWebGL2 } from './Garment3D';
 import { Mannequin3D } from './Mannequin3D';
 import { notDrawnNote } from './notDrawn';
@@ -24,8 +25,10 @@ import { SizeChartTable } from './SizeChartTable';
 import { embedStrings, parts } from './strings';
 import type { Units } from './units';
 import { avatarSkinFlag, maleShapeFlag } from './look';
-import { assistantTips, pairSize } from './assistant';
+import { andList, assistantTips, pairFit } from './assistant';
 import { AssistantTips } from './AssistantTips';
+import { OutfitBoard, type OutfitBoardRow } from './OutfitBoard';
+import { addToOutfit, boardSlotOf, removeFromOutfit, shownPickSize, sizeInOutfit, wearsWith, type Outfit } from './outfitState';
 import { WaitFigure } from './waitFigure';
 import type { AssistantPair } from '@curtain/schema';
 
@@ -91,7 +94,12 @@ export interface ResultScreenProps {
    */
   face?: { url: string; label: string } | null;
   /** The shopping assistant, when the shop has it on (`TryResolveResponse.assistant`); absent: no tips. */
-  assistant?: { pairsWith: readonly AssistantPair[]; shopId?: string; remember?: boolean; scan?: boolean } | undefined;
+  assistant?: { pairsWith: readonly AssistantPair[]; board?: true | undefined; shopId?: string; remember?: boolean; scan?: boolean } | undefined;
+  /**
+   * D71: the outfit board's state, kept by the caller (so "Edit measurements" keeps it; "Forget me" drops it). Used only
+   * with `assistant.board` and an item the board can show (not a men's item, one with size rings).
+   */
+  outfit?: { value: Outfit; onChange: (next: Outfit) => void } | undefined;
 }
 
 export function ResultScreen({
@@ -123,6 +131,7 @@ export function ResultScreen({
   mannequin3d,
   face = null,
   assistant,
+  outfit,
 }: ResultScreenProps): ReactNode {
   const { fit, userBody } = embedFit;
   const t = embedStrings().result;
@@ -147,6 +156,41 @@ export function ResultScreen({
     () => (assistant ? assistantTips({ fit, advice, selected, audience: garment.audience, pairsWith: assistant.pairsWith }) : []),
     [assistant, fit, advice, selected, garment.audience],
   );
+  // D48: each suggestion's fit and advised size on this device, once per profile and preference (never sent).
+  const pairsWith = assistant?.pairsWith;
+  const pairFits = useMemo(() => new Map((pairsWith ?? []).map((p) => [p, pairFit(p.garment, profile, preference)] as const)), [pairsWith, profile, preference]);
+  // D71: the outfit board, when the shop has it on and this item can be on it.
+  const mainSlot = boardSlotOf(garment);
+  const board = outfit && assistant?.board === true && mainSlot !== null && !advice.noPoints ? outfit : null;
+  const outfitNow = board?.value ?? null;
+  /** The items on the board, each in the size it is shown in, with its own rings on this figure. */
+  const worn = useMemo(() => {
+    if (!outfitNow || mainSlot === null) return [];
+    return outfitNow.picks.flatMap((pick) => {
+      const pair = (pairsWith ?? []).find((p) => p.garment?.id === pick.id);
+      const fitted = pair ? pairFits.get(pair) : null;
+      if (!pair?.garment || !fitted || !wearsWith(mainSlot, pair, fitted)) return [];
+      const size = shownPickSize(pick, fitted);
+      let overlay: RingOverlay | null = null;
+      try {
+        // The same figure as this item's rings: the shopper's body, height, units and estimated girths (rings.ts).
+        overlay = ringOverlayFor({ garment: pair.garment, fit: fitted.fit, size, measurements: userBody.measurements, heightCm, inputs: ringInputsFor(pair.garment), units, estimated: priorGirths, family: figure, maleShape: maleShapeFlag() });
+      } catch {
+        overlay = null;
+      }
+      return [{ pick, pair, fitted, size, overlay }];
+    });
+  }, [outfitNow, mainSlot, pairsWith, pairFits, userBody.measurements, heightCm, units, priorGirths, figure]);
+  const outfitRings = useMemo(
+    () =>
+      outfitNow && mainSlot !== null && worn.length > 0
+        ? mergeOutfitRings([{ id: garment.id, name: garment.name, slot: mainSlot, main: true, overlay: rings }, ...worn.map((w) => ({ id: w.pick.id, name: w.pair.name, slot: w.pick.slot, main: false, overlay: w.overlay }))], outfitNow.focus)
+        : null,
+    [outfitNow, mainSlot, worn, garment.id, garment.name, rings],
+  );
+  /** The rings on the figure: the outfit's, or this item's alone. */
+  const drawn = outfitRings ? outfitRings.overlay : rings;
+  const [outfitStatus, setOutfitStatus] = useState<string | null>(null);
   // The sticky "Choose size" bar lies over the bottom of the window. Its height goes to the figure
   // as `--estimate-clear`, so the figure's estimate label stays above the bar (AGENTS.md rule 3).
   const [setBar, barHeight] = useElementHeight<HTMLDivElement>();
@@ -197,34 +241,93 @@ export function ResultScreen({
   // D49: the fit card (confidence, the engine's notes) is a detail once a size is advised; when none fits it explains
   // the closest size, so it stays in view.
   const fitPanel = <FitPanel fit={shown} hasMeasurements scoreNote={scoreNote} waistOnly={waistOnly} />;
+  // D71: the outfit board's rows, what can still be added, and what a tap does (all on this device, nothing sent).
+  const o = embedStrings().outfit;
+  const nameOf = (id: string): string => pairsWith?.find((p) => p.garment?.id === id)?.name ?? '';
+  const outfitRows: OutfitBoardRow[] = worn.map((w) => {
+    const near = new Set(neighbourSizes(w.fitted.fit, w.fitted.advice.size).map((s) => s.size));
+    near.add(w.size);
+    const at = w.fitted.fit.perSize.find((s) => s.size === w.size);
+    return {
+      id: w.pick.id,
+      name: w.pair.name,
+      sizes: w.fitted.fit.perSize.filter((s) => near.has(s.size)).map((s) => s.size),
+      size: w.size,
+      advised: w.fitted.advice.size,
+      levels: outfitRings?.levels[w.pick.id] ?? [],
+      // The chart has an inside leg, but the profile none: this bottom's leg length is not checked.
+      legNotChecked: at?.points.some((p) => p.point === 'inseam' && 'omitted' in p && p.omitted === 'user') === true,
+    };
+  });
+  const outfitCandidates =
+    board && mainSlot !== null
+      ? (pairsWith ?? []).flatMap((p) => {
+          const fitted = pairFits.get(p);
+          const id = p.garment?.id;
+          return id && fitted && wearsWith(mainSlot, p, fitted) && !worn.some((w) => w.pick.id === id) ? [{ id, name: p.name, advised: fitted.advice.size }] : [];
+        })
+      : [];
+  const addPick = (id: string): void => {
+    if (!board || mainSlot === null) return;
+    const pair = pairsWith?.find((p) => p.garment?.id === id);
+    const fitted = pair ? pairFits.get(pair) : null;
+    const slot = outfitSlotOf(pair?.garment?.category);
+    if (!pair || !fitted || slot === null || !wearsWith(mainSlot, pair, fitted)) return;
+    // A pick that can no longer be worn on this body (after "Edit my measurements") is not on the board: it goes, and
+    // is never named as taken off.
+    const shown = { ...board.value, picks: board.value.picks.filter((p) => worn.some((w) => w.pick.id === p.id)) };
+    const next = addToOutfit(shown, { id, slot });
+    board.onChange(next.outfit);
+    setOutfitStatus(next.replaced.length ? o.replaced(pair.name, andList(next.replaced.map(nameOf))) : o.added(pair.name, fitted.advice.size));
+  };
+  const removePick = (id: string): void => {
+    if (!board) return;
+    board.onChange(removeFromOutfit(board.value, id));
+    setOutfitStatus(o.removed(nameOf(id)));
+  };
+  const sizePick = (id: string, size: string): void => {
+    if (!board) return;
+    board.onChange(sizeInOutfit(board.value, id, size));
+    setOutfitStatus(null);
+  };
+  /** The figure's name: this item in its size, or every item whose rings are on it (none while they are hidden). */
+  const ringed = outfitRings
+    ? [
+        ...((outfitRings.levels[garment.id] ?? []).length ? [o.itemInSize(garment.name, selected)] : []),
+        ...worn.filter((w) => (outfitRings.levels[w.pick.id] ?? []).length > 0).map((w) => o.itemInSize(w.pair.name, w.size)),
+      ]
+    : [];
+  const figureLabel = outfitRings ? o.mannequinAlt(figure, andList(showRings ? ringed : []), showRings ? ringed.length : 0) : t.mannequinAlt(figure, garment.name, selected);
   /** The figure of the size on screen: the 3D shop mannequin (D61), or the drawn figure where it cannot be drawn. */
-  const sizeFigure = (): ReactNode =>
+  const sizeFigure = (overlay: RingOverlay | null, label: string): ReactNode =>
     mannequin ? (
       <Mannequin3D
         family={figure}
         body={{ heightCm, bust: userBody.measurements.bust, waist: userBody.measurements.waist, hip: userBody.measurements.hip }}
-        rings={showRings ? rings : null}
+        rings={showRings ? overlay : null}
         skinHex={mannequinHex}
-        label={t.mannequinAlt(figure, garment.name, advice.noPoints ? null : selected)}
+        label={label}
         bodyLabel={t.bodyLabel}
         estimateLines={t.estimateLines}
         onFail={() => setMannequinFailed(true)}
       />
     ) : (
-      <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? rings : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
+      <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? overlay : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
     );
   /**
-   * D70: the same figure for the avatar card while a garment picture is made in `size`, on a narrow popup only (from
-   * 500 px it stands next to the card already), and never for a size other than the one on screen. Only the 3D shop
-   * mannequin, which the card's caption names: the drawn figure (no WebGL2, or the mannequin failed) is not it.
+   * D70: the same figure for the avatar card while a garment picture is made in `size`, on a narrow popup (from 500 px
+   * the result's figure stands next to the card already), and never for a size other than the one on screen. Only the
+   * 3D shop mannequin, which the card's caption names: the drawn figure (no WebGL2, or the mannequin failed) is not it.
+   * D71: with an outfit on the result's figure, the card has its own figure at every width: the picture is of this item.
    */
   const waitFigure = (size: string | null): ReactNode => {
     if (!mannequin) return null;
     if (size !== null && size !== selected) return null;
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 500px)').matches) return null;
+    if (!outfitRings && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 500px)').matches) return null;
     return (
       <div className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]" data-testid="wait-figure">
-        {sizeFigure()}
+        {/* The picture being made is of this item alone (D71): its own rings and name, never the outfit's. */}
+        {sizeFigure(rings, t.mannequinAlt(figure, garment.name, selected))}
       </div>
     );
   };
@@ -318,7 +421,7 @@ export function ResultScreen({
             <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
               {/* overflow-clip, not hidden: the frame must not be a scroll box, or the estimate label could not ride above the bar. */}
               <div ref={avatarRef} className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]">
-                {sizeFigure()}
+                {sizeFigure(drawn, figureLabel)}
               </div>
               {face ? (
                 // The head is about 30 px wide at phone size: the face is shown large here as well.
@@ -350,18 +453,36 @@ export function ResultScreen({
                 {face.label}
               </p>
             ) : null}
-            {rings ? (
+            {drawn ? (
               <div className="space-y-1 text-[11px] leading-snug text-ink-mute" data-testid="size-rings-legend">
                 <button type="button" className="chip min-h-8 px-2.5 text-xs" aria-pressed={showRings} onClick={() => setShowRings((v) => !v)} data-testid="size-rings-toggle">
                   {showRings ? t.hideRings : t.showRings}
                 </button>
-                {showRings ? (
+                {showRings && outfitRings ? (
                   <p>
-                    <span className="font-semibold text-ink">{t.ringsSolid(rings.size)}</span>
-                    {rings.ghosts.length > 0 ? ` ${t.ringsGhost(rings.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
+                    <span className="font-semibold text-ink">{o.legend}</span>
+                    {outfitRings.ghostsOf ? ` ${o.ghosts(outfitRings.ghostsOf.name, outfitRings.ghostsOf.sizes)}` : ''} {t.ringsEstimates}
+                  </p>
+                ) : showRings ? (
+                  <p>
+                    <span className="font-semibold text-ink">{t.ringsSolid(drawn.size)}</span>
+                    {drawn.ghosts.length > 0 ? ` ${t.ringsGhost(drawn.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
                   </p>
                 ) : null}
               </div>
+            ) : null}
+            {board && (outfitRows.length > 0 || outfitCandidates.length > 0) ? (
+              <OutfitBoard
+                main={{ size: selected, levels: outfitRings ? (outfitRings.levels[garment.id] ?? []) : null }}
+                rows={outfitRows}
+                candidates={outfitCandidates}
+                status={outfitStatus}
+                rings={showRings}
+                picture={avatarCard != null}
+                onAdd={addPick}
+                onRemove={removePick}
+                onSize={sizePick}
+              />
             ) : null}
           </div>
           <div className={`min-w-0 space-y-4 ${avatarCard ? 'min-[860px]:grid min-[860px]:grid-cols-2 min-[860px]:items-start min-[860px]:gap-4 min-[860px]:space-y-0' : ''}`}>
@@ -398,7 +519,7 @@ export function ResultScreen({
             <AssistantTips
               tips={tips}
               pairs={assistant.pairsWith}
-              sizeOf={(p) => pairSize(p.garment, profile, preference)}
+              sizeOf={(p) => pairFits.get(p)?.advice.size ?? null}
               colours={garment.colorways?.length ? garment.colorways.map((c) => ({ name: c.name, hex: c.hex })) : [{ name: '', hex: garment.primaryColorHex }]}
               shopId={assistant.shopId}
               remember={assistant.remember ?? false}
@@ -416,9 +537,9 @@ export function ResultScreen({
         <div className="space-y-4 pb-4">
           {advice.size ? fitPanel : null}
           <SizeChartTable garment={garment} recommended={advice.size} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
-          {rings && showRings && rings.notes.length > 0 ? (
+          {drawn && showRings && drawn.notes.length > 0 ? (
             <div className="space-y-1 text-xs text-ink-mute" data-testid="size-rings-notes">
-              {rings.notes.map((n) => (
+              {drawn.notes.map((n) => (
                 <p key={n}>{n}</p>
               ))}
             </div>

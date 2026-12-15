@@ -56,6 +56,12 @@ export interface ShopSettings {
   /** D46: `false` turns the shopping assistant in the popup off (default on). */
   assistant?: boolean;
   /**
+   * D71: the outfit board in the popup (the shopper puts the suggestions that go with the item on the mannequin, each
+   * in its own size, on the device). Off unless the operator switches it on; for now our demo shops only, until the
+   * founder has seen it there. Only with the assistant on.
+   */
+  outfitBoard?: boolean;
+  /**
    * D55: where the shopper's own avatar in the garment appears in the product photos: 1–4 (the first … fourth photo),
    * 0 = not shown. Absent: 2. Only with the avatar offered (`avatar`, operator).
    */

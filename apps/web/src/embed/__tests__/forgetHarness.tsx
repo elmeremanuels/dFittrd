@@ -68,6 +68,8 @@ export class FakeServer {
   stall: ((method: string, path: string) => boolean) | null = null;
   /** The shop has the shopping assistant on. */
   assistant = false;
+  /** D71: what the assistant answers when it is on (default: no suggestions). */
+  assistantBody: NonNullable<TryResolveResponse['assistant']> | null = null;
 
   /** D69: a key asked for with `remember: false` lives 24 hours, else 30 days. */
   private life(init?: RequestInit): number {
@@ -151,7 +153,7 @@ export class FakeServer {
       return json({ deleted: true, tables: [], at: new Date(this.clock).toISOString() });
     }
     this.log.push(`${method} ${path} ${key}${keep} -> 200`);
-    if (method === 'GET' && path.startsWith('/v1/try/')) return json({ ...resolved(), ...(this.assistant ? { assistant: { pairsWith: [] } } : {}) });
+    if (method === 'GET' && path.startsWith('/v1/try/')) return json({ ...resolved(), ...(this.assistant ? { assistant: this.assistantBody ?? { pairsWith: [] } } : {}) });
     if (path.endsWith('/fit-shown')) return json({ billed: true });
     return json({});
   }
@@ -193,6 +195,15 @@ export async function rowsIn(dbName: string): Promise<string[]> {
     db.close();
   }
 }
+/** Every row of the embed's database with its value (keys and values), as the next visit would read them. */
+export async function kvIn(dbName: string): Promise<string> {
+  const db = new EmbedDb(dbName);
+  try {
+    return JSON.stringify(await db.kv.toArray());
+  } finally {
+    db.close();
+  }
+}
 
 /** An earlier visit: a device registered at the api and a profile remembered for the shop. */
 export async function earlierVisit(server: FakeServer, dbName: string, msLeft = 20 * DAY): Promise<string> {
@@ -209,16 +220,17 @@ export function room(
   server: FakeServer,
   store: EmbedStore,
   opts: { timeoutMs?: number } = {},
-): { user: ReturnType<typeof userEvent.setup>; view: ReturnType<typeof render>; makeApi: ReturnType<typeof vi.fn> } {
+): { user: ReturnType<typeof userEvent.setup>; view: ReturnType<typeof render>; makeApi: ReturnType<typeof vi.fn>; parent: { postMessage: ReturnType<typeof vi.fn> } } {
   const user = userEvent.setup();
   const makeApi = vi.fn((s: EmbedStore) => server.client(s, opts) as unknown as EmbedApi);
-  const deps: EmbedDeps = { store, makeApi, parent: { postMessage: vi.fn() }, referrer: `${SHOP_ORIGIN}/product/linen-wrap-dress/`, ancestorOrigins: null, appUrl: 'https://app.curtain.example/', canScan: false, locale: 'en-AU' };
+  const parent = { postMessage: vi.fn() };
+  const deps: EmbedDeps = { store, makeApi, parent, referrer: `${SHOP_ORIGIN}/product/linen-wrap-dress/`, ancestorOrigins: null, appUrl: 'https://app.curtain.example/', canScan: false, locale: 'en-AU' };
   const view = render(
     <MemoryRouter>
       <EmbedApp token="try-token-0123456789abcdef" deps={deps} />
     </MemoryRouter>,
   );
-  return { user, view, makeApi };
+  return { user, view, makeApi, parent };
 }
 /** The returning shopper's result is on screen and counted. */
 export async function shown(server: FakeServer): Promise<void> {

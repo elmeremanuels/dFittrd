@@ -7,6 +7,8 @@ import {
   hasShopMeasurements,
   heldBackFor,
   leaveOutInvalidParts,
+  orderForOutfit,
+  outfitSlotOf,
   productNextStep,
   sizeAdviceScore,
   sizeAdviceGarment,
@@ -299,7 +301,7 @@ export async function listActiveGarments(
  */
 export async function assistantPairs(
   db: Db,
-  shop: { id: string; platform: string; domain: string; settings: { primaryDomain?: string | undefined } },
+  shop: { id: string; platform: string; domain: string; settings: { primaryDomain?: string | undefined; outfitBoard?: boolean | undefined } },
   product: ProductRow,
   max = 4,
 ): Promise<AssistantPair[]> {
@@ -323,7 +325,13 @@ export async function assistantPairs(
   const usable = rows.filter((r) => r.id !== product.id && pageOf(r) && typeof r.payload.name === 'string' && (!audience || !r.payload.audience || r.payload.audience === audience));
   const other = usable.filter((r) => r.category !== product.category);
   const same = usable.filter((r) => r.category === product.category);
-  return [...other, ...same].slice(0, max).map((r) => {
+  // D71: with the outfit board on, what can be worn with this item comes first, one of each part in turn (a bottom, a
+  // jacket, …), the ones the popup can size first. Off: the order as before.
+  const ordered =
+    shop.settings.outfitBoard === true
+      ? orderForOutfit(outfitSlotOf(product.category), usable, (r) => outfitSlotOf(r.category), (r) => tryGarment(r) !== null && r.payload.audience !== 'men')
+      : [...other, ...same];
+  return ordered.slice(0, max).map((r) => {
     const image = r.payload.productPhotos?.[0];
     // D48: the garment the popup sizes on the device; never a men's item (no size without the 3D view, D20).
     const garment = tryGarment(r)?.garment;

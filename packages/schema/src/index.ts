@@ -10,6 +10,7 @@ export * from './fitSignature';
 export * from './completeness';
 export * from './incompleteData';
 export * from './api';
+export * from './outfitBoard';
 export * from './jsonschema';
 export * from './fabrics';
 export * from './mappings/common';

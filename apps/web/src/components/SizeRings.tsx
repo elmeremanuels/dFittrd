@@ -109,7 +109,7 @@ export function SizeRingsChips({ overlay, topRem = 0.75, bottomRem = 0.75 }: { o
       </div>
       <ul className="sr-only" data-testid="size-ring-text">
         {overlay.selected.rings.map((r) => (
-          <li key={r.key}>{appStrings().shared.sizeRings.sentence(overlay.size, r.text)}</li>
+          <li key={r.key}>{r.owner ? appStrings().shared.sizeRings.sentenceOf(r.owner.name, r.owner.size, r.text) : appStrings().shared.sizeRings.sentence(overlay.size, r.text)}</li>
         ))}
       </ul>
     </>

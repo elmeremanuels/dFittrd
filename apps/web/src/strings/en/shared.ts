@@ -56,6 +56,8 @@ export interface SharedStrings {
   sizeRings: {
     /** One ring's full sentence in the screen-reader list. */
     sentence: (size: string, text: string) => string;
+    /** D71: the same on an outfit, where each ring names its item. */
+    sentenceOf: (name: string, size: string, text: string) => string;
   };
   /** `components/AvatarView.tsx`. */
   avatar: {
@@ -190,6 +192,7 @@ export const SHARED_EN: SharedStrings = {
   },
   sizeRings: {
     sentence: (size, text) => `Size ${size}. ${text}.`,
+    sentenceOf: (name, size, text) => `${name}, size ${size}. ${text}.`,
   },
   avatar: {
     garmentLabel: (name, size, onWhom) => `Estimated look of ${name}${size ? ` in size ${size}` : ''} ${onWhom} — not measured`,

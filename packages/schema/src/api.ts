@@ -293,6 +293,11 @@ export const TryResolveResponseSchema = z.object({
           }),
         )
         .max(6),
+      /**
+       * D71: the outfit board is on for this shop (operator switch `outfitBoard`): the popup lets the shopper put the
+       * suggestions that go with this item on the mannequin, each in its own size, on the device. Absent: off.
+       */
+      board: z.literal(true).optional(),
     })
     .optional(),
 });

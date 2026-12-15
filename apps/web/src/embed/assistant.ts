@@ -97,10 +97,23 @@ export const andList = (names: readonly string[]): string => (names.length <= 1 
  * the profile can score, or nothing that fits well. Never sent anywhere.
  */
 export function pairSize(garment: GarmentPayload | undefined, profile: BodyProfile, preference: FitPreference): string | null {
+  return pairFit(garment, profile, preference)?.advice.size ?? null;
+}
+
+/** D71: a suggestion's fit and advised size on this device (what `pairSize` shows), for the outfit board's rings. */
+export interface PairFit {
+  fit: FitResult;
+  advice: SizeAdvice & { size: string };
+}
+
+/** `pairSize`'s fit and advice; null exactly when `pairSize` is null. Never sent anywhere. */
+export function pairFit(garment: GarmentPayload | undefined, profile: BodyProfile, preference: FitPreference): PairFit | null {
   if (!garment || isMensGarment(garment)) return null;
   try {
-    const advice = adviseSize(fitForProfile(garment, profile).fit, preference);
-    return advice.noPoints ? null : advice.size;
+    const { fit } = fitForProfile(garment, profile);
+    const advice = adviseSize(fit, preference);
+    if (advice.noPoints || advice.size === null) return null;
+    return { fit, advice: { ...advice, size: advice.size } };
   } catch {
     return null;
   }

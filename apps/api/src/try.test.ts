@@ -187,6 +187,87 @@ describe('D46: the shopping assistant in the try response', () => {
   });
 });
 
+describe('D71: the outfit board in the try response', () => {
+  let t: TestApp;
+  let seeded: Awaited<ReturnType<typeof seedShop>>;
+  const IDS = ['monochrome-02', 'monochrome-03', 'raw-denim-01', 'indigo-02', 'aalter-studio-1', 'ostend-01', 'sole-01'];
+  beforeAll(async () => {
+    t = await makeApp();
+    seeded = await seedShop(t, { products: IDS });
+    for (const id of IDS) {
+      const row = (await t.handle.db.query.products.findFirst({ where: (p, { eq }) => eq(p.id, seeded.productIds[id]!) }))!;
+      await t.handle.db.update(products).set({ payload: { ...row.payload, productUrl: `https://merchant.example/products/${id}` } }).where(eq(products.id, row.id));
+    }
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+  type Pair = { url: string; kind?: string; garment?: { id: string } };
+  const resolve = async (productExternalId: string) => {
+    const d = await createDevice(t);
+    const s = await t.app.inject({ method: 'POST', url: '/v1/sdk/sessions', headers: { origin: 'https://merchant.example' }, payload: { shopKeyPrefix: seeded.publicKeyPrefix, productExternalId, pageUrl: 'https://merchant.example/p' } });
+    const token = s.json<{ tryUrl: string }>().tryUrl.split('/try/')[1]!;
+    const res = await t.app.inject({ method: 'GET', url: `/v1/try/${token}`, headers: d.auth });
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json<{ assistant?: { pairsWith: Pair[]; board?: true } }>().assistant!;
+  };
+  const setSettings = (extra: Record<string, unknown>) => t.handle.db.update(shops).set({ settings: { ...seeded.shop.settings, ...extra } }).where(eq(shops.id, seeded.shop.id));
+
+  it('off unless the operator switches it on: no flag, and the order as before (other kinds, then the same kind)', async () => {
+    // A known shop order (newest first, as the list is read): the list off is exactly what it was before D71.
+    const base = Date.now();
+    for (const [i, id] of IDS.entries()) await t.handle.db.update(products).set({ updatedAt: new Date(base - i * 60_000) }).where(eq(products.id, seeded.productIds[id]!));
+    const off = await resolve('monochrome-02');
+    expect(off).not.toHaveProperty('board');
+    // the other kinds newest first, then the same kind (here the other kinds fill the four)
+    expect(off.pairsWith.map((p) => p.url.split('/').at(-1))).toEqual(['raw-denim-01', 'indigo-02', 'aalter-studio-1', 'ostend-01']);
+    // switched on and off again: the same list
+    await setSettings({ outfitBoard: true });
+    expect((await resolve('monochrome-02')).pairsWith).not.toEqual(off.pairsWith);
+    await setSettings({ outfitBoard: false });
+    expect(await resolve('monochrome-02')).toEqual(off);
+    await setSettings({});
+  });
+
+  it('on: the flag, and what can be worn with the item first, one part at a time', async () => {
+    await setSettings({ outfitBoard: true });
+    try {
+      const top = await resolve('monochrome-02');
+      expect(top.board).toBe(true);
+      // A top: a bottom, a jacket, shoes, then the second bottom (the other top and the dress after them).
+      expect(top.pairsWith.map((p) => p.kind)).toEqual(['bottom', 'outerwear', 'shoes', 'bottom']);
+      // A dress: no top or bottom before the jacket and the shoes.
+      const dress = await resolve('aalter-studio-1');
+      expect(dress.pairsWith.slice(0, 2).map((p) => p.kind)).toEqual(['outerwear', 'shoes']);
+      // A men's bottom cannot be sized in the popup: the one that can comes first within the part.
+      const indigo = (await t.handle.db.query.products.findFirst({ where: (p, { eq }) => eq(p.id, seeded.productIds['indigo-02']!) }))!;
+      await t.handle.db.update(products).set({ payload: { ...indigo.payload, audience: 'men' } }).where(eq(products.id, indigo.id));
+      for (const order of [0, 1]) {
+        // Whichever was changed last is listed first in the shop's own order: the sizable one still leads.
+        const denim = (await t.handle.db.query.products.findFirst({ where: (p, { eq }) => eq(p.id, seeded.productIds['raw-denim-01']!) }))!;
+        await t.handle.db.update(products).set({ updatedAt: new Date(Date.now() - (order ? 60_000 : -60_000)) }).where(eq(products.id, denim.id));
+        const pairs = (await resolve('monochrome-02')).pairsWith;
+        expect(pairs[0]!.url).toBe('https://merchant.example/products/raw-denim-01');
+        expect(pairs[0]!.garment?.id).toBe('raw-denim-01');
+        expect(pairs.find((p) => p.url.endsWith('/indigo-02'))).not.toHaveProperty('garment');
+      }
+      await t.handle.db.update(products).set({ payload: indigo.payload }).where(eq(products.id, indigo.id));
+      // Held back by the shop (no garment for shoppers): the bottom the popup can size leads, though changed earlier.
+      const denim = (await t.handle.db.query.products.findFirst({ where: (p, { eq }) => eq(p.id, seeded.productIds['raw-denim-01']!) }))!;
+      await t.handle.db.update(products).set({ heldBack: { reason: 'incomplete_product_data', fields: ['fabric.stretchPct'] }, updatedAt: new Date(Date.now() + 60_000) }).where(eq(products.id, denim.id));
+      const held = (await resolve('monochrome-02')).pairsWith;
+      expect(held[0]!.url).toBe('https://merchant.example/products/indigo-02');
+      expect(held.find((p) => p.url.endsWith('/raw-denim-01'))).not.toHaveProperty('garment');
+      await t.handle.db.update(products).set({ heldBack: null }).where(eq(products.id, denim.id));
+      // Only with the assistant on: the board has no list of its own.
+      await setSettings({ outfitBoard: true, assistant: false });
+      expect(await resolve('monochrome-02')).toBeUndefined();
+    } finally {
+      await setSettings({});
+    }
+  });
+});
+
 describe('D47: "Add size M to bag" counted for the merchant', () => {
   let t: TestApp;
   let seeded: Awaited<ReturnType<typeof seedShop>>;

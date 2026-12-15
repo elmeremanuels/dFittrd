@@ -257,7 +257,7 @@ export function Mannequin3D({ family, body, rings = null, skinHex = null, label,
       {rings ? (
         <ul className="sr-only" data-testid="size-ring-text">
           {shown.map((r) => (
-            <li key={r.key}>{appStrings().shared.sizeRings.sentence(rings.size, r.text)}</li>
+            <li key={r.key}>{r.owner ? appStrings().shared.sizeRings.sentenceOf(r.owner.name, r.owner.size, r.text) : appStrings().shared.sizeRings.sentence(rings.size, r.text)}</li>
           ))}
         </ul>
       ) : null}

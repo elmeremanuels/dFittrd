@@ -8,8 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_GARMENTS_BY_ID, type GarmentPayload } from '@curtain/schema';
 import type { FigureRingAnchor, FigureViewOptions } from '@curtain/garment-viewer/figureView';
 import { FEET_Y, HEAD_TOP_Y } from '@/render/body';
-import type { RingOverlay } from '@/render/rings';
-import { adviseSize, EMPTY_ABOUT, fitForProfile, liveFigureBody, profileFromAbout, type AboutForm } from '../aboutYou';
+import { ringInputsFor } from '@/render/ringInputs';
+import { ringOverlayFor, type RingOverlay } from '@/render/rings';
+import { adviseSize, EMPTY_ABOUT, fitForProfile, liveFigureBody, priorKeys, profileFromAbout, type AboutForm } from '../aboutYou';
 import { AboutScreen } from '../EmbedScreens';
 import { figureRingsOf, Mannequin3D, MANNEQUIN_START_YAW } from '../Mannequin3D';
 import { ResultScreen } from '../ResultScreen';
@@ -331,5 +332,108 @@ describe('the mannequin on About you (D61)', () => {
     expect(screen.queryByTestId('about-mannequin')).not.toBeInTheDocument();
     expect(viewer.mounts).toHaveLength(0);
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
+  });
+});
+
+describe('D71: an outfit on the mannequin', () => {
+  const TOP = MOCK_GARMENTS_BY_ID['linde-top-01']!;
+  const BOTTOM = MOCK_GARMENTS_BY_ID['kaap-bottom-01']!;
+  const profile = profileFromAbout(ABOUT, TOP.category);
+  const embedFit = fitForProfile(TOP, profile);
+  const advice = adviseSize(embedFit.fit, 'regular');
+  function Probe() {
+    const figure = useContext(WaitFigure);
+    return <div data-testid="probe">{figure ? figure(null) : null}</div>;
+  }
+  const JACKET = MOCK_GARMENTS_BY_ID['ostend-02']!;
+  function Outfitted({ card = false, jacket = false }: { card?: boolean; jacket?: boolean }) {
+    return (
+      <ResultScreen
+        garment={TOP}
+        profile={profile}
+        embedFit={embedFit}
+        advice={advice}
+        preference="regular"
+        selected={advice.size!}
+        onSelect={() => {}}
+        onChoose={() => {}}
+        onEdit={() => {}}
+        returning={false}
+        chooseFallback={null}
+        chosen={null}
+        currentVariantSize={null}
+        units="metric"
+        onUnits={() => {}}
+        mannequin3d
+        assistant={{
+          pairsWith: [
+            { name: BOTTOM.name, url: 'https://shop.example/p/kaap', kind: 'bottom', garment: BOTTOM },
+            { name: JACKET.name, url: 'https://shop.example/p/ostend', kind: 'outerwear', garment: JACKET },
+          ],
+          board: true,
+        }}
+        outfit={{ value: jacket ? { picks: [{ id: JACKET.id, slot: 'outer', size: null }], focus: JACKET.id } : { picks: [{ id: BOTTOM.id, slot: 'lower', size: null }], focus: BOTTOM.id }, onChange: () => {} }}
+        {...(card ? { avatarCard: <Probe /> } : {})}
+      />
+    );
+  }
+  const ringsIn = (el: HTMLElement): { id: string; girthCm: number }[] => viewer.mounts.find((m) => el.contains(m.canvas))!.opts.rings as { id: string; girthCm: number }[];
+
+  it('the result’s mannequin carries every item’s rings and names them; the picture’s wait figure is this item alone', async () => {
+    const { rerender } = render(<Outfitted />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+    rerender(<Outfitted card />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(2));
+    const probe = screen.getByTestId('probe');
+    const main = screen.getAllByTestId('mannequin').find((m) => !probe.contains(m))!;
+    expect(within(main).getByTestId('mannequin-canvas').getAttribute('aria-label')).toContain(BOTTOM.name);
+    expect(within(probe).getByTestId('mannequin-canvas')).toHaveAttribute('aria-label', embedStrings().result.mannequinAlt('female', TOP.name, advice.size));
+    const waistOf = (el: HTMLElement): number | undefined => ringsIn(el).find((r) => r.id === 'waist')?.girthCm;
+    const topAlone = figureRingsOf(
+      ringOverlayFor({ garment: TOP, fit: embedFit.fit, size: advice.size!, measurements: embedFit.userBody.measurements, heightCm: profile.measurements.height?.mean, inputs: ringInputsFor(TOP), estimated: priorKeys(profile) }),
+      profile.measurements.height!.mean,
+    );
+    expect(ringsIn(probe).map((r) => [r.id, r.girthCm])).toEqual(topAlone.map((r) => [r.id, r.girthCm]));
+    expect(waistOf(main)).not.toBe(waistOf(probe));
+    // one ring per level on the result too: no id twice
+    const ids = ringsIn(main).map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // the screen-reader list names the bottom's rings
+    expect(within(main).getByTestId('size-ring-text')).toHaveTextContent(`${BOTTOM.name}, size`);
+  });
+
+  it('on a wide popup too: with an outfit on the result’s figure, the card gets a figure of this item alone', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: 500px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    try {
+      // one mannequin at a time, as above (two viewer imports started together race in this test runner)
+      const { rerender } = render(<Outfitted />);
+      await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+      rerender(<Outfitted card />);
+      await waitFor(() => expect(viewer.mounts).toHaveLength(2));
+      const probe = screen.getByTestId('probe');
+      expect(within(probe).getByTestId('mannequin-canvas')).toHaveAttribute('aria-label', embedStrings().result.mannequinAlt('female', TOP.name, advice.size));
+      expect(within(probe).getByTestId('size-ring-text')).not.toHaveTextContent(BOTTOM.name);
+      const waistOf = (el: HTMLElement): number | undefined => ringsIn(el).find((r) => r.id === 'waist')?.girthCm;
+      const main = screen.getAllByTestId('mannequin').find((m) => !probe.contains(m))!;
+      expect(waistOf(main)).not.toBe(waistOf(probe));
+    } finally {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    }
+  });
+
+  it('the figure’s name: one item whose rings are on it "sits", two "sit", and no rings named while they are hidden', async () => {
+    const label = (): string => screen.getAllByTestId('mannequin-canvas')[0]!.getAttribute('aria-label') ?? '';
+    render(<Outfitted />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+    // the top holds the chest, the bottom the waist and hips: two items
+    expect(label()).toMatch(new RegExp(`with rings that show how ${TOP.name} in size ${advice.size} and ${BOTTOM.name} in size \\S+ sit\\.`));
+    fireEvent.click(screen.getByTestId('size-rings-toggle'));
+    expect(label()).not.toMatch(/ring/);
+    cleanup();
+    viewer.mounts.length = 0;
+    // the jacket in focus holds every level of the top: one item
+    render(<Outfitted jacket />);
+    await waitFor(() => expect(viewer.mounts).toHaveLength(1));
+    expect(label()).toMatch(new RegExp(`with rings that show how ${JACKET.name} in size \\S+ sits\\.`));
   });
 });

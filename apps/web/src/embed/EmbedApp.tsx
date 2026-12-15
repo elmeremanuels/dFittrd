@@ -29,6 +29,7 @@ import { ApiError, type DeviceCredentials } from '@/api/client';
 import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, withFigure, type AboutField, type AboutForm } from './aboutYou';
 import { embedStrings } from './strings';
 import { forgetAssistantChoice, keepAssistantChoice } from './AssistantTips';
+import { focusOnMain, NO_OUTFIT, type Outfit } from './outfitState';
 import { AvatarPrompt } from './AvatarPrompt';
 import { isMockToken, mockTokensEnabled, resolveMock, type EmbedApi, type EmbedDeps } from './deps';
 import { AboutScreen, BlockedScreen, EmbedFooter, EmbedFrame, LoadingScreen, ProductHeader } from './EmbedScreens';
@@ -93,6 +94,8 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const [selected, setSelected] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [chooseFallback, setChooseFallback] = useState<string | null>(null);
+  /** D71: the outfit board, in this page only (never stored, never sent); "Forget me" drops it. */
+  const [outfit, setOutfit] = useState<Outfit>(NO_OUTFIT);
   /**
    * The footer's line after "Forget me" (null: the usual one about what is saved). `localOnly`: the server could not be
    * reached; `notDeleted`: the rows could not be deleted from this browser.
@@ -375,6 +378,11 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   }, [stepKey]);
 
   // --- actions ----------------------------------------------------------------------------------
+  /** This page's item is shown in `s` (Compare sizes, the 3D view, the fitting room): its rings win again (D71). */
+  const selectSize = (s: string): void => {
+    setSelected(s);
+    setOutfit(focusOnMain);
+  };
   const submitAbout = (scan: boolean): void => {
     if (!data) return;
     const errs = validateAbout(about, data.garment.category, data.garment);
@@ -382,6 +390,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
     if (Object.keys(errs).length > 0) return;
     setProfile(profileFromAbout(about, data.garment.category, Date.now(), data.garment));
     setSelected(null);
+    setOutfit(focusOnMain);
     setChosen(null);
     setChooseFallback(null);
     // D67: the footer's line after "Forget me" holds until the shopper goes on. From here measurements are kept (and a
@@ -533,6 +542,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       setAbout(EMPTY_ABOUT);
       setErrors({});
       setSelected(null);
+      setOutfit(NO_OUTFIT);
       setChosen(null);
       setChooseFallback(null);
       setView3dReady(false);
@@ -783,7 +793,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         preference={about.preference}
         selected={shownSize}
         onSelect={(s) => {
-          setSelected(s);
+          selectSize(s);
           setChosen(null);
           setChooseFallback(null);
         }}
@@ -800,6 +810,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
         currentVariantSize={context.currentVariantSize}
         stretchAssumed={data.stretchAssumed === true}
         assistant={data.assistant ? { ...data.assistant, shopId: data.shop.id, remember, scan: data.shop.avatar === true && !mock && !requires3d } : undefined}
+        outfit={requires3d ? undefined : { value: outfit, onChange: setOutfit }}
         avatarRef={avatarRef}
         units={units}
         onUnits={changeUnits}
@@ -831,7 +842,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                 onColourDrawing={openPrompt}
                 units={units}
                 sizes={avatarSizeList}
-                onSize={setSelected}
+                onSize={selectSize}
               />
           ) : null
         }
@@ -887,7 +898,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
                   : null
               }
               onSelect={(s) => {
-                setSelected(s);
+                selectSize(s);
                 setChosen(null);
                 setChooseFallback(null);
               }}

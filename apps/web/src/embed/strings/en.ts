@@ -421,6 +421,40 @@ export interface EmbedCatalogue {
     colourNoScan: string;
     moreNone: string;
   };
+  /**
+   * D71: the outfit board under the figure. The shopper puts suggestions of the shop that go with this item on the
+   * mannequin, each in its own size; worked out on this device, nothing sent, no picture made.
+   */
+  outfit: {
+    title: string;
+    thisItem: string;
+    inSize: (size: string) => string;
+    addTitle: string;
+    add: string;
+    addLabel: (name: string) => string;
+    removeLabel: (name: string) => string;
+    sizesLabel: (name: string) => string;
+    /** The levels an item's rings are drawn at ("chest, waist and hips"). */
+    ringsAt: (levels: string) => string;
+    noRings: string;
+    /** The size chart has an inside leg, but the shopper gave none: the leg length of this bottom is not checked. */
+    legNotChecked: string;
+    added: (name: string, size: string) => string;
+    replaced: (name: string, gone: string) => string;
+    removed: (name: string) => string;
+    /** The rings legend with more than one item on the figure. */
+    legend: string;
+    ghosts: (name: string, sizes: string[]) => string;
+    /** A ring note of one item, when several items are drawn. */
+    noteOf: (name: string, note: string) => string;
+    note: string;
+    bagNote: string;
+    pictureNote: string;
+    /** "Linen top in size M" for the figure's name. */
+    itemInSize: (name: string, size: string) => string;
+    /** The figure's name; `items` lists the items whose rings are on it (`count` of them; none while rings are hidden). */
+    mannequinAlt: (family: 'female' | 'male', items: string, count: number) => string;
+  };
   hero: {
     title: string;
     alt: (garment: string, size: string) => string;
@@ -996,6 +1030,31 @@ export const EN: EmbedCatalogue = {
     colourScan: 'For colours I need your face scan in “See it on me”: it reads your skin’s undertone on this device.',
     colourNoScan: 'This shop does not offer the face scan, so I cannot read your undertone. A tip: hold the colour near your face in daylight.',
     moreNone: 'The shop has not linked other items to this one yet.',
+  },
+  outfit: {
+    title: 'Your outfit',
+    thisItem: 'This item',
+    inSize: (size) => `size ${size}`,
+    addTitle: 'Wear it with',
+    add: 'Add',
+    addLabel: (name) => `Add ${name} to your outfit`,
+    removeLabel: (name) => `Take ${name} out of your outfit`,
+    sizesLabel: (name) => `Sizes of ${name}`,
+    ringsAt: (levels) => `Rings: ${levels}`,
+    noRings: 'No rings on the figure: another item’s rings are shown at its levels.',
+    legNotChecked: 'Leg length not checked.',
+    added: (name, size) => `${name} added in size ${size}.`,
+    replaced: (name, gone) => `${name} takes the place of ${gone}.`,
+    removed: (name) => `${name} taken out.`,
+    legend: 'Each level shows one item’s ring; the list under the figure says whose.',
+    ghosts: (name, sizes) => `Faint dashed rings: ${name} in size ${sizes.join(' and ')}.`,
+    noteOf: (name, note) => `${name}: ${note}`,
+    note: 'Sizes and rings are estimates, worked out on this device. Nothing about you is sent and no picture is made.',
+    bagNote: 'Choosing a size or adding to bag is for this item only and closes the fitting room; your outfit is not kept.',
+    pictureNote: '“See it on me” makes a picture of this item only.',
+    itemInSize: (name, size) => `${name} in size ${size}`,
+    mannequinAlt: (family, items, count) =>
+      `A plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) with your proportions, an estimate from your answers${count > 0 ? `, with rings that show how ${items} ${count === 1 ? 'sits' : 'sit'}` : ''}. Drag sideways or use the arrow keys to turn it.`,
   },
   hero: {
     title: 'See it on me',

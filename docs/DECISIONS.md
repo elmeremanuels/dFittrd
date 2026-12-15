@@ -1591,3 +1591,54 @@ it (mutants run).
    - On a wide popup with a long fit list, the result's mannequin can be above the visible part during the wait.
    - Phones are not measured: drawing a figure ahead costs the phone 2–3 figure fits per avatar (about 0.6 s each,
      measured off-phone), free for the merchant.
+
+## D71 — The outfit board: a free look on the phone (16 Dec 2026)
+
+Elmer, 15 Dec 2026: "ga verder met de northstar": step 3 of `docs/reports/claude/speed-cost-outfits.md` ("A free look
+board on the phone"). The report left two things to the founder: the look UI and sizing for men's items. Both are
+decided conservatively here under the founder's standing authority, and the board is switched on for our demo shops
+only, so the founder sees it there before any other shop gets it. It costs nothing: no AI call, no request, nothing
+stored, and neither D62 number gets worse. One independent review (four angles, each finding checked by a second agent:
+14 confirmed, 1 refuted, 2 unsure and fixed anyway; none on privacy, one on cost: the product photos, below) and a check
+of the fixes; every fix has a test that fails without it (mutants run).
+
+1. **What the shopper sees.** Under the figure on the result, "Your outfit": this item in its size, then "Wear it with"
+   the shop's own suggestions (D46) that can be worn with it, each with the size we advise for it on this device (D48).
+   "Add" puts one on the mannequin in that size, with its own size chips (the advised size and its neighbours); the
+   cross takes it off. A tap re-draws the rings on this device; no picture is made and nothing is sent. Keyboard focus
+   goes to the new row's size after "Add" and back to the item's "Add" after the cross; the advised size is read out
+   with "Add". No product photos on the board: they load through our media proxy (and from the merchant on a miss) on
+   every result, before any tap, and a photo that failed was asked for again on every add; "What goes with it?" still
+   shows them, on request.
+2. **What goes with what.** By the closed garment category only (`outfitSlotOf`, `@curtain/schema`): a top, a bottom, a
+   dress or a jacket. The same part twice, or a dress with a top or a bottom, cannot be worn together (D44.2); adding one
+   takes the other off and the status line says so. Shoes and accessories have no size rings and are not on the board.
+   Cardigans and knitwear are tops in the catalogue mapping, so one cannot be layered over a top yet.
+3. **One ring per level.** Every item keeps its own rings from its own fit (`ringOverlayFor`, the shopper's body and
+   height as for this item); where items meet one ring is drawn (`mergeOutfitRings`): a bottom's from the waist down
+   (its waistband and seat sit there whatever is worn over it); elsewhere the item sized or added last, then this
+   page's item. Each ring names its item for screen readers, each row says at which levels its rings are, the legend
+   says "Each level shows one item's ring; the list under the figure says whose", and the ghosts are those of the item
+   in focus at its own levels. Nothing is scored anew (rule 4). With "Hide size rings" the board and the figure's name
+   say nothing about rings. The wait figure of a picture being made (D70.4) keeps this item's rings and name: the
+   picture is of this item alone. With an outfit on the result's figure, the card shows that figure at every width (on
+   a wide popup D70.4 showed none, as the result's figure stood next to the card; with an outfit it no longer shows the
+   item being pictured).
+4. **Men's items: no outfit.** No board on a men's page or beside a required 3D view, and a men's suggestion is never
+   added (it carries no garment, D48/D20). The founder's question on men's sizing stays open.
+5. **On by hand, demo shops only.** Operator switch `settings.outfitBoard` (not in the merchant's settings), only with the
+   assistant on; the try answer then carries `assistant.board: true` and lists what can be worn with the item first,
+   one part at a time, the ones the popup can size first (`orderForOutfit`). Off, the list and its order are as before.
+   Switched on for woocommerce.curtain.fit and the Shopify demo store with
+   `UPDATE shops SET settings = settings || '{"outfitBoard": true}' WHERE domain IN (…)`; the local demo seed has it.
+6. **Page memory only.** The outfit lives in the popup's memory (`EmbedApp`), so "Edit my measurements" keeps it (an
+   item that no longer fits the new body leaves the board and is never named as taken off); it is never stored or
+   sent, nor posted to the shop's page, "Forget me" drops it, and "Remember me" off has nothing to clear. "Add to bag", "Choose size"
+   and "See it on me" are for this item only, and choosing a size closes the fitting room, so the outfit is not kept:
+   the board says so.
+7. Not done:
+   - A paid picture of the outfit: the `items[]` route, after the model test (step 4, ≤ $18, Elmer).
+   - Keeping the outfit across product pages (the IndexedDB look cache, with the D66/D67 hooks).
+   - Several items into the bag at once.
+   - A 3D garment of a suggestion (D64: none in production).
+   - "Under 1 s" per switch is not measured on a phone.

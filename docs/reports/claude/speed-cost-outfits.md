@@ -163,6 +163,15 @@ For one developer-agent, about 2.5–3.5 weeks in total.
 - Speed: an item or size switch drops from 15–30 s to under 1 s.
 - Cost: 0 per switch.
 - Founder: approve the look UI in the popup, and decide on sizing for men's items (not available today).
+- Done 16 Dec 2026 as D71 (docs/DECISIONS.md), differently from the plan above:
+  - No productId or slot on the wire: the board works from the garment each pair already carries (D48), and its part
+    comes from the garment category (`outfitSlotOf`, packages/schema/src/outfitBoard.ts).
+  - Pairs are ordered by part only with the operator switch `settings.outfitBoard` (apps/api/src/services/products.ts,
+    `assistantPairs`); off, the order is as before.
+  - "Your outfit" sits under the figure (apps/web/src/embed/OutfitBoard.tsx), not in the assistant card.
+  - The merged rings only (apps/web/src/render/outfitRings.ts): no D64 3D garment exists in production.
+  - The founder's two questions were decided conservatively: the board is on for our demo shops only, and men's
+    items get no board.
 
 **Step 4. One model test (work packages 5 and 8 together).**
 - Effort: 3–5 days, at most 18 USD of test spend.

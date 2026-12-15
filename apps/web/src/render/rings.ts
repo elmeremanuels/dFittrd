@@ -67,6 +67,8 @@ export interface Ring {
   clamped?: boolean;
   /** Elastic band range and its source for this size, when known. */
   stretch?: { relaxedCm: number; stretchedCm: number; relaxedRx: number; stretchedRx: number; source: RingSource };
+  /** D71: on an outfit, the item this ring belongs to and the size it is shown in (absent: the page's item alone). */
+  owner?: { id: string; name: string; size: string };
 }
 
 export interface SizeRings {

@@ -171,7 +171,7 @@ function chosenSwatch(size: string, scope?: Element | null): HTMLElement | null 
 
 /**
  * Mark the size the shopper chose: a "Your fit" tag on its swatch (when the picker has swatches) and one line under the
- * Curtain button. `tag` and `line` are the SDK's own words.
+ * Curtain button. `tag` and `line` are the SDK's own words; an empty `line` puts no line.
  */
 export function markSize(size: string, tag: string, line: string, scope?: Element | null): void {
   clearSizeMark();
@@ -184,7 +184,8 @@ export function markSize(size: string, tag: string, line: string, scope?: Elemen
   const o = (watch = new MutationObserver(put));
   o.observe(document.body, { childList: true, subtree: true });
   setTimeout(() => o.disconnect(), 4000);
-  if (!scope) return;
+  // No line: an embed that did not say whether the size is the advised one.
+  if (!scope || !line) return;
   const note = document.createElement('p');
   note.className = NOTE_CLASS;
   note.setAttribute('role', 'status');

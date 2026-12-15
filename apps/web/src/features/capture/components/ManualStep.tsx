@@ -31,7 +31,7 @@ export function ManualStep({ form, hasScan, onChange, onDone }: Props): ReactNod
   return (
     <Panel className="space-y-5">
       <StepHeader
-        eyebrow={t.eyebrow[variant]}
+        eyebrow={(hasScan ? t.eyebrow : t.eyebrowNoScan)[variant]}
         title={t.title}
         subtitle={hasScan ? t.subtitleScan : t.subtitleNoScan}
       />
@@ -130,7 +130,7 @@ export function ManualStep({ form, hasScan, onChange, onDone }: Props): ReactNod
         </fieldset>
 
         <PrimaryButton type="submit">
-          <Ruler className="h-5 w-5" aria-hidden /> {t.submit} <ChevronRight className="h-4 w-4" aria-hidden />
+          <Ruler className="h-5 w-5" aria-hidden /> {hasScan ? t.submit : t.submitNoScan} <ChevronRight className="h-4 w-4" aria-hidden />
         </PrimaryButton>
       </form>
     </Panel>

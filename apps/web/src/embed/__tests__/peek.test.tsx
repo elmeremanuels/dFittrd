@@ -230,6 +230,8 @@ describe('PeekApp', () => {
     expect(canvas).not.toHaveAttribute('tabindex');
     expect(canvas.className).toMatch(/pointer-events-none/);
     expect(canvas).toHaveAttribute('aria-label', expect.stringMatching(/mannequin/i));
+    // The thumb has no rings and cannot be turned: its label says neither.
+    expect(canvas.getAttribute('aria-label')).not.toMatch(/rings|arrow keys|Drag/);
     const avatar = screen.getByTestId('peek-avatar');
     expect(avatar.querySelector('svg[role="img"]')).toBeNull();
     expect(screen.getByTestId('estimate-badge')).toHaveTextContent('Estimate');

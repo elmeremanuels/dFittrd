@@ -286,6 +286,8 @@ export interface EmbedCatalogue {
     showRings: string;
     /** D61: the 3D mannequin of the size advice. */
     mannequinAlt: (family: 'female' | 'male', garmentName: string, size: string | null) => string;
+    /** The size peek's small 3D mannequin: no rings, and it cannot be turned there. */
+    mannequinThumbAlt: (family: 'female' | 'male') => string;
     mannequinTurn: string;
     mannequinLoading: string;
     ringsSolid: (size: string) => string;
@@ -518,6 +520,8 @@ export interface EmbedCatalogue {
     /** D56: the size on the avatar, picked under the picture. */
     sizeTitle: string;
     sizeAdvised: string;
+    /** The same tag when no size fits well: the size is only the closest, not advised. */
+    sizeClosest: string;
     sizeHint: string;
     sizeCaption: (garment: string, size: string) => string;
     putOnSize: (garment: string, size: string) => string;
@@ -859,6 +863,7 @@ export const EN: EmbedCatalogue = {
     showRings: 'Show size rings',
     mannequinAlt: (family, garmentName, size) =>
       `A plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) with your proportions, an estimate from your answers${size ? `, with rings that show how ${garmentName} in size ${size} sits at each point` : ''}. Drag sideways or use the arrow keys to turn it.`,
+    mannequinThumbAlt: (family) => `A small plain 3D mannequin (${family === 'male' ? 'men’s' : 'women’s'} figure) with your proportions, an estimate from your answers.`,
     mannequinTurn: 'Drag to turn',
     mannequinLoading: 'Building your mannequin…',
     ringsSolid: (size) => `Solid rings: size ${size}.`,
@@ -1034,14 +1039,15 @@ export const EN: EmbedCatalogue = {
     label: 'AI estimate · not a photo · not a guarantee of fit',
     start: 'Make my avatar',
     consentTitle: 'Your avatar',
-    consentBody: 'Take one selfie. This device reads it. To make your avatar, these go to our picture partner once:',
+    consentBody: 'Take one selfie. This device reads it. To make your avatar, these go to our picture partner:',
     consentPoints: [
       'a cut-out of your head and neck from the selfie (never the full photo, never your body),',
-      'the 3D figure drawn from your measurements (a picture, no numbers),',
+      'the 3D figure drawn from your measurements, in the skin colour read from the selfie (a picture, no numbers),',
       'words read from the selfie: your skin colour and undertone, eye colour, and hair colour, length and style,',
       'whether you picked a women’s or men’s figure, and one word for your chest shape (small, medium or full).',
-      'Then, for every picture of you in a garment: your avatar picture (with your face) again, the same figure and chest-shape words, the size, a word per area for how it fits (such as “snug” at the waist) and what you picked to wear it with.',
+      'Then, for every picture of you in a garment: your avatar picture (with your face) again, the same figure and chest-shape words, the size, a word per area for how it fits (such as “snug” at the waist) and one for the length, and what you picked to wear it with.',
       'For every side or back view: that picture of you in the garment again, the figure turned to that side, and the same figure, chest-shape, size and fit words.',
+      'If our check refuses a picture (or the avatar could not be made), the same things go again for a new try, at most three tries per picture. Within one try they can also go to the partner’s second model when the first is slow or fails, and each picture made goes back to the partner to trace its outline for that check.',
     ],
     consentYes: 'Yes, use my face',
     consentNo: 'Not now',
@@ -1089,6 +1095,7 @@ export const EN: EmbedCatalogue = {
     withHint: 'Each choice makes one new picture.',
     sizeTitle: 'Size on you',
     sizeAdvised: 'advised',
+    sizeClosest: 'closest',
     sizeHint: 'Each size makes one new picture, drawn as your size advice says it fits.',
     sizeCaption: (garment, size) => `Your avatar in the ${garment}, size ${size}: an AI estimate of the fit your size advice gives, not a guarantee.`,
     putOnSize: (garment, size) => `Put the ${garment} in size ${size} on me`,

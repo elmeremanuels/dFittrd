@@ -33,7 +33,7 @@ export type EmbedMessage = Envelope &
   (
     | { type: 'curtain:ready' }
     | { type: 'curtain:resize'; height: number }
-    | { type: 'curtain:size-selected'; productExternalId: string; size: string; addToCart?: true; advised?: true }
+    | { type: 'curtain:size-selected'; productExternalId: string; size: string; addToCart?: true; advised?: boolean }
     | { type: 'curtain:close' }
     | { type: 'curtain:peek-size'; height: number }
     | { type: 'curtain:peek-open' }

@@ -83,7 +83,7 @@ All messages are objects `{ source: 'curtain', v: 1, type, ... }`.
 |---|---|---|
 | iframe → parent | `curtain:ready` | `{}`, after the first paint |
 | iframe → parent | `curtain:resize` | `{ height }`, optional; the overlay is full-screen anyway |
-| iframe → parent | `curtain:size-selected` | `{ productExternalId, size, addToCart?, advised? }`, where `size` is the size label from the size chart; `advised: true` only when it is the size the advice recommends |
+| iframe → parent | `curtain:size-selected` | `{ productExternalId, size, addToCart?, advised }`, where `size` is the size label from the size chart; `advised` is true only when it is the size the advice recommends, false otherwise (an older embed left it out) |
 | iframe → parent | `curtain:close` | `{}` |
 | parent → iframe | `curtain:context` | `{ locale, currentVariantSize? }`, sent after `curtain:ready`; `locale` decides the default units only |
 

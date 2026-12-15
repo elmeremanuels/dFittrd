@@ -116,7 +116,7 @@ Every message is `{ source: 'curtain', v: 1, type, … }`; anything else is igno
 | --- | --- | --- | --- |
 | iframe → page | `curtain:ready` | `{}` | Clears the loading state and answers with `curtain:context`. |
 | page → iframe | `curtain:context` | `{ locale, currentVariantSize? }` | `locale` is `data-locale`, else `<html lang>`, else the browser language; the embed uses its region for the default units (cm or in) only, never for the language of its text (D21). `currentVariantSize` is the size selected on the page when a size control is found. |
-| iframe → page | `curtain:size-selected` | `{ productExternalId, size, addToCart?, advised? }` | Ignored unless `productExternalId` is the opened product and `size` is 1–64 characters. Closes the overlay, then selects the variant (below). The line under the button calls the size Curtain's advice only with `advised: true`; any other size is "your own choice". |
+| iframe → page | `curtain:size-selected` | `{ productExternalId, size, addToCart?, advised? }` | Ignored unless `productExternalId` is the opened product and `size` is 1–64 characters. Closes the overlay, then selects the variant (below). The line under the button calls the size Curtain's advice only with `advised: true`, and "your own choice" with `advised: false`; without the flag (an older embed) it puts no line. |
 | iframe → page | `curtain:close` | `{}` | Closes the overlay. |
 | iframe → page | `curtain:resize` | `{ height }` | Ignored: the overlay is full-screen. |
 | peek → page | `curtain:peek-size` | `{ height }` | Size peek only (below): `112` (`PEEK_HEIGHT`) shows the peek, anything else collapses it to 0. |

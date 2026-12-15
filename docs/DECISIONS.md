@@ -641,8 +641,9 @@ pointer or text around the advised size on the product page", "the merchant dash
    one line under the button ("Size M is Curtain's advice for you (an estimate)"). This keeps D3: the size reaches
    the page only through the shopper's own press, nothing is stored on the page, and a reload removes it. A returning
    shopper still sees their size in the size peek, which the page cannot read. (15 Dec 2026: that line only for the
-   advised size, which the popup marks `advised: true`; a size picked against the advice reads "Size M is your own
-   choice, not Curtain's advice.")
+   advised size, which the popup marks `advised: true`; a size picked against the advice (`advised: false`) reads
+   "Size M is your own choice, not Curtain's advice."; a message without the flag, from an older embed, gets no line.
+   The switch is now called "Mark the chosen size on the page".)
 3. **The button's look.** The merchant sets the button colour, text colour, shape (round ends, rounded, square) and
    size (small, medium, large) in the Shopify admin and the console, with a live preview and a warning when the text
    colour is too close to the button colour (contrast under 4.5:1). The popup colour (brand colour) is in the Shopify

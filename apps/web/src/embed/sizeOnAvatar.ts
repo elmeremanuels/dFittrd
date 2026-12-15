@@ -39,10 +39,18 @@ export interface AvatarSizes {
   size: string;
   /** The sizes offered under the picture, chart order: the advice's size, the one below and the one above. */
   sizes: { size: string; fit: WearFit; level: SizeLevel }[];
+  /**
+   * No size fits well (or none could be advised): `recommended` is only the closest size, so its chip says "closest",
+   * never "advised" (the shop page then calls it the shopper's own choice too, `advised: false`).
+   */
+  closestOnly?: true;
 }
 
-/** The sizes to offer on the avatar, or null when the chart has none or no size could be advised. */
-export function avatarSizes(fit: FitResult, recommended: string | null, shown: string | null): AvatarSizes | null {
+/**
+ * The sizes to offer on the avatar, or null when the chart has none or no size could be advised. `closestOnly`: the
+ * advice named no size (`recommended` is its closest size, or null).
+ */
+export function avatarSizes(fit: FitResult, recommended: string | null, shown: string | null, closestOnly = false): AvatarSizes | null {
   const rows = fit.perSize;
   const center = recommended ?? fit.closestSize;
   const at = rows.findIndex((r) => r.size === center);
@@ -58,5 +66,5 @@ export function avatarSizes(fit: FitResult, recommended: string | null, shown: s
       const fit = wearFitOf(rows[i]!);
       return { size: rows[i]!.size, fit, level: levelOf(fit) };
     });
-  return { recommended: center, size: shownAt >= 0 ? rows[shownAt]!.size : center, sizes };
+  return { recommended: center, size: shownAt >= 0 ? rows[shownAt]!.size : center, sizes, ...(closestOnly ? { closestOnly: true as const } : {}) };
 }

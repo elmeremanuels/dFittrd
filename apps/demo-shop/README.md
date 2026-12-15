@@ -24,8 +24,8 @@ Both product pages load `http://localhost:8787/sdk/v1.js` with `data-shop`, `dat
 with the Curtain app flow.
 
 **Size peek.** After a shopper found their size once in the overlay ("Remember me" on, the
-default), every product page shows "Your size: M", one fit note and a small drawing of their figure
-in that size right under the button, without a click. It lives in an iframe on
+default), every product page shows "Your size: M", one fit note and a small 3D mannequin of their
+figure (a flat drawing without WebGL2) right under the button, without a click. It lives in an iframe on
 `http://localhost:3000/embed/peek`, so this page cannot read it; "See how size M fits you" opens the
 overlay. A first visit shows nothing there. `?peek=off` turns it off for comparison. Choosing a size in the overlay selects it on the
 page; a small theme-level listener for the `curtain:size-selected` DOM event shows a note under

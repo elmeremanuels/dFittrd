@@ -133,6 +133,8 @@ export interface CaptureStrings {
   };
   manual: {
     eyebrow: ByVariant;
+    /** Measurements typed without a scan (no camera, or the scan was skipped): no scan step is counted. */
+    eyebrowNoScan: ByVariant;
     title: string;
     subtitleScan: string;
     subtitleNoScan: string;
@@ -144,6 +146,7 @@ export interface CaptureStrings {
     charts: Record<Sex, string>;
     chartsNote: string;
     submit: string;
+    submitNoScan: string;
   };
   fusion: {
     header: HeaderStrings;
@@ -351,6 +354,7 @@ export const CAPTURE_EN: CaptureStrings = {
   },
   manual: {
     eyebrow: { app: 'Step 3 of 3', embed: 'Scan step 2 of 2' },
+    eyebrowNoScan: { app: 'Step 3 of 3', embed: 'More accurate fit' },
     title: 'Your measurements',
     subtitleScan: 'The scan keeps these honest; they sharpen the scan. Leave blank what you do not know.',
     subtitleNoScan: 'No scan this time — these drive the fit directly.',
@@ -362,6 +366,7 @@ export const CAPTURE_EN: CaptureStrings = {
     charts: { female: "Women's charts", male: "Men's charts", unspecified: 'Prefer not to say' },
     chartsNote: 'Only used to pick the population prior for missing measurements. Stays on this device.',
     submit: 'Combine with the scan',
+    submitNoScan: 'See my fit profile',
   },
   fusion: {
     header: { eyebrow: 'Result', title: 'Your fit profile', subtitle: 'Each value shows how sure we are. Higher is better; sizes change every 4–6 cm.' },

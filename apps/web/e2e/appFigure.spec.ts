@@ -56,7 +56,7 @@ async function toDeck(page: Page): Promise<void> {
     await page.getByRole('button', { name: /Skip|Continue without/i }).first().click({ timeout: 30_000 }).catch(() => undefined);
     await page.getByRole('button', { name: /Skip|measurements only/i }).first().click({ timeout: 30_000 }).catch(() => undefined);
   }
-  await page.getByRole('button', { name: /Combine with the scan/ }).click();
+  await page.getByRole('button', { name: /Combine with the scan|See my fit profile/ }).click();
   await page.getByRole('button', { name: /Use these measurements/ }).click();
   await page.getByRole('button', { name: /Enter the fitting room/ }).click();
   await expect(page.getByTestId('fit-panel')).toBeVisible();

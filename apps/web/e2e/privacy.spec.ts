@@ -87,7 +87,7 @@ test('onboarding with a camera never lets a photo, a frame or a third-party requ
   }
   await expect(page.getByRole('heading', { name: /Your measurements/ })).toBeVisible();
   await expect(page.getByLabel(/^Height/)).toHaveValue('168');
-  await page.getByRole('button', { name: /Combine with the scan/ }).click();
+  await page.getByRole('button', { name: /Combine with the scan|See my fit profile/ }).click();
   await page.getByRole('button', { name: /Use these measurements/ }).click();
   await expect(page.getByTestId('onboarding')).toHaveAttribute('data-step', 'done');
   await page.getByRole('button', { name: /Enter the fitting room/ }).click();

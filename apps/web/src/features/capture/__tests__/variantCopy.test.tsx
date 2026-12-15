@@ -53,4 +53,17 @@ describe('scan copy per product', () => {
     render(inVariant('app', <ManualStep form={EMPTY_MANUAL_FORM} hasScan onChange={() => undefined} onDone={() => undefined} />));
     expect(screen.getByText('Step 3 of 3')).toBeInTheDocument();
   });
+
+  it('measurements typed without a scan count no scan step and do not offer to combine with one', () => {
+    // A desktop without a webcam, a scan that could not load, or "Enter measurements manually instead".
+    render(inVariant('embed', <ManualStep form={EMPTY_MANUAL_FORM} hasScan={false} onChange={() => undefined} onDone={() => undefined} />));
+    expect(screen.getByText('More accurate fit')).toBeInTheDocument();
+    expect(screen.queryByText(/Scan step/)).toBeNull();
+    expect(screen.getByText(/No scan this time/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /See my fit profile/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Combine with the scan/)).toBeNull();
+    cleanup();
+    render(inVariant('embed', <ManualStep form={EMPTY_MANUAL_FORM} hasScan onChange={() => undefined} onDone={() => undefined} />));
+    expect(screen.getByRole('button', { name: /Combine with the scan/ })).toBeInTheDocument();
+  });
 });

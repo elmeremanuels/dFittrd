@@ -315,7 +315,7 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
   const defaultSize = advice?.size ?? advice?.closest ?? data?.garment.sizeChart[0]?.size ?? null;
   const shownSize = selected && embedFit?.fit.perSize.some((s) => s.size === selected) ? selected : defaultSize;
   // D56: the sizes the avatar can wear here (the advice's and its neighbours), each with how it fits, in words.
-  const avatarSizeList = useMemo(() => (embedFit ? avatarSizes(embedFit.fit, advice?.size ?? advice?.closest ?? null, shownSize) : null), [embedFit, advice, shownSize]);
+  const avatarSizeList = useMemo(() => (embedFit ? avatarSizes(embedFit.fit, advice?.size ?? advice?.closest ?? null, shownSize, advice?.size == null) : null), [embedFit, advice, shownSize]);
 
   // fit-shown: once per intent token, when the first real recommendation is on screen. Never for
   // "no size fits well" (UX-2) or "we can't recommend a size yet" (F1): no size was recommended.
@@ -401,8 +401,9 @@ export function EmbedApp({ token, deps }: { token: string; deps: EmbedDeps }): R
       await Promise.race([counted, new Promise((r) => setTimeout(r, 1200))]);
     }
     // Only the advised size is called Curtain's advice on the page; a size picked by chip or "anyway" is the shopper's own.
+    // Always sent as true or false: the SDK reads a missing flag as an older embed and then says neither.
     const advised = advice?.size != null && size === advice.size;
-    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size, ...(bag ? { addToCart: true as const } : {}), ...(advised ? { advised: true as const } : {}) });
+    const sent = channel.post({ type: 'curtain:size-selected', productExternalId: data.garment.id, size, ...(bag ? { addToCart: true as const } : {}), advised });
     setChosen(sent ? size : null);
     setChooseFallback(sent ? null : size);
   };

@@ -94,7 +94,7 @@ export function PeekApp({ params, deps, mannequin3d }: { params: PeekParams | nu
             family={family}
             body={{ heightCm: remembered.profile.measurements.height?.mean, bust: embedFit.userBody.measurements.bust, waist: embedFit.userBody.measurements.waist, hip: embedFit.userBody.measurements.hip }}
             skinHex={skinHex}
-            label={embedStrings().result.mannequinAlt(family, garment.name, size)}
+            label={embedStrings().result.mannequinThumbAlt(family)}
             onFail={() => setMannequinFailed(true)}
           />
         ) : embedFit ? (

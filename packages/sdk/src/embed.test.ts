@@ -631,11 +631,11 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     const clicked = vi.fn();
     add.addEventListener('click', clicked);
     await openOverlay();
-    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'L' }));
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'L', advised: false }));
     expect(radios[2]!.checked).toBe(true);
     expect(clicked).not.toHaveBeenCalled();
     expect(document.querySelector('label[for="sz-2"]')!.getAttribute('data-curtain-fit')).toBe('Your fit');
-    // Not the advised size (no `advised`): the line does not call it Curtain's advice.
+    // Not the advised size (`advised: false`): the line does not call it Curtain's advice.
     expect(document.querySelector('.pk-fitnote')?.textContent).toBe('Size L is your own choice, not Curtain’s advice.');
     destroy();
     closeModal();
@@ -653,6 +653,16 @@ describe('D45: Add to bag, the size mark and the button look', () => {
     expect(again.radios[1]!.checked).toBe(true);
     expect(clicked).not.toHaveBeenCalled();
     expect(document.querySelector('[data-curtain-fit]')).toBeNull();
+  });
+
+  it('an older embed that sends no `advised` gets the size selected and tagged, but no line that says whose choice it was', async () => {
+    mockFetch();
+    const { radios } = dawnWithAdd();
+    await openOverlay();
+    post(msg('curtain:size-selected', { productExternalId: 'p1', size: 'M' }));
+    expect(radios[1]!.checked).toBe(true);
+    expect(document.querySelector('label[for="sz-1"]')!.getAttribute('data-curtain-fit')).toBe('Your fit');
+    expect(document.querySelector('.pk-fitnote')).toBeNull();
   });
 
   it('Horizon (Shopify 2025+): radios in <variant-picker> with its own form; selects, adds and marks', async () => {

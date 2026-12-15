@@ -36,6 +36,12 @@ describe('D56 size on the avatar', () => {
     expect(avatarSizes(fit(rows, 'L'), 'L', 'S')!.sizes.map((s) => s.level)).toEqual(['tight', 'snug', 'good']);
   });
 
+  it('marks the centre size as only the closest when the advice named no size', () => {
+    const rows = ['S', 'M', 'L'].map((s) => row(s, [point('hip', 'tight')]));
+    expect(avatarSizes(fit(rows, 'M'), 'M', null)).not.toHaveProperty('closestOnly');
+    expect(avatarSizes(fit(rows, null), 'M', null, true)).toMatchObject({ recommended: 'M', closestOnly: true });
+  });
+
   it('names no size without a scored point or a chart', () => {
     expect(avatarSizes(fit([row('M', [{ point: 'hip', omitted: 'chart' }])], 'M'), 'M', null)).toBeNull();
     expect(avatarSizes(fit([], null), null, null)).toBeNull();

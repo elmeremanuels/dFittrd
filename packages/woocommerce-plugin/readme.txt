@@ -26,7 +26,7 @@ This plugin:
 * Validates the data as you save and shows a completeness score with the fields still missing.
 * Pushes published products to Curtain when they are saved (retried in the background through Action Scheduler) and archives them when they are trashed or unpublished.
 * Shows a **Try it on** button on single product pages (position and label are configurable; there is also a `[curtain_button]` shortcode). The button script is bundled with the plugin; no code is loaded from third-party servers.
-* Shows a returning shopper their size next to the button ("Your size: M" with a small drawing of their figure), without a click. Only the shopper sees it; your store cannot read it. Setting: *Show the shopper's size on product pages* (on by default), or `[curtain_button peek="off"]` for one button.
+* Shows a returning shopper their size next to the button ("Your size: M" with a small 3D mannequin of their figure; a flat drawing in browsers without 3D), without a click. Only the shopper sees it; your store cannot read it. Setting: *Show the shopper's size on product pages* (on by default), or `[curtain_button peek="off"]` for one button.
 * Lets you choose the **Experience**: *On the product page (no app needed)*, the default, or *Curtain app*. The **Size attribute** setting (a dropdown of your product attributes, default `pa_size`) tells Curtain which variation dropdown holds the size.
 * Is compatible with WooCommerce High-Performance Order Storage (the plugin never touches orders).
 

@@ -56,8 +56,9 @@ export function openEmbed(o: EmbedOptions): ModalHandle {
     } else if (d.type === 'curtain:close') handle.close();
     else if (d.type === 'curtain:size-selected') {
       const size = typeof d.size === 'string' ? d.size.trim() : '';
-      // Only the size the advice recommends is called Curtain's advice under the button (a missing flag: an older embed).
-      const advised = d.advised === true;
+      // The line under the button: Curtain's advice only for the advised size, "your own choice" for another one, and no
+      // line when the flag is missing (an older embed, which cannot tell the two apart).
+      const line = d.advised === true ? o.strings.fitLine : d.advised === false ? o.strings.fitLineOwn : '';
       if (!size || size.length > 64) return;
       if (d.productExternalId != null && String(d.productExternalId) !== o.productExternalId) return;
       handle.close();
@@ -65,7 +66,7 @@ export function openEmbed(o: EmbedOptions): ModalHandle {
         if (via === 'toast') toast(o.strings.yourSize(size));
         else if (o.sizeMarker !== false) {
           try {
-            markSize(size, o.strings.fitTag, advised ? o.strings.fitLine : o.strings.fitLineOwn, o.trigger);
+            markSize(size, o.strings.fitTag, line, o.trigger);
           } catch {
             /* unknown theme markup: the size is selected all the same */
           }

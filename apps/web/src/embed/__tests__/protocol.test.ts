@@ -37,8 +37,8 @@ describe('postMessage origin rules', () => {
   it('the channel posts the envelope to the exact target origin, never "*"', () => {
     const parent = { postMessage: vi.fn() };
     const ch = createParentChannel(parent, SHOP);
-    expect(ch.post({ type: 'curtain:size-selected', productExternalId: 'p1', size: 'M' })).toBe(true);
-    expect(parent.postMessage).toHaveBeenCalledWith({ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: 'p1', size: 'M' }, SHOP);
+    expect(ch.post({ type: 'curtain:size-selected', productExternalId: 'p1', size: 'M', advised: true })).toBe(true);
+    expect(parent.postMessage).toHaveBeenCalledWith({ source: 'curtain', v: 1, type: 'curtain:size-selected', productExternalId: 'p1', size: 'M', advised: true }, SHOP);
     const none = createParentChannel(parent, null);
     expect(none.canPost).toBe(false);
     expect(none.post({ type: 'curtain:close' })).toBe(false);

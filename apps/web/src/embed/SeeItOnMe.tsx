@@ -830,7 +830,7 @@ export function SeeItOnMe({ shopId, productId, garmentName, category, bodyType, 
                     <span className={`ml-1 text-[10px] ${sizeNow === size ? 'opacity-80' : LEVEL_CLASS[level]}`} data-testid={`see-it-on-me-size-level-${size}`}>
                       · {embedStrings().fit.bands[level]}
                     </span>
-                    {size === sizes.recommended ? <span className="ml-1 text-[10px] opacity-70">· {t.sizeAdvised}</span> : null}
+                    {size === sizes.recommended ? <span className="ml-1 text-[10px] opacity-70" data-testid="see-it-on-me-size-advice">· {sizes.closestOnly ? t.sizeClosest : t.sizeAdvised}</span> : null}
                   </button>
                 ))}
               </div>

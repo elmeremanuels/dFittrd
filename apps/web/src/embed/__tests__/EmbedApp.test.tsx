@@ -191,7 +191,7 @@ describe('EmbedApp', () => {
     expect(screen.getByText(`Size ${size} selected on the shop page`)).toBeInTheDocument();
   });
 
-  it('a size the shopper picked instead of the advice is posted without `advised`', async () => {
+  it('a size the shopper picked instead of the advice is posted with `advised: false`', async () => {
     const user = userEvent.setup();
     const { parent } = setup();
     await fillAbout(user);
@@ -202,9 +202,10 @@ describe('EmbedApp', () => {
     await user.click(other);
     await user.click(screen.getByTestId('choose-size'));
     const msg = parent.postMessage.mock.calls.find((c) => (c[0] as { type: string }).type === 'curtain:size-selected');
-    const sent = msg![0] as { size: string; advised?: true };
+    const sent = msg![0] as { size: string; advised: boolean };
     expect(sent.size).not.toBe(recommended);
-    expect(sent).not.toHaveProperty('advised');
+    // Always a boolean: the SDK reads a missing flag as an older embed and then puts no line at all.
+    expect(sent.advised).toBe(false);
   });
 
   it('a page outside the allowed origins gets nothing posted and a "choose it on the shop page" hint', async () => {

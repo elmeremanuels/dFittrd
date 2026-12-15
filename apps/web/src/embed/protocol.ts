@@ -24,9 +24,10 @@ export type OutboundMessage =
   | { type: 'curtain:ready' }
   | { type: 'curtain:resize'; height: number }
   // D45: `addToCart` asks the page to put the size in the cart too (only after the page said it can, `cart`).
-  // `advised`: the size is the one the size advice recommends (not a size the shopper picked instead), so the page may
-  // call it Curtain's advice. Left out for any other size.
-  | { type: 'curtain:size-selected'; productExternalId: string; size: string; addToCart?: true; advised?: true }
+  // `advised`: true when the size is the one the size advice recommends, so the page may call it Curtain's advice; false
+  // for a size the shopper picked instead. This embed always sends it; an older embed left it out (the SDK then says
+  // neither).
+  | { type: 'curtain:size-selected'; productExternalId: string; size: string; addToCart?: true; advised: boolean }
   | { type: 'curtain:close' }
   // The size peek (`/embed/peek`, a small iframe next to the button). Neither message carries a
   // size, a measurement or anything else about the shopper: only the frame height, and a request

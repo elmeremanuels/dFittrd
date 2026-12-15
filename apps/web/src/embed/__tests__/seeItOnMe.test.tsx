@@ -6,7 +6,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, RenderOutcomeRequestSchema, TurnRenderRequestSchema, WearRenderRequestSchema, type AvatarRenderRequest, type RenderOutcomeRequest, type TurnRenderRequest, type WearRenderRequest } from '@curtain/schema';
+import { AVATAR_ESTIMATE_LABEL, AvatarRenderRequestSchema, ESTIMATE_DISCLAIMER, RenderOutcomeRequestSchema, TurnRenderRequestSchema, WearFitSchema, WearRenderRequestSchema, type AvatarRenderRequest, type RenderOutcomeRequest, type TurnRenderRequest, type WearRenderRequest } from '@curtain/schema';
 import { ApiError } from '@/api/client';
 import { SeeItOnMe, type SeeItOnMeDeps } from '../SeeItOnMe';
 import { FigureSlowError } from '../avatarFigure';
@@ -115,7 +115,7 @@ describe('See it on me', () => {
     // Every field of the requests: either named in the consent (with the words that name it) or not about the shopper.
     const named: Record<string, RegExp> = {
       face: /cut-out of your head and neck/,
-      figure: /3D figure drawn from your measurements.*figure turned to that side/,
+      figure: /3D figure drawn from your measurements, in the skin colour read from the selfie.*figure turned to that side/,
       description: /skin colour and undertone, eye colour, and hair colour, length and style/,
       family: /women’s or men’s figure/,
       bust: /chest shape/,
@@ -132,6 +132,19 @@ describe('See it on me', () => {
         expect(named, `a field the consent does not name: ${field}`).toHaveProperty(field);
         expect(said).toMatch(named[field]!);
       }
+    // Inside `fit` too: a key added there goes to the picture partner as well.
+    const fitNamed: Record<string, RegExp> = { size: /the size/, bands: /a word per area for how it fits/, length: /one for the length/ };
+    for (const key of Object.keys(WearFitSchema.shape)) {
+      expect(fitNamed, `a fit key the consent does not name: ${key}`).toHaveProperty(key);
+      expect(said).toMatch(fitNamed[key]!);
+    }
+    // The same things go again on a retry (build.ts: up to three device tries per picture), and within one try the api may
+    // ask the partner's second model too (FalAvatarProvider.edit: fallback and hedge) and sends the made picture back for
+    // its outline (`outline`); so the consent never says "once".
+    expect(said).toMatch(/same things go again for a new try, at most three tries per picture/);
+    expect(said).toMatch(/partner’s second model when the first is slow or fails/);
+    expect(said).toMatch(/each picture made goes back to the partner to trace its outline/);
+    expect(said).not.toMatch(/\bonce\b/);
     expect(said).not.toMatch(/two things/);
     expect(t.figureSent).toMatch(/list above says everything else we send/);
     expect(t.figureSent).not.toMatch(/all we send/);
@@ -494,6 +507,7 @@ describe('See it on me', () => {
     // D57: each size says how it fits, in the advice's words
     expect(screen.getByTestId('see-it-on-me-size-level-S')).toHaveTextContent('Tight');
     expect(screen.getByTestId('see-it-on-me-size-level-M')).toHaveTextContent('Good fit');
+    expect(screen.getByTestId('see-it-on-me-size-advice')).toHaveTextContent(t.sizeAdvised);
     // the advised size's picture is the plain product key the shop's gallery reads (D55)
     expect(loadWear(SHOP, loadAvatar(SHOP, true)!.id, 'p1', true)).toBe(JPEG('worn-42@M'));
     fireEvent.click(screen.getByTestId('see-it-on-me-size-L'));
@@ -508,6 +522,19 @@ describe('See it on me', () => {
     rerender(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={{ ...sizes, size: 'S' }} onSize={onSize} />);
     expect(await screen.findByTestId('see-it-on-me-put-on')).toHaveTextContent(t.putOnSize('Linen Dress', 'S'));
     expect(a.wear).toHaveLength(calls);
+  });
+
+  it('no size fits well: the closest size is tagged "closest", never "advised"', async () => {
+    const a = api();
+    const sizes = { recommended: 'M', size: 'M', closestOnly: true as const, sizes: [{ size: 'M', fit: { size: 'M', bands: { hip: 'tight' as const } }, level: 'tight' as const }, { size: 'L', fit: { size: 'L', bands: { hip: 'snug' as const } }, level: 'snug' as const }] };
+    render(<SeeItOnMe {...props} getApi={() => a.api} deps={deps()} sizes={sizes} />);
+    selfieThrough();
+    fireEvent.click(await screen.findByTestId('see-it-on-me-build'));
+    fireEvent.click(await screen.findByTestId('see-it-on-me-put-on'));
+    await waitFor(() => expect(screen.getByTestId('see-it-on-me-image')).toHaveAttribute('src', JPEG('worn-42@M')));
+    expect(screen.getByTestId('see-it-on-me-size-M')).toHaveTextContent(t.sizeClosest);
+    expect(screen.getByTestId('see-it-on-me-size-M')).not.toHaveTextContent(t.sizeAdvised);
+    expect(screen.getAllByTestId('see-it-on-me-size-advice')).toHaveLength(1);
   });
 
   it('D58: turn around: the side and the back are one new picture each, made from the front picture and our figure turned; kept after', async () => {

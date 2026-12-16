@@ -82,8 +82,8 @@ export function fittingRoom(): SafeHtml {
     </div>
     <ul class="fitting__notes">
       <li>${L(
-        html`<strong>Built, in our demo shops:</strong> a 3D mannequin shaped by the shopper’s measurements, the avatar and the assistant’s fixed questions. The dress on our 3D figure pictured here is from our own test. <strong>Later:</strong> questions in plain words, answered by an AI model that knows only your catalogue.`,
-        html`<strong>Gebouwd, in onze demowinkels:</strong> een 3D-paspop met de maten van de klant, de avatar en de vaste vragen van de assistent. De jurk op ons 3D-figuur hier is uit onze eigen test. <strong>Later:</strong> vragen in gewone woorden, beantwoord door een AI-model dat alleen jouw catalogus kent.`,
+        html`<strong>Built, in our demo shops:</strong> a 3D mannequin shaped by the shopper’s measurements, the avatar, and an assistant that talks the size through and answers questions in plain words, on the phone, without an AI model. The dress on our 3D figure pictured here is from our own test. <strong>Later, maybe:</strong> a chat with an AI model that knows only your catalogue, as an option you switch on.`,
+        html`<strong>Gebouwd, in onze demowinkels:</strong> een 3D-paspop met de maten van de klant, de avatar, en een assistent die de maat uitlegt en vragen in gewone woorden beantwoordt, op de telefoon, zonder AI-model. De jurk op ons 3D-figuur hier is uit onze eigen test. <strong>Later, misschien:</strong> een chat met een AI-model dat alleen jouw catalogus kent, als optie die jij aanzet.`,
       )}</li>
       <li>${L(
         html`<strong>Not at real shops yet.</strong> “See it on me” is on in our demo shops only, until a lawyer has checked the consent text for the face scan. 3D garments stay off at every shop until their shapes are good enough and you approve each piece. The size always comes from the size advice, never from the picture.`,

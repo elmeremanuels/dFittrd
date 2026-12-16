@@ -27,7 +27,7 @@ requirement. This document is the contract every package builds against. Decisio
       device. Skipping it is a first-class path.
    4. **Result**: the recommended size from `@curtain/fit-engine`, the per-point fit (FitPanel),
       the avatar with the garment overlay (Avatar, Path B v0), the confidence, and the estimate
-      disclaimer. The shopper can switch to any size of the chart and see the difference (D73; on a W/L chart every waist at the advised leg).
+      disclaimer. The shopper can switch to any size of the chart and see the difference (D73; on a W/L chart every waist at the advised leg). From 900 px the result is three columns: the figure, the shopping assistant that talks the advice through and answers questions on the device, and the data (D74).
    5. **Choose size X** → the iframe posts `curtain:size-selected` to the parent. The SDK selects
       the matching variant on the merchant page and closes the overlay. Add-to-cart stays the
       merchant's own button.

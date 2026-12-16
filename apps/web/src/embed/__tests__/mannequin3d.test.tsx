@@ -47,13 +47,13 @@ afterEach(cleanup);
 const DRESS = MOCK_GARMENTS_BY_ID['aalter-studio-1']!;
 const ABOUT: AboutForm = { ...EMPTY_ABOUT, height: '170', weight: '65' };
 
-function Result({ garment = DRESS, mannequin3d = true, onAvatar, skinHex = null, mannequinHex = null, avatarCard }: { garment?: GarmentPayload; mannequin3d?: boolean; onAvatar?: () => void; skinHex?: string | null; mannequinHex?: string | null; avatarCard?: ReactNode }) {
+function Result({ garment = DRESS, mannequin3d = true, onAvatar, skinHex = null, mannequinHex = null, avatarCard, chat = false }: { garment?: GarmentPayload; mannequin3d?: boolean; onAvatar?: () => void; skinHex?: string | null; mannequinHex?: string | null; avatarCard?: ReactNode; chat?: boolean }) {
   const profile = profileFromAbout(ABOUT, garment.category);
   const embedFit = fitForProfile(garment, profile);
   const advice = adviseSize(embedFit.fit, 'regular');
   const [selected, setSelected] = useState(advice.size!);
   return (
-    <ResultScreen garment={garment} profile={profile} embedFit={embedFit} advice={advice} preference="regular" selected={selected} onSelect={setSelected} onChoose={() => {}} onEdit={() => {}} returning={false} chooseFallback={null} chosen={null} currentVariantSize={null} units="metric" onUnits={() => {}} mannequin3d={mannequin3d} skinHex={skinHex} mannequinHex={mannequinHex} {...(onAvatar ? { onAvatar } : {})} {...(avatarCard ? { avatarCard } : {})} />
+    <ResultScreen garment={garment} profile={profile} embedFit={embedFit} advice={advice} preference="regular" selected={selected} onSelect={setSelected} onChoose={() => {}} onEdit={() => {}} returning={false} chooseFallback={null} chosen={null} currentVariantSize={null} units="metric" onUnits={() => {}} mannequin3d={mannequin3d} skinHex={skinHex} mannequinHex={mannequinHex} {...(onAvatar ? { onAvatar } : {})} {...(avatarCard ? { avatarCard } : {})} {...(chat ? { assistant: { pairsWith: [] } } : {})} />
   );
 }
 
@@ -197,10 +197,10 @@ describe('D70: the mannequin while a picture is made', () => {
    * The result, then the card next to it: its mannequin mounts after the result's (this test runner hands one of two
    * dynamic imports of a mocked module started at the same moment the real module, which has no WebGL here).
    */
-  async function withCard(size: string | null): Promise<void> {
-    const { rerender } = render(<Result />);
+  async function withCard(size: string | null, chat = false): Promise<void> {
+    const { rerender } = render(<Result chat={chat} />);
     await waitFor(() => expect(viewer.mounts).toHaveLength(1));
-    rerender(<Result avatarCard={<Probe size={size} />} />);
+    rerender(<Result chat={chat} avatarCard={<Probe size={size} />} />);
   }
   /** The view's options without its callbacks (each mannequin has its own). */
   const optsIn = (el: HTMLElement): Record<string, unknown> => {
@@ -230,12 +230,26 @@ describe('D70: the mannequin while a picture is made', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(viewer.mounts).toHaveLength(1);
     expect(screen.getByTestId('probe')).toBeEmptyDOMElement();
-    // a wide popup (two columns from 500 px): the result's mannequin stands next to the card already
+    // a wide popup (two columns from 600 px, D74): the result's mannequin stands next to the card already
     cleanup();
     viewer.mounts.length = 0;
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: 500px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: 600px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
     try {
       await withCard(advised);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(viewer.mounts).toHaveLength(1);
+      expect(screen.getByTestId('probe')).toBeEmptyDOMElement();
+      // D74: with the assistant open, from 600 px the chat stands between the figure and the card: the card has its own
+      cleanup();
+      viewer.mounts.length = 0;
+      await withCard(advised, true);
+      await waitFor(() => expect(viewer.mounts).toHaveLength(2));
+      expect(within(screen.getByTestId('probe')).getByTestId('wait-figure')).toBeInTheDocument();
+      // three columns (900 px): next to the figure again
+      cleanup();
+      viewer.mounts.length = 0;
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: (600|900)px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+      await withCard(advised, true);
       await new Promise((r) => setTimeout(r, 20));
       expect(viewer.mounts).toHaveLength(1);
       expect(screen.getByTestId('probe')).toBeEmptyDOMElement();
@@ -403,7 +417,7 @@ describe('D71: an outfit on the mannequin', () => {
   });
 
   it('on a wide popup too: with an outfit on the result’s figure, the card gets a figure of this item alone', async () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: 500px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion|min-width: 600px/.test(q), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
     try {
       // one mannequin at a time, as above (two viewer imports started together race in this test runner)
       const { rerender } = render(<Outfitted />);

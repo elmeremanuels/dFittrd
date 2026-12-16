@@ -655,6 +655,8 @@ pointer or text around the advised size on the product page", "the merchant dash
 
 ## D46 — The shopping assistant in the popup: three questions, on by default
 
+*Amended by D74 (16 Dec 2026): the three fixed questions became a conversation (chips and typed questions, answered on the device); the colour and "goes with it" answers are the same.*
+
 Founder, 9 Dec 2026: "I still miss the shopping assistant" (the one on the status page). The popup had a tips card,
 but the api never switched it on, so no shop showed it.
 
@@ -722,6 +724,7 @@ two coral buttons, the size stated twice.
    confidence and the engine's notes, the size chart and the units, and the size-ring explanation move into one
    "Size chart and details" section, closed by default. When no size fits, the fit card stays in view.
 4. **No tabs**: the figure and "How size M fits you" are always shown; the size chart is in the details section.
+*(D74, 16 Dec 2026: the assistant is the result's middle column, a conversation; this point is superseded.)*
 5. **The assistant is one neutral card, full width**: "Ask about this item", the three questions as one row of short
    choices (My size · Colours · Goes with it), one answer under them, "Hide" kept (D46). Cream, ink and white only, no
    shop or theme colours, so it reads the same on every theme.
@@ -794,6 +797,8 @@ man's avatar was hidden and the popup drew the default figure (a woman, default 
 4. Still per shop (D42) and apart from /status. One avatar for every Curtain shop is the founder's call (privacy, counsel).
 
 ## D53 — The result uses the popup's width
+
+*Amended by D74 (16 Dec 2026): the frame is up to 1040px and the result has three columns from 900px (figure, assistant, data); the side-by-side fit and avatar card from 860px holds only with the assistant hidden or off.*
 
 Founder, 10 Dec 2026: "make the content of the popup wider". The SDK's sheet is up to 1040px; the content was 560px.
 The frame is now up to 960px. The result uses it: from 760px the figure is 17rem, and from 860px the fit and the avatar
@@ -1683,3 +1688,40 @@ Founder, 16 Dec 2026: the shop sells XS to 3XL, but in the popup "Compare sizes"
    Home and End move along it (the radio group pattern).
 3. Unchanged: the advice itself, the ghost rings (neighbours of the size on screen) and the outfit board's rows
    (advice and neighbours, so a look stays compact on a phone).
+
+## D74 — The result in three columns, with an assistant that talks (16 Dec 2026)
+
+Founder, 16 Dec 2026: "3 kolommen in de popup. Met zowel boven als onder nog ruimte voor tekst. Links het 3d model, in
+het midden de shopping assistent (een chatbox die tegen je praat … en waartegen je kunt terugpraten in normale
+mensentaal) en rechts alle data." Then, after the trade-off below: "Ja, bouw het".
+
+1. **Layout.** Text above (the advice, the score, Compare sizes) and below (the estimate disclaimer, the 3D garment, the
+   choose bar) spans the popup. Between them, by the popup's width: from 900 px three columns — the figure (17rem, with
+   the rings and the outfit board), the assistant, the data (the fit per point, the picture card, "Size chart and
+   details"); from 600 px the figure stands next to the assistant with the data under it; on a phone one column in that
+   order. The frame may now be the SDK sheet's full 1040 px (was 960). Hiding the assistant gives the figure and the
+   data the room again (two columns; the fit and the picture card side by side from 860 px, as in D53). Supersedes
+   D53's widths, D49.5 ("one neutral card, full width") and D70 §4's breakpoint: the card's own figure while a picture
+   is made is left out from 600 px, or from 900 px with the assistant open (from 600 px the chat stands between the
+   figure and the card). On a phone the conversation grows under the sticky choose bar: while the shopper is in the
+   chat, the popup's own page moves so the field stays above the bar (never the shop's page).
+2. **The assistant talks, on the device.** It opens with the advice for the size on screen in plain words ("My
+   estimate: size M is the one for you. It sits close at the waist and has room at the hips.") and answers chips or a
+   typed question in English or Dutch: which size, more room or a closer fit, another size, a body part, length,
+   fabric and stretch, how it runs, colours (after the face scan), what goes with it, why, privacy, measurements.
+   `talk.ts` reads the question with word lists and answers only from what the fit engine already worked out
+   (AGENTS.md rule 4), reusing the data column's own sentence sources so the two never disagree. It never says a
+   percentage, every fit answer says it is an estimate, and a question it cannot answer (delivery, returns, price)
+   gets an honest "I can't answer that here". Supersedes D46.1's three fixed questions; the colour and "goes with it"
+   answers (D46, D48) are the same.
+3. **No language model, nothing sent.** In December 2026 no on-device model is usable for phone shoppers (Chrome's
+   Prompt API is desktop only, Apple gives web pages no access to its model, a downloaded model is too slow or too weak
+   on a phone), and a hosted model (about $0.001 per conversation) would send the fit result and the typed text off
+   the device, which breaks "your measurements stay on this device". So what the shopper types lives in the chat's
+   memory only: never stored, logged, sent to the api, posted to the shop page or put in a URL, and gone when the popup
+   closes (test). The one thing kept is the choice to hide the assistant (D67 rules, `assistantChoice.ts`). Escape in
+   the field with text empties it instead of closing the popup. The field has the browser's spell check off: a cloud
+   spell check ("enhanced" spell check, writing assistants) would otherwise send what is typed off the device.
+4. **Later, not now:** a real language-model chat as an option per shop, off by default, with the shopper's explicit
+   yes, a privacy-ledger line and counsel's review first (the D42 pattern). The marketing site's privacy ledger has
+   no row yet for "what you type to the assistant stays on this device" (public content: the founder's call).

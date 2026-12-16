@@ -187,6 +187,147 @@ export interface HairStrings {
   cleared: string;
 }
 
+/**
+ * D74: how a size feels at some of its points, one group of the talk engine's fit sentence (`talk.feel`). `where` holds
+ * lower-case point names in chart order (a length point: `talk.lengthWhere`); `elsewhere` stands for every other point
+ * that fits well, so a long list stays one short sentence.
+ */
+export type TalkHow = 'tight' | 'close' | 'good' | 'elsewhere' | 'room' | 'loose' | 'short' | 'bitShort' | 'long' | 'bitLong' | 'right';
+export interface TalkFeel {
+  how: TalkHow;
+  where: readonly string[];
+}
+/** The shop's fabric stretch in words (never a number). */
+export type TalkStretch = 'none' | 'little' | 'some' | 'stretchy';
+export type TalkWeight = 'light' | 'medium' | 'heavy';
+export type TalkDrape = 'stiff' | 'soft' | 'fluid';
+/** How much the fabric lets through (the shop's `fabric.opacity`), in words. */
+export type TalkSheer = 'opaque' | 'little' | 'sheer';
+
+/**
+ * D74: the shopping assistant as a conversation (talk.ts, on this device: no language model, nothing sent). Every
+ * sentence it says is here. Size advice is always called an estimate; no sentence carries a percentage.
+ */
+export interface TalkStrings {
+  title: string;
+  inputLabel: string;
+  placeholder: string;
+  send: string;
+  you: string;
+  assistantName: string;
+  privacy: string;
+  show: (size: string) => string;
+  edit: string;
+  pairSize: (size: string) => string;
+  pairNoSize: string;
+  cleared: string;
+  /** Chips (at most 20 characters); the size, colour and "goes with" chips are `assistant.askSize` and its two neighbours. */
+  askLooser: string;
+  askTighter: string;
+  askFabric: string;
+  /** The size advice. */
+  yours: (size: string) => string;
+  looking: (selected: string, size: string) => string;
+  stillYours: (size: string) => string;
+  isYours: (size: string) => string;
+  /**
+   * The advised size when the fit engine reads it as not a good fit (a point too tight, a length past its limit, a low
+   * score): the size the heading recommends, said honestly as the closest of the row, never "I would not advise it".
+   */
+  yoursClosest: (size: string) => string;
+  isYoursClosest: (size: string) => string;
+  /**
+   * What to watch in that size: `how` where it may not fit (the girth points too tight or loose, the length points too
+   * short or long; null: nothing to name), `where` those points, `more` a size in that direction is in the row.
+   */
+  advisedCaution: (how: 'tight' | 'loose' | 'short' | 'long' | null, where: readonly string[], more: boolean) => string;
+  notYours: (size: string, advised: string) => string;
+  /** A men's W/L chart whose leg could not be checked: the waist is named, no leg (as `result.waistOnly`). */
+  waistOnly: (waist: string) => string;
+  legUnchecked: string;
+  noneFits: string;
+  /** The closest size when none fits well; `feel` is a `feel` phrase, or null when nothing can be said about it. */
+  closest: (size: string, feel: string | null) => string;
+  noPoints: string;
+  /** How a size feels, as a phrase that follows "it" ("fits well at the waist and sits close at the hips"). */
+  feel: (parts: readonly TalkFeel[]) => string;
+  it: (feel: string) => string;
+  inSize: (size: string, feel: string) => string;
+  /** Where a length point is felt ("short in the leg"); a point without an entry is named by its label. */
+  lengthWhere: Record<string, string>;
+  /** A fit point's name after "at the" or "your" ("at the shoulders"); a point without an entry is named by its label. */
+  pointWhere: Record<string, string>;
+  /** A fit point's name before "measurement" ("your hip measurement"); a point without an entry is named by its label. */
+  pointMeasure: Record<string, string>;
+  pullOnBlocked: (size: string) => string;
+  notWearable: (size: string) => string;
+  /** More room / closer fit than the size on screen, at these points. */
+  more: (size: string, where: readonly string[]) => string;
+  closer: (size: string, where: readonly string[]) => string;
+  /** `than`: the size it is compared with; null for the size on screen. */
+  sameFit: (size: string, than: string | null) => string;
+  /**
+   * A question that compares two sizes ("would L be looser?", "is M tighter than L?"): `yes` when the size asked about
+   * does what the question says.
+   */
+  moreThan: (size: string, than: string, where: readonly string[], yes: boolean) => string;
+  closerThan: (size: string, than: string, where: readonly string[], yes: boolean) => string;
+  roomiest: (size: string) => string;
+  closestFitting: (size: string) => string;
+  /** A W/L row of one waist (the leg could not be checked): only its legs can be shown, no other waist. */
+  onlyLegs: (waist: string) => string;
+  /**
+   * One fit point: `gap` is `gapText` ("1.2 cm tighter than designed"), `how` one of `how`. `byChart`: a pull-on waist,
+   * read from the size chart only: no `how` then, so the pull-on sentence that follows is not contradicted.
+   */
+  pointAt: (point: string, size: string, gap: string, how: string, byChart: boolean) => string;
+  /** One length point: `where` from `lengthWhere`, `gap` is `gapText` ("2.0 cm shorter than ideal"). */
+  lengthAt: (where: string, size: string, gap: string) => string;
+  how: Record<FitBand, string>;
+  pointNoChart: (point: string) => string;
+  pointNoBody: (point: string) => string;
+  pointSkipped: (point: string) => string;
+  noLength: string;
+  /**
+   * The fabric: `primary` the shop's kind of fabric in words (`fabricNames`), or null when it is one of the fibres;
+   * `main` fibres (a tenth or more of it), `minor` ones (less), never with their numbers.
+   */
+  fabricMade: (primary: string | null, main: readonly string[], minor: readonly string[]) => string;
+  /** The shop's `fabric.primary` (an open vocabulary) in words; a value without an entry is named as it is. */
+  fabricNames: Record<string, string>;
+  /** `allOver`: the item is a stretch knit (every point gives), so no zones are named. */
+  fabricStretch: (level: TalkStretch, zones: readonly string[], allOver: boolean) => string;
+  fabricFeel: (weight: TalkWeight | null, drape: TalkDrape | null, sheer: TalkSheer | null) => string;
+  /** The shop's stretch zones (`STRETCH_ZONES`) in words; an unknown zone is named by its id. */
+  zones: Record<string, string>;
+  fabricNone: string;
+  /** "Does it run true to size": the shop's own note (quoted), the fit engine's reading of it, the shop's fit data. */
+  sizingNote: (note: string) => string;
+  runs: (bias: 'small' | 'large') => string;
+  consistency: (level: 'high' | 'mid' | 'low') => string;
+  /** The shop's note does not move the estimate (the fit engine reads no lean from it). */
+  sizingChart: string;
+  sizingUnshown: string;
+  sizingNone: string;
+  goesWith: string;
+  board: string;
+  pairSizes: string;
+  /** What the estimate rests on; `gave`: the shopper gave a measurement beyond height and weight. */
+  whyBase: (gave: boolean) => string;
+  whyEstimated: (points: readonly string[]) => string;
+  whyMeasured: string;
+  editAnswer: string;
+  privacyAnswer: string;
+  colourNoData: string;
+  /** One of several colours suits the undertone (`assistant.colourSuits` is worded for more than one). */
+  colourSuitsOne: (name: string) => string;
+  hello: string;
+  thanks: string;
+  help: readonly [string, string];
+  offTopic: string;
+  unknown: string;
+}
+
 export interface EmbedCatalogue {
   avatar: { claims: AvatarClaims; ui: AvatarUi; faceSpike: FaceSpikeStrings; facePhoto: { claims: FacePhotoClaims; ui: FacePhotoUi }; hair: HairStrings };
   /** The screens shown in place of the flow. */
@@ -395,20 +536,13 @@ export interface EmbedCatalogue {
     next: string;
     previous: string;
   };
-  /** The shopping assistant (shown only when the shop switched it on): short, text-only tips; the shopper can hide them. */
+  /** The shopping assistant's colour and "goes with" words (shown only when the shop switched it on; D74: the conversation's words are `talk`). */
   assistant: {
-    title: string;
     hide: string;
     show: string;
-    yourSize: (size: string) => string;
-    looking: (selected: string, size: string) => string;
-    closeAt: (point: string, bigger: string) => string;
-    roomAt: (point: string, smaller: string) => string;
-    pairs: string;
-    note: string;
-    /** D48: the advised size for a suggested product, worked out on this device from the shop's own chart. */
+    /** D48: the advised size for a suggested product, worked out on this device from the shop's own chart (the outfit board). */
     pairSize: (size: string) => string;
-    /** D46: three fixed questions, one answer on screen at a time (as on the status page). */
+    /** D46: the questions the assistant's chips ask (D74: chips of the conversation). */
     askSize: string;
     askColour: string;
     askMore: string;
@@ -421,6 +555,8 @@ export interface EmbedCatalogue {
     colourNoScan: string;
     moreNone: string;
   };
+  /** D74: the shopping assistant as a conversation (talk.ts): what it says, and the chat's own labels. */
+  talk: TalkStrings;
   /**
    * D71: the outfit board under the figure. The shopper puts suggestions of the shop that go with this item on the
    * mannequin, each in its own size; worked out on this device, nothing sent, no picture made.
@@ -623,6 +759,32 @@ export interface EmbedCatalogue {
 
 const lower = (s: string): string => s.toLowerCase();
 const list = (words: string[]): string => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+/** "the waist and the hips" */
+const the = (words: readonly string[]): string => list(words.map((w) => `the ${w}`));
+/** Clauses of one sentence: "a and b"; with an "and" inside, or more of them, "a, b, and c" so the groups stay apart. */
+const clauses = (parts: string[]): string =>
+  parts.length === 2 && !parts.some((p) => p.includes(' and ')) ? `${parts[0]} and ${parts[1]}` : parts.length <= 2 ? parts.join(', and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
+const FEEL: Record<TalkHow, (where: readonly string[]) => string> = {
+  tight: (w) => `is too tight at ${the(w)}`,
+  close: (w) => `is tight at ${the(w)}`,
+  good: (w) => `fits well at ${the(w)}`,
+  elsewhere: () => 'fits well elsewhere',
+  room: (w) => `has some room at ${the(w)}`,
+  loose: (w) => `is loose at ${the(w)}`,
+  short: (w) => `is short in ${the(w)}`,
+  bitShort: (w) => `is a little short in ${the(w)}`,
+  long: (w) => `is long in ${the(w)}`,
+  bitLong: (w) => `is a little long in ${the(w)}`,
+  right: (w) => `is the right length in ${the(w)}`,
+};
+const STRETCH_WORDS: Record<TalkStretch, string> = { none: 'It does not stretch', little: 'It stretches a little', some: 'It has some stretch', stretchy: 'It is stretchy' };
+const WEIGHT_WORDS: Record<TalkWeight, string> = { light: 'light', medium: 'medium-weight', heavy: 'heavy' };
+const DRAPE_WORDS: Record<TalkDrape, string> = { stiff: 'holds its shape', soft: 'drapes a little', fluid: 'falls softly' };
+const SHEER_WORDS: Record<TalkSheer, string> = { opaque: 'it is not see-through', little: 'it is a little sheer', sheer: 'it is sheer, so it can show through' };
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** "It is a heavy fabric that holds its shape" (no full stop), or '' when neither is known. */
+const feelWords = (weight: TalkWeight | null, drape: TalkDrape | null): string =>
+  weight && drape ? `It is a ${WEIGHT_WORDS[weight]} fabric that ${DRAPE_WORDS[drape]}` : weight ? `It is a ${WEIGHT_WORDS[weight]} fabric` : drape ? `It ${DRAPE_WORDS[drape]}` : '';
 
 /** A men's garment's point names that differ (slice M2). One list for the fit list, the not-drawn sentence and the 3D ring chips. */
 const POINTS_MEN: Record<string, string> = { bust: 'Chest', hip: 'Hips', length: 'Body length', shoulder: 'Shoulder width' };
@@ -1005,15 +1167,8 @@ export const EN: EmbedCatalogue = {
     waistOnlyNote: 'The leg length is not checked yet. Open the fitting room to add your inside leg.',
   },
   assistant: {
-    title: 'Ask about this item',
     hide: 'Hide',
     show: 'Show tips',
-    yourSize: (size) => `Size ${size} is the one for you here.`,
-    looking: (selected, size) => `You are looking at size ${selected}; for you we advise ${size}.`,
-    closeAt: (point, bigger) => `It sits close at the ${point}. Prefer more room? Size ${bigger} is the alternative.`,
-    roomAt: (point, smaller) => `It has some room at the ${point}. Prefer it closer? Size ${smaller} is the alternative.`,
-    pairs: 'Goes well with',
-    note: 'Suggestions from the shop. Your measurements are not shared.',
     pairSize: (size) => `Your size: ${size} (estimate)`,
     askSize: 'My size',
     askColour: 'Colours',
@@ -1030,6 +1185,112 @@ export const EN: EmbedCatalogue = {
     colourScan: 'For colours I need your face scan in “See it on me”: it reads your skin’s undertone on this device.',
     colourNoScan: 'This shop does not offer the face scan, so I cannot read your undertone. A tip: hold the colour near your face in daylight.',
     moreNone: 'The shop has not linked other items to this one yet.',
+  },
+  talk: {
+    title: 'Your size assistant',
+    inputLabel: 'Ask about size, fit, fabric or colours',
+    placeholder: 'Ask me something…',
+    send: 'Send',
+    you: 'You',
+    assistantName: 'Assistant',
+    privacy: 'Works on this device: what you type is not sent or saved.',
+    show: (size) => `Show ${size}`,
+    edit: 'Edit my measurements',
+    pairSize: (size) => `Your size: ${size} (estimate)`,
+    pairNoSize: 'Size: not worked out',
+    cleared: 'Your measurements changed, so I started over.',
+    askLooser: 'More room?',
+    askTighter: 'Closer fit?',
+    askFabric: 'Fabric & stretch',
+    yours: (size) => `My estimate: size ${size} is the one for you.`,
+    looking: (selected, size) => `You are looking at size ${selected}. My estimate for you is still size ${size}.`,
+    stillYours: (size) => `My estimate for you is size ${size}.`,
+    isYours: (size) => `Size ${size} is my estimate for you.`,
+    yoursClosest: (size) => `My estimate: size ${size} is the closest of the sizes here.`,
+    isYoursClosest: (size) => `Size ${size} is my estimate for you: the closest of the sizes here.`,
+    advisedCaution: (how, where, more) => {
+      const tryIt = 'try it on before you decide.';
+      if (how === 'tight') return `It may be too tight at ${the(where)}: ${more ? 'try it on, or tell me if you want more room.' : tryIt}`;
+      if (how === 'loose') return `It may be loose at ${the(where)}: ${more ? 'try it on, or tell me if you want a closer fit.' : tryIt}`;
+      if (how === 'short' || how === 'long') return `It may be too ${how} in ${the(where)}: ${tryIt}`;
+      return `It may not fit you well everywhere: ${tryIt}`;
+    },
+    notYours: (size, advised) => `My estimate for you is size ${advised}, not size ${size}.`,
+    waistOnly: (waist) => `My estimate: waist ${waist} fits you best.`,
+    legUnchecked: 'I could not check the leg length: add your inside leg, or choose your usual leg.',
+    noneFits: 'My estimate: none of the sizes here fits you well.',
+    closest: (size, feel) => (feel ? `The closest is size ${size}: it ${feel}.` : `The closest is size ${size}.`),
+    noPoints: 'I can’t estimate a size yet: this item is sized by measurements I don’t have for you.',
+    feel: (parts) => clauses(parts.map((p) => FEEL[p.how](p.where))),
+    it: (feel) => `It ${feel}.`,
+    inSize: (size, feel) => `In size ${size}, it ${feel}.`,
+    lengthWhere: { inseam: 'leg', sleeve: 'sleeves', length: 'body' },
+    pointWhere: { bust: 'chest', waist: 'waist', hip: 'hips', shoulder: 'shoulders', thigh: 'upper leg', inseam: 'inside leg', neck: 'neck', sleeve: 'sleeves', foot: 'foot', length: 'length' },
+    pointMeasure: { bust: 'chest', waist: 'waist', hip: 'hip', shoulder: 'shoulder', thigh: 'upper leg', inseam: 'inside leg', neck: 'neck', sleeve: 'sleeve', foot: 'foot', length: 'length' },
+    pullOnBlocked: (size) => `Size ${size} is too small to pull on: its waistband does not stretch over your hips (estimate).`,
+    notWearable: (size) => `I would not advise size ${size} for you: it does not fit you well (estimate).`,
+    more: (size, where) => `Size ${size} gives you more room at ${the(where)} (estimate).`,
+    closer: (size, where) => `Size ${size} sits closer at ${the(where)} (estimate).`,
+    sameFit: (size, than) => `Size ${size} fits much the same as ${than === null ? 'the size on screen' : `size ${than}`} (estimate).`,
+    moreThan: (size, than, where, yes) => `${yes ? 'Yes' : 'No'}: size ${size} gives you more room than size ${than} at ${the(where)} (estimate).`,
+    closerThan: (size, than, where, yes) => `${yes ? 'Yes' : 'No'}: size ${size} sits closer than size ${than} at ${the(where)} (estimate).`,
+    roomiest: (size) => `Size ${size} is already the roomiest size here.`,
+    closestFitting: (size) => `Size ${size} is already the closest-fitting size here.`,
+    onlyLegs: (waist) => `Here I can only show other leg lengths of waist ${waist}: add your inside leg and I can compare waists.`,
+    pointAt: (point, size, gap, how, byChart) => (byChart ? `At the ${point}, by the size chart, size ${size} is ${gap} (estimate).` : `At the ${point}, size ${size} is ${gap}: ${how} (estimate).`),
+    lengthAt: (where, size, gap) => `In the ${where}, size ${size} is ${gap} (estimate).`,
+    how: { tight: 'it is too tight', snug: 'it is tight', good: 'it fits well', roomy: 'it has some room', loose: 'it is loose', short: 'it is short', long: 'it is long' },
+    pointNoChart: (point) => `The shop’s size chart has no ${point} measurement for this item, so I can’t tell.`,
+    pointNoBody: (point) => `I don’t have your ${point} measurement yet. Add it under Edit my measurements and I can check it.`,
+    pointSkipped: (point) => `For this cut, the size does not depend on the ${point}, so I don’t check it there.`,
+    noLength: 'The shop’s size chart gives no length per size for this item, so I can’t check the length.',
+    fabricMade: (primary, main, minor) => {
+      const little = minor.length ? `, with a little ${list([...minor])}` : '';
+      if (primary === null) return `It is made of ${list([...main])}${little}.`;
+      return main.length ? `It is made of ${primary}: ${main.length === 1 ? 'mostly ' : ''}${list([...main])}${little}.` : `It is made of ${primary}${little}.`;
+    },
+    fabricNames: { technical: 'a technical fabric', jersey: 'jersey knit', tencel: 'lyocell' },
+    fabricStretch: (level, zones, allOver) =>
+      allOver
+        ? level === 'none'
+          ? 'It is a stretch knit.'
+          : `${STRETCH_WORDS[level]} all over: it is a stretch knit.`
+        : `${STRETCH_WORDS[level]}${zones.length ? `${level === 'none' ? ', except' : ', with extra stretch'} in ${the(zones)}` : ''}.`,
+    fabricFeel: (weight, drape, sheer) => {
+      const feel = feelWords(weight, drape);
+      if (!sheer) return feel ? `${feel}.` : '';
+      return feel ? `${feel}, and ${SHEER_WORDS[sheer]}.` : `${capital(SHEER_WORDS[sheer])}.`;
+    },
+    zones: { 'waist-tie': 'waist tie', waistband: 'waistband', 'side-panel': 'side panels', 'back-panel': 'back panel', cuff: 'cuffs', 'rib-hem': 'ribbed hem', 'stretch-knit': 'stretch knit' },
+    fabricNone: 'The shop gives no fabric details for this item.',
+    sizingNote: (note) => `The shop’s note on its sizing: “${note}”.`,
+    runs: (bias) => `The shop’s note suggests a size ${bias === 'small' ? 'up' : 'down'}: when two sizes fit about the same, my estimate takes the ${bias === 'small' ? 'larger' : 'smaller'} one.`,
+    consistency: (level) =>
+      level === 'high'
+        ? 'The shop’s fit data says this item is reliably true to size.'
+        : level === 'mid'
+          ? 'The shop’s fit data says this item is mostly true to size.'
+          : 'The shop’s fit data says the fit of this item varies more than usual.',
+    sizingChart: 'I go by the shop’s size chart for my estimate.',
+    sizingUnshown: 'The shop has a note on its sizing that I can’t show here. I go by its size chart (estimate).',
+    sizingNone: 'The shop gives no note on how it runs. I go by its size chart (estimate).',
+    goesWith: 'These go well with it, from the shop’s own suggestions.',
+    board: 'You can also try them on the figure under Your outfit.',
+    pairSizes: 'The sizes on them are my estimate for you, from each item’s own size chart.',
+    whyBase: (gave) =>
+      gave ? 'My estimate compares your height, weight and the measurements you gave with the shop’s size chart.' : 'My estimate compares your height and weight with the shop’s size chart.',
+    whyEstimated: (points) =>
+      `I estimated your ${list([...points])} measurement${points.length > 1 ? 's' : ''} from your height and weight: adding ${points.length > 1 ? 'them' : 'it'} under Edit my measurements makes my estimate more certain.`,
+    whyMeasured: 'Every point I check uses your own measurements.',
+    editAnswer: 'You can change your measurements here.',
+    privacyAnswer: 'I work on this device. Your measurements and what you type here are not sent to anyone.',
+    colourNoData: 'The shop gives no colours for this item.',
+    colourSuitsOne: (name) => `Of this item’s colours, ${name} suits you best.`,
+    hello: 'Hi! Ask me anything about the size and fit of this item.',
+    thanks: 'You’re welcome. Ask me anything else about the size or fit.',
+    help: ['Ask me about your size, more room or a closer fit, or another size from the row.', 'Or about a body part like the waist, the length, the fabric, colours, or what goes with it.'],
+    offTopic: 'I can’t answer that here: I only know this item’s size and fit. The shop’s own pages have delivery, returns and prices.',
+    unknown: 'I’m not sure what you mean. I can help with size, fit, fabric, colours and what goes with it.',
   },
   outfit: {
     title: 'Your outfit',

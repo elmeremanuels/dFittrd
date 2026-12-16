@@ -15,7 +15,7 @@ import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ASSISTANT_HIDDEN_KEY } from '../AssistantTips';
+import { ASSISTANT_HIDDEN_KEY } from '../assistantChoice';
 import { REMEMBER_PREF_KEY, type EmbedStore } from '../storage';
 import { SHOP, SHOP_ORIGIN, DAY, FakeServer, stubWebLocks, newDb, storeOn, rowsIn, earlierVisit, room, shown, measureAgain, FORGOTTEN, NOT_REACHED, pressForget, footer, quiet, resetForgetTests } from './forgetHarness';
 

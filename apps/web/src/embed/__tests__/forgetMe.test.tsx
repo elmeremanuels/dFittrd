@@ -14,7 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { MOCK_GARMENTS_BY_ID, type TryResolveResponse } from '@curtain/schema';
-import { ASSISTANT_HIDDEN_KEY, forgetAssistantChoice } from '../AssistantTips';
+import { ASSISTANT_HIDDEN_KEY, forgetAssistantChoice } from '../assistantChoice';
 import type { EmbedApi, EmbedDeps } from '../deps';
 import { EmbedApp } from '../EmbedApp';
 import { loadAvatar, loadTone, loadWear, resetAvatarStoreForTests, saveAvatar, saveTone, saveWear, TONE_EVENT, type KeptAvatar } from '../avatarStore';

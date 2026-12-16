@@ -2,6 +2,11 @@
  * Result (docs/STANDALONE.md §1.3.4–5): the recommended size, every size of the chart to compare (D73), the
  * per-point fit for the size on screen, the avatar with the garment overlay, the confidence and
  * the estimate disclaimer, and the "Choose size X" action.
+ *
+ * D74: text above (the advice, the sizes) and below (the estimate, the bar) spans the popup; between them three
+ * columns from 900 px: the figure, the shopping assistant that talks the advice through (AssistantChat), and the data
+ * (the fit per point, the picture card, the size chart). From 600 px the figure stands next to the assistant with the
+ * data under it; on a phone it is one column in that order.
  */
 import { CheckCircle2, Pencil, Plus, ShoppingBag, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
@@ -25,8 +30,10 @@ import { SizeChartTable } from './SizeChartTable';
 import { embedStrings, parts } from './strings';
 import type { Units } from './units';
 import { avatarSkinFlag, maleShapeFlag } from './look';
-import { andList, assistantTips, pairFit } from './assistant';
-import { AssistantTips } from './AssistantTips';
+import { andList, pairFit } from './assistant';
+import { AssistantChat } from './AssistantChat';
+import { readHidden, writeHidden } from './assistantChoice';
+import type { TalkContext } from './talk';
 import { OutfitBoard, type OutfitBoardRow } from './OutfitBoard';
 import { addToOutfit, boardSlotOf, removeFromOutfit, shownPickSize, sizeInOutfit, wearsWith, type Outfit } from './outfitState';
 import { WaitFigure } from './waitFigure';
@@ -152,10 +159,6 @@ export function ResultScreen({
   );
   // The size on screen cannot be worn on this body (the size advice): the figure shows the body alone and this says why.
   const figureBlock = useMemo(() => notDrawnNote(fit, selected), [fit, selected]);
-  const tips = useMemo(
-    () => (assistant ? assistantTips({ fit, advice, selected, audience: garment.audience, pairsWith: assistant.pairsWith }) : []),
-    [assistant, fit, advice, selected, garment.audience],
-  );
   // D48: each suggestion's fit and advised size on this device, once per profile and preference (never sent).
   const pairsWith = assistant?.pairsWith;
   const pairFits = useMemo(() => new Map((pairsWith ?? []).map((p) => [p, pairFit(p.garment, profile, preference)] as const)), [pairsWith, profile, preference]);
@@ -197,6 +200,50 @@ export function ResultScreen({
   // The not-drawn sentence rides just above the bar while its own place under the figure is out of sight (OI-105). The
   // figure's estimate label then stays above the sentence: its clearance is the bar plus the sentence.
   const [setFigureNote, figureNoteHeight] = useElementHeight<HTMLParagraphElement>();
+  const onPageSize = currentVariantSize && fit.perSize.some((s) => s.size === currentVariantSize) ? currentVariantSize : null;
+  // D73: every size of the chart (the shop sells them all), not only the advice and its neighbours.
+  const sizes = compareSizes(fit, advice.size ?? advice.closest, garment.sizeChart, onPageSize);
+  // D74: the assistant's column. Hiding it (one tap, kept under the D67 rules) gives the figure and the data the room.
+  const remember = assistant?.remember ?? false;
+  const [chatHidden, setChatHidden] = useState(() => readHidden(remember));
+  const chatOpen = assistant !== undefined && !chatHidden;
+  const toggleChat = (): void => {
+    setChatHidden(!chatHidden);
+    writeHidden(!chatHidden, remember);
+  };
+  // D71: what can still be added to the outfit board (all on this device, nothing sent).
+  const outfitCandidates =
+    board && mainSlot !== null
+      ? (pairsWith ?? []).flatMap((p) => {
+          const fitted = pairFits.get(p);
+          const id = p.garment?.id;
+          return id && fitted && wearsWith(mainSlot, p, fitted) && !worn.some((w) => w.pick.id === id) ? [{ id, name: p.name, advised: fitted.advice.size }] : [];
+        })
+      : [];
+  // The board is drawn only with something on it or to add: the assistant mentions it only then.
+  const boardOn = board !== null && (worn.length > 0 || outfitCandidates.length > 0);
+  const talk = useMemo<Omit<TalkContext, 'tone'> | null>(
+    () =>
+      assistant && !advice.noPoints
+        ? {
+            fit,
+            advice,
+            selected,
+            garment,
+            profile,
+            preference,
+            units,
+            sizes: compareSizes(fit, advice.size ?? advice.closest, garment.sizeChart, onPageSize).map((s) => s.size),
+            stretchAssumed,
+            // The lines the top of the result shows without the assistant: said in the chat instead (never both).
+            withNotes: chatOpen,
+            pairs: assistant.pairsWith.map((pair) => ({ pair, size: pairFits.get(pair)?.advice.size ?? null })),
+            board: boardOn,
+            scan: assistant.scan === true,
+          }
+        : null,
+    [assistant, fit, advice, selected, garment, profile, preference, units, onPageSize, stretchAssumed, chatOpen, pairFits, boardOn],
+  );
   // D73: on a phone the sizes are one line that scrolls sideways; the size on screen is kept in view (the row only,
   // never the page: the popup is in the shop's own page).
   const sizeRowRef = useRef<HTMLDivElement>(null);
@@ -232,9 +279,6 @@ export function ResultScreen({
     );
   }
 
-  const onPageSize = currentVariantSize && fit.perSize.some((s) => s.size === currentVariantSize) ? currentVariantSize : null;
-  // D73: every size of the chart (the shop sells them all), not only the advice and its neighbours.
-  const sizes = compareSizes(fit, advice.size ?? advice.closest, garment.sizeChart, onPageSize);
   // One Tab stop for the row (the size on screen), arrow keys move along it (the radio group pattern).
   const focusAt = Math.max(0, sizes.findIndex((s) => s.size === selected));
   const onSizeKey = (e: ReactKeyboardEvent<HTMLButtonElement>): void => {
@@ -279,14 +323,6 @@ export function ResultScreen({
       legNotChecked: at?.points.some((p) => p.point === 'inseam' && 'omitted' in p && p.omitted === 'user') === true,
     };
   });
-  const outfitCandidates =
-    board && mainSlot !== null
-      ? (pairsWith ?? []).flatMap((p) => {
-          const fitted = pairFits.get(p);
-          const id = p.garment?.id;
-          return id && fitted && wearsWith(mainSlot, p, fitted) && !worn.some((w) => w.pick.id === id) ? [{ id, name: p.name, advised: fitted.advice.size }] : [];
-        })
-      : [];
   const addPick = (id: string): void => {
     if (!board || mainSlot === null) return;
     const pair = pairsWith?.find((p) => p.garment?.id === id);
@@ -335,15 +371,17 @@ export function ResultScreen({
       <AvatarView garment={garment} fit={fit} size={selected} measurements={userBody.measurements} heightCm={heightCm} skinHex={skinHex} bodyLabel={t.bodyLabel} estimateLines={t.estimateLines} labelsAt="bottom" rings={showRings ? overlay : null} hemSweepCm={ringInputs?.hem?.sweepCm[selected] ?? null} family={figure} maleShape={maleShapeFlag()} skinShading={avatarSkinFlag()} {...(face ? { media: { faceUrl: face.url, baseFrame: null, faceStyle: 'tile' as const } } : {})} />
     );
   /**
-   * D70: the same figure for the avatar card while a garment picture is made in `size`, on a narrow popup (from 500 px
-   * the result's figure stands next to the card already), and never for a size other than the one on screen. Only the
+   * D70: the same figure for the avatar card while a garment picture is made in `size`, on a narrow popup (from 600 px, D74,
+   * the result's figure stands next to the card already; with the assistant open from 900 px), and never for a size other than the one on screen. Only the
    * 3D shop mannequin, which the card's caption names: the drawn figure (no WebGL2, or the mannequin failed) is not it.
    * D71: with an outfit on the result's figure, the card has its own figure at every width: the picture is of this item.
    */
   const waitFigure = (size: string | null): ReactNode => {
     if (!mannequin) return null;
     if (size !== null && size !== selected) return null;
-    if (!outfitRings && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 500px)').matches) return null;
+    // With the assistant open, the card stands next to the figure only in three columns (from 900 px): from 600 px the
+    // chat is between them.
+    if (!outfitRings && typeof window.matchMedia === 'function' && window.matchMedia(chatOpen ? '(min-width: 900px)' : '(min-width: 600px)').matches) return null;
     return (
       <div className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]" data-testid="wait-figure">
         {/* The picture being made is of this item alone (D71): its own rings and name, never the outfit's. */}
@@ -364,10 +402,10 @@ export function ResultScreen({
             {t.sizeAxes(fit.sizeAxes.waist, fit.sizeAxes.leg)}
           </p>
         ) : null}
-        {advice.adjusted ? (
-          <p className="text-xs text-ink-soft">{t.adjusted(advice.adjusted, advice.engineSize ?? '', preference)}</p>
+        {advice.adjusted && !chatOpen ? (
+          <p className="text-xs text-ink-soft" data-testid="adjusted-line">{t.adjusted(advice.adjusted, advice.engineSize ?? '', preference)}</p>
         ) : null}
-        {stretchAssumed ? (
+        {stretchAssumed && !chatOpen ? (
           <p className="mt-1 text-xs text-ink-soft" data-testid="stretch-not-used">
             {/* A marked stretchy part is counted by the fit (and named in the list below): say so, never "no stretch at all". */}
             {garment.stretchZones?.length ? t.stretchNotUsedButZones : t.stretchNotUsed}
@@ -440,80 +478,93 @@ export function ResultScreen({
         </div>
       ) : null}
 
-      <div className="space-y-4">
-        {/* D53: on a wide popup the figure grows, and the fit and the avatar sit side by side next to it. */}
-        <div className="grid items-start gap-4 min-[500px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] min-[760px]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] min-[760px]:gap-5">
-          <div className="mx-auto w-full max-w-[15rem] space-y-1.5 min-[760px]:max-w-[17rem]">
-            {/* The chip that says what tapping the figure does sits above it, so it is on screen
-                with the head at phone height (under the figure it was below the fold). */}
-            <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
-              {/* overflow-clip, not hidden: the frame must not be a scroll box, or the estimate label could not ride above the bar. */}
-              <div ref={avatarRef} className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]">
-                {sizeFigure(drawn, figureLabel)}
-              </div>
-              {face ? (
-                // The head is about 30 px wide at phone size: the face is shown large here as well.
-                <span className="pointer-events-none absolute top-12 left-1 z-10 inline-flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-cream shadow-md" aria-hidden data-testid="face-chip">
-                  <img src={face.url} alt="" className="h-full w-full object-cover" />
-                </span>
-              ) : null}
-              {onAvatar ? (
-                // D19: the control sits where people look for it. The whole figure is the button;
-                // the chip above it says what it does.
-                <button
-                  type="button"
-                  onClick={onAvatar}
-                  aria-haspopup="dialog"
-                  // Over the 3D mannequin only the chip is the button: the figure itself is dragged to turn it.
-                  className={`group absolute inset-x-0 top-0 flex items-start justify-center rounded-[2.5rem] focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream focus-visible:outline-none ${mannequin ? 'h-10' : 'bottom-0'}`}
-                  data-testid="avatar-open"
-                >
-                  <span className="chip min-h-8 max-w-full bg-white/90 px-3 py-1 text-xs leading-tight shadow group-hover:bg-white">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-coral" aria-hidden />
-                    {avatarLabel ?? embedStrings().avatar.ui.open}
-                  </span>
-                </button>
-              ) : null}
+      {/* D74 (after D53): the figure, the assistant, the data. From 600 px the figure stands next to the assistant and the
+          data (they share its column, one above the other); from 900 px with the assistant open, three columns. The
+          assistant is always the grid's second item, so hiding or showing it keeps the conversation. */}
+      {/* The figure spans both rows next to the assistant and the data: its extra height goes to the second row (the
+          data), so the assistant's card is not stretched with an empty band under it. */}
+      <div
+        className={`grid items-start gap-4 min-[600px]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] min-[600px]:grid-rows-[auto_1fr] min-[760px]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] min-[760px]:gap-5 ${chatOpen ? 'min-[900px]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_minmax(0,1fr)] min-[900px]:grid-rows-none' : ''}`}
+        data-testid="result-columns"
+      >
+        <div className={`mx-auto w-full max-w-[15rem] space-y-1.5 min-[600px]:row-span-2 min-[760px]:max-w-[17rem] ${chatOpen ? 'min-[900px]:row-span-1' : ''}`} data-testid="result-figure-column">
+          {/* The chip that says what tapping the figure does sits above it, so it is on screen
+              with the head at phone height (under the figure it was below the fold). */}
+          <div className={`relative ${onAvatar ? 'pt-10' : ''}`} style={figureBlock ? ({ '--estimate-clear': `${barHeight + figureNoteHeight + NOT_DRAWN_GAP_PX}px` } as CSSProperties) : undefined}>
+            {/* overflow-clip, not hidden: the frame must not be a scroll box, or the estimate label could not ride above the bar. */}
+            <div ref={avatarRef} className="mirror-frame aspect-[5/9] w-full overflow-clip border-[8px]">
+              {sizeFigure(drawn, figureLabel)}
             </div>
-            {figureBlock ? <NotDrawnLine block={figureBlock} size={selected} audience={garment.audience} units={units} testId="figure-not-drawn" role="status" lineRef={setFigureNote} /> : null}
             {face ? (
-              <p className="text-center text-xs font-semibold text-ink" data-testid="face-label">
-                {face.label}
-              </p>
+              // The head is about 30 px wide at phone size: the face is shown large here as well.
+              <span className="pointer-events-none absolute top-12 left-1 z-10 inline-flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-cream shadow-md" aria-hidden data-testid="face-chip">
+                <img src={face.url} alt="" className="h-full w-full object-cover" />
+              </span>
             ) : null}
-            {drawn ? (
-              <div className="space-y-1 text-[11px] leading-snug text-ink-mute" data-testid="size-rings-legend">
-                <button type="button" className="chip min-h-8 px-2.5 text-xs" aria-pressed={showRings} onClick={() => setShowRings((v) => !v)} data-testid="size-rings-toggle">
-                  {showRings ? t.hideRings : t.showRings}
-                </button>
-                {showRings && outfitRings ? (
-                  <p>
-                    <span className="font-semibold text-ink">{o.legend}</span>
-                    {outfitRings.ghostsOf ? ` ${o.ghosts(outfitRings.ghostsOf.name, outfitRings.ghostsOf.sizes)}` : ''} {t.ringsEstimates}
-                  </p>
-                ) : showRings ? (
-                  <p>
-                    <span className="font-semibold text-ink">{t.ringsSolid(drawn.size)}</span>
-                    {drawn.ghosts.length > 0 ? ` ${t.ringsGhost(drawn.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            {board && (outfitRows.length > 0 || outfitCandidates.length > 0) ? (
-              <OutfitBoard
-                main={{ size: selected, levels: outfitRings ? (outfitRings.levels[garment.id] ?? []) : null }}
-                rows={outfitRows}
-                candidates={outfitCandidates}
-                status={outfitStatus}
-                rings={showRings}
-                picture={avatarCard != null}
-                onAdd={addPick}
-                onRemove={removePick}
-                onSize={sizePick}
-              />
+            {onAvatar ? (
+              // D19: the control sits where people look for it. The whole figure is the button;
+              // the chip above it says what it does.
+              <button
+                type="button"
+                onClick={onAvatar}
+                aria-haspopup="dialog"
+                // Over the 3D mannequin only the chip is the button: the figure itself is dragged to turn it.
+                className={`group absolute inset-x-0 top-0 flex items-start justify-center rounded-[2.5rem] focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-cream focus-visible:outline-none ${mannequin ? 'h-10' : 'bottom-0'}`}
+                data-testid="avatar-open"
+              >
+                <span className="chip min-h-8 max-w-full bg-white/90 px-3 py-1 text-xs leading-tight shadow group-hover:bg-white">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-coral" aria-hidden />
+                  {avatarLabel ?? embedStrings().avatar.ui.open}
+                </span>
+              </button>
             ) : null}
           </div>
-          <div className={`min-w-0 space-y-4 ${avatarCard ? 'min-[860px]:grid min-[860px]:grid-cols-2 min-[860px]:items-start min-[860px]:gap-4 min-[860px]:space-y-0' : ''}`}>
+          {figureBlock ? <NotDrawnLine block={figureBlock} size={selected} audience={garment.audience} units={units} testId="figure-not-drawn" role="status" lineRef={setFigureNote} /> : null}
+          {face ? (
+            <p className="text-center text-xs font-semibold text-ink" data-testid="face-label">
+              {face.label}
+            </p>
+          ) : null}
+          {drawn ? (
+            <div className="space-y-1 text-[11px] leading-snug text-ink-mute" data-testid="size-rings-legend">
+              <button type="button" className="chip min-h-8 px-2.5 text-xs" aria-pressed={showRings} onClick={() => setShowRings((v) => !v)} data-testid="size-rings-toggle">
+                {showRings ? t.hideRings : t.showRings}
+              </button>
+              {showRings && outfitRings ? (
+                <p>
+                  <span className="font-semibold text-ink">{o.legend}</span>
+                  {outfitRings.ghostsOf ? ` ${o.ghosts(outfitRings.ghostsOf.name, outfitRings.ghostsOf.sizes)}` : ''} {t.ringsEstimates}
+                </p>
+              ) : showRings ? (
+                <p>
+                  <span className="font-semibold text-ink">{t.ringsSolid(drawn.size)}</span>
+                  {drawn.ghosts.length > 0 ? ` ${t.ringsGhost(drawn.ghosts.map((g) => g.size))}` : ''} {t.ringsEstimates}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {board && (outfitRows.length > 0 || outfitCandidates.length > 0) ? (
+            <OutfitBoard
+              main={{ size: selected, levels: outfitRings ? (outfitRings.levels[garment.id] ?? []) : null }}
+              rows={outfitRows}
+              candidates={outfitCandidates}
+              status={outfitStatus}
+              rings={showRings}
+              picture={avatarCard != null}
+              onAdd={addPick}
+              onRemove={removePick}
+              onSize={sizePick}
+            />
+          ) : null}
+        </div>
+        {talk && assistant ? (
+          <div className="min-w-0" data-testid="result-chat-column">
+            <AssistantChat ctx={talk} shopId={assistant.shopId} remember={remember} hidden={chatHidden} onToggle={toggleChat} onSelect={onSelect} onEdit={onEdit} />
+          </div>
+        ) : null}
+        <div className="min-w-0 space-y-4" data-testid="result-data-column">
+          {/* Without the assistant's column the data has the room: the fit and the picture card side by side from 860 px. */}
+          <div className={`min-w-0 space-y-4 ${avatarCard && !chatOpen ? 'min-[860px]:grid min-[860px]:grid-cols-2 min-[860px]:items-start min-[860px]:gap-4 min-[860px]:space-y-0' : ''}`}>
             {points.length > 0 ? (
               <section className="card space-y-2 p-3" aria-labelledby="points-title">
                 <h3 id="points-title" className="eyebrow">
@@ -542,38 +593,26 @@ export function ResultScreen({
             ) : null}
             {avatarCard ? <WaitFigure.Provider value={waitFigure}>{avatarCard}</WaitFigure.Provider> : null}
           </div>
-        </div>
-          {assistant ? (
-            <AssistantTips
-              tips={tips}
-              pairs={assistant.pairsWith}
-              sizeOf={(p) => pairFits.get(p)?.advice.size ?? null}
-              colours={garment.colorways?.length ? garment.colorways.map((c) => ({ name: c.name, hex: c.hex })) : [{ name: '', hex: garment.primaryColorHex }]}
-              shopId={assistant.shopId}
-              remember={assistant.remember ?? false}
-              scan={assistant.scan === true}
-            />
-          ) : null}
-      </div>
-
-      {/* D49: everything a shopper may want to check, one tap away, closed by default. */}
-      <details className="group border-y border-ink/10" data-testid="result-details">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
-          {t.detailsTitle}
-          <Plus className="h-4 w-4 text-ink-mute transition-transform group-open:rotate-45" aria-hidden />
-        </summary>
-        <div className="space-y-4 pb-4">
-          {advice.size ? fitPanel : null}
-          <SizeChartTable garment={garment} recommended={advice.size} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
-          {drawn && showRings && drawn.notes.length > 0 ? (
-            <div className="space-y-1 text-xs text-ink-mute" data-testid="size-rings-notes">
-              {drawn.notes.map((n) => (
-                <p key={n}>{n}</p>
-              ))}
+          {/* D49: everything a shopper may want to check, one tap away, closed by default. */}
+          <details className="group border-y border-ink/10" data-testid="result-details">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              {t.detailsTitle}
+              <Plus className="h-4 w-4 text-ink-mute transition-transform group-open:rotate-45" aria-hidden />
+            </summary>
+            <div className="space-y-4 pb-4">
+              {advice.size ? fitPanel : null}
+              <SizeChartTable garment={garment} recommended={advice.size} units={units} aside={<UnitToggle units={units} onChange={onUnits} quiet />} />
+              {drawn && showRings && drawn.notes.length > 0 ? (
+                <div className="space-y-1 text-xs text-ink-mute" data-testid="size-rings-notes">
+                  {drawn.notes.map((n) => (
+                    <p key={n}>{n}</p>
+                  ))}
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          </details>
         </div>
-      </details>
+      </div>
 
       <EstimateDisclaimer />
 

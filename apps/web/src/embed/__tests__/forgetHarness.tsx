@@ -13,7 +13,7 @@ import { MemoryRouter } from 'react-router';
 import { MOCK_GARMENTS_BY_ID, type TryResolveResponse } from '@curtain/schema';
 import { ApiClient } from '@/api/client';
 import { EMPTY_ABOUT, profileFromAbout } from '../aboutYou';
-import { forgetAssistantChoice } from '../AssistantTips';
+import { forgetAssistantChoice } from '../assistantChoice';
 import { resetAvatarStoreForTests } from '../avatarStore';
 import type { EmbedApi, EmbedDeps } from '../deps';
 import { EmbedApp } from '../EmbedApp';

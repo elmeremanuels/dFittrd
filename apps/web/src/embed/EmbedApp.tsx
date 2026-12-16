@@ -28,7 +28,7 @@ import { AvatarView } from '@/components/AvatarView';
 import { ApiError, type DeviceCredentials } from '@/api/client';
 import { adviseSize, EMPTY_ABOUT, fitForProfile, mergeAboutIntoScan, normalizeAbout, priorKeys, profileFromAbout, sizeConfidence, switchUnits, validateAbout, figureOf, waistOnlyOf, withFigure, type AboutField, type AboutForm } from './aboutYou';
 import { embedStrings } from './strings';
-import { forgetAssistantChoice, keepAssistantChoice } from './AssistantTips';
+import { forgetAssistantChoice, keepAssistantChoice } from './assistantChoice';
 import { focusOnMain, NO_OUTFIT, type Outfit } from './outfitState';
 import { AvatarPrompt } from './AvatarPrompt';
 import { isMockToken, mockTokensEnabled, resolveMock, type EmbedApi, type EmbedDeps } from './deps';

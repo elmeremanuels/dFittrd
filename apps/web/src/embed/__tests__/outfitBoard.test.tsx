@@ -150,12 +150,16 @@ describe('D71: the outfit board', () => {
     cleanup();
     render(<Board pairs={[pair(G['aalter-studio-1']!), pair(G['kaap-top-01']!)]} />);
     expect(screen.queryByTestId('outfit-board')).toBeNull();
+    // D74: no board on screen, so the assistant does not point to one
+    fireEvent.click(screen.getByTestId('assistant-ask-more'));
+    expect(screen.getByTestId('assistant')).not.toHaveTextContent('under Your outfit');
     cleanup();
     // positive control: the same page with a bottom to add has the board
     render(<Board pairs={[pair(BOTTOM)]} />);
     expect(screen.getByTestId('outfit-board')).toBeInTheDocument();
     // D48: the assistant's "Your size" is the same number the board shows
     fireEvent.click(screen.getByTestId('assistant-ask-more'));
+    expect(screen.getByTestId('assistant')).toHaveTextContent('under Your outfit');
     const advised = pairFit(BOTTOM, profileFromAbout(ABOUT, TOP.category), 'regular')!.advice.size;
     expect(screen.getByTestId('assistant-pair-size')).toHaveTextContent(`Your size: ${advised} (estimate)`);
   });

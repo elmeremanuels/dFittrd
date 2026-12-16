@@ -1642,3 +1642,44 @@ of the fixes; every fix has a test that fails without it (mutants run).
    - Several items into the bag at once.
    - A 3D garment of a suggestion (D64: none in production).
    - "Under 1 s" per switch is not measured on a phone.
+
+## D72 — The size rings follow the body as drawn (16 Dec 2026)
+
+Founder, 16 Dec 2026, after checking the Shopify demo: "De ringen verspringen per meetplek (borst, zij en heup)."
+
+1. **Cause.** Each 3D ring (D61) was an oval round the lofted figure's own section, while the figure on screen is the
+   baked body fitted to the same girths. Their sections differ: the baked waist sits 0.4 to 1.4 cm forward of the
+   lofted axis, the hips 0.5 to 0.7 cm back, and a man's chest is far flatter (half-depth 12.2 cm against 15.4 cm for
+   104 cm). So a ring at the body's own girth stood 3 cm off a man's chest front and back and cut into his sides, sat
+   forward of the waist and behind the hips: the same room read differently at each level.
+2. **Now.** At chest, waist and hip the ring is the drawn body's own outline there (the convex hull of the mesh's
+   horizontal section, where a tape lies), read off the mesh on screen once per body and only when a ring at a body
+   level is drawn (`bodySectionsOf`, 3 to 7 ms). On the shop mannequin the outline is taken on the vest and briefs
+   drawn over the skin (`BASE_LAYER_OFFSET_CM`, 0.30 and 0.28 cm), so a ring with no room lies on what the shopper
+   sees. Every point moves the same distance along its ray from the outline's middle, then the path is scaled so it is
+   exactly the ring's room (garment girth minus body girth) longer than the outline. The ring shows the room, not the
+   tape: at the hip the outline is up to 6 cm shorter than the body's girth (the skin runs into hollows the tape
+   bridges), so a ring of the garment's own length would stand off the hips at an exact fit.
+3. **Kept as the oval:** a hem (it hangs free), and a level whose section cannot be read: no closed loop round the
+   body's middle, or a tape more than 2 % longer than the body's girth. That happens when a chest far wider than the
+   hips (bust 170, hip 75) merges with both arms in one loop; a tape round the torso alone is never longer than its
+   girth (largest 0.999 of it over 270 test bodies).
+4. **Checked** on the baked bodies of both families: on the skin, a ring of the body's own girth lies within 0.25 cm
+   of the body all round; on the shop mannequin it runs through the vest and briefs (median within 0.1 cm); 8 cm of
+   room is 1.27 cm of gap at the front, back and both sides of every level (spread under 0.15 cm); 6 cm short cuts in
+   all round. Nothing is scored anew (rule 4): girths, colours and words still come from the fit engine.
+
+## D73 — Every size of the chart to compare (16 Dec 2026)
+
+Founder, 16 Dec 2026: the shop sells XS to 3XL, but in the popup "Compare sizes" offered only S, M and L.
+
+1. The row held the advised size and its direct neighbours (STANDALONE §1.3.4–5). It now holds every size of the
+   shop's chart, in chart order, each with its score. On a W/L chart (axes from the engine, or from the chart's own
+   rows on a women's or unisex chart, which the engine does not split) it holds every waist at the advised leg; when
+   the engine named a waist but could not check the leg, every leg of that waist (its note asks the shopper to choose
+   their usual leg). The size picked on the shop page is always in the row, also on another leg.
+2. **On a phone** (popup under 500 px wide) the row is one line that scrolls sideways and keeps the size on screen in
+   its middle (the row scrolls, never the shop's page); wider, the chips wrap. The row is one Tab stop; the arrow keys,
+   Home and End move along it (the radio group pattern).
+3. Unchanged: the advice itself, the ghost rings (neighbours of the size on screen) and the outfit board's rows
+   (advice and neighbours, so a look stays compact on a phone).

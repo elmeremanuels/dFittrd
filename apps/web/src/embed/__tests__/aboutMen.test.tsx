@@ -13,6 +13,7 @@ import {
   EMPTY_ABOUT,
   fitForProfile,
   gapText,
+  compareSizes,
   measurementFieldsFor,
   neighbourSizes,
   pointLabelFor,
@@ -122,6 +123,12 @@ describe('men’s result', () => {
     const shown = neighbourSizes(fit, fit.recommendedSize).map((s) => s.axes);
     expect(shown.every((a) => a?.leg === leg)).toBe(true);
     expect(new Set(shown.map((a) => a?.waist)).size).toBe(shown.length);
+    // D73: the row to compare has every waist of the chart at that leg, each once, in chart order.
+    const row = compareSizes(fit, fit.recommendedSize).map((s) => s.axes);
+    const waistsAtLeg = [...new Set(fit.perSize.filter((s) => s.axes?.leg === leg).map((s) => s.axes!.waist))];
+    expect(row.map((a) => a?.waist)).toEqual(waistsAtLeg);
+    expect(row.every((a) => a?.leg === leg)).toBe(true);
+    expect(row.length).toBeGreaterThan(shown.length);
     for (const pref of ['snug', 'relaxed'] as const) {
       const advice = adviseSize(fit, pref);
       const picked = fit.perSize.find((s) => s.size === advice.size)!;

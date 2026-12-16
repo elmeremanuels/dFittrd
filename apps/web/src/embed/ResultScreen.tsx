@@ -1,10 +1,10 @@
 /**
- * Result (docs/STANDALONE.md §1.3.4–5): the recommended size, neighbouring sizes to compare, the
+ * Result (docs/STANDALONE.md §1.3.4–5): the recommended size, every size of the chart to compare (D73), the
  * per-point fit for the size on screen, the avatar with the garment overlay, the confidence and
  * the estimate disclaimer, and the "Choose size X" action.
  */
 import { CheckCircle2, Pencil, Plus, ShoppingBag, Sparkles } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { outfitSlotOf, type BodyProfile, type GarmentPayload } from '@curtain/schema';
 import { AvatarView } from '@/components/AvatarView';
 import { EstimateDisclaimer } from '@/components/EstimateBadge';
@@ -19,7 +19,7 @@ import { hasWebGL2 } from './Garment3D';
 import { Mannequin3D } from './Mannequin3D';
 import { notDrawnNote } from './notDrawn';
 import { NOT_DRAWN_GAP_PX, NotDrawnLine, useElementHeight } from './NotDrawnLine';
-import { bandText, fitWithAdvice, gapText, neighbourSizes, pointLabelFor, priorKeys, usablePoints, waistOnlyOf, type EmbedFit, type FitPreference, type SizeAdvice } from './aboutYou';
+import { bandText, compareSizes, fitWithAdvice, gapText, neighbourSizes, pointLabelFor, priorKeys, usablePoints, waistOnlyOf, type EmbedFit, type FitPreference, type SizeAdvice } from './aboutYou';
 import { UnitToggle } from './EmbedScreens';
 import { SizeChartTable } from './SizeChartTable';
 import { embedStrings, parts } from './strings';
@@ -197,6 +197,15 @@ export function ResultScreen({
   // The not-drawn sentence rides just above the bar while its own place under the figure is out of sight (OI-105). The
   // figure's estimate label then stays above the sentence: its clearance is the bar plus the sentence.
   const [setFigureNote, figureNoteHeight] = useElementHeight<HTMLParagraphElement>();
+  // D73: on a phone the sizes are one line that scrolls sideways; the size on screen is kept in view (the row only,
+  // never the page: the popup is in the shop's own page).
+  const sizeRowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = sizeRowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
+  }, [selected, fit]);
 
   // F1: no size could be scored (e.g. a shoe without a shoe size): ask for what is missing instead
   // of presenting the engine's placeholder as a recommendation.
@@ -223,7 +232,19 @@ export function ResultScreen({
     );
   }
 
-  const sizes = neighbourSizes(fit, advice.size ?? advice.closest);
+  const onPageSize = currentVariantSize && fit.perSize.some((s) => s.size === currentVariantSize) ? currentVariantSize : null;
+  // D73: every size of the chart (the shop sells them all), not only the advice and its neighbours.
+  const sizes = compareSizes(fit, advice.size ?? advice.closest, garment.sizeChart, onPageSize);
+  // One Tab stop for the row (the size on screen), arrow keys move along it (the radio group pattern).
+  const focusAt = Math.max(0, sizes.findIndex((s) => s.size === selected));
+  const onSizeKey = (e: ReactKeyboardEvent<HTMLButtonElement>): void => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? sizes.length - 1 : step !== 0 ? (focusAt + step + sizes.length) % sizes.length : -1;
+    if (to < 0 || !sizes[to]) return;
+    e.preventDefault();
+    onSelect(sizes[to].size);
+    sizeRowRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+  };
   // A men's W/L chart whose leg could not be checked (slice M2b): the waist is named, no leg is.
   const waistOnly = waistOnlyOf(fit, advice);
   const selectedFit = fit.perSize.find((s) => s.size === selected);
@@ -231,7 +252,6 @@ export function ResultScreen({
   const selectedPullOn = selectedFit?.pullOn?.status;
   const estimated = priorKeys(profile).filter((k) => points.some((p) => p.point === k));
   const [chooseBefore, chooseAfter] = parts(t.chooseOnPage, 'size');
-  const onPageSize = currentVariantSize && fit.perSize.some((s) => s.size === currentVariantSize) ? currentVariantSize : null;
   const onPageBlocked = onPageSize !== null && fit.perSize.find((s) => s.size === onPageSize)?.pullOn?.status === 'blocked';
   // The engine scores the chart, not the band over the hips: a 100% next to "only just stretches over
   // your hips" contradicts itself, so a marginal pull-on size shows the check instead of the number.
@@ -377,15 +397,23 @@ export function ResultScreen({
           <p className="eyebrow" id="compare-label">
             {t.compare}
           </p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="compare-label">
-            {sizes.map((s) => (
+          <div
+            ref={sizeRowRef}
+            className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] min-[500px]:mx-0 min-[500px]:flex-wrap min-[500px]:overflow-visible min-[500px]:px-0 min-[500px]:pb-0"
+            role="radiogroup"
+            aria-labelledby="compare-label"
+            data-testid="compare-sizes"
+          >
+            {sizes.map((s, i) => (
               <button
                 key={s.size}
                 type="button"
                 role="radio"
                 aria-checked={selected === s.size}
+                tabIndex={i === focusAt ? 0 : -1}
                 onClick={() => onSelect(s.size)}
-                className={`chip min-h-10 px-3.5 text-sm ${selected === s.size ? 'border-ink bg-ink text-white' : ''}`}
+                onKeyDown={onSizeKey}
+                className={`chip min-h-10 shrink-0 px-3.5 text-sm ${selected === s.size ? 'border-ink bg-ink text-white' : ''}`}
               >
                 {s.size}
                 {/* A pull-on size whose band does not pass (or only just passes) the hips: the pull-on check, not the chart score. */}

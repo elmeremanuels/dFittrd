@@ -512,6 +512,36 @@ export function neighbourSizes(fit: FitResult, centre: string | null): SizeFit[]
   return fit.perSize.slice(Math.max(0, idx - 1), idx + 2);
 }
 
+/**
+ * D73: every size of the chart, to compare and to pick in the popup (the shop sells them all: a row of the advised size
+ * and its neighbours left a shopper who wanted 2XL no way to look at it). In chart order. On a W/L chart (axes from the
+ * engine, or from the chart's own rows when the engine did not split them, as on a women's chart) every waist at the
+ * advised leg, so the row stays one row of waists; when the engine named a waist but could not check the leg, every leg
+ * of that waist (the note asks the shopper to choose their usual leg). `keep` (the size picked on the shop page) is
+ * always in the row.
+ */
+export function compareSizes(fit: FitResult, centre: string | null, chart: readonly { size: string; axes?: { waist: string; leg: string } }[] = [], keep: string | null = null): SizeFit[] {
+  const fromChart = new Map(chart.flatMap((r) => (r.axes ? [[r.size, r.axes] as const] : [])));
+  const axesOf = (s: SizeFit): { waist: string; leg: string } | undefined => s.axes ?? fromChart.get(s.size);
+  let row: SizeFit[];
+  if (fit.perSize.length === 0 || !fit.perSize.every((s) => axesOf(s) !== undefined)) row = [...fit.perSize];
+  else if (fit.sizeAxes?.waist !== undefined && fit.sizeAxes.leg === undefined) {
+    const waist = fit.sizeAxes.waist;
+    row = fit.perSize.filter((s) => axesOf(s)!.waist === waist);
+  } else {
+    const leg = axesOf(fit.perSize.find((s) => s.size === centre) ?? fit.perSize[0]!)!.leg;
+    const waists = new Set<string>();
+    row = fit.perSize.filter((s) => {
+      const a = axesOf(s)!;
+      if (a.leg !== leg || waists.has(a.waist)) return false;
+      waists.add(a.waist);
+      return true;
+    });
+  }
+  const kept = keep === null || row.some((s) => s.size === keep) ? undefined : fit.perSize.find((s) => s.size === keep);
+  return kept ? fit.perSize.filter((s) => s === kept || row.includes(s)) : row;
+}
+
 /** Which About-you field supplies each fit point (points the form cannot collect are absent). */
 const FIELD_FOR_POINT: Partial<Record<string, AboutField>> = { bust: 'bust', waist: 'waist', hip: 'hip', inseam: 'inseam', foot: 'footEu', neck: 'neck', sleeve: 'sleeve', shoulder: 'shoulder', thigh: 'thigh' };
 /** The engine flags a point below this confidence as low-confidence (fit-engine LOW_CONFIDENCE_BELOW). */

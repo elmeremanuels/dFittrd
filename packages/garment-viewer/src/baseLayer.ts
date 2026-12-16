@@ -11,6 +11,7 @@
  * - `baseLayerVisibility` implements D30 garment replacement: a top replaces the vest, a bottom (skirt/trousers) replaces
  *   the briefs, and a dress replaces both; when no garment is shown, both vest and briefs are visible.
  */
+import { BASE_LAYER_OFFSET_CM } from './baseLayerOffset';
 import * as THREE from 'three';
 import type { Mannequin, Mesh } from '@curtain/mannequin';
 import type { RealisticBodyAsset } from './realisticBody';
@@ -656,8 +657,8 @@ export function buildBaseLayer(
   const bustApices = findBustApices(mesh.positions, nb, rings);
 
   const tight = options.tightOffset === true;
-  const vestOffsetP = buildOutwardSurface(mesh.positions, N, vestAdj, vestField, nb, tight ? 0.16 : 0.30, tight ? 0.09 : 0.17, bustApices, tight ? 4 : 8, 0.6);
-  const briefsOffsetP = buildOutwardSurface(mesh.positions, N, briefsAdj, briefsField, nb, tight ? 0.14 : 0.28, tight ? 0.08 : 0.16, null, tight ? 3 : 6, 0.65);
+  const vestOffsetP = buildOutwardSurface(mesh.positions, N, vestAdj, vestField, nb, tight ? 0.16 : BASE_LAYER_OFFSET_CM.vest, tight ? 0.09 : 0.17, bustApices, tight ? 4 : 8, 0.6);
+  const briefsOffsetP = buildOutwardSurface(mesh.positions, N, briefsAdj, briefsField, nb, tight ? 0.14 : BASE_LAYER_OFFSET_CM.briefs, tight ? 0.08 : 0.16, null, tight ? 3 : 6, 0.65);
 
   const vest = clipAndFinish(mesh.positions, vestOffsetP, N, mesh.indices, vestField, nb, tight ? 0.09 : 0.17);
   const briefs = clipAndFinish(mesh.positions, briefsOffsetP, N, mesh.indices, briefsField, nb, tight ? 0.08 : 0.16);

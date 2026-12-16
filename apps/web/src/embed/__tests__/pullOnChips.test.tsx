@@ -51,6 +51,17 @@ describe('pull-on skirt with the shop tape: the result the shopper sees', () => 
     expect(screen.getByTestId('fit-score')).toHaveTextContent('%');
   });
 
+  it('D73: the row to compare holds every size of the chart, so a size the shop page picked far from the advice is there too', () => {
+    const garment = PILOT_SKIRT_CHART_ONLY;
+    const last = garment.sizeChart[garment.sizeChart.length - 1]!.size;
+    render(<Screen garment={garment} onPage={last} />);
+    const radios = within(screen.getByRole('radiogroup', { name: /compare sizes/i })).getAllByRole('radio');
+    // The size is the chip's first text; its score follows it.
+    expect(radios.map((r) => r.childNodes[0]!.textContent)).toEqual(garment.sizeChart.map((r) => r.size));
+    expect(garment.sizeChart.length).toBeGreaterThan(3);
+    expect(screen.getByText(`Selected on the shop page: ${last}`)).toBeInTheDocument();
+  });
+
   it('without the tape a size picked on the shop page reads as before', () => {
     render(<Screen garment={PILOT_SKIRT_CHART_ONLY} onPage="8" />);
     expect(screen.queryByTestId('on-page-no-pull-on')).toBeNull();

@@ -3,7 +3,7 @@ import type { FitResult } from '@curtain/fit-engine';
 import { peekNote } from '../peek';
 import { MOCK_GARMENTS_BY_ID, PILOT_PULL_ON_SKIRT, PILOT_SKIRT_CHART_ONLY } from '@curtain/schema';
 import { populationPrior } from '@/features/capture/prior';
-import { adviseSize, embedNoteList, embedNotes, EMPTY_ABOUT, fitForProfile, fitWithAdvice, gapText, measurementFieldsFor, mergeAboutIntoScan, neighbourSizes, priorKeys, profileFromAbout, sizeConfidence, validateAbout, type AboutForm } from '../aboutYou';
+import { adviseSize, compareSizes, embedNoteList, embedNotes, EMPTY_ABOUT, fitForProfile, fitWithAdvice, gapText, measurementFieldsFor, mergeAboutIntoScan, neighbourSizes, priorKeys, profileFromAbout, sizeConfidence, validateAbout, type AboutForm } from '../aboutYou';
 import { roomText } from '@/render/rings';
 import type { GarmentPayload } from '@curtain/schema';
 
@@ -100,6 +100,16 @@ describe('fit preference', () => {
     const f = fit('M', [['XS', 0.5, true], ['S', 0.7, true], ['M', 0.8, true], ['L', 0.75, true], ['XL', 0.6, true]]);
     expect(neighbourSizes(f, 'M').map((s) => s.size)).toEqual(['S', 'M', 'L']);
     expect(neighbourSizes(f, 'XS').map((s) => s.size)).toEqual(['XS', 'S']);
+  });
+
+  it('D73: compareSizes gives every size of the chart, in chart order, wherever the advice is', () => {
+    const f = fit('M', [['XS', 0.5, true], ['S', 0.7, true], ['M', 0.8, true], ['L', 0.75, true], ['XL', 0.6, true], ['2XL', 0.4, true], ['3XL', 0.3, true]]);
+    const all = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+    expect(compareSizes(f, 'M').map((s) => s.size)).toEqual(all);
+    expect(compareSizes(f, 'XS').map((s) => s.size)).toEqual(all);
+    expect(compareSizes(f, null).map((s) => s.size)).toEqual(all);
+    // A copy: the row never changes the engine's own list.
+    expect(compareSizes(f, 'M')).not.toBe(f.perSize);
   });
 });
 

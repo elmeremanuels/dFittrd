@@ -16,8 +16,22 @@ import type { FetchBytes } from './realisticBodyLoad';
 import { createEyes, splitEyes, type EyesView } from './eyes';
 import * as THREE from 'three';
 import { Figure, Stage, meshGeometry, parseSkinHex, type Lighting } from './scene';
-import { createFigureRings, type FigureRing, type FigureRingAnchor } from './figureRings';
+import { bodySectionsOf, createFigureRings, type BodySections, type FigureRing, type FigureRingAnchor, type FigureRingLevel } from './figureRings';
 import { MANNEQUIN_HEX, shadeOf } from './mannequinFinish';
+import { BASE_LAYER_OFFSET_CM } from './baseLayerOffset';
+import type { Mannequin } from '@curtain/mannequin';
+
+/**
+ * The drawn body's own sections at the ring levels (D72), read once per figure and only when a ring at a body level
+ * asks for them (most views draw no rings).
+ */
+function sectionsLater(positions: ArrayLike<number>, indices: ArrayLike<number>, m: Mannequin, surfaceCm: Partial<Record<FigureRingLevel, number>> = {}): () => BodySections {
+  let read: BodySections | null = null;
+  return () => (read ??= bodySectionsOf(positions, indices, m, surfaceCm));
+}
+
+/** The vest covers the chest and waist of the baked body, the briefs its hips (`attachBaseLayer`). */
+const BASE_LAYER_AT: Partial<Record<FigureRingLevel, number>> = { chest: BASE_LAYER_OFFSET_CM.vest, waist: BASE_LAYER_OFFSET_CM.vest, hip: BASE_LAYER_OFFSET_CM.briefs };
 
 export type { FigureRing, FigureRingAnchor, FigureRingLevel } from './figureRings';
 
@@ -130,9 +144,10 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
     const mesh = fitNeckToHead(buildMannequinMesh(m, { head }), m).mesh;
     const figure = new Figure(meshGeometry(mesh), new Uint32Array(0), 0, null);
     figure.garment.visible = false;
-    return { m, figure, faceUv: head === 'neutral-v2' ? faceUvOf(mesh) : null };
+    // The rings follow the body as drawn (D72): its own sections at the ring levels (no base layer on this figure).
+    return { m, figure, faceUv: head === 'neutral-v2' ? faceUvOf(mesh) : null, sectionsOf: sectionsLater(mesh.positions, mesh.indices, m) };
   };
-  let { m, figure, faceUv } = build(opts.body);
+  let { m, figure, faceUv, sectionsOf } = build(opts.body);
   const stage = new Stage(canvas, { controls: opts.controls !== false, lighting: opts.lighting ?? 'neutral-v2' });
   stage.scene.add(figure.group);
   const mannequin = opts.finish === 'mannequin';
@@ -144,7 +159,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
   let ringList: readonly FigureRing[] = opts.rings ?? [];
   /** Put the rings on the figure on screen (after every change of body, figure or ring list). */
   const placeRings = (): void => {
-    ringsView.set(m, ringList);
+    ringsView.set(m, ringList, ringList.some((r) => typeof r.at === 'string') ? sectionsOf() : {});
     figure.group.add(ringsView.group);
   };
   // Both families have a baked body (the male one since D61); a host asks for it per family.
@@ -192,6 +207,8 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         const skin = opts.realisticSkin && !mannequin ? mod.realisticSkinOf(asset) : null;
         skin?.addMask(g);
         next.figure.setBody(g);
+        // Its rings lie on the vest and briefs drawn over the skin (attached below for every baked figure).
+        next.sectionsOf = sectionsLater(r.mesh.positions, r.mesh.indices, next.m, BASE_LAYER_AT);
         old.dispose();
         const eyeView = split.eyeIndices.length && !mannequin ? createEyes(g.getAttribute('position') as THREE.BufferAttribute, split, eyeHex) : null;
         if (eyeView) {
@@ -212,7 +229,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         dropExtras();
         stage.scene.remove(figure.group);
         figure.dispose();
-        ({ m, figure, faceUv } = next);
+        ({ m, figure, faceUv, sectionsOf } = next);
         figure.group.rotation.y = yaw;
         figure.group.visible = true;
         stage.scene.add(figure.group);
@@ -233,7 +250,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
         dropExtras();
         stage.scene.remove(figure.group);
         figure.dispose();
-        ({ m, figure, faceUv } = fb);
+        ({ m, figure, faceUv, sectionsOf } = fb);
         stage.scene.add(figure.group);
         apply(lastLook);
         placeRings();
@@ -380,7 +397,7 @@ export function mountFigureView(canvas: HTMLCanvasElement, opts: FigureViewOptio
       const next = build(body);
       stage.scene.remove(figure.group);
       figure.dispose();
-      ({ m, figure, faceUv } = next);
+      ({ m, figure, faceUv, sectionsOf } = next);
       figure.group.rotation.y = yaw;
       stage.scene.add(figure.group);
       apply(lastLook);
